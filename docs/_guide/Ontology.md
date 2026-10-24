@@ -41,6 +41,8 @@ fact and says which (*From* in the detail panel):
 | `vaft.validation.orderings` | each physical model's approximation contract, the ordering quantities it assumes small or large, and the formula kernels that compute them |
 | `vaft.formula.boundaries` | each published or derived operational boundary or design guideline, the quantity it *bounds* and the quantities it takes, through the vocabulary concept each boundary quantity declares, with the machine class, ranges, assumptions and references its source established it on |
 | `DATA_ROUTINES` of `vaft._ontology_graph` | data-facing routines that select inputs from an ODS: the Data Dictionary paths each *reads*, the formulas it *applies*, and its `Semantics` section, such as `vaft.omas.edge_q.edge_q_estimate` |
+| `vaft.data.fourier` | each declared toroidal Fourier convention (kernel sign, coefficient scale, angle and phase origin) and the function whose kernel it is |
+| `vaft.validation.model_contracts` | which approximation contracts each code adapter's modes are built on, and in which role; never an evaluation for a particular state |
 
 The reduction graphs name quantities by their own keys (`s_hat`, `j_phi_field`, `p_profile`). A key becomes
 an edge only through the vocabulary concept its quantity declares (`s_hat` is `magnetic_shear`; `j_phi`

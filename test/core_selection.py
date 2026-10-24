@@ -453,6 +453,10 @@ CORE_MODULES: tuple[str, ...] = (
     # records, the transformation (T) axis and the result context over a
     # synthetic EFIT -> COCOS -> CHEASE -> GPEC chain. One g-file; under 5 s.
     "test_scientific_provenance.py",
+    # Semantic regression sentinels: kernel signs, storage families, unit
+    # factors, quantity distinctions and check axes, and their presence in the
+    # generated catalogs and ontology. One ontology build; under 10 s.
+    "test_scientific_contracts_regression.py",
     # Sensitivity contract (lane AP): finite differences against the
     # analytic Green field, J Sigma J^T against Monte Carlo on a closed-form map; per-formula
     # propagation and analytic Jacobians of the pilot formulas. ~3 s.
