@@ -37,11 +37,11 @@ catalog: one per entry, no more and no fewer.
 {% endif %}{% if f.parameters.size > 0 or f.returns.size > 0 %}<div class="ref-table-wrap"><table class="ref-table">
   <thead><tr><th>Name</th><th>Type</th><th>Unit</th><th>Description</th></tr></thead>
   {% if f.parameters.size > 0 %}<tbody class="ref-params">
-  {% for p in f.parameters %}<tr><td><code>{{ p.name }}</code></td><td class="ref-type">{{ p.type | escape }}</td><td class="ref-unit">{{ p.unit | escape }}</td><td>{{ p.description | markdownify }}</td></tr>
+  {% for p in f.parameters %}<tr><td><code>{{ p.name }}</code></td><td class="ref-type">{{ p.type | escape }}</td><td class="ref-unit"{% if p.unit_spec %} title="SI: {{ p.unit_spec.si | escape }}"{% endif %}>{{ p.unit | escape }}</td><td>{{ p.description | markdownify }}</td></tr>
   {% endfor %}</tbody>{% endif %}
   {% if f.returns.size > 0 %}<tbody class="ref-returns">
   <tr class="ref-group"><th colspan="4">Returns</th></tr>
-  {% for r in f.returns %}<tr><td>{% if r.name %}<code>{{ r.name }}</code>{% else %}&mdash;{% endif %}</td><td class="ref-type">{{ r.type | escape }}</td><td class="ref-unit">{{ r.unit | escape }}</td><td>{{ r.description | markdownify }}</td></tr>
+  {% for r in f.returns %}<tr><td>{% if r.name %}<code>{{ r.name }}</code>{% else %}&mdash;{% endif %}</td><td class="ref-type">{{ r.type | escape }}</td><td class="ref-unit"{% if r.unit_spec %} title="SI: {{ r.unit_spec.si | escape }}"{% endif %}>{{ r.unit | escape }}</td><td>{{ r.description | markdownify }}</td></tr>
   {% endfor %}</tbody>{% endif %}
 </table></div>
 

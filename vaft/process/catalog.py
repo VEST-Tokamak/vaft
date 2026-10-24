@@ -52,6 +52,7 @@ from ._docstring import (
     strip_roles,
 )
 from .._semantics import Semantics, parse_semantics
+from ..formula.units import _snapshot_unit
 
 __all__ = [
     "CATEGORIES",
@@ -71,7 +72,7 @@ __all__ = [
 #: functions are public through ``equilibrium``, and that is where they appear.
 CATEGORIES: tuple[str, ...] = (*_IMPORT_ORDER, "cocos")
 
-SCHEMA_VERSION = 3  # +semantics
+SCHEMA_VERSION = 4  # +semantics, +parsed unit_spec per parameter and return
 _GENERATOR = "python -m vaft.process.catalog --output docs/_data/process_catalog.yml"
 _PACKAGE = Path(__file__).resolve().parent
 
@@ -189,6 +190,7 @@ class ProcessSpec:
                     "name": item.name,
                     "type": item.type,
                     "unit": item.unit,
+                    "unit_spec": _snapshot_unit(item.unit),
                     "description": strip_roles(item.description),
                 }
                 for item in self.parameters
@@ -198,6 +200,7 @@ class ProcessSpec:
                     "name": ret.name,
                     "type": ret.type,
                     "unit": ret.unit,
+                    "unit_spec": _snapshot_unit(ret.unit),
                     "description": strip_roles(ret.description),
                 }
                 for ret in self.returns

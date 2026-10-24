@@ -94,6 +94,10 @@ _SYMBOLS: dict[str, tuple[float, tuple[int, int, int, int], int]] = {
     "Wb": (1.0, (2, 1, -2, -1), 0),
     "H": (1.0, (2, 1, -2, -2), 0),
     "Ohm": (1.0, (2, 1, -3, -2), 0),
+    "Hz": (1.0, (0, 0, -1, 0), 0),
+    "N": (1.0, (1, 1, -2, 0), 0),
+    "S": (1.0, (-2, -1, 3, 2), 0),
+    "u": (1.66053906660e-27, (0, 1, 0, 0), 0),  # unified atomic mass unit (dalton), CODATA 2018
     "rad": (1.0, (0, 0, 0, 0), 1),
     "deg": (math.pi / 180.0, (0, 0, 0, 0), 1),
 }
@@ -302,3 +306,34 @@ def convert_unit(value, source, target):
     import numpy as np
 
     return np.asarray(value) * factor
+
+
+_SI_SYMBOLS = ("m", "kg", "s", "A")
+
+
+def _snapshot_unit(unit):
+    """The parsed form of a docstring unit tag for the generated catalogs, or ``None``.
+
+    Not part of the formula API: the formula and process catalog snapshots
+    call it so each ``[unit]`` tag carries its SI scale and dimension (#2167).
+    A tag this module cannot read -- ``varies``, ``any`` -- returns ``None``
+    and is shown as written, unparsed.
+    """
+    try:
+        spec = parse_unit(unit)
+    except UnknownUnitError:
+        return None
+
+    def exponent(value):
+        return int(value) if value.denominator == 1 else f"{value.numerator}/{value.denominator}"
+
+    powers = [(symbol, power) for symbol, power in zip(_SI_SYMBOLS, spec.dimensions) if power]
+    if spec.angle:
+        powers.append(("rad", spec.angle))
+    body = " ".join(symbol if power == 1 else f"{symbol}^{exponent(power)}" for symbol, power in powers)
+    return {
+        "scale": spec.scale,
+        "dimensions": {base: exponent(power) for base, power in zip(BASE_DIMENSIONS, spec.dimensions)},
+        "angle": exponent(spec.angle),
+        "si": f"{spec.scale:g} {body}".strip() if body else f"{spec.scale:g}",
+    }

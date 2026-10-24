@@ -30,6 +30,10 @@ from vaft.formula.units import (
     ("ms", "s", 1e-3),
     ("deg", "rad", math.pi / 180),
     ("% m T/MA", "m T/A", 1e-8),
+    ("Hz", "1/s", 1.0),
+    ("N", "kg m s^-2", 1.0),
+    ("S m^-1", "1/Ohm m", 1.0),
+    ("u", "kg", 1.66053906660e-27),
 ])
 def test_engineering_unit_factors(source, target, factor):
     assert unit_conversion_factor(source, target) == pytest.approx(factor, rel=1e-15)

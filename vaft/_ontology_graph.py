@@ -94,7 +94,7 @@ RELATIONS = {
     "reads": "a plot or a data routine reads a Data Dictionary path",
     "assessed_by": "a concept is assessed by a named validation check",
     "provided_by": "a check or an ordering quantity is computed by a VAFT function",
-    "uses_convention": "a code or data format uses a COCOS convention",
+    "uses_convention": "a code, data format or function uses a COCOS or toroidal Fourier convention",
     "implemented_by": "an external code is integrated through a VAFT adapter",
     "produces": "an external code's result is mapped into an IDS; a formula or process computes a quantity",
     "consumes": "a formula, process or boundary takes a quantity as input",
@@ -103,7 +103,7 @@ RELATIONS = {
     "approximates": "a proxy estimates a quantity under its own assumptions; never identity",
     "applies": "a data routine evaluates a formula on inputs it selects from data",
     "constrained_by": "a reconstruction code fits or imposes a measured Data Dictionary path as a constraint",
-    "assumes": "a physical model is valid only where an ordering quantity is small or large",
+    "assumes": "a physical model is valid only where an ordering quantity is small or large; a code adapter's mode is built on a physical model",
 }
 
 #: The id namespace of each kind, where it differs from the kind's name.
@@ -759,6 +759,44 @@ def _orderings(graph: _Graph) -> None:
             graph.edge(node_id, target, "assumes", origin)
 
 
+def _fourier_conventions(graph: _Graph) -> None:
+    """#2167: the declared toroidal Fourier conventions and the functions whose kernel each one is."""
+    from vaft.data import fourier
+
+    origin = "vaft.data.fourier"
+    for name, convention in sorted(fourier.CONVENTIONS.items()):
+        node_id = f"convention:fourier_{name}"
+        graph.node(node_id, "convention", name.replace("_", " "), origin, family="toroidal Fourier",
+                   kernel_sign=convention.kernel_sign, coefficient_scale=convention.coefficient_scale,
+                   toroidal_angle=convention.toroidal_angle, phase_origin=convention.phase_origin,
+                   poloidal_angle=convention.poloidal_angle)
+        if convention.source:
+            graph.edge(_api(graph, convention.source, origin, "Fourier kernel"), node_id, "uses_convention", origin)
+
+
+def _model_contracts(graph: _Graph) -> None:
+    """#2167: which approximation contracts each code adapter's modes assume (#1823), as code -> model edges.
+
+    Static: the contract a mode is *built on*, never an evaluation of it for
+    a state -- that is a run-time result and stays out of the graph.
+    """
+    from vaft.validation.model_contracts import ADAPTER_MODES
+
+    origin = "vaft.validation.model_contracts"
+    per_code: dict[str, list[str]] = {}
+    for mode in ADAPTER_MODES:
+        uses, _ = mode.contracts()
+        for use in uses:
+            target = f"model:{use.contract}"
+            if target not in graph.nodes:
+                raise OntologyError(f"adapter mode {mode.key} names contract {use.contract}, which is no model")
+            code_id = _code_node(graph, mode.adapter, origin)
+            graph.edge(code_id, target, "assumes", origin)
+            per_code.setdefault(code_id, []).append(f"{mode.mode}: {use.contract} ({use.role})")
+    for code_id, rows in per_code.items():
+        graph.nodes[code_id]["facets"]["contract_modes"] = sorted(rows)
+
+
 def _ambiguous_aliases(graph: _Graph) -> None:
     """An alias that identifies two different subjects identifies nothing; drop and audit it.
 
@@ -809,10 +847,13 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
     _data_routines(graph)
     _orderings(graph)
     _boundaries(graph)
+    _fourier_conventions(graph)
+    _model_contracts(graph)
     _ambiguous_aliases(graph)
     _views(graph)
 
     import vaft.data.cocos as cocos_module
+    import vaft.data.fourier as fourier_module
     import vaft.formula._taxonomy as reduction_module
     import vaft.formula.boundaries as boundaries_module
     import vaft.plot.taxonomy as taxonomy_module
@@ -826,6 +867,7 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         _ROOT / "vaft" / "plot" / "registry.py", _ROOT / "vaft" / "plot" / "backend" / "dd.py",
         Path(reduction_module.__file__).resolve(), Path(orderings_module.__file__).resolve(),
         Path(boundaries_module.__file__).resolve(),
+        Path(fourier_module.__file__).resolve(), _ROOT / "vaft" / "validation" / "model_contracts.py",
     ]
     nodes = sorted(graph.nodes.values(), key=lambda n: n["id"])
     for node in nodes:
