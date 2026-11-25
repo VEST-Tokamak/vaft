@@ -62,7 +62,6 @@ from ._taxonomy import (
     parse_reduction,
 )
 from .._semantics import Semantics, parse_semantics
-from .units import _snapshot_unit
 
 #: Where :func:`vaft.formula._propagation.jacobian` records an analytic Jacobian.  Read by
 #: name so describing a formula never imports the propagation layer.
@@ -94,6 +93,17 @@ CATEGORIES: tuple[str, ...] = tuple(key for key in _CATALOG_ORDER if key != "con
 
 SCHEMA_VERSION = 7  # +reduction, +semantics, +uncertainty propagation, +parsed unit_spec
 _GENERATOR = "python -m vaft.formula.catalog --output docs/_data/formula_catalog.yml"
+
+
+def _unit_spec(unit):
+    """The parsed form of a ``[unit]`` tag, imported only when a snapshot row is built.
+
+    Describing one entry must not load the unit layer (or its dimensional
+    algebra); only the generated snapshot carries the parsed unit.
+    """
+    from .units import _snapshot_unit
+
+    return _snapshot_unit(unit)
 
 #: A displayed equation of the description, ``$$...$$``, possibly over several lines.
 _DISPLAY_MATH = re.compile(r"\$\$(.+?)\$\$", re.S)
@@ -357,7 +367,7 @@ class FormulaSpec:
                     "name": item.name,
                     "type": item.type,
                     "unit": item.unit,
-                    "unit_spec": _snapshot_unit(item.unit),
+                    "unit_spec": _unit_spec(item.unit),
                     "description": strip_roles(item.description),
                 }
                 for item in self.parameters
@@ -367,7 +377,7 @@ class FormulaSpec:
                     "name": ret.name,
                     "type": ret.type,
                     "unit": ret.unit,
-                    "unit_spec": _snapshot_unit(ret.unit),
+                    "unit_spec": _unit_spec(ret.unit),
                     "description": strip_roles(ret.description),
                 }
                 for ret in self.returns

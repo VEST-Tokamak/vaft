@@ -807,6 +807,19 @@ def _model_contracts(graph: _Graph) -> None:
         graph.nodes[code_id]["facets"]["unmapped_modes"] = sorted(set(rows))
 
 
+def _adapter_formalism_files() -> list[Path]:
+    """The source files of the adapter formalisms ``ADAPTER_MODES`` reads its contracts from."""
+    import inspect
+
+    from vaft.code.gacode._formalism import tglf_surrogate_plasma_formalism
+    from vaft.code.gacode.cgyro import plasma_formalism as cgyro
+    from vaft.code.gacode.neo import plasma_formalism as neo
+    from vaft.code.gacode.tglf import plasma_formalism as tglf
+
+    files = {Path(inspect.getsourcefile(f)).resolve() for f in (cgyro, neo, tglf, tglf_surrogate_plasma_formalism)}
+    return sorted(files)
+
+
 def _ambiguous_aliases(graph: _Graph) -> None:
     """An alias that identifies two different subjects identifies nothing; drop and audit it.
 
@@ -879,8 +892,7 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         Path(boundaries_module.__file__).resolve(),
         Path(fourier_module.__file__).resolve(), _ROOT / "vaft" / "validation" / "model_contracts.py",
         _ROOT / "vaft" / "validation" / "credibility.py", _ROOT / "vaft" / "code" / "formalism.py",
-        # the adapter formalisms model_contracts.ADAPTER_MODES reads its contracts from
-        *(_ROOT / "vaft" / "code" / "gacode" / name for name in ("cgyro.py", "neo.py", "tglf.py", "_formalism.py")),
+        *_adapter_formalism_files(),
     ]
     nodes = sorted(graph.nodes.values(), key=lambda n: n["id"])
     for node in nodes:

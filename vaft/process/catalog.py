@@ -52,7 +52,6 @@ from ._docstring import (
     strip_roles,
 )
 from .._semantics import Semantics, parse_semantics
-from ..formula.units import _snapshot_unit
 
 __all__ = [
     "CATEGORIES",
@@ -74,6 +73,17 @@ CATEGORIES: tuple[str, ...] = (*_IMPORT_ORDER, "cocos")
 
 SCHEMA_VERSION = 4  # +semantics, +parsed unit_spec per parameter and return
 _GENERATOR = "python -m vaft.process.catalog --output docs/_data/process_catalog.yml"
+
+
+def _unit_spec(unit):
+    """The parsed form of a ``[unit]`` tag, imported only when a snapshot row is built.
+
+    Describing one entry must not load the unit layer (or its dimensional
+    algebra); only the generated snapshot carries the parsed unit.
+    """
+    from ..formula.units import _snapshot_unit
+
+    return _snapshot_unit(unit)
 _PACKAGE = Path(__file__).resolve().parent
 
 
@@ -190,7 +200,7 @@ class ProcessSpec:
                     "name": item.name,
                     "type": item.type,
                     "unit": item.unit,
-                    "unit_spec": _snapshot_unit(item.unit),
+                    "unit_spec": _unit_spec(item.unit),
                     "description": strip_roles(item.description),
                 }
                 for item in self.parameters
@@ -200,7 +210,7 @@ class ProcessSpec:
                     "name": ret.name,
                     "type": ret.type,
                     "unit": ret.unit,
-                    "unit_spec": _snapshot_unit(ret.unit),
+                    "unit_spec": _unit_spec(ret.unit),
                     "description": strip_roles(ret.description),
                 }
                 for ret in self.returns
