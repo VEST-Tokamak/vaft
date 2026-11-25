@@ -56,7 +56,7 @@ These need no download. They are installed with `pip install vaft` as `vaft/data
 <div class="ref-table-wrap"><table class="ref-table">
 <thead><tr><th>Shot</th><th><code>reference_id</code></th><th>Source</th><th>IMAS DD</th><th>Representations</th><th>Size</th><th>Status</th></tr></thead>
 <tbody>
-{% for r in catalog.references %}<tr><td>{{ r.shot }}</td><td><a href="#{{ r.reference_id }}"><code>{{ r.reference_id }}</code></a></td><td>{{ r.source_kind }}</td><td>{{ r.imas_dd_version }}</td><td>{{ r.representations | join: ", " }}</td><td>{{ r.total_bytes | divided_by: 1048576 }} MiB</td><td>{% if r.status == "published" %}published{% else %}pending{% endif %}{% unless r.current %} (superseded){% endunless %}</td></tr>
+{% for r in catalog.references %}<tr><td>{{ r.shot }}</td><td><a href="#{{ r.reference_id }}"><code>{{ r.reference_id }}</code></a></td><td>{{ r.source_kind }}</td><td>{{ r.imas_dd_version }}</td><td>{{ r.representations | join: ", " }}</td><td>{{ r.total_label }}</td><td>{% if r.status == "published" %}published{% else %}pending{% endif %}{% unless r.current %} (superseded){% endunless %}</td></tr>
 {% endfor %}</tbody>
 </table></div>
 
@@ -65,15 +65,20 @@ These need no download. They are installed with `pip install vaft` as `vaft/data
 {: #{{ r.reference_id }} }
 
 Shot {{ r.shot }} · {{ r.machine }} · IMAS DD {{ r.imas_dd_version }} · source `{{ r.source_kind }}` ·
-generated at commit `{{ r.generated_at_commit | slice: 0, 9 }}` · manifest `{{ r.manifest }}`{% unless r.current %} · **superseded**: still downloadable for pinned use, no longer registered{% endunless %}
+generated at commit `{{ r.commit_short }}` · manifest `{{ r.manifest }}`{% unless r.current %} · **superseded**: still downloadable for pinned use, no longer registered{% endunless %}
 
 <div class="ref-table-wrap"><table class="ref-table">
 <thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Download</th></tr></thead>
 <tbody>
-{% for a in r.assets %}<tr><td><code>{{ a.path }}</code></td><td>{{ a.size | divided_by: 1024 }} KiB</td><td><code>{{ a.sha256 }}</code></td><td>{% if a.url %}<a href="{{ a.url }}">{{ a.name }}</a>{% else %}pending{% endif %}</td></tr>
+{% for a in r.assets %}<tr><td><code>{{ a.path }}</code></td><td>{{ a.size_label }}</td><td><code>{{ a.sha256 }}</code></td><td>{% if a.url %}<a href="{{ a.url }}">{{ a.name }}</a>{% else %}pending{% endif %}</td></tr>
 {% endfor %}</tbody>
 </table></div>
 {% endfor %}
+
+{% if catalog.withdrawn.size > 0 %}
+**Withdrawn** (registered once, superseded before upload; the ids stay reserved and never name other bytes):
+{% for id in catalog.withdrawn %}`{{ id }}`{% unless forloop.last %}, {% endunless %}{% endfor %}.
+{% endif %}
 
 ## How this page stays honest
 
@@ -83,8 +88,10 @@ generated at commit `{{ r.generated_at_commit | slice: 0, 9 }}` · manifest `{{ 
 - **Links only for verified uploads.** A download link appears only after
   `workflow/reference_samples/publish_release.py` has uploaded the asset, downloaded it again, and
   matched its SHA-256. That script then marks the lock entry `published`.
-- **Bytes cannot change under an id.** The test suite runs `python -m vaft.data.sample_release --check`.
-  It fails when a manifest's bytes change under an existing `reference_id`, or when two manifests
-  give one `reference_id` different bytes.
+- **Bytes cannot change under an id.** The develop gate runs `python -m vaft.data.sample_release --check`
+  against the target branch's lock. It fails when a manifest's bytes or file set change under an
+  existing `reference_id`, when two manifests (or the wheel projection) share one `reference_id`, when
+  a lock entry is removed, or when a status moves backwards. A reference newly marked published
+  must exist on the Release with its recorded sizes.
 - **Storage policy.** Where each kind of data lives is in `docs/architecture/data_assets/storage_policy.md`
   in the repository (#2307).

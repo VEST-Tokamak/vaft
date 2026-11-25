@@ -20,10 +20,22 @@ An asset that already exists with a different size is never overwritten: a
 published ``reference_id`` names fixed bytes. Uses the ``gh`` CLI and its
 authentication.
 
+If verification fails, the lock is left unchanged and the tool stops. The
+uploaded asset stays on the Release, and a rerun would skip it (same size) or
+report a conflict (other size), so delete that asset by hand first
+(``gh release delete-asset samples-v1 <asset> -R VEST-Tokamak/vaft``) once you
+know why its bytes differ. Never delete an asset of a reference the lock
+already records as ``published``.
+
+``--verify-published`` is the read-only check CI runs: every reference the lock
+marks ``published`` (with ``--base``, only those newly marked relative to that
+revision) must have each asset on the Release with exactly the recorded size.
+
 Usage::
 
     python workflow/reference_samples/publish_release.py            # plan only
     python workflow/reference_samples/publish_release.py --execute  # upload and verify
+    python workflow/reference_samples/publish_release.py --verify-published [--base origin/develop]
 """
 
 from __future__ import annotations
@@ -124,11 +136,43 @@ def verify_reference(repository: str, tag: str, entry: dict, directory: Path) ->
             )
 
 
+def verify_published(base: str | None) -> int:
+    """Every (newly) published asset exists on the Release with its recorded size."""
+    lock = sample_release.load_lock()
+    if base:
+        selected = set(sample_release.newly_published(lock, sample_release.base_lock(base)))
+    else:
+        selected = {e["reference_id"] for e in lock["references"] if e.get("status") == "published"}
+    if not selected:
+        print("No published references to verify.")
+        return 0
+    assets = existing_assets(lock["repository"], lock["release_tag"])
+    problems = []
+    for entry in lock["references"]:
+        if entry["reference_id"] not in selected:
+            continue
+        for asset in entry["assets"]:
+            size = None if assets is None else assets.get(asset["asset"])
+            if size != asset["size"]:
+                problems.append(f"{asset['asset']}: release has {size}, lock {asset['size']}")
+    for problem in problems:
+        print(f"error: {problem}", file=sys.stderr)
+    print(f"Verified {len(selected)} published reference(s); {len(problems)} problem(s).")
+    return 1 if problems else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--execute", action="store_true", help="create, upload, verify and update the lock")
     parser.add_argument("--reference", action="append", help="only these reference_ids (repeatable)")
+    parser.add_argument(
+        "--verify-published", action="store_true",
+        help="read-only: check that published assets exist on the Release with their sizes",
+    )
+    parser.add_argument("--base", help="with --verify-published: only references newly published since this revision")
     arguments = parser.parse_args(argv)
+    if arguments.verify_published:
+        return verify_published(arguments.base)
 
     lock_file = sample_release.lock_path()
     lock = sample_release.load_lock(lock_file)
@@ -183,7 +227,8 @@ def main(argv: list[str] | None = None) -> int:
     for entry in lock["references"]:
         if entry["reference_id"] in by_id:
             entry["status"] = by_id[entry["reference_id"]]["status"]
-    lock_file.write_text(sample_release.dump_lock(lock), encoding="utf-8")
+    with open(lock_file, "w", encoding="utf-8", newline="\n") as stream:
+        stream.write(sample_release.dump_lock(lock))
     print(f"Updated {lock_file.relative_to(REPO_ROOT)}; commit it.")
     return 0
 

@@ -1,9 +1,10 @@
 """Release lock of the registered reference samples (#2328).
 
 The large files of each registered reference sample are published as GitHub
-Release assets, and ``vaft/data/samples/release_lock.yaml`` records them. That
-lock is the one place where the resolver (#2329), the documentation catalog
-and the publishing tool learn which bytes belong to which ``reference_id``.
+Release assets, and ``vaft/data/samples/release_lock.yaml`` records them. The
+lock is keyed by ``reference_id``, never by shot or manifest path: it is where
+the resolver (#2329), the documentation catalog and the publishing tool learn
+which bytes belong to which ``reference_id``.
 
 Which files are published
 -------------------------
@@ -15,28 +16,39 @@ For every ``vaft/data/samples/<shot>/manifest.yaml``, these files are released:
 * every file under ``source/`` of at least :data:`RELEASE_MIN_BYTES` (the
   pre-EFIT source products and DAQ dumps).
 
-Manifests, small provenance records and per-shot stage products stay in Git
-(storage policy, ``docs/architecture/data_assets/storage_policy.md``).
+Manifests, small provenance records under ``source/`` and per-shot stage
+products stay in Git (``docs/architecture/data_assets/storage_policy.md``).
+Assets are published byte for byte as committed (gzip/netCDF; no re-encoding).
 
 Immutability
 ------------
 
-A ``reference_id`` names bytes, not a shot: once the lock records a SHA-256 for
-an asset of a ``reference_id``, :func:`build_lock` refuses to record different
-bytes under that id. Changed bytes need a new ``reference_id``. Two manifests
-may also not give one ``reference_id`` different bytes: the packaged wheel
-projection of 39915 carries its own id and names the reference it was
-projected from (``projection_of``).
+A ``reference_id`` names bytes, not a shot. :func:`build_lock` refuses to:
 
-A ``reference_id`` that the lock records as ``published`` stays in the lock
-after its manifest moves on (marked ``current: false``), so a pinned old
-reference can still be fetched. An unpublished one that is no longer
-registered is dropped.
+* record different bytes, or a different file set, under a ``reference_id``
+  the lock already holds;
+* let two manifests give one ``reference_id`` different bytes;
+* reuse the id of a wheel projection for other bytes. The packaged projection
+  carries its own id (``projection_of`` names its reference), and its files are
+  recorded under ``projections``.
+
+Nothing is ever dropped: a reference whose manifest moves on stays in the lock
+with ``current: false``, as ``published`` (still downloadable) or ``withdrawn``
+(never uploaded; its id stays reserved).
+
+:func:`check_lock` also compares against the lock of a *base* revision (the
+branch a pull request targets): every entry there must still exist with the
+same assets, and status may only move ``pending`` -> ``published`` or
+``pending`` -> ``withdrawn``. Only ``workflow/reference_samples/publish_release.py``
+sets ``published``, after re-downloading and hashing every asset; CI checks
+that each newly published asset exists on the Release with its size
+(``publish_release.py --verify-published``).
 
 Usage::
 
-    python -m vaft.data.sample_release --check        # exit 1 if the lock is stale
-    python -m vaft.data.sample_release --write        # regenerate the lock
+    python -m vaft.data.sample_release --write                       # regenerate the lock
+    python -m vaft.data.sample_release --check                       # exit 1 if stale
+    python -m vaft.data.sample_release --check --base origin/develop # also against a base
 """
 
 from __future__ import annotations
@@ -61,11 +73,14 @@ __all__ = [
     "ReferenceLockError",
     "asset_name",
     "asset_url",
+    "base_lock",
     "build_lock",
     "check_lock",
+    "dump_lock",
     "load_lock",
     "lock_path",
     "main",
+    "newly_published",
     "release_files",
     "write_lock",
 ]
@@ -73,17 +88,30 @@ __all__ = [
 LOCK_NAME = "release_lock.yaml"
 LOCK_SCHEMA_VERSION = 1
 REPOSITORY = "VEST-Tokamak/vaft"
-#: The Release that carries the current reference samples. Separate from the
-#: ``v*`` package releases and from ``docs-media``. A new tag is needed only
-#: if the asset layout itself changes; new references are added to this one.
+#: The Release that carries the reference samples: separate from the ``v*``
+#: package releases and from ``docs-media``. New references are added to it; a
+#: new tag is needed only if the asset layout itself changes.
 RELEASE_TAG = "samples-v1"
 #: ``source/`` files at least this large are released; smaller ones stay in Git.
 RELEASE_MIN_BYTES = 1024 * 1024
+#: Allowed status moves relative to a base lock.
+_TRANSITIONS = {
+    "pending": {"pending", "published", "withdrawn"},
+    "published": {"published"},
+    "withdrawn": {"withdrawn"},
+}
 
 _DATA_ROOT = Path(__file__).resolve().parent
 _REPO_ROOT = _DATA_ROOT.parents[1]
 _SAMPLE_MANIFEST = re.compile(r"\d{5}/manifest\.yaml")
+_ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]")
 _GENERATOR = "python -m vaft.data.sample_release --write"
+_LOCK_HEADER = (
+    "# Generated by `python -m vaft.data.sample_release --write`; do not edit by hand.\n"
+    "# status: pending = not uploaded yet; published = uploaded and verified by\n"
+    "# workflow/reference_samples/publish_release.py; withdrawn = superseded before\n"
+    "# upload (id reserved). A reference_id never changes its bytes.\n"
+)
 
 
 class ReferenceLockError(ValueError):
@@ -103,11 +131,8 @@ def lock_path(data_root: Path | None = None) -> Path:
     return (data_root or _DATA_ROOT) / "samples" / LOCK_NAME
 
 
-_ASSET_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*[A-Za-z0-9]")
-
-
 def asset_name(reference_id: str, path: str) -> str:
-    """``<reference_id>__<path with / as __>``: unique per reference, flat for GitHub.
+    """``<reference_id>__<path with / as __>``: flat and safe for GitHub.
 
     Only ``[A-Za-z0-9._-]`` is used, because GitHub silently renames asset files
     with other characters, and the link would then point nowhere.
@@ -122,95 +147,79 @@ def asset_url(asset: str, *, tag: str = RELEASE_TAG, repository: str = REPOSITOR
     return f"https://github.com/{repository}/releases/download/{tag}/{asset}"
 
 
-# -- reading the registered samples ----------------------------------------
+# -- reading files (sparse-checkout aware) ---------------------------------
+def _git(*args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(_REPO_ROOT), *args], check=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE
+    ).stdout.decode()
+
+
+def _repo_relative(path: Path) -> str | None:
+    try:
+        return path.resolve().relative_to(_REPO_ROOT).as_posix()
+    except ValueError:
+        return None
+
+
+def _sparse_excluded(relative: str) -> set[str]:
+    """Paths under ``relative`` that a sparse checkout deliberately leaves out.
+
+    Only these are read from Git ``HEAD``; a file that is simply missing (deleted
+    and not committed) is missing, not silently taken from history.
+    """
+    try:
+        out = _git("ls-files", "-v", "--", relative)
+    except (OSError, subprocess.CalledProcessError):
+        return set()
+    return {line[2:] for line in out.splitlines() if line.startswith("S ")}
+
+
 def _read(path: Path) -> bytes:
-    """File bytes from the working tree, else from Git ``HEAD`` (sparse checkouts)."""
+    """File bytes from the working tree, or from ``HEAD`` for a sparse-excluded file."""
     if path.is_file():
         return path.read_bytes()
-    try:
-        relative = path.resolve().relative_to(_REPO_ROOT).as_posix()
-    except ValueError:
-        raise FileNotFoundError(f"{path} does not exist") from None
-    try:
-        return subprocess.run(
-            ["git", "-C", str(_REPO_ROOT), "show", f"HEAD:{relative}"],
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        ).stdout
-    except (OSError, subprocess.CalledProcessError) as error:
-        raise FileNotFoundError(f"{relative} is neither on disk nor in Git HEAD") from error
+    relative = _repo_relative(path)
+    if relative is None or relative not in _sparse_excluded(relative):
+        raise FileNotFoundError(f"{path} does not exist")
+    return subprocess.run(
+        ["git", "-C", str(_REPO_ROOT), "show", f"HEAD:{relative}"],
+        check=True,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    ).stdout
 
 
-def _listing(directory: Path) -> list[tuple[str, int]]:
-    """``(relative path, size)`` of every file under ``directory``, on disk or in Git."""
+def _listing(directory: Path) -> dict[str, int]:
+    """``relative path -> size`` of every file under ``directory``."""
     found: dict[str, int] = {}
     if directory.is_dir():
         for item in directory.rglob("*"):
             if item.is_file():
                 found[item.relative_to(directory).as_posix()] = item.stat().st_size
-    try:
-        relative = directory.resolve().relative_to(_REPO_ROOT).as_posix()
-        out = subprocess.run(
-            ["git", "-C", str(_REPO_ROOT), "ls-tree", "-r", "-l", "HEAD", "--", relative],
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        ).stdout.decode()
-    except (OSError, ValueError, subprocess.CalledProcessError):
-        out = ""
-    for line in out.splitlines():
-        meta, path = line.split("\t", 1)
-        size = meta.split()[3]
-        found.setdefault(PurePosixPath(path).relative_to(relative).as_posix(), int(size))
-    return sorted(found.items())
+    relative = _repo_relative(directory)
+    if relative is not None:
+        excluded = _sparse_excluded(relative)
+        if excluded:
+            out = _git("ls-tree", "-r", "-l", "HEAD", "--", relative)
+            for line in out.splitlines():
+                meta, path = line.split("\t", 1)
+                if path in excluded:
+                    found[PurePosixPath(path).relative_to(relative).as_posix()] = int(meta.split()[3])
+    return dict(sorted(found.items()))
+
+
+def _files(root: Path, pattern: re.Pattern[str]) -> list[Path]:
+    """Files under ``root`` whose root-relative path matches, on disk or sparse-excluded."""
+    found = {root / rel for rel in _listing(root) if pattern.fullmatch(rel)}
+    return sorted(found)
 
 
 def _manifests(data_root: Path) -> list[Path]:
-    """Registered sample manifests, on disk or (sparse checkout) in Git ``HEAD``."""
-    root = data_root / "samples"
-    found = {p for p in root.glob("*/manifest.yaml")}
-    try:
-        relative = root.resolve().relative_to(_REPO_ROOT).as_posix()
-        out = subprocess.run(
-            ["git", "-C", str(_REPO_ROOT), "ls-tree", "-r", "--name-only", "HEAD", "--", relative],
-            check=True,
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-        ).stdout.decode()
-    except (OSError, ValueError, subprocess.CalledProcessError):
-        out = ""
-    for name in out.splitlines():
-        found.add(_REPO_ROOT / name)
-    return sorted(p for p in found if _SAMPLE_MANIFEST.fullmatch(p.relative_to(root).as_posix()))
+    return _files(data_root / "samples", _SAMPLE_MANIFEST)
 
 
-def release_files(sample_dir: Path, manifest: dict[str, Any]) -> list[ReleaseFile]:
-    """The files of one sample that are published (see the module docstring)."""
-    listing = dict(_listing(sample_dir))
-    wanted = []
-    for record in (manifest.get("representations") or {}).values():
-        if isinstance(record, dict) and record.get("path"):
-            wanted.append(str(record["path"]))
-    wanted += [
-        path for path, size in listing.items()
-        if path.startswith("source/") and size >= RELEASE_MIN_BYTES
-    ]
-    files = []
-    for path in sorted(set(wanted)):
-        if path not in listing:
-            raise ReferenceLockError(f"{sample_dir.name}: manifest names {path}, which is not stored")
-        data = _read(sample_dir / path)
-        files.append(ReleaseFile(path, len(data), hashlib.sha256(data).hexdigest()))
-    pinned = _pinned_sha256(manifest)
-    for item in files:
-        expected = pinned.get(item.path)
-        if expected is not None and expected != item.sha256:
-            raise ReferenceLockError(
-                f"{sample_dir.name}/{item.path} hashes to {item.sha256[:12]} but its manifest pins "
-                f"{expected[:12]}"
-            )
-    return files
+def _wheel_manifests(data_root: Path) -> list[Path]:
+    return _files(data_root / "wheel_samples", _SAMPLE_MANIFEST)
 
 
 def _pinned_sha256(manifest: Any) -> dict[str, str]:
@@ -238,36 +247,79 @@ def _pinned_sha256(manifest: Any) -> dict[str, str]:
     return pins
 
 
+def _hashed(directory: Path, paths: Iterable[str], manifest: dict[str, Any]) -> list[ReleaseFile]:
+    listing = _listing(directory)
+    pinned = _pinned_sha256(manifest)
+    files = []
+    for path in sorted(set(paths)):
+        if path not in listing:
+            raise ReferenceLockError(f"{directory.name}: manifest names {path}, which is not stored")
+        data = _read(directory / path)
+        digest = hashlib.sha256(data).hexdigest()
+        expected = pinned.get(path)
+        if expected is not None and expected != digest:
+            raise ReferenceLockError(
+                f"{directory.name}/{path} hashes to {digest[:12]} but its manifest pins {expected[:12]}"
+            )
+        files.append(ReleaseFile(path, len(data), digest))
+    return files
+
+
+def release_files(sample_dir: Path, manifest: dict[str, Any]) -> list[ReleaseFile]:
+    """The files of one sample that are published (see the module docstring)."""
+    wanted = [
+        str(record["path"])
+        for record in (manifest.get("representations") or {}).values()
+        if isinstance(record, dict) and record.get("path")
+    ]
+    wanted += [
+        path for path, size in _listing(sample_dir).items()
+        if path.startswith("source/") and size >= RELEASE_MIN_BYTES
+    ]
+    return _hashed(sample_dir, wanted, manifest)
+
+
 # -- the lock --------------------------------------------------------------
 def load_lock(path: Path | None = None) -> dict[str, Any]:
-    """The committed lock, or an empty one."""
+    """The lock at ``path`` (default: the committed one); an empty lock if absent."""
     target = path or lock_path()
     try:
         data = yaml.safe_load(_read(target)) or {}
     except FileNotFoundError:
         data = {}
     data.setdefault("references", [])
+    data.setdefault("projections", [])
     return data
 
 
-def _wheel_ids(data_root: Path) -> dict[str, dict[str, Any]]:
-    """``reference_id -> manifest`` of the packaged wheel projections."""
-    found = {}
-    for path in sorted((data_root / "wheel_samples").glob("*/manifest.yaml")):
-        manifest = yaml.safe_load(_read(path)) or {}
-        if manifest.get("reference_id"):
-            found[manifest["reference_id"]] = manifest
-    return found
+def _check_against(old: dict[str, Any], files: list[dict[str, Any]], key: str, published: bool) -> None:
+    recorded = {a["path"]: a["sha256"] for a in old.get("files" if "files" in old else "assets", [])}
+    now = {a["path"]: a["sha256"] for a in files}
+    for path, digest in now.items():
+        if path in recorded and recorded[path] != digest:
+            raise ReferenceLockError(
+                f"{key}: {path} changed ({recorded[path][:12]} -> {digest[:12]}); "
+                "changed bytes need a new reference_id"
+            )
+    if published and set(now) != set(recorded):
+        raise ReferenceLockError(
+            f"{key} is published with {sorted(recorded)}; a different file set ({sorted(now)}) "
+            "needs a new reference_id"
+        )
+    if not published and old and set(recorded) - set(now):
+        raise ReferenceLockError(
+            f"{key} recorded {sorted(set(recorded) - set(now))}, which the sample no longer stores; "
+            "a different file set needs a new reference_id"
+        )
 
 
 def build_lock(data_root: Path | None = None, previous: dict[str, Any] | None = None) -> dict[str, Any]:
-    """The lock the registered samples imply, keeping what ``previous`` published.
+    """The lock the registered samples imply, keeping every entry ``previous`` holds.
 
     Raises
     ------
     ReferenceLockError
-        A ``reference_id`` would name different bytes than ``previous`` records,
-        or two manifests give one ``reference_id`` different bytes.
+        See the module docstring.
     """
     root = data_root or _DATA_ROOT
     previous = previous if previous is not None else load_lock(lock_path(root))
@@ -280,58 +332,37 @@ def build_lock(data_root: Path | None = None, previous: dict[str, Any] | None = 
             raise ReferenceLockError(f"{manifest_path} has no reference_id")
         if reference_id in current:
             raise ReferenceLockError(f"two registered samples share reference_id {reference_id!r}")
-        files = release_files(manifest_path.parent, manifest)
-        entry = {
+        assets = [
+            {"path": f.path, "asset": asset_name(reference_id, f.path), "size": f.size, "sha256": f.sha256}
+            for f in release_files(manifest_path.parent, manifest)
+        ]
+        old = before.get(reference_id, {})
+        status = old.get("status", "pending")
+        if status == "withdrawn":
+            raise ReferenceLockError(f"{reference_id} was withdrawn; register the sample under a new id")
+        _check_against(old, assets, reference_id, status == "published")
+        current[reference_id] = {
             "reference_id": reference_id,
             "shot": manifest.get("shot"),
             "manifest": manifest_path.relative_to(root).as_posix(),
             "current": True,
-            "status": "pending",
-            "assets": [
-                {
-                    "path": item.path,
-                    "asset": asset_name(reference_id, item.path),
-                    "size": item.size,
-                    "sha256": item.sha256,
-                }
-                for item in files
-            ],
+            "status": status,
+            "assets": assets,
         }
-        old = before.get(reference_id)
-        if old is not None:
-            recorded = {a["path"]: a["sha256"] for a in old.get("assets", [])}
-            for asset in entry["assets"]:
-                if asset["path"] in recorded and recorded[asset["path"]] != asset["sha256"]:
-                    raise ReferenceLockError(
-                        f"{reference_id}: {asset['path']} changed ({recorded[asset['path']][:12]} -> "
-                        f"{asset['sha256'][:12]}); changed bytes need a new reference_id"
-                    )
-            if old.get("status") == "published":
-                missing = sorted(set(recorded) - {a["path"] for a in entry["assets"]})
-                if missing:
-                    raise ReferenceLockError(
-                        f"{reference_id} is published with {', '.join(missing)}, which the sample no "
-                        "longer stores; a different file set needs a new reference_id"
-                    )
-                if {a["path"] for a in entry["assets"]} == set(recorded):
-                    entry["status"] = "published"
-        current[reference_id] = entry
 
-    for reference_id, manifest in _wheel_ids(root).items():
+    kept = []
+    for reference_id, entry in before.items():
         if reference_id in current:
-            raise ReferenceLockError(
-                f"the wheel projection reuses reference_id {reference_id!r} of a registered sample "
-                "with different bytes; give it its own id and set projection_of"
-            )
-        origin = manifest.get("projection_of")
-        if origin is not None and origin not in current and origin not in before:
-            raise ReferenceLockError(f"wheel projection {reference_id!r} names unknown projection_of {origin!r}")
+            continue
+        status = "published" if entry.get("status") == "published" else "withdrawn"
+        kept.append({**entry, "current": False, "status": status})
 
-    kept = [
-        {**entry, "current": False}
-        for reference_id, entry in before.items()
-        if reference_id not in current and entry.get("status") == "published"
-    ]
+    names = [a["asset"] for e in [*current.values(), *kept] for a in e["assets"]]
+    duplicates = sorted({n for n in names if names.count(n) > 1})
+    if duplicates:
+        raise ReferenceLockError(f"asset names collide: {', '.join(duplicates)}")
+
+    projections = _build_projections(root, previous, {**before, **current})
     references = sorted([*current.values(), *kept], key=lambda e: (e["shot"] or 0, e["reference_id"]))
     return {
         "schema_version": LOCK_SCHEMA_VERSION,
@@ -340,54 +371,152 @@ def build_lock(data_root: Path | None = None, previous: dict[str, Any] | None = 
         "release_tag": RELEASE_TAG,
         "release_min_bytes": RELEASE_MIN_BYTES,
         "references": references,
+        "projections": projections,
     }
 
 
+def _build_projections(
+    root: Path, previous: dict[str, Any], references: dict[str, dict[str, Any]]
+) -> list[dict[str, Any]]:
+    """Packaged wheel projections: their own ids, recorded like references, never published."""
+    before = {p["reference_id"]: p for p in previous.get("projections", [])}
+    found: dict[str, dict[str, Any]] = {}
+    for manifest_path in _wheel_manifests(root):
+        manifest = yaml.safe_load(_read(manifest_path)) or {}
+        reference_id = manifest.get("reference_id")
+        if not reference_id:
+            raise ReferenceLockError(f"{manifest_path} has no reference_id")
+        if reference_id in references:
+            raise ReferenceLockError(
+                f"the wheel projection reuses reference_id {reference_id!r} of a registered sample "
+                "with different bytes; give it its own id and set projection_of"
+            )
+        origin = manifest.get("projection_of")
+        if origin not in references:
+            raise ReferenceLockError(f"wheel projection {reference_id!r} names unknown projection_of {origin!r}")
+        paths = [
+            str(r["path"]) for r in (manifest.get("representations") or {}).values()
+            if isinstance(r, dict) and r.get("path")
+        ]
+        files = [
+            {"path": f.path, "size": f.size, "sha256": f.sha256}
+            for f in _hashed(manifest_path.parent, paths, manifest)
+        ]
+        _check_against(before.get(reference_id, {}), files, reference_id, published=False)
+        found[reference_id] = {
+            "reference_id": reference_id,
+            "projection_of": origin,
+            "shot": manifest.get("shot"),
+            "manifest": manifest_path.relative_to(root).as_posix(),
+            "current": True,
+            "files": files,
+        }
+    for reference_id, entry in before.items():
+        found.setdefault(reference_id, {**entry, "current": False})
+    return sorted(found.values(), key=lambda e: (e["shot"] or 0, e["reference_id"]))
+
+
 def dump_lock(lock: dict[str, Any]) -> str:
-    header = (
-        "# Generated by `python -m vaft.data.sample_release --write`; do not edit by hand.\n"
-        "# status: pending = not yet uploaded; published = uploaded and verified by\n"
-        "# workflow/reference_samples/publish_release.py. A published reference_id never\n"
-        "# changes its bytes.\n"
-    )
-    return header + yaml.safe_dump(lock, sort_keys=False, width=100)
+    return _LOCK_HEADER + yaml.safe_dump(lock, sort_keys=False, width=100)
 
 
 def write_lock(data_root: Path | None = None) -> Path:
     target = lock_path(data_root)
-    target.write_text(dump_lock(build_lock(data_root)), encoding="utf-8")
+    with open(target, "w", encoding="utf-8", newline="\n") as stream:
+        stream.write(dump_lock(build_lock(data_root)))
     return target
 
 
-def check_lock(data_root: Path | None = None) -> list[str]:
-    """Differences between the committed lock and the one the samples imply (empty if none)."""
-    target = lock_path(data_root)
+def base_lock(ref: str) -> dict[str, Any]:
+    """The lock as committed at ``ref`` (empty when that revision has none)."""
+    relative = _repo_relative(lock_path())
     try:
-        committed = _read(target).decode("utf-8")
-    except FileNotFoundError:
+        text = _git("show", f"{ref}:{relative}")
+    except (OSError, subprocess.CalledProcessError):
+        return {"references": [], "projections": []}
+    data = yaml.safe_load(text) or {}
+    data.setdefault("references", [])
+    data.setdefault("projections", [])
+    return data
+
+
+def newly_published(committed: dict[str, Any], base: dict[str, Any]) -> list[str]:
+    """``reference_id``s published in ``committed`` but not in ``base``."""
+    was = {e["reference_id"] for e in base.get("references", []) if e.get("status") == "published"}
+    return sorted(
+        e["reference_id"] for e in committed.get("references", [])
+        if e.get("status") == "published" and e["reference_id"] not in was
+    )
+
+
+def _compare_with_base(committed: dict[str, Any], base: dict[str, Any]) -> list[str]:
+    problems = []
+    now = {e["reference_id"]: e for e in committed.get("references", [])}
+    for old in base.get("references", []):
+        reference_id = old["reference_id"]
+        new = now.get(reference_id)
+        if new is None:
+            problems.append(f"{reference_id} is in the base lock but was removed; entries are never removed")
+            continue
+        if new.get("assets") != old.get("assets"):
+            problems.append(f"{reference_id}: assets differ from the base lock; a reference_id never changes")
+        before, after = old.get("status", "pending"), new.get("status", "pending")
+        if after not in _TRANSITIONS.get(before, {before}):
+            problems.append(f"{reference_id}: status {before} -> {after} is not allowed")
+    now_projections = {p["reference_id"]: p for p in committed.get("projections", [])}
+    for old in base.get("projections", []):
+        new = now_projections.get(old["reference_id"])
+        if new is None or new.get("files") != old.get("files"):
+            problems.append(f"projection {old['reference_id']} was removed or changed relative to the base lock")
+    return problems
+
+
+def check_lock(data_root: Path | None = None, base: dict[str, Any] | None = None) -> list[str]:
+    """Problems with the committed lock (empty when none).
+
+    The working-tree lock must exist, must equal what :func:`write_lock` would
+    write, and, when ``base`` is given, must keep every base entry unchanged
+    except for an allowed status move.
+    """
+    target = lock_path(data_root)
+    if not target.is_file():
         return [f"{target} does not exist; run {_GENERATOR}"]
-    expected = dump_lock(build_lock(data_root, yaml.safe_load(committed) or {}))
-    if committed == expected:
-        return []
-    return [f"{target} is stale; run {_GENERATOR} and commit it"]
+    committed_text = target.read_text(encoding="utf-8")
+    committed = yaml.safe_load(committed_text) or {}
+    problems = []
+    if base is not None:
+        problems += _compare_with_base(committed, base)
+    try:
+        expected = dump_lock(build_lock(data_root, committed))
+    except ReferenceLockError as error:
+        return [*problems, str(error)]
+    if committed_text != expected:
+        problems.append(f"{target} is stale; run {_GENERATOR} and commit it")
+    return problems
 
 
 def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m vaft.data.sample_release", description=__doc__.split("\n\n")[0])
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--write", action="store_true", help="regenerate the lock")
-    group.add_argument("--check", action="store_true", help="exit 1 if the lock is stale")
+    group.add_argument("--check", action="store_true", help="exit 1 if the lock is stale or breaks a rule")
+    parser.add_argument("--base", help="with --check: also compare against the lock at this Git revision")
     arguments = parser.parse_args(list(argv) if argv is not None else None)
     try:
         if arguments.write:
             print(f"wrote {write_lock()}")
             return 0
-        problems = check_lock()
+        base = base_lock(arguments.base) if arguments.base else None
+        problems = check_lock(base=base)
     except ReferenceLockError as error:
         print(f"error: {error}", file=sys.stderr)
         return 1
     for problem in problems:
-        print(problem, file=sys.stderr)
+        print(f"error: {problem}", file=sys.stderr)
+    if not problems and base is not None:
+        fresh = newly_published(load_lock(), base)
+        if fresh:
+            print("newly published (verify with publish_release.py --verify-published): " + ", ".join(fresh))
     return 1 if problems else 0
 
 

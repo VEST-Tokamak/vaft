@@ -100,7 +100,9 @@ def test_changed_bytes_under_the_same_id_are_refused(data_root):
     with pytest.raises(ReferenceLockError, match="need a new reference_id"):
         sample_release.build_lock(data_root, previous=first)
     _sample(data_root, 11111, "test-11111-v2", payload=b'{"changed": 1}')
-    assert sample_release.build_lock(data_root, previous=first)["references"][0]["reference_id"] == "test-11111-v2"
+    entries = {e["reference_id"]: e for e in sample_release.build_lock(data_root, previous=first)["references"]}
+    assert entries["test-11111-v2"]["current"] is True
+    assert entries["test-11111-v1"]["status"] == "withdrawn"
 
 
 def test_manifest_pin_must_match_the_stored_file(data_root):
@@ -120,11 +122,54 @@ def test_published_references_survive_supersession(data_root):
     assert moved["test-11111-v2"]["status"] == "pending"
 
 
-def test_unpublished_superseded_references_are_dropped(data_root):
+def test_unpublished_superseded_references_are_withdrawn_not_dropped(data_root):
     first = sample_release.build_lock(data_root, previous={})
     _sample(data_root, 11111, "test-11111-v2", payload=b'{"new": 1}')
-    ids = [e["reference_id"] for e in sample_release.build_lock(data_root, previous=first)["references"]]
-    assert ids == ["test-11111-v2"]
+    lock = sample_release.build_lock(data_root, previous=first)
+    status = {e["reference_id"]: (e["status"], e["current"]) for e in lock["references"]}
+    assert status == {"test-11111-v1": ("withdrawn", False), "test-11111-v2": ("pending", True)}
+    # A withdrawn id can never come back, with any bytes.
+    _sample(data_root, 11111, "test-11111-v1")
+    with pytest.raises(ReferenceLockError, match="withdrawn"):
+        sample_release.build_lock(data_root, previous=lock)
+
+
+def test_a_published_file_set_never_changes(data_root):
+    lock = sample_release.build_lock(data_root, previous={})
+    lock["references"][0]["status"] = "published"
+    extra = data_root / "samples" / "11111" / "source" / "extra.json.gz"
+    extra.write_bytes(b"e" * sample_release.RELEASE_MIN_BYTES)
+    with pytest.raises(ReferenceLockError, match="different file set"):
+        sample_release.build_lock(data_root, previous=lock)
+
+
+def _committed(data_root, lock):
+    sample_release.lock_path(data_root).write_text(sample_release.dump_lock(lock))
+
+
+def test_check_against_base_catches_hand_edits(data_root):
+    base = sample_release.build_lock(data_root, previous={})
+    _committed(data_root, base)
+    assert sample_release.check_lock(data_root, base=base) == []
+    # Marking published by hand is a legal move here (the publisher's job), so
+    # the CI step verifies it on the Release; newly_published names it.
+    edited = sample_release.load_lock(sample_release.lock_path(data_root))
+    edited["references"][0]["status"] = "published"
+    _committed(data_root, edited)
+    assert sample_release.newly_published(edited, base) == ["test-11111-v1"]
+    # Removing an entry, rewriting assets or moving status backwards is refused.
+    published = sample_release.build_lock(data_root, previous=edited)
+    removed = {**published, "references": []}
+    _committed(data_root, removed)
+    assert any("never removed" in p for p in sample_release.check_lock(data_root, base=published))
+    backwards = sample_release.build_lock(data_root, previous=published)
+    backwards["references"][0]["status"] = "pending"
+    _committed(data_root, backwards)
+    assert any("not allowed" in p for p in sample_release.check_lock(data_root, base=published))
+
+
+def test_missing_lock_file_is_an_error(data_root):
+    assert "does not exist" in sample_release.check_lock(data_root)[0]
 
 
 def test_wheel_projection_needs_its_own_id(data_root):
@@ -138,10 +183,24 @@ def test_wheel_projection_needs_its_own_id(data_root):
     )
     with pytest.raises(ReferenceLockError, match="unknown projection_of"):
         sample_release.build_lock(data_root, previous={})
+    projected = gzip.compress(b"{}", mtime=0)
+    (wheel / "omas.json.gz").write_bytes(projected)
     (wheel / "manifest.yaml").write_text(
-        yaml.safe_dump({"reference_id": "test-11111-v1-wheel", "projection_of": "test-11111-v1"})
+        yaml.safe_dump(
+            {
+                "reference_id": "test-11111-v1-wheel",
+                "projection_of": "test-11111-v1",
+                "representations": {"omas": {"path": "omas.json.gz"}},
+            }
+        )
     )
-    assert sample_release.build_lock(data_root, previous={})["references"]
+    lock = sample_release.build_lock(data_root, previous={})
+    (projection,) = lock["projections"]
+    assert projection["projection_of"] == "test-11111-v1"
+    # New bytes under the same wheel id are refused, like any reference.
+    (wheel / "omas.json.gz").write_bytes(gzip.compress(b'{"slices": 2}', mtime=0))
+    with pytest.raises(ReferenceLockError, match="new reference_id"):
+        sample_release.build_lock(data_root, previous=lock)
 
 
 def test_repository_wheel_projection_has_its_own_identity():
@@ -158,6 +217,14 @@ def test_unsafe_asset_names_are_refused(bad):
 
 
 # -- catalog -------------------------------------------------------------------
+def test_catalog_accepts_the_docs_build_provenance_flags(tmp_path):
+    output = tmp_path / "reference_samples.yml"
+    assert sample_catalog.main(
+        ["--output", str(output), "--provenance-commit", "abc123", "--provenance-ref", "develop"]
+    ) == 0
+    assert yaml.safe_load(output.read_text())["provenance"] == {"commit": "abc123", "ref": "develop"}
+
+
 def test_catalog_links_only_published_assets(data_root):
     lock = sample_release.build_lock(data_root, previous={})
     sample_release.lock_path(data_root).write_text(sample_release.dump_lock(lock))

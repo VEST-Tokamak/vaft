@@ -51,6 +51,13 @@ def _source_kind(manifest: dict[str, Any]) -> str:
     return "not recorded"
 
 
+def _size_label(size: int) -> str:
+    for unit, scale in (("GiB", 1024**3), ("MiB", 1024**2), ("KiB", 1024)):
+        if size >= scale:
+            return f"{size / scale:.1f} {unit}"
+    return f"{size} B"
+
+
 def _commit(manifest: dict[str, Any]) -> str:
     for block in ("source", "pipeline"):
         section = manifest.get(block)
@@ -61,7 +68,7 @@ def _commit(manifest: dict[str, Any]) -> str:
     return "not recorded"
 
 
-def catalog(data_root: Path | None = None) -> dict[str, Any]:
+def catalog(data_root: Path | None = None, provenance: dict[str, str] | None = None) -> dict[str, Any]:
     """The snapshot ``/reference/samples/`` renders."""
     root = data_root or _DATA_ROOT
     lock_file = sample_release.lock_path(root)
@@ -72,7 +79,11 @@ def catalog(data_root: Path | None = None) -> dict[str, Any]:
         {"path": _relative(lock_file), "sha256": _sha256(sample_release._read(lock_file))}
     ]
     references = []
+    withdrawn = []
     for entry in lock.get("references", []):
+        if entry.get("status") == "withdrawn":
+            withdrawn.append(entry["reference_id"])
+            continue
         manifest_path = root / entry["manifest"]
         manifest: dict[str, Any] = {}
         if entry.get("current", True):
@@ -84,6 +95,8 @@ def catalog(data_root: Path | None = None) -> dict[str, Any]:
             name: record for name, record in (manifest.get("representations") or {}).items()
             if isinstance(record, dict)
         }
+        commit = _commit(manifest)
+        total = sum(a["size"] for a in entry.get("assets", []))
         references.append(
             {
                 "reference_id": entry["reference_id"],
@@ -93,15 +106,18 @@ def catalog(data_root: Path | None = None) -> dict[str, Any]:
                 "machine": manifest.get("machine", "not recorded"),
                 "imas_dd_version": manifest.get("imas_dd_version", "not recorded"),
                 "source_kind": _source_kind(manifest),
-                "generated_at_commit": _commit(manifest),
+                "generated_at_commit": commit,
+                "commit_short": commit[:9] if commit != "not recorded" else commit,
                 "representations": sorted(representations),
                 "manifest": f"vaft/data/{entry['manifest']}",
-                "total_bytes": sum(a["size"] for a in entry.get("assets", [])),
+                "total_bytes": total,
+                "total_label": _size_label(total),
                 "assets": [
                     {
                         "path": asset["path"],
                         "name": asset["asset"],
                         "size": asset["size"],
+                        "size_label": _size_label(asset["size"]),
                         "sha256": asset["sha256"],
                         "url": sample_release.asset_url(asset["asset"], tag=tag, repository=repository)
                         if published
@@ -112,18 +128,24 @@ def catalog(data_root: Path | None = None) -> dict[str, Any]:
             }
         )
     packaged = []
-    for manifest_path in sorted((root / "wheel_samples").glob("*/manifest.yaml")):
+    for projection in lock.get("projections", []):
+        if not projection.get("current", True):
+            continue
+        manifest_path = root / projection["manifest"]
         data = sample_release._read(manifest_path)
         manifest = yaml.safe_load(data) or {}
         sources.append({"path": _relative(manifest_path), "sha256": _sha256(data)})
         packaged.append(
             {
-                "reference_id": manifest.get("reference_id", "not recorded"),
-                "projection_of": manifest.get("projection_of", "not recorded"),
-                "shot": manifest.get("shot"),
+                "reference_id": projection["reference_id"],
+                "projection_of": projection["projection_of"],
+                "shot": projection.get("shot"),
                 "imas_dd_version": manifest.get("imas_dd_version", "not recorded"),
-                "representations": ["omas"],
-                "note": "Installed with the package as vaft/data/samples/<shot>; no download needed.",
+                "representations": sorted(
+                    name for name, record in (manifest.get("representations") or {}).items()
+                    if isinstance(record, dict)
+                ),
+                "files": projection.get("files", []),
             }
         )
     return {
@@ -141,16 +163,25 @@ def catalog(data_root: Path | None = None) -> dict[str, Any]:
             "packaged": len(packaged),
         },
         "references": references,
+        "withdrawn": withdrawn,
         "packaged": packaged,
         "sources": sources,
+        **({"provenance": {key: provenance[key] for key in sorted(provenance)}} if provenance else {}),
     }
 
 
 def main(argv: Iterable[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="python -m vaft.data.sample_catalog", description=__doc__.split("\n\n")[0])
     parser.add_argument("--output", type=Path, required=True, help="YAML file to write")
+    parser.add_argument("--provenance-commit", help="Commit the source tree was taken from, recorded in the snapshot")
+    parser.add_argument("--provenance-ref", help="Ref that commit was resolved from, recorded in the snapshot")
     arguments = parser.parse_args(list(argv) if argv is not None else None)
-    text = yaml.safe_dump(catalog(), sort_keys=False, width=100, allow_unicode=True)
+    provenance = {
+        key: value
+        for key, value in (("commit", arguments.provenance_commit), ("ref", arguments.provenance_ref))
+        if value
+    }
+    text = yaml.safe_dump(catalog(provenance=provenance or None), sort_keys=False, width=100, allow_unicode=True)
     arguments.output.parent.mkdir(parents=True, exist_ok=True)
     arguments.output.write_text(text, encoding="utf-8")
     print(f"wrote {arguments.output}")
