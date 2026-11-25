@@ -7,6 +7,8 @@ facts as the code that owns them, since both are derived, never maintained.
 """
 from __future__ import annotations
 
+import itertools
+
 import pytest
 
 from vaft.data.representation import Compatibility, Representation, assess_compatibility
@@ -73,6 +75,16 @@ def test_an_unparsed_unit_is_shown_as_written_never_guessed():
     assert _snapshot_unit("Wb/rad")["angle"] == -1
 
 
+def test_a_symbolic_tag_is_not_read_as_a_physical_unit():
+    """The predator-prey intensities are arbitrary units, not newtons, though ``N`` is a symbol."""
+    from vaft.formula import catalog
+    from vaft.formula.units import _snapshot_unit
+
+    assert _snapshot_unit("N")["si"] == "1 m kg s^-2"
+    row = catalog.describe("predator_prey_fixed_point").as_dict()
+    assert row["returns"] and all(r["unit_spec"] is None for r in row["returns"])
+
+
 def test_the_process_catalog_carries_unit_specs_too():
     from vaft.process import catalog
 
@@ -114,10 +126,16 @@ def test_adapter_modes_assume_their_contracts_statically(ontology):
     assert ("code:gacode", "model:gyrokinetic_delta_f", "assumes") in edges
     assert any("rdcon_rmatch: resistive_mhd (layer_solution)" == row
                for row in nodes["code:gpec"]["facets"]["contract_modes"])
-    # A static graph holds no per-state outcome: no status or margin on any model.
+    # What no contract covers stays on the code, with its reason, instead of vanishing.
+    assert any(row.startswith("tglf: ") for row in nodes["code:gacode"]["facets"]["unmapped_modes"])
+    # A static graph holds no per-state outcome: no status, margin or evaluation on a model or on
+    # a code that assumes one.
+    runtime = {"status", "margin", "margins", "evaluation", "supported"}
     for node in nodes.values():
-        if node["kind"] == "model":
-            assert not {"status", "margin", "margins"} & set(node["facets"])
+        if node["kind"] in ("model", "code"):
+            assert not runtime & set(node["facets"]), node["id"]
+            assert all("SUPPORTED" not in row and "OUTSIDE" not in row
+                       for row in node["facets"].get("contract_modes", ())), node["id"]
 
 
 def test_transformation_checks_report_on_t_and_appear_in_the_ontology(ontology):
@@ -130,6 +148,12 @@ def test_transformation_checks_report_on_t_and_appear_in_the_ontology(ontology):
     ):
         assert CHECK_AXES[key] == "transformation" != CATEGORY_AXES["verification"]
         assert (f"validation:{key}", provider, "provided_by") in edges
+        assert nodes[f"validation:{key}"]["facets"]["axis"] == "transformation"
+    # Every check carries the axis credibility places it on, refined or by category.
+    for node in nodes.values():
+        if node["kind"] == "validation":
+            key = node["id"].split(":", 1)[1]
+            assert node["facets"]["axis"] == CHECK_AXES.get(key, CATEGORY_AXES[node["facets"]["category"]])
 
 
 # --- Case E: identity ---------------------------------------------------------------------
@@ -145,12 +169,11 @@ def test_same_unit_distinctions_are_separate_concepts_in_one_family(ontology, fa
     for member in members:
         assert nodes[f"concept:{member}"]["kind"] == "concept"
         assert (f"concept:{member}", f"concept_family:{family}", "member_of") in edges
-    ordered = sorted(members)
-    for a, b in zip(ordered, ordered[1:]):
+    for a, b in itertools.permutations(sorted(members), 2):
         assert assess_compatibility(Representation(a, "-"), Representation(b, "-")).status is Compatibility.INCOMPATIBLE
 
 
-def test_no_new_distinction_became_an_alias(ontology):
+def test_no_new_distinction_became_an_alias():
     from vaft.plot import taxonomy
 
     for name in ("line_averaged_density", "separatrix_density", "edge_density", "volume_averaged_density",

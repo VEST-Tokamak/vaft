@@ -74,7 +74,7 @@ KINDS = {
     "ids": "an IMAS IDS",
     "dd_path": "a Data Dictionary path",
     "validation": "a named validation check",
-    "convention": "a COCOS convention",
+    "convention": "a COCOS or toroidal Fourier convention",
     "model": "a physical model's approximation contract: the orderings it assumes",
     "ordering_quantity": "a dimensionless ordering quantity a model's validity is judged by",
     "boundary": "a published or derived operational boundary or guideline, with the domain it was established on",
@@ -437,12 +437,15 @@ def _measurements(graph: _Graph) -> None:
 
 
 def _validation(graph: _Graph) -> None:
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
     from vaft.validation.registry import CHECKS
 
     origin = "vaft.validation.registry"
     for key, spec in sorted(CHECKS.items()):
         check_id = f"validation:{key}"
-        graph.node(check_id, "validation", key, origin, category=spec.category, unit=spec.unit,
+        # The credibility axis a result of this check is evidence on; a definition, not a result.
+        axis = CHECK_AXES.get(key, CATEGORY_AXES.get(spec.category))
+        graph.node(check_id, "validation", key, origin, category=spec.category, unit=spec.unit, axis=axis,
                    method=spec.method, measure=spec.measure,
                    tolerance=list(spec.tolerance) if spec.tolerance else None)
         graph.edge(check_id, _api(graph, spec.provider, origin, "validation provider"), "provided_by", origin)
@@ -784,8 +787,13 @@ def _model_contracts(graph: _Graph) -> None:
 
     origin = "vaft.validation.model_contracts"
     per_code: dict[str, list[str]] = {}
+    unmapped: dict[str, list[str]] = {}
     for mode in ADAPTER_MODES:
-        uses, _ = mode.contracts()
+        uses, reasons = mode.contracts()
+        if reasons:
+            # What no contract covers stays visible: "unclassified" is not "assumes nothing".
+            code_id = _code_node(graph, mode.adapter, origin)
+            unmapped.setdefault(code_id, []).extend(f"{mode.mode}: {reason}" for reason in reasons)
         for use in uses:
             target = f"model:{use.contract}"
             if target not in graph.nodes:
@@ -795,6 +803,8 @@ def _model_contracts(graph: _Graph) -> None:
             per_code.setdefault(code_id, []).append(f"{mode.mode}: {use.contract} ({use.role})")
     for code_id, rows in per_code.items():
         graph.nodes[code_id]["facets"]["contract_modes"] = sorted(rows)
+    for code_id, rows in unmapped.items():
+        graph.nodes[code_id]["facets"]["unmapped_modes"] = sorted(set(rows))
 
 
 def _ambiguous_aliases(graph: _Graph) -> None:
@@ -868,6 +878,9 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         Path(reduction_module.__file__).resolve(), Path(orderings_module.__file__).resolve(),
         Path(boundaries_module.__file__).resolve(),
         Path(fourier_module.__file__).resolve(), _ROOT / "vaft" / "validation" / "model_contracts.py",
+        _ROOT / "vaft" / "validation" / "credibility.py", _ROOT / "vaft" / "code" / "formalism.py",
+        # the adapter formalisms model_contracts.ADAPTER_MODES reads its contracts from
+        *(_ROOT / "vaft" / "code" / "gacode" / name for name in ("cgyro.py", "neo.py", "tglf.py", "_formalism.py")),
     ]
     nodes = sorted(graph.nodes.values(), key=lambda n: n["id"])
     for node in nodes:

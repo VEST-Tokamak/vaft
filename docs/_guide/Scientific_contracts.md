@@ -277,9 +277,9 @@ cannot drift from the code at the revision they were built from:
 | --- | --- | --- | --- |
 | Unit of a parameter or return | the `[unit]` tag in the docstring | formula and process catalogs: `unit_spec` beside each `unit` | the SI scale, the dimension exponents (L, M, T, I) and the angle exponent, parsed by `vaft.formula.units.parse_unit`; the reference tables show the SI form on hover. A tag the parser cannot read (`varies`, `any`) has `unit_spec: null` and is shown as written. |
 | Toroidal Fourier conventions | `vaft.data.fourier.CONVENTIONS` | ontology: one `convention` node per convention, linked by `uses_convention` from the function whose kernel it is | kernel sign, coefficient scale, toroidal angle, phase origin and poloidal angle as facets |
-| Model assumptions of code adapters | `vaft.validation.model_contracts.ADAPTER_MODES` | ontology: `code -assumes-> model` edges, and a `contract_modes` facet on the code (`mode: contract (role)`) | which approximation contract each mode is built on |
+| Model assumptions of code adapters | `vaft.validation.model_contracts.ADAPTER_MODES` | ontology: `code -assumes-> model` edges, a `contract_modes` facet on the code (`mode: contract (role)`) and an `unmapped_modes` facet | which approximation contract each mode is built on, and, with its reason, what no contract covers (a reduced model's closure, a mode not yet classified) |
 | Quantity identity, families, unresolved terms | `vaft.plot.taxonomy` | ontology concept, family and alias facts, and the `unresolved` audit | (unchanged) |
-| Named checks and their axis | `vaft.validation.registry`, `vaft.validation.credibility.CHECK_AXES` | ontology `validation` nodes with `provided_by` edges | the provider of each check |
+| Named checks and their axis | `vaft.validation.registry`, `vaft.validation.credibility.CHECK_AXES` | ontology `validation` nodes with `provided_by` edges and an `axis` facet | the provider of each check and the credibility axis its result is evidence on |
 
 The ontology states what is *defined* and what *may* relate. A per-state outcome is never a static
 fact: an applicability evaluation with its margins, an observed convention for one equilibrium, a
@@ -297,7 +297,7 @@ would change what a number means, and checks that the generated views expose the
   `I_p [MA]` of `greenwald_density` in the formula catalog.
 - **C.** The kernel sign and coefficient scale of each Fourier convention, and its ontology link to
   its kernel function.
-- **D.** The adapter-to-contract edges, and the absence of any status or margin on a model node.
+- **D.** The adapter-to-contract edges, the unmapped modes kept with their reasons, and the absence of any status or margin on a model or code node.
 - **E.** Same-unit quantities (the four density averages, vacuum and plasma-response field, the four
   betas) are separate concepts in one family, mutually `INCOMPATIBLE`, and none has become an alias.
 
