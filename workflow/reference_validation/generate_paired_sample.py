@@ -237,6 +237,10 @@ def generate_wheel_artifacts(
     canonical ODS rather than from independently supplied representation files.
     """
     manifest = deepcopy(_load_manifest(manifest_path))
+    # Different bytes need their own identity (#2328): the projection names
+    # the reference it was cut from instead of reusing its reference_id.
+    manifest["projection_of"] = manifest["reference_id"]
+    manifest["reference_id"] = f"{manifest['reference_id']}-wheel"
     slice_count = int(manifest["packaging_policy"]["wheel_equilibrium_time_slices"])
     manifest["generation"]["equilibrium_time_slices"] = slice_count
     manifest["generation"]["distribution_variant"] = "wheel"
