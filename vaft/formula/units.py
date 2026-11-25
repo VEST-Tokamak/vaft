@@ -315,7 +315,7 @@ def _snapshot_unit(unit):
     """The parsed form of a docstring unit tag for the generated catalogs, or ``None``.
 
     Not part of the formula API: the formula and process catalog snapshots
-    call it so each ``[unit]`` tag carries its SI scale and dimension (#2167).
+    call it so each ``[unit]`` tag carries its SI scale and dimension.
     A tag this module cannot read -- ``varies``, ``any`` -- returns ``None``
     and is shown as written, unparsed.
     """

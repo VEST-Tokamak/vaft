@@ -1,4 +1,4 @@
-"""Semantic regression sentinels for the scientific contracts (#2167, Cases A-E of #2160).
+"""Semantic regression sentinels for the scientific contracts (the five end-to-end cases A-E).
 
 Each test pins a fact whose silent change would change what a VAFT number
 means: a kernel sign, a storage family, a quantity distinction, the axis a
@@ -38,7 +38,7 @@ def test_vest_polarity_stays_unresolved_until_its_evidence_arrives():
         unresolved_orientation_assumptions,
     )
 
-    # Flipping either SignTransformation to confirmed must come with #288's evidence, not with this suite.
+    # Flipping either SignTransformation to confirmed must come with measured polarity evidence, not with this suite.
     assert equilibrium_orientation_is_resolved() is False
     assert len(unresolved_orientation_assumptions()) == 2
 

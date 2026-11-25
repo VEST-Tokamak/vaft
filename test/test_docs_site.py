@@ -353,3 +353,15 @@ def test_a_catalog_without_a_provenance_commit_is_caught(site, tmp_path):
     assert result.returncode != 0
     assert "formula snapshot records no provenance commit, so its source links cannot be pinned" in (
         result.stderr + result.stdout)
+
+
+def test_a_parsed_unit_reaches_the_rendered_reference(site):
+    """The catalog's parsed ``unit_spec`` is shown with the tag as written, never in its place."""
+    import re
+
+    _, builds = site
+    destination, _ = builds["development"]
+    html = (destination / "reference" / "formula" / "stability" / "index.html").read_text(encoding="utf-8")
+    cells = re.findall(r'<td class="ref-unit"( title="[^"]*")?>([^<]*)</td>', html)
+    assert cells and all(title == ' title="SI: 1e+06 A"' for title, unit in cells if unit == "MA")
+    assert any(unit == "MA" for _, unit in cells)

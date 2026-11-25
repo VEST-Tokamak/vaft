@@ -760,7 +760,7 @@ def _orderings(graph: _Graph) -> None:
 
 
 def _fourier_conventions(graph: _Graph) -> None:
-    """#2167: the declared toroidal Fourier conventions and the functions whose kernel each one is."""
+    """The declared toroidal Fourier conventions and the functions whose kernel each one is."""
     from vaft.data import fourier
 
     origin = "vaft.data.fourier"
@@ -775,7 +775,7 @@ def _fourier_conventions(graph: _Graph) -> None:
 
 
 def _model_contracts(graph: _Graph) -> None:
-    """#2167: which approximation contracts each code adapter's modes assume (#1823), as code -> model edges.
+    """Which approximation contracts each code adapter's modes assume, as code -> model edges.
 
     Static: the contract a mode is *built on*, never an evaluation of it for
     a state -- that is a run-time result and stays out of the graph.

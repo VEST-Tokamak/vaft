@@ -268,6 +268,41 @@ Phase C (Open: #2165) then adds a transformation record, the first producers of 
 evidence, and an opt-in result context. Phase D (Open: #2167) exposes all of it through the generated
 catalogs and ontology.
 
+## Where the contracts are exposed
+
+The definitions above stay in their owning modules. The generated views only read them, so they
+cannot drift from the code at the revision they were built from:
+
+| Contract | Owner | Generated view | What the view adds |
+| --- | --- | --- | --- |
+| Unit of a parameter or return | the `[unit]` tag in the docstring | formula and process catalogs: `unit_spec` beside each `unit` | the SI scale, the dimension exponents (L, M, T, I) and the angle exponent, parsed by `vaft.formula.units.parse_unit`; the reference tables show the SI form on hover. A tag the parser cannot read (`varies`, `any`) has `unit_spec: null` and is shown as written. |
+| Toroidal Fourier conventions | `vaft.data.fourier.CONVENTIONS` | ontology: one `convention` node per convention, linked by `uses_convention` from the function whose kernel it is | kernel sign, coefficient scale, toroidal angle, phase origin and poloidal angle as facets |
+| Model assumptions of code adapters | `vaft.validation.model_contracts.ADAPTER_MODES` | ontology: `code -assumes-> model` edges, and a `contract_modes` facet on the code (`mode: contract (role)`) | which approximation contract each mode is built on |
+| Quantity identity, families, unresolved terms | `vaft.plot.taxonomy` | ontology concept, family and alias facts, and the `unresolved` audit | (unchanged) |
+| Named checks and their axis | `vaft.validation.registry`, `vaft.validation.credibility.CHECK_AXES` | ontology `validation` nodes with `provided_by` edges | the provider of each check |
+
+The ontology states what is *defined* and what *may* relate. A per-state outcome is never a static
+fact: an applicability evaluation with its margins, an observed convention for one equilibrium, a
+check result for one time slice or an executed transformation belongs to that result's
+`ScientificContext` or `TransformationRecord`, not to the graph. An adapter's `assumes` edge says
+what its mode is built on, not that the contract holds for any particular state, and a
+`uses_convention` edge records a declared kernel, not a verified one.
+
+`test/test_scientific_contracts_regression.py` pins, case by case, the facts whose silent change
+would change what a number means, and checks that the generated views expose them:
+
+- **A.** COCOS 11 is the internal convention, COCOS 1–8 store ψ per radian, and the VEST polarity
+  stays unresolved, with both open sign transformations listed.
+- **B.** The engineering-unit factors (A↔MA, MW↔W, T↔G, %↔fraction, 10²⁰↔10¹⁹ m⁻³), and the parsed
+  `I_p [MA]` of `greenwald_density` in the formula catalog.
+- **C.** The kernel sign and coefficient scale of each Fourier convention, and its ontology link to
+  its kernel function.
+- **D.** The adapter-to-contract edges, and the absence of any status or margin on a model node.
+- **E.** Same-unit quantities (the four density averages, vacuum and plasma-response field, the four
+  betas) are separate concepts in one family, mutually `INCOMPATIBLE`, and none has become an alias.
+
+Every test runs without a database or a solver and is part of the core suite.
+
 ## Related reference
 
 - [Scientific architecture]({{ '/reference/scientific-architecture/' | relative_url }})
