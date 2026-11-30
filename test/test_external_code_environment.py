@@ -42,10 +42,10 @@ _EXTERNAL_ENVIRONMENT = (
     "VAFT_NN_HOME",
     "VAFT_NN_CACHE",
     # TokaMaker (Open FUSION Toolkit) is imported in-process rather than run
-    # as a $XHOME/bin binary; these steer library discovery and sys.path.
+    # as a $XHOME/bin binary; OFT_ROOTPATH points at a source build's install
+    # prefix. OFT_LIBRARY_DIR / OFT_INSTALL_DIR belonged to a local OFT fork
+    # and are read by neither VAFT nor upstream.
     "OFT_ROOTPATH",
-    "OFT_LIBRARY_DIR",
-    "OFT_INSTALL_DIR",
 )
 
 
