@@ -417,7 +417,12 @@ def test_the_default_reproduces_develop_on_the_reference_cases():
         if row["width"] is None:
             assert result.width is None
         else:
-            assert result.width == pytest.approx(row["width"], abs=1e-7), row
+            # 1e-6, not 1e-7: on the noisiest rows the fitted width sits in a flat
+            # direction of the least-squares problem and moves by ~3e-7 between
+            # LAPACK builds (seed 3, noise 0.3: 0.0818236 macOS, 0.0818237 Windows,
+            # 0.0818238 Linux CI, 0.0818239 recorded). Still far below any physical
+            # difference between the two acceptance tests.
+            assert result.width == pytest.approx(row["width"], abs=1e-6), row
         # The localized verdict is still recorded, for information.
         assert result.status in PEDESTAL_STATUSES and result.characterization is not None
         disagreements += result.from_fit != (result.status == "present")
