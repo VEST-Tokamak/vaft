@@ -18,6 +18,7 @@ import logging
 import os
 from pathlib import Path
 import shutil
+import struct
 import sys
 import tempfile
 import threading
@@ -42,6 +43,8 @@ __all__ = [
     "remove_directory",
     "temporary_directory",
     "short_temporary_directory",
+    "ensure_imas_core_libnsl",
+    "explain_imas_core_import_error",
 ]
 
 
@@ -356,6 +359,320 @@ def short_temporary_directory(
     )
 
 
+# ---------------------------------------------------------------------------
+# imas_core on Linux distributions without libnsl.so.1 (#2463)
+# ---------------------------------------------------------------------------
+#
+# The imas_core 5.7.3 cp312 x86_64 wheel is the one manylinux2014 build of that
+# release, and the libtirpc it bundles carries ``DT_NEEDED libnsl.so.1``. RHEL /
+# Rocky / Alma 10 no longer ship that library, so the first ``imas.DBEntry``
+# fails with ``ImportError: libnsl.so.1: cannot open shared object file``
+# (iterorganization/IMAS-Core#122). The other 5.7.3 wheels (manylinux_2_28)
+# and every 5.7.2 wheel bundle a libtirpc without that entry.
+#
+# libtirpc imports *no symbol* from libnsl; the entry only has to be satisfied.
+# The dynamic loader satisfies a ``DT_NEEDED`` name with an object that is
+# already loaded under that SONAME, so VAFT copies a libnsl the machine does
+# have (``libnsl.so.3`` from the ``libnsl2`` package or conda-forge
+# ``libnsl``), rewrites the copy's SONAME to ``libnsl.so.1`` -- same length, so
+# one string in ``.dynstr`` changes and nothing else moves -- and loads it
+# before imas_core is imported. The installed packages are never modified.
+
+LIBNSL_SONAME = "libnsl.so.1"
+_LIBNSL_DONOR_SONAMES = ("libnsl.so.3", "libnsl.so.2")
+_LIBNSL_SHIM_DISABLE_ENV = "VAFT_DISABLE_LIBNSL_SHIM"
+
+_PT_LOAD = 1
+_PT_DYNAMIC = 2
+_DT_NULL = 0
+_DT_NEEDED = 1
+_DT_STRTAB = 5
+_DT_SONAME = 14
+
+#: Outcome of the last :func:`ensure_imas_core_libnsl` call, consulted by
+#: :func:`explain_imas_core_import_error` so the error can say what was tried.
+_LIBNSL_SHIM_STATE: dict[str, str] = {}
+
+
+def _elf_dynamic_strings(data) -> dict[int, list[tuple[int, str]]] | None:
+    """Return ``{DT_NEEDED: [...], DT_SONAME: [...]}`` of a 64-bit LE ELF image.
+
+    Each entry is ``(file offset of the string, string)``. ``None`` for anything
+    that is not a little-endian ELF64 object with a dynamic section -- the only
+    kind the affected imas_core wheels ship (x86_64 and aarch64).
+    """
+    if len(data) < 64 or bytes(data[:4]) != b"\x7fELF":
+        return None
+    if data[4] != 2 or data[5] != 1:  # ELFCLASS64, ELFDATA2LSB
+        return None
+    (phoff,) = struct.unpack_from("<Q", data, 0x20)
+    phentsize, phnum = struct.unpack_from("<HH", data, 0x36)
+    loads: list[tuple[int, int, int]] = []
+    dynamic: tuple[int, int] | None = None
+    for index in range(phnum):
+        start = phoff + index * phentsize
+        if start + 56 > len(data):
+            return None
+        p_type, _flags, p_offset, p_vaddr, _paddr, p_filesz = struct.unpack_from(
+            "<IIQQQQ", data, start
+        )
+        if p_type == _PT_LOAD:
+            loads.append((p_vaddr, p_filesz, p_offset))
+        elif p_type == _PT_DYNAMIC:
+            dynamic = (p_offset, p_filesz)
+    if dynamic is None:
+        return None
+
+    entries: list[tuple[int, int]] = []
+    offset, size = dynamic
+    for start in range(offset, min(offset + size, len(data) - 15), 16):
+        tag, value = struct.unpack_from("<qQ", data, start)
+        if tag == _DT_NULL:
+            break
+        entries.append((tag, value))
+
+    strtab = next((value for tag, value in entries if tag == _DT_STRTAB), None)
+    if strtab is None:
+        return None
+    strtab_offset = None
+    for vaddr, filesz, file_offset in loads:
+        if vaddr <= strtab < vaddr + filesz:
+            strtab_offset = strtab - vaddr + file_offset
+            break
+    if strtab_offset is None:
+        return None
+
+    result: dict[int, list[tuple[int, str]]] = {_DT_NEEDED: [], _DT_SONAME: []}
+    for tag, value in entries:
+        if tag not in result:
+            continue
+        start = strtab_offset + value
+        if start >= len(data):
+            return None
+        end = data.find(b"\0", start)
+        if end < 0:
+            return None
+        result[tag].append((start, bytes(data[start:end]).decode("ascii", "replace")))
+    return result
+
+
+def _elf_needed(path: Path) -> list[str]:
+    """Return the ``DT_NEEDED`` names of ``path`` (empty when unreadable)."""
+    import mmap
+
+    try:
+        with path.open("rb") as handle, mmap.mmap(
+            handle.fileno(), 0, access=mmap.ACCESS_READ
+        ) as image:
+            strings = _elf_dynamic_strings(image)
+    except (OSError, ValueError, struct.error):
+        return []
+    if strings is None:
+        return []
+    return [name for _offset, name in strings[_DT_NEEDED]]
+
+
+def _imas_core_libs_directory() -> Path | None:
+    """Locate the auditwheel ``imas_core.libs`` directory without importing it."""
+    import importlib.util
+
+    try:
+        spec = importlib.util.find_spec("imas_core")
+    except (ImportError, ValueError):
+        return None
+    if spec is None or not spec.submodule_search_locations:
+        return None
+    for location in spec.submodule_search_locations:
+        candidate = Path(location).parent / "imas_core.libs"
+        if candidate.is_dir():
+            return candidate
+    return None
+
+
+def _libnsl_search_directories() -> list[Path]:
+    """Directories a donor libnsl may live in, the active environment first."""
+    roots = [Path(sys.prefix)]
+    conda_prefix = os.environ.get("CONDA_PREFIX")
+    if conda_prefix:
+        roots.append(Path(conda_prefix))
+    directories = [root / "lib" for root in roots]
+    multiarch = f"/usr/lib/{os.uname().machine}-linux-gnu" if hasattr(os, "uname") else ""
+    for extra in ("/usr/lib64", "/lib64", multiarch, "/usr/lib", "/lib"):
+        if extra:
+            directories.append(Path(extra))
+    unique: list[Path] = []
+    for directory in directories:
+        if directory not in unique:
+            unique.append(directory)
+    return unique
+
+
+def _shim_cache_directory() -> Path:
+    base = os.environ.get("XDG_CACHE_HOME") or str(user_home() / ".cache")
+    return Path(base) / "vaft" / "compat"
+
+
+def _build_soname_shim(donor: Path, soname: str, cache_directory: Path) -> Path:
+    """Write a copy of ``donor`` whose SONAME is ``soname``; return its path.
+
+    The copy is keyed by the donor's content, so a library upgrade produces a
+    new shim instead of reusing a stale one, and a second process reuses the
+    first one's file.
+    """
+    import hashlib
+
+    data = bytearray(donor.read_bytes())
+    strings = _elf_dynamic_strings(data)
+    if strings is None or len(strings[_DT_SONAME]) != 1:
+        raise ValueError(f"{donor} has no single SONAME to rewrite")
+    offset, current = strings[_DT_SONAME][0]
+    if len(current) != len(soname):
+        raise ValueError(
+            f"cannot rewrite SONAME {current!r} of {donor} to {soname!r} in place"
+        )
+    data[offset : offset + len(soname)] = soname.encode("ascii")
+
+    digest = hashlib.sha256(data).hexdigest()[:16]
+    target = cache_directory / f"{soname}.vaft-{digest}"
+    if target.is_file():
+        return target
+    cache_directory.mkdir(parents=True, exist_ok=True)
+    handle, temporary = tempfile.mkstemp(dir=cache_directory, prefix=".shim-")
+    try:
+        with os.fdopen(handle, "wb") as stream:
+            stream.write(data)
+        os.chmod(temporary, 0o755)
+        os.replace(temporary, target)
+    except BaseException:
+        Path(temporary).unlink(missing_ok=True)
+        raise
+    return target
+
+
+def ensure_imas_core_libnsl(
+    *,
+    libs_directory: Path | None = None,
+    search_directories: list[Path] | None = None,
+    cache_directory: Path | None = None,
+    loader=None,
+    soname: str = LIBNSL_SONAME,
+    platform: str | None = None,
+) -> str:
+    """Make ``libnsl.so.1`` resolvable for imas_core before it is imported.
+
+    Returns a short status: ``"not-linux"``, ``"disabled"``,
+    ``"already-imported"``, ``"not-installed"``, ``"not-needed"``,
+    ``"present"`` (the machine resolves it already), ``"shimmed"`` (VAFT
+    loaded a renamed copy of a donor libnsl) or ``"missing"`` (nothing to build
+    a shim from; the import will fail and
+    :func:`explain_imas_core_import_error` says how to fix it).
+
+    Never raises: it runs during ``import vaft`` and must not break code that
+    never touches IMAS. Set ``VAFT_DISABLE_LIBNSL_SHIM=1`` to skip it.
+    """
+    import ctypes
+
+    def finish(status: str, detail: str = "") -> str:
+        _LIBNSL_SHIM_STATE.clear()
+        _LIBNSL_SHIM_STATE.update(status=status, detail=detail)
+        return status
+
+    if not (platform or sys.platform).startswith("linux"):
+        return finish("not-linux")
+    if os.environ.get(_LIBNSL_SHIM_DISABLE_ENV, "").strip() not in ("", "0"):
+        return finish("disabled", f"{_LIBNSL_SHIM_DISABLE_ENV} is set")
+    if libs_directory is None and "imas_core" in sys.modules:
+        return finish("already-imported")
+    load = loader or (lambda name, **kwargs: ctypes.CDLL(name, **kwargs))
+
+    try:
+        libs = libs_directory or _imas_core_libs_directory()
+        if libs is None:
+            return finish("not-installed")
+        if not any(
+            soname in _elf_needed(candidate)
+            for candidate in sorted(libs.glob("*.so*"))
+            if candidate.is_file()
+        ):
+            return finish("not-needed")
+
+        # The bundled libtirpc resolves it through its own $ORIGIN RPATH, so a
+        # copy or symlink an operator dropped into imas_core.libs counts too.
+        if (libs / soname).exists():
+            return finish("present", str(libs / soname))
+        try:
+            load(soname)
+            return finish("present", f"{soname} resolved by the dynamic loader")
+        except OSError:
+            pass
+
+        directories = search_directories or _libnsl_search_directories()
+        donors = [
+            directory / name
+            for name in _LIBNSL_DONOR_SONAMES
+            for directory in directories
+            if (directory / name).is_file()
+        ]
+        if not donors:
+            searched = ", ".join(str(directory) for directory in directories)
+            return finish("missing", f"no {soname} or {'/'.join(_LIBNSL_DONOR_SONAMES)} in {searched}")
+
+        caches = [cache_directory or _shim_cache_directory()]
+        # An unwritable home (read-only cluster nodes) falls back to /tmp.
+        caches.append(Path(tempfile.gettempdir()) / f"vaft-compat-{os.getuid()}")
+        errors: list[str] = []
+        for donor in donors:
+            shim = None
+            for cache in caches:
+                try:
+                    shim = _build_soname_shim(donor.resolve(), soname, cache)
+                    break
+                except OSError as error:
+                    errors.append(f"{cache}: {error}")
+                except ValueError as error:
+                    errors.append(str(error))
+                    break
+            if shim is None:
+                continue
+            try:
+                load(str(shim), mode=getattr(ctypes, "RTLD_GLOBAL", 0))
+            except OSError as error:
+                errors.append(f"{shim}: {error}")
+                continue
+            logging.getLogger(__name__).info(
+                "Loaded %s as %s for the imas_core wheel's bundled libtirpc (#2463).",
+                donor,
+                soname,
+            )
+            return finish("shimmed", f"{shim} (from {donor})")
+        return finish("missing", "; ".join(errors))
+    except Exception as error:  # noqa: BLE001 - must never break `import vaft`
+        return finish("missing", f"{type(error).__name__}: {error}")
+
+
+def explain_imas_core_import_error(error: BaseException) -> ImportError | None:
+    """Return an actionable ImportError for a missing ``libnsl.so.1``, else ``None``.
+
+    The raw loader message names the library but not why a stock install hits
+    it or what to do. Callers ``raise explain_imas_core_import_error(e) from e``.
+    """
+    if LIBNSL_SONAME not in str(error):
+        return None
+    tried = _LIBNSL_SHIM_STATE.get("detail") or _LIBNSL_SHIM_STATE.get("status", "not run")
+    return ImportError(
+        f"imas_core cannot load {LIBNSL_SONAME}: {error}\n"
+        "The imas_core 5.7.3 wheel for Python 3.12 on x86_64 bundles a libtirpc "
+        f"that requires {LIBNSL_SONAME}, which RHEL/Rocky/Alma 10 and other recent "
+        "distributions no longer ship (VAFT issue #2463, IMAS-Core#122). "
+        f"VAFT's automatic workaround did not apply ({tried}).\n"
+        "Fix (any one):\n"
+        "  * conda install -c conda-forge libnsl   (VAFT then loads it automatically)\n"
+        "  * install the system libnsl2 package (dnf install libnsl2)\n"
+        "  * use Python 3.13/3.14, whose imas_core wheels do not need libnsl\n"
+        "See install/README.md, 'imas_core and libnsl.so.1 on RHEL-family 10'."
+    )
+
+
 class _OmasRootLoggerGuard(importlib.abc.MetaPathFinder):
     """Keep the root logger level across the first import of ``omas``.
 
@@ -443,6 +760,10 @@ def apply_runtime_compat_patches() -> None:
     ensure_home_environment()
     # Likewise before anything can import OMAS: its import resets the root logger.
     _install_omas_root_logger_guard()
+    # Before anything can import imas_core: its bundled libtirpc may need a
+    # libnsl.so.1 the distribution no longer ships (#2463). Cheap when it does
+    # not apply -- one find_spec and a header read of the bundled libraries.
+    ensure_imas_core_libnsl()
 
     try:
         import numpy as np

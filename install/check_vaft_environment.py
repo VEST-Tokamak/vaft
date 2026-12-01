@@ -166,6 +166,38 @@ def check_import(
     return CheckResult(label, PASS, f"{module} {version}".strip())
 
 
+IMAS_CORE_REMEDIATION = (
+    "If the error names libnsl.so.1 (RHEL/Rocky/Alma 10 with Python 3.12), run "
+    "`conda install -n vaft -c conda-forge libnsl` -- VAFT then loads it "
+    "automatically -- or use Python 3.13/3.14. See install/README.md, "
+    "'imas_core and libnsl.so.1 on RHEL-family 10'. Otherwise rerun the "
+    "platform bootstrap script."
+)
+
+
+def check_imas_core(*, importer: Optional[Callable[[str], object]] = None) -> CheckResult:
+    """imas_core's compiled access layer loads, not merely its package.
+
+    ``import imas_core`` alone does not open the bundled shared libraries; the
+    first ``imas.DBEntry`` does, so a missing system library (#2463) used to
+    surface only at the first ``vaft.database.load``. VAFT is imported first so
+    its libnsl compatibility shim is in place, exactly as at run time.
+    """
+    load = importer or importlib.import_module
+    label = "imas_core access layer"
+    try:
+        compat = load("vaft.compat")
+        load("imas_core._al_lowlevel")
+        loaded = load("imas_core")
+    except Exception as error:  # noqa: BLE001 - any import failure is reportable
+        return CheckResult(label, FAIL, f"{type(error).__name__}: {error}", IMAS_CORE_REMEDIATION)
+    detail = f"imas_core {getattr(loaded, '__version__', '')}".strip()
+    state = getattr(compat, "_LIBNSL_SHIM_STATE", {})
+    if state.get("status") == "shimmed":
+        detail += f"; libnsl.so.1 supplied by VAFT's compatibility shim: {state.get('detail', '')}"
+    return CheckResult(label, PASS, detail)
+
+
 def check_vaft_location(
     module_file: Optional[Path] = None, repository_root: Optional[Path] = None
 ) -> CheckResult:
@@ -490,6 +522,7 @@ def run_checks(*, include_network: bool = False) -> list[CheckResult]:
             f"Run `python -m pip install -e .` from {REPOSITORY_ROOT}.",
         ),
         check_vaft_location(),
+        check_imas_core(),
         check_import(
             "h5pyd",
             "h5pyd / HSDS client",
