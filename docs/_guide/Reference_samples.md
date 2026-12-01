@@ -10,7 +10,7 @@ guide:
   prerequisites: None to browse; vaft to load a sample.
   expected: Which samples exist, what each reference_id contains, its checksums, and whether it can be downloaded yet.
 related:
-  api: [data]
+  data_sources: [sample-ods]
 ---
 {%- assign catalog = site.data.reference_samples -%}
 
