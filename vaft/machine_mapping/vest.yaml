@@ -2213,12 +2213,12 @@ diagnostic_faults:
   # records ferrite cores and a short on the PF6 DAQ Rogowski on 2026-09-27
   # (48899-48901), so this is read as the measurement chain, not the coil
   # current (not verified against the magnetics). 48864 is the last clean
-  # PF6 shot before, 49221 the first clean one after.
+  # PF6 shot before (48865 is a DAQ test), 49221 the first clean one after.
   - ids: pf_active
     node: coil.5.current
     label: PF6
     field: 62
-    from_shot: 48865
+    from_shot: 48866
     to_shot: 49220
     kind: baseline_drift
     reason: "PF6 Rogowski record drifts slowly under the pulse (starts 0.06-0.17 s, -1..-2 kA near 0.5 s, linear recovery; post-shot offset -0.3..-3.7 kA) on PF6 shots 48866-49200; 48864 last clean, 49221 first clean; PF6 DAQ Rogowski modified 09-27 (ShotLog 48899-48901); removed in processing by pf_active drift_baseline (common with field 5, so a measurement-chain artefact)"

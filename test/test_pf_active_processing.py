@@ -545,3 +545,30 @@ def test_drift_baseline_is_scoped_to_the_drifting_eras(shot, coils):
 
     drift = _resolve(shot, "pf_active")["processing"].get("drift_baseline")
     assert (None if drift is None else [int(c) for c in drift["coils"]]) == coils
+
+
+def test_vfit_pf_applies_the_drift_baseline_per_coil(monkeypatch):
+    """End to end through the channel loop on a drift-era shot: PF5 and PF6
+    (drift coils there) lose the drift, PF1 keeps the pre-pulse level."""
+    import vaft.machine_mapping.pf_active as pf_active
+
+    time, drift, pulse = _drifting_record()
+    records = {
+        59: pulse + 0.05,  # PF1: a constant offset, no drift
+        5: pulse + drift,  # PF5 under the common drift
+        62: 0.6 * pulse + drift,  # PF6 under the same drift
+        65: np.zeros_like(time),
+        4: np.zeros_like(time),
+    }
+    monkeypatch.setattr(pf_active, "_safe_vest_load", lambda shot, field, raw_source=None: (time, records[field]))
+    out_time, currents = vfit_pf(49100)
+    out_time = np.asarray(out_time)
+    window = (out_time >= 0.26) & (out_time < 0.36)
+    late = out_time >= 0.5
+    for index in (PF5_INDEX, PF6_INDEX):
+        current = np.asarray(currents[index])
+        assert np.max(np.abs(current[late])) < 5.0
+        assert np.max(np.abs(current[window])) > 1.0e3
+    pf1 = np.asarray(currents[PF1_INDEX])
+    # 0.270 s: the 251-tap filter spreads the 0.2765 s onset ~5 ms back.
+    assert abs(np.mean(pf1[(out_time >= 0.262) & (out_time < 0.270)])) < 1.0
