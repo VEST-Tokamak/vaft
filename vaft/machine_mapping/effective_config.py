@@ -139,7 +139,7 @@ ANALYSIS_SEGMENTS = frozenset(
     {
         "window", "baseline", "analysis_start", "analysis_end", "lookback",
         "index_start", "index_end", "probe_baseline_end", "flux_baseline_window",
-        "flux_baseline_samples", "subtract_window", "calibration_window",
+        "flux_baseline_samples", "subtract_window", "calibration_window", "baseline_window", "drift_baseline",
     }
 )
 

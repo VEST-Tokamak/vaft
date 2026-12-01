@@ -692,7 +692,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 27,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 92,
    "md_kind": "b_field_pol_probe",
@@ -717,7 +724,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 28,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 91,
    "md_kind": "b_field_pol_probe",
@@ -742,7 +756,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 29,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 90,
    "md_kind": "b_field_pol_probe",
@@ -767,7 +788,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 30,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 89,
    "md_kind": "b_field_pol_probe",
@@ -792,7 +820,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 31,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 88,
    "md_kind": "b_field_pol_probe",
@@ -817,7 +852,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 32,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 87,
    "md_kind": "b_field_pol_probe",
@@ -842,7 +884,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 33,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 93,
    "md_kind": "b_field_pol_probe",
@@ -867,7 +916,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 34,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 169,
    "md_kind": "b_field_pol_probe",
@@ -936,6 +992,12 @@
      "reason": "Z=+0.06 probe (field 170) gain 1.2-1.5 against its array neighbours, 39040-39098 (39038 and 39107 read 0.99-1.18) (#1896)",
      "scope": "revision",
      "to_shot": 39098
+    },
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
     }
    ],
    "ladder_candidate": "C2-04",
@@ -971,7 +1033,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 36,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 171,
    "md_kind": "b_field_pol_probe",
@@ -996,7 +1065,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 37,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 172,
    "md_kind": "b_field_pol_probe",
@@ -1021,7 +1097,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 38,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 173,
    "md_kind": "b_field_pol_probe",
@@ -1046,7 +1129,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 39,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 174,
    "md_kind": "b_field_pol_probe",
@@ -1071,7 +1161,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 40,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 175,
    "md_kind": "b_field_pol_probe",
@@ -1096,7 +1193,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 41,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 176,
    "md_kind": "b_field_pol_probe",
@@ -1121,7 +1225,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 42,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 177,
    "md_kind": "b_field_pol_probe",
@@ -1146,7 +1257,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 43,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 178,
    "md_kind": "b_field_pol_probe",
@@ -1171,7 +1289,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 44,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 223,
    "md_kind": "b_field_pol_probe",
@@ -1285,6 +1410,12 @@
      "from_shot": 48816,
      "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977)",
      "scope": "revision",
+     "to_shot": 49165
+    },
+    {
+     "from_shot": 49166,
+     "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977); also cabled crosswise with the outer Mirnov arrays from 49166",
+     "scope": "revision",
      "to_shot": null
     }
    ],
@@ -1312,7 +1443,14 @@
    "id_basis": "position",
    "kind": "b_field_pol_probe",
    "kind_index": 46,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": "C4-05",
    "md_field_code": 226,
    "md_kind": "b_field_pol_probe",
@@ -1339,7 +1477,14 @@
    "id_basis": "position",
    "kind": "b_field_pol_probe",
    "kind_index": 47,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49166,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays: against 48915/49165, the PF1-ramp response of these channels changes by x2 (Mirnov L2 coils) or x4-5, some sign-flipped (L1 coils), while 135/225-degree Mirnov L1/L2 drop to x0.19/x0.5, the MD/Mirnov gain ratios; 45-degree Mirnov unchanged. Seen on every PF1 shot from 49197 to 49261; 49165 is the last good one (49166-49196 drove no standard PF1). One-to-one pairing not identifiable from the data; fixed for the next campaign per operations",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": "C4-06",
    "md_field_code": 170,
    "md_kind": "b_field_pol_probe",
@@ -1871,6 +2016,12 @@
      "from_shot": 48816,
      "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
      "scope": "revision",
+     "to_shot": 49165
+    },
+    {
+     "from_shot": 49166,
+     "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
+     "scope": "revision",
      "to_shot": null
     }
    ],
@@ -1990,6 +2141,12 @@
      "from_shot": 48816,
      "reason": "Flux loop #12 (field 243) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
+     "to_shot": 49165
+    },
+    {
+     "from_shot": 49166,
+     "reason": "Flux loop #12 (field 243) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
      "to_shot": null
     }
    ],
@@ -2026,6 +2183,12 @@
     },
     {
      "from_shot": 48816,
+     "reason": "Flux loop #13 (field 244) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 49165
+    },
+    {
+     "from_shot": 49166,
      "reason": "Flux loop #13 (field 244) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
      "to_shot": null
@@ -2126,6 +2289,12 @@
     },
     {
      "from_shot": 48816,
+     "reason": "Flux loop #15 (field 246) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 49165
+    },
+    {
+     "from_shot": 49166,
      "reason": "Flux loop #15 (field 246) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
      "to_shot": null

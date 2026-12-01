@@ -58,13 +58,21 @@ def test_pf1_gain_boundary_45896_is_preserved(shot, expected):
         (38110, -1.0e4),
         (48371, -1.0e4),
         (48372, -5.0e3),
+        (48861, -5.0e3),
+        (48862, -1.0e4),
+        (48866, 1.0e4),
+        (48916, 1.0e4),
+        (48917, -1.0e4),
+        (49076, -1.0e4),
+        (49077, -1.0e3),
+        (49261, -1.0e3),
     ],
 )
 def test_pf5_gain_history_including_the_new_48372_boundary(shot, expected):
     assert _coil_gain_by_index(shot)[PF5_INDEX] == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("shot", [45964, 45965, 48371, 48372])
+@pytest.mark.parametrize("shot", [45964, 45965, 48371, 48372, 48862, 48866, 48917, 49077])
 def test_unrelated_coil_gains_are_unchanged_across_the_new_boundary(shot):
     gains = _coil_gain_by_index(shot)
     assert gains[PF2_INDEX] == pytest.approx(1.0e3)
@@ -444,3 +452,96 @@ def test_the_strict_reader_reports_the_lowest_empty_field_first(tmp_path):
 
     with pytest.raises(RawSignalUnavailableError, match="field 5"):
         vfit_pf(_GAP_SHOT, raw_source=_gap_dump(tmp_path, fields=(4, 62, 65)))
+
+
+# --------------------------------------------------------------------------
+# Pre-pulse baseline window (PF5 replacement Rogowski drifts before the pulse)
+# --------------------------------------------------------------------------
+
+
+def test_baseline_window_removes_the_level_the_pulse_starts_from():
+    from vaft.machine_mapping.pf_active import _baseline_level
+
+    time = np.arange(0.0, 1.0, 4e-5)
+    # A slow pre-pulse drift: the 0-0.2 s mean is not the level at 0.27 s.
+    values = np.where(time < 0.274, -2.0 * time, -0.548)
+    processing = {"baseline_samples": 5000, "baseline_window": [0.262, 0.274]}
+    level = _baseline_level(time, values, processing, coil_index=PF5_INDEX)
+    assert level == pytest.approx(np.mean(-2.0 * time[(time >= 0.262) & (time < 0.274)]))
+    legacy = _baseline_level(time, values, {"baseline_samples": 5000}, coil_index=PF5_INDEX)
+    assert legacy == pytest.approx(np.mean(values[:5000]))
+    assert abs(level - legacy) > 0.3
+
+
+def test_baseline_window_outside_the_record_raises():
+    from vaft.machine_mapping.pf_active import _baseline_level
+    from vaft.machine_mapping.utils import VestConfigurationError
+
+    time = np.arange(0.3, 1.0, 4e-5)
+    with pytest.raises(VestConfigurationError, match="holds no sample"):
+        _baseline_level(time, np.zeros_like(time), {"baseline_window": [0.262, 0.274]}, coil_index=0)
+
+
+@pytest.mark.parametrize(
+    ("shot", "window"),
+    [(48861, None), (48862, [0.262, 0.274]), (49077, [0.262, 0.274])],
+)
+def test_baseline_window_is_scoped_to_the_2026_autumn_eras(shot, window):
+    from vaft.machine_mapping.utils import resolve_vest_diagnostic as _resolve
+
+    processing = _resolve(shot, "pf_active")["processing"]
+    assert processing.get("baseline_window") == window
+
+
+# --------------------------------------------------------------------------
+# Two-sided drift baseline (PF5/PF6 integrator drift, 2026-09..11)
+# --------------------------------------------------------------------------
+
+
+def _drifting_record():
+    time = np.arange(0.0, 1.0, 4e-5)
+    # A slow excursion common to the channel, rising from 0.1 s and decaying
+    # linearly after 0.58 s, under a fast pulse that is over by 0.36 s.
+    drift = np.where(time < 0.1, 0.0, np.where(time < 0.58, 2.0 * np.sin(np.pi / 2 * (time - 0.1) / 0.48), 2.0 - 0.8 * (time - 0.58)))
+    x = np.clip(time - 0.2765, 0.0, None)
+    pulse = -4.4 * (x / 0.0075) * np.exp(1.0 - x / 0.0075) * (time > 0.2765)
+    return time, drift, pulse
+
+
+def test_drift_baseline_recovers_a_pulse_under_a_slow_drift():
+    from vaft.machine_mapping.pf_active import _drift_baseline
+
+    time, drift, pulse = _drifting_record()
+    spec = {"pre_end": 0.274, "post_start": 0.42, "bin": 0.005}
+    recovered = pulse + drift - _drift_baseline(time, pulse + drift, spec, coil_index=PF5_INDEX)
+    window = (time >= 0.26) & (time < 0.36)
+    assert np.max(np.abs(recovered[window] - pulse[window])) < 0.03 * np.max(np.abs(pulse))
+    assert np.max(np.abs(recovered[time >= 0.42])) < 1e-3
+
+
+def test_drift_baseline_leaves_a_drift_free_pulse_alone():
+    from vaft.machine_mapping.pf_active import _drift_baseline
+
+    time, _drift, pulse = _drifting_record()
+    spec = {"pre_end": 0.274, "post_start": 0.42, "bin": 0.005}
+    assert np.max(np.abs(_drift_baseline(time, pulse, spec, coil_index=PF5_INDEX))) < 1e-6
+
+
+def test_drift_baseline_needs_both_sides():
+    from vaft.machine_mapping.pf_active import _drift_baseline
+    from vaft.machine_mapping.utils import VestConfigurationError
+
+    time = np.arange(0.26, 0.36, 4e-5)
+    with pytest.raises(VestConfigurationError, match="needs >= 2 on each side"):
+        _drift_baseline(time, np.zeros_like(time), {"pre_end": 0.274, "post_start": 0.42}, coil_index=PF6_INDEX)
+
+
+@pytest.mark.parametrize(
+    ("shot", "coils"),
+    [(48865, None), (48866, [5]), (49076, [5]), (49077, [4, 5]), (49220, [4, 5]), (49221, None)],
+)
+def test_drift_baseline_is_scoped_to_the_drifting_eras(shot, coils):
+    from vaft.machine_mapping.utils import resolve_vest_diagnostic as _resolve
+
+    drift = _resolve(shot, "pf_active")["processing"].get("drift_baseline")
+    assert (None if drift is None else [int(c) for c in drift["coils"]]) == coils

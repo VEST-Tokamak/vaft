@@ -12,7 +12,7 @@ from vaft.database import raw as raw_db
 from vaft.process.signal_processing import pf_current_filter, repair_clipped_interval
 
 from .machine_history import first_shot_of, machine_era_for_shot
-from .utils import resolve_vest_diagnostic, set_path
+from .utils import VestConfigurationError, resolve_vest_diagnostic, set_path
 
 PF_COIL_COUNT = 10
 COPPER_RESISTIVITY = 1.68e-8
@@ -96,6 +96,72 @@ def _baseline_mean(values: np.ndarray, count: int) -> float:
     if values.size == 0:
         return 0.0
     return float(np.mean(values[: min(count, values.size)]))
+
+
+def _baseline_level(time: np.ndarray, values: np.ndarray, processing: dict, *, coil_index: int) -> float:
+    """The raw offset removed from one PF channel.
+
+    ``baseline_window: [start, end]`` (seconds, half-open) averages the samples
+    just before the PF pulses; without it the legacy ``baseline_samples``
+    leading samples are averaged. The window exists because some Rogowski
+    integrators drift slowly before the pulse, so a 0-0.2 s mean is not the
+    level the pulse starts from. A window that holds no sample raises rather
+    than falling back, so a shifted time base cannot silently change the
+    baseline.
+    """
+    window = processing.get("baseline_window")
+    if window is None:
+        return _baseline_mean(values, int(processing["baseline_samples"]))
+    start, end = float(window[0]), float(window[1])
+    selected = (time >= start) & (time < end)
+    if not np.any(selected):
+        raise VestConfigurationError(
+            f"pf_active baseline_window [{start}, {end}) s holds no sample of PF coil index {coil_index} "
+            f"(record {float(time[0]) if time.size else float('nan')}..{float(time[-1]) if time.size else float('nan')} s)"
+        )
+    return float(np.mean(values[selected]))
+
+
+def _drift_baseline(time: np.ndarray, values: np.ndarray, spec: dict, *, coil_index: int) -> np.ndarray:
+    """A slow integrator drift under one PF channel, as a curve on *time*.
+
+    The drift is read where the coil carries no current -- before
+    ``pre_end`` and from ``post_start`` on -- as ``bin`` -wide medians, and
+    joined across the pulse by a monotone cubic (PCHIP), which cannot
+    overshoot between the two sides. Subtracting it also removes any real
+    current still flowing after ``post_start``; the eras that use it are the
+    ones whose records show the drift (vest.yaml ``drift_baseline``).
+    """
+    from scipy.interpolate import PchipInterpolator
+
+    pre_end, post_start = float(spec["pre_end"]), float(spec["post_start"])
+    width = float(spec.get("bin", 0.005))
+    if not post_start > pre_end:
+        raise VestConfigurationError(f"pf_active drift_baseline post_start {post_start} must follow pre_end {pre_end}")
+    centres: list[float] = []
+    levels: list[float] = []
+    sides = {"pre": 0, "post": 0}
+    for start in np.arange(float(time[0]), float(time[-1]), width):
+        end = start + width
+        if end <= pre_end:
+            side = "pre"
+        elif start >= post_start:
+            side = "post"
+        else:
+            continue
+        selected = (time >= start) & (time < end)
+        if np.count_nonzero(selected) < 3:
+            continue
+        centres.append(0.5 * (start + end))
+        levels.append(float(np.median(values[selected])))
+        sides[side] += 1
+    if sides["pre"] < 2 or sides["post"] < 2:
+        raise VestConfigurationError(
+            f"pf_active drift_baseline for PF coil index {coil_index}: {sides['pre']} bins before {pre_end} s and "
+            f"{sides['post']} after {post_start} s in a record spanning "
+            f"{float(time[0])}..{float(time[-1])} s (needs >= 2 on each side)"
+        )
+    return PchipInterpolator(centres, levels, extrapolate=True)(time)
 
 
 def _coerce_signal_to_reference(
@@ -278,7 +344,13 @@ def _read_pf_circuits(
             pf_data.append(np.zeros(reference_time.size, dtype=float))
             continue
         waveform_time, raw_values = required_signals[field_code]
-        current = raw_values - _baseline_mean(raw_values, int(processing["baseline_samples"]))
+        drift = processing.get("drift_baseline")
+        if drift is not None and coil_index in {int(c) for c in drift.get("coils", ())}:
+            current = raw_values - _drift_baseline(
+                np.asarray(waveform_time, dtype=float), raw_values, drift, coil_index=coil_index
+            )
+        else:
+            current = raw_values - _baseline_level(waveform_time, raw_values, processing, coil_index=coil_index)
         current = _pf_filter(current, processing) * coil_gains.get(coil_index, 0.0)
         current = _coerce_signal_to_reference(reference_time, waveform_time, current)
         repair = saturation_repair.get(coil_index)

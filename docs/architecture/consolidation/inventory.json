@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 388
+  "unverified": 389
  },
  "entry_modules": {
   "pipeline1": [
@@ -5747,7 +5747,7 @@
     }
    ],
    "callers": [
-    "vaft.machine_mapping.pf_active._read_pf_circuits"
+    "vaft.machine_mapping.pf_active._baseline_level"
    ],
    "classification": "intentional_specialization",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -5798,6 +5798,39 @@
    "related_issue": "",
    "resolved_by": "",
    "scientific_risk": "low",
+   "source_file": "vaft/machine_mapping/pf_active.py"
+  },
+  {
+   "algorithm_semantics": "calls scipy.interpolate.PchipInterpolator (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "scipy.interpolate.PchipInterpolator",
+     "snippet": "PchipInterpolator(centres, levels, extrapolate=True)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.pf_active._read_pf_circuits"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.machine_mapping.pf_active._drift_baseline",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "machine_mapping",
+   "primitives": [
+    "scipy.interpolate.PchipInterpolator"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
    "source_file": "vaft/machine_mapping/pf_active.py"
   },
   {
