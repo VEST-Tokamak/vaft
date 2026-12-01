@@ -161,6 +161,8 @@ def _drift_baseline(time: np.ndarray, values: np.ndarray, spec: dict, *, coil_in
             f"{sides['post']} after {post_start} s in a record spanning "
             f"{float(time[0])}..{float(time[-1])} s (needs >= 2 on each side)"
         )
+    # anti-alias: not a downsample -- a smooth baseline model built from 5 ms medians,
+    # evaluated back onto the channel's own sample times (an upsample).
     return PchipInterpolator(centres, levels, extrapolate=True)(time)
 
 
