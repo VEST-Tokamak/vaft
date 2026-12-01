@@ -636,7 +636,9 @@ def divertor_topology_classification(*, labels: bool = True) -> Diagram:
     diverted magnetic-balance sample.
 
     The diverted classes come from the signed $dR_\mathrm{sep}$ against
-    $\varepsilon_\mathrm{DN} = 0.005\,a$ (printed under each panel):
+    $\varepsilon_\mathrm{DN} = 0.005\,a_\mathrm{min}$, with $a_\mathrm{min}$ the
+    minor radius of the LCFS (about 0.33 m here, not the flux-map parameter
+    $a = 0.65$; printed under each panel):
     $|dR_\mathrm{sep}| \le \varepsilon_\mathrm{DN}$ is DN with both X-points
     active; beyond it the plasma is LSN ($dR_\mathrm{sep} < 0$) or USN
     ($> 0$) and the other X-point is secondary, however close. Near-DN is
@@ -1239,7 +1241,7 @@ def double_null_topology(*, labels: bool = True) -> Diagram:
     Both X-points are active and lie on the same flux: one separatrix
     closes through both as the LCFS, and the two crossings coincide on the
     outboard midplane, $R_L = R_U$, $dR_\mathrm{sep} = 0$, inside the DN band
-    $|dR_\mathrm{sep}| \le \varepsilon_\mathrm{DN} = 0.005\,a$. There is no primary SOL: the outboard SOL connects the lower
+    $|dR_\mathrm{sep}| \le \varepsilon_\mathrm{DN} = 0.005\,a_\mathrm{min}$. There is no primary SOL: the outboard SOL connects the lower
     outer to the upper outer target, the inboard SOL the lower inner to the
     upper inner, and the two do not meet. Each divertor has its private flux
     and two strike points, four in all. A balanced magnetic configuration
@@ -1510,7 +1512,7 @@ def separatrix_balance_calculation(bias: float = 0.01, *, labels: bool = True) -
     A plasma resting on the wall or limiter with no boundary-relevant
     X-point is LIMITED. A diverted boundary with an upper and a lower X-point
     is classified by the signed $dR_\mathrm{sep}$ against
-    $\varepsilon_\mathrm{DN} = 0.005\,a$ (``DOUBLE_NULL_TOLERANCE_FRACTION``
+    $\varepsilon_\mathrm{DN} = 0.005\,a_\mathrm{min}$ (``DOUBLE_NULL_TOLERANCE_FRACTION``
     times the minor radius): $|dR_\mathrm{sep}| \le \varepsilon_\mathrm{DN}$
     is DN (both X-points active), below $-\varepsilon_\mathrm{DN}$ LSN, above
     $+\varepsilon_\mathrm{DN}$ USN, and outside the band the other X-point is
@@ -1559,7 +1561,7 @@ def separatrix_balance_calculation(bias: float = 0.01, *, labels: bool = True) -
          "the axis"),
         ("selection", "5. Classification", _glyph_signed_line(0.0, glyph_y, 3.2, d, resolution, span=span,
                                                                 tolerance=eps),
-         "$|dR_\\mathrm{sep}| \\le \\varepsilon_\\mathrm{DN} = 0.005\\,a$: DN; below: LSN; above: USN"),
+         "$|dR_\\mathrm{sep}| \\le \\varepsilon_\\mathrm{DN} = 0.005\\,a_\\mathrm{min}$: DN; below: LSN; above: USN"),
     )
     items: List = []
     boxes = []

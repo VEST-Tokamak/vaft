@@ -441,7 +441,7 @@ def test_the_limited_caption_never_claims_a_diverted_balance(diagrams):
 
 
 def test_the_double_null_band_is_eps_dn_not_the_grid():
-    """DN when |dR_sep| <= eps_DN = 0.005 a, whatever the grid resolves; LSN/USN outside the band."""
+    """DN when |dR_sep| <= eps_DN = 0.005 a_min (LCFS minor radius), whatever the grid resolves; LSN/USN outside the band."""
     eps = dt.balance_state(0.0)["representation"].topology_evidence["double_null_tolerance_m"]
     assert eps == pytest.approx(0.005 * 0.325, rel=0.02)  # minor radius of the family's LCFS
     inside = dt.balance_state(0.001)  # -0.3 mm
