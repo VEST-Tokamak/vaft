@@ -134,6 +134,9 @@ sections:
       - id: kinetic-profile-files
         title: Kinetic profile file formats
         url: /reference/kinetic-profile-files/
+      - id: reference-samples
+        title: Reference samples
+        url: /reference/samples/
   - id: apis-visualization
     title: APIs and visualization
     items:

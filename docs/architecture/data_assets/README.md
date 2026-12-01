@@ -91,7 +91,7 @@ The current `origin/gh-pages` is already a single commit. Only 5 MB of it is not
 
 - **Reference samples.** 24 sample `reference_id`s have been registered over time: 7 current, 17 superseded. This counts repository and wheel manifests, including the retired `packaging/wheel_samples`. Their manifests record 120 distinct representation byte versions, and all 120 are still somewhere in history. Some survive only under a retired path such as `packaging/wheel_samples/39915`. History is today the only copy of the superseded ones.
 - **`reference_id` reused for changed bytes.** Ten `reference_id`s name more than one version of a representation, four of them current:
-  - `vest-39915-until-efit-v1` to `v5`. From v1 to today, the compact wheel copy (`wheel_samples/39915`) has carried the same `reference_id` as the repository sample but different bytes. A wheel install and a repository checkout therefore deliver different data under one name (`inventory.yaml` → `reference_ids_shared_by_different_bytes`).
+  - `vest-39915-until-efit-v1` to `v5`. From v1 to today, the compact wheel copy (`wheel_samples/39915`) has carried the same `reference_id` as the repository sample but different bytes. A wheel install and a repository checkout therefore deliver different data under one name (`inventory.yaml` → `reference_ids_shared_by_different_bytes`). Fixed by #2328: the projection is now `vest-39915-until-efit-v5-wheel`.
   - `vest-41524/41672-pipeline-full-imas-v2` and `-v6`, and `vest-48224-kinetic-300ms-v2`: bytes changed without a new id.
 
   A `reference_id` alone has therefore not identified bytes.

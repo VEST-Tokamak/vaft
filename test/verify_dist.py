@@ -36,6 +36,8 @@ _ALLOWED_DATA_FILES = {
     "samples/42962/manifest.yaml",
     "samples/45531/manifest.yaml",
     "samples/48224/manifest.yaml",
+    # Which Release asset holds each reference sample (#2328); read by the resolver.
+    "samples/release_lock.yaml",
 }
 
 # The compact variant setup.py swaps in for ``samples/39915``. The sdist must

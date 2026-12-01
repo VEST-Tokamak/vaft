@@ -236,7 +236,20 @@ def generate_wheel_artifacts(
     The wheel ships a small self-contained variant, selected from the identical
     canonical ODS rather than from independently supplied representation files.
     """
-    manifest = deepcopy(_load_manifest(manifest_path))
+    source_manifest = deepcopy(_load_manifest(manifest_path))
+    # Different bytes need their own identity (#2328): the projection names
+    # the reference it was cut from instead of reusing its reference_id. The
+    # keys keep their order, with projection_of right after reference_id.
+    manifest = {}
+    for key, value in source_manifest.items():
+        if key == "reference_id":
+            manifest["reference_id"] = f"{value}-wheel"
+            manifest["projection_of"] = value
+        else:
+            manifest[key] = value
+    # A wheel id names fixed bytes too: changing the slice count, or any other
+    # projection setting, while the source reference_id stays the same is caught
+    # by `python -m vaft.data.sample_release --check` (projections section).
     slice_count = int(manifest["packaging_policy"]["wheel_equilibrium_time_slices"])
     manifest["generation"]["equilibrium_time_slices"] = slice_count
     manifest["generation"]["distribution_variant"] = "wheel"
