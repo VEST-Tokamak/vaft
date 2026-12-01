@@ -213,6 +213,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_notebook_outputs.py",
     "test_packaging_issue45.py",
     "test_process_docstrings.py",
+    # Reference-sample release lock: a reference_id never names new bytes (#2328).
+    "test_sample_release.py",
     # ML backbone. The framework-free lifecycle -- group split, fingerprint,
     # hash-pinned artifact, registry resolution -- on the NumPy backend, and the
     # scikit-learn (ONNX) and PyTorch backends, which skip where not installed;

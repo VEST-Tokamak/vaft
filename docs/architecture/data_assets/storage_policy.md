@@ -59,18 +59,19 @@ All use IMAS DD 3.41.0. 39915's manifest has no `source.kind`. The inventory rec
 
 ### 3.2. Rules
 
-- **Placement.** The representations (`omas.json.gz`, `imas.nc`) and the source products (`source/*`) move to Release assets (#2328). `manifest.yaml` stays in Git. It is what `available_samples()` lists and what the resolver (#2329) verifies against.
+- **Placement (decided in #2328).** The representations (`omas.json.gz`, `imas.nc`) and every `source/` file of at least 1 MiB (the pre-EFIT source products and DAQ dumps) move to assets of the `samples-v1` Release. Smaller `source/` provenance records (`pipeline-config.yaml`, the diagnostics and EFIT artifact manifests) and `manifest.yaml` stay in Git. The manifest is what `available_samples()` lists and what the resolver (#2329) verifies against.
+- **The release lock.** `vaft/data/samples/release_lock.yaml` records every released file by `reference_id`, with its size, SHA-256 and asset name (`<reference_id>__<path with / as __>`, limited to `[A-Za-z0-9._-]` because GitHub renames other characters). It is generated (`python -m vaft.data.sample_release --write`), never hand-edited, and keyed by `reference_id`, not by shot or path. Entries are never removed: a superseded reference stays as `published` (still downloadable) or `withdrawn` (never uploaded; id reserved).
 - **Sources are kept, not dropped.** `generation.canonical_source` is the input from which the representations are regenerated. A Release keeps them together. Being able to regenerate a representation does not make the published one disposable.
-- **Immutability, enforced.** A published asset never changes. Changed bytes require a new `reference_id`. History shows that this was not followed: ten `reference_id`s, four of them current, name more than one version of a representation. So #2328 adds two CI checks:
+- **Immutability, enforced.** A published asset never changes. Changed bytes require a new `reference_id`. History shows that this was not followed: ten `reference_id`s, four of them current, name more than one version of a representation. So #2328 adds checks on the develop gate (`core-test`), against the target branch's lock:
   - **Across history.** A manifest change that alters a SHA-256 must also change `reference_id`.
   - **Across the tree.** No two manifests in the tree may give one `reference_id` different bytes.
 
   Each current reference is published under its current bytes.
-- **The wheel projection gets its own identity.** Today `wheel_samples/39915` carries `vest-39915-until-efit-v5`, the same id as the repository sample, but holds different bytes. #2328 gives the projection a distinct id (for example `vest-39915-until-efit-v5-wheel`) that records which reference it was projected from. Then #2329 never confuses the two.
+- **The wheel projection has its own identity (done in #2328).** `wheel_samples/39915` is now `vest-39915-until-efit-v5-wheel`, with `projection_of: vest-39915-until-efit-v5`. Its files are recorded under `projections` in the lock and held to the same rules, and the generator (`generate_paired_sample.py`) derives the id. #2329 must resolve by `reference_id`: an installed wheel reports the `-wheel` id for shot 39915.
 - **Packaged projection.** `setup.py` copies `wheel_samples/39915/{manifest.yaml, omas.json.gz}` over `samples/39915` in the wheel. `wheel_samples/39915/imas.nc` is repository-only. All three files stay in Git. `test/verify_dist.py` caps the wheel at 26 MiB (0.9.0 wheel: 18.1 MB).
 - **Pinned parts move with their sample.** The 48224 manifest pins `efit_magnetic_server/*` and `equilibria/*` (`samples.shot.pinned_parts`). They move only if and when that sample moves.
 - **Portfolio ownership.** This policy decides *where* bytes live. *Which* references exist, and which lineage they have, stays with #1712/#1718. Moving a sample to a Release must not change its content.
-- **Per-shot stage products** (`39915/mhd_stability/*`, 12.5 MB in 15 files) are undecided (§8). Until decided, they stay in Git, and the §2 size rule applies to new ones.
+- **Per-shot stage products** (`39915/mhd_stability/*`, 12.5 MB in 15 files) stay in Git for now (#2328): they are not representations of the reference, they have their own manifest, and only four exceed 1 MiB. The §2 size rule applies to new ones; revisit if they grow.
 
 ## 4. Historical references
 
@@ -183,8 +184,7 @@ None of these may be treated as disposable before it is decided.
 | `legacy.raw_fixtures` | 193.5 MB tree, 120 MB history | SXR digitizer CSVs (pinned by the 45531 manifest), `41514.h5`, shot JSON, camera PNGs and IMPA `.mat` files: which are references (move with #2328), which are fixtures (stay)? `41514.h5` and the PNGs have no textual consumer; check for paths built at run time first. | #2328 |
 | `notebooks.outputs` | 53.5 MB tree, 279 MB history | Notebooks keep normalized outputs on purpose. Each re-run stores a full new version (`conference_operational_space_atlas.ipynb`: 10 MB per version). Neither #2117 nor #2304 owns this. | new issue, or #2117 |
 | `workflow.results` | 20.4 MB | Dated study outputs (`.xlsx`, `.csv`) next to workflows: results to publish, or fixtures? Some are provenance records. | unowned (new issue) |
-| `samples.shot.stage_products` | 12.5 MB | Ship with the shot's Release bundle, or stay as fixtures? | #2328 |
-| Release asset format | – | #1718's 2026-10-06 benchmark: xz-compressed OMAS JSON is byte-identical and 2.2–2.9× smaller for 39915/45531, but 1.5× smaller for 41672. The loader reads only `.json.gz` (`vaft/database/_local.py`). Publishing xz would cut download size, but needs a loader change and a decision. | #2328 |
+| Release asset format | – | Decided for now in #2328: assets are published byte for byte as committed (gzip / netCDF), so their SHA-256 equals the manifest's. #1718's benchmark (xz OMAS JSON 2.2–2.9× smaller for 39915/45531, 1.5× for 41672) would need a loader change (`vaft/database/_local.py` reads only `.json.gz`) and new `reference_id`s. Revisit with #2329. | #2329 |
 | Historical references (§4) | ~1.7 GB packed (1.46 GB superseded sample bytes + 0.26 GB retired layouts) + 317 MB LFS | For each item: archive, or retire with a recorded reason. | #2328 (samples), #2330 (tables), #207 (retired layouts) |
 | gh-pages backups | 245 MB | `backup/gh-pages-20261021` and tag `archive/gh-pages-develop` hold the old site history. Keep, archive elsewhere, or delete? | #2117 |
 

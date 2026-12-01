@@ -95,6 +95,14 @@ def test_pf1_gain_boundary_45896_regression(shot, expected_pf1_gain):
     [
         (48371, -1.0e4),
         (48372, -5.0e3),
+        (48861, -5.0e3),
+        (48862, -1.0e4),
+        (48865, -1.0e4),
+        (48866, 1.0e4),
+        (48916, 1.0e4),
+        (48917, -1.0e4),
+        (49076, -1.0e4),
+        (49077, -1.0e3),
     ],
 )
 def test_pf5_gain_boundary_48372(shot, expected_pf5_gain):
@@ -163,7 +171,8 @@ def test_magnetics_and_plasma_current_boundaries_differ_by_one_shot():
         0, 17454, 17455, 19286, 19287, 20258, 20259, 38109, 38110, 38360, 38361,
         38400, 38401, 41445, 41446, 41451, 41452, 41659, 41660, 42850, 42851,
         43684, 43685, 43760, 43761, 45895, 45896, 45964, 45965, 46402, 46403, 46404, 47116, 47117,
-        48371, 48372, 60000,
+        48371, 48372, 48861, 48862, 48865, 48866, 48916, 48917, 49076, 49077,
+        49165, 49166, 49220, 49221, 60000,
     ],
 )
 def test_no_revision_overlap_across_declared_boundaries(shot):
@@ -179,3 +188,14 @@ def test_no_revision_overlap_across_declared_boundaries(shot):
         (("window",), "equilibrium_magnetics"),
     ):
         _resolve_nested(diagnostic, path, shot)
+
+
+def test_outboard_md_column_condemned_while_cabled_with_the_outer_mirnov():
+    from vaft.machine_mapping.magnetics import known_magnetics_faults
+
+    before = known_magnetics_faults(49165)
+    after = known_magnetics_faults(49166)
+    assert len(after) - len(before) == 20
+    # The whole R=0.796 column (canonical probe indices 27-47) is condemned.
+    assert {index for (_kind, index) in after if 27 <= index <= 47} == set(range(27, 48))
+    assert {index for (_kind, index) in before if 27 <= index <= 47} == {45}

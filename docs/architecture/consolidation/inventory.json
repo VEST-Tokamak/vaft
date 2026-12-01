@@ -4734,6 +4734,7 @@
     "vaft.formula.utils.fit_profile",
     "vaft.process.profile._fit_charge_exchange",
     "vaft.process.profile._fit_thomson",
+    "vaft.process.profile._fit_thomson._ne_fit",
     "vaft.process.profile._pedestal_top_legacy"
    ],
    "classification": "canonical",
@@ -5774,37 +5775,6 @@
    "source_file": "vaft/machine_mapping/neoclassical.py"
   },
   {
-   "algorithm_semantics": "mean of the first baseline_samples (5000) samples.",
-   "assets": [],
-   "audit_scope": "preprocessing",
-   "call_sites": [
-    {
-     "call": "<definition>",
-     "snippet": "def _baseline_mean"
-    }
-   ],
-   "callers": [
-    "vaft.machine_mapping.pf_active._read_pf_circuits"
-   ],
-   "classification": "intentional_specialization",
-   "configuration_source": "caller arguments / module literals (not curated)",
-   "curated": true,
-   "evidence": "",
-   "implementation": "vaft.machine_mapping.pf_active._baseline_mean",
-   "operation": [
-    "baseline"
-   ],
-   "owning_layer": "machine_mapping",
-   "primitives": [],
-   "production_reachability": "pipeline1",
-   "production_reachability_note": "",
-   "recommended_action": "keep (offset, not drift, removal).",
-   "related_issue": "",
-   "resolved_by": "",
-   "scientific_risk": "low",
-   "source_file": "vaft/machine_mapping/pf_active.py"
-  },
-  {
    "algorithm_semantics": "np.interp of each PF circuit onto the first circuit's grid (same DAQ, no rate change).",
    "assets": [],
    "audit_scope": "preprocessing",
@@ -5902,6 +5872,47 @@
    "related_issue": "",
    "resolved_by": "",
    "scientific_risk": "unassessed",
+   "source_file": "vaft/machine_mapping/pf_active.py"
+  },
+  {
+   "algorithm_semantics": "reads the vest.yaml baseline/drift policy and delegates to signal_processing.subtract_baseline: 'constant' over the leading samples (5000) or a pre-pulse window, 'median_pchip' through pre/post fit windows for the drift coils of an era.",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "<definition>",
+     "snippet": "def _subtract_pf_baseline"
+    },
+    {
+     "call": "vaft.process.signal_processing.subtract_baseline",
+     "snippet": "subtract_baseline(time, values, indices, 'constant', context=context)"
+    },
+    {
+     "call": "vaft.process.signal_processing.subtract_baseline",
+     "snippet": "subtract_baseline(time, values, indices, 'median_pchip', bin_width=float(drift['bin']), context=context)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.pf_active._read_pf_circuits"
+   ],
+   "classification": "intentional_specialization",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": true,
+   "evidence": "",
+   "implementation": "vaft.machine_mapping.pf_active._subtract_pf_baseline",
+   "operation": [
+    "baseline"
+   ],
+   "owning_layer": "machine_mapping",
+   "primitives": [
+    "vaft.process.signal_processing.subtract_baseline"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "keep: policy adapter; the numerics are the canonical subtract_baseline (#1424).",
+   "related_issue": "#1424, #2467",
+   "resolved_by": "",
+   "scientific_risk": "low",
    "source_file": "vaft/machine_mapping/pf_active.py"
   },
   {
@@ -13606,13 +13617,11 @@
    "call_sites": [
     {
      "call": "numpy.interp",
-     "snippet": "np.interp(psi_norm[finite], x[order], y[order])"
+     "snippet": "np.interp(psi_norm[keep], x[order], y[order])"
     }
    ],
    "callers": [
-    "vaft.process.profile.equilibrium_mapping_charge_exchange",
-    "vaft.process.profile.equilibrium_mapping_points",
-    "vaft.process.profile.equilibrium_mapping_thomson_scattering"
+    "vaft.process.profile._map_points"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -13645,15 +13654,14 @@
     }
    ],
    "callers": [
-    "vaft.process.profile.equilibrium_mapping_charge_exchange",
-    "vaft.process.profile.equilibrium_mapping_points",
-    "vaft.process.profile.equilibrium_mapping_thomson_scattering"
+    "vaft.process.profile._edge_preserving_mapping",
+    "vaft.process.profile._psi_norm_from_equilibrium_points"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": false,
    "evidence": "",
-   "implementation": "vaft.process.profile._psi_norm_from_equilibrium_points",
+   "implementation": "vaft.process.profile._raw_psi_norm_from_equilibrium_points",
    "operation": [
     "resampling"
    ],
@@ -14283,6 +14291,39 @@
    "owning_layer": "process",
    "primitives": [
     "numpy.interp"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/signal_processing.py"
+  },
+  {
+   "algorithm_semantics": "calls scipy.interpolate.PchipInterpolator (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "scipy.interpolate.PchipInterpolator",
+     "snippet": "PchipInterpolator(centres, levels, extrapolate=True)"
+    }
+   ],
+   "callers": [
+    "vaft.process.signal_processing.subtract_baseline"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.signal_processing._median_pchip_baseline",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "scipy.interpolate.PchipInterpolator"
    ],
    "production_reachability": "pipeline1",
    "production_reachability_note": "",
@@ -15023,6 +15064,7 @@
    ],
    "callers": [
     "vaft.machine_mapping.magnetics._linear_baseline_subtract",
+    "vaft.machine_mapping.pf_active._subtract_pf_baseline",
     "vaft.process.magnetics.b_field_pol_probe_field",
     "vaft.process.magnetics.flux_loop_flux",
     "vaft.process.magnetics.rogowski_coil_ip"

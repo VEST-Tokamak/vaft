@@ -3,7 +3,8 @@
 The equilibrium magnetics record their broken channels under
 ``equilibrium_magnetics.processing.known_faults`` and the signal-quality layer
 projects them into ``validity``.  The filterscope (``spectrometer_uv``), the
-pressure gauge (``barometry``) and the other machine-system signals have no
+pressure gauge (``barometry``), the PF coil currents (``pf_active``) and the
+other machine-system signals have no
 validity node in the Data Dictionary, so their faults are recorded here -- one
 top-level ``diagnostic_faults`` list in ``vest.yaml`` -- and read by whoever
 must decide whether to trust a shot (``workflow/magnetics_quality/
@@ -24,7 +25,7 @@ __all__ = ["DIAGNOSTIC_FAULTS_KEY", "FAULT_KINDS", "known_diagnostic_faults"]
 
 DIAGNOSTIC_FAULTS_KEY = "diagnostic_faults"
 #: What a record may say about a sensor.
-FAULT_KINDS = frozenset({"railed", "no_signal", "calibration_unverified"})
+FAULT_KINDS = frozenset({"railed", "no_signal", "calibration_unverified", "baseline_drift"})
 _FIELDS = ("ids", "node", "label", "field", "kind", "reason")
 
 
@@ -55,7 +56,26 @@ def _check_barometry(entry: dict[str, Any], context: str) -> None:
         raise VestConfigurationError(f"{context}: barometry gauge.0 reads field {field}, not {entry['field']}")
 
 
-_CHECKS = {"spectrometer_uv": _check_spectrometer_uv, "barometry": _check_barometry}
+def _check_pf_active(entry: dict[str, Any], context: str) -> None:
+    from .pf_active import coil_field_code_by_index
+
+    parts = str(entry["node"]).split(".")
+    if len(parts) != 3 or parts[0] != "coil" or parts[2] != "current":
+        raise VestConfigurationError(f"{context}: pf_active node must be coil.<i>.current")
+    index = int(parts[1])
+    if str(entry["label"]) != f"PF{index + 1}":
+        raise VestConfigurationError(f"{context}: pf_active coil.{index} is PF{index + 1}, not {entry['label']!r}")
+    shot = int(entry.get("from_shot") or 0)
+    field = coil_field_code_by_index(shot).get(index)
+    if field is None or int(entry["field"]) != field:
+        raise VestConfigurationError(f"{context}: PF{index + 1} reads field {field} on {shot}, not {entry['field']}")
+
+
+_CHECKS = {
+    "spectrometer_uv": _check_spectrometer_uv,
+    "barometry": _check_barometry,
+    "pf_active": _check_pf_active,
+}
 
 
 def known_diagnostic_faults(shot: int, *, info_file: str | None = None) -> list[dict[str, Any]]:

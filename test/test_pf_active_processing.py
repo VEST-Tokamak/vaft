@@ -58,13 +58,21 @@ def test_pf1_gain_boundary_45896_is_preserved(shot, expected):
         (38110, -1.0e4),
         (48371, -1.0e4),
         (48372, -5.0e3),
+        (48861, -5.0e3),
+        (48862, -1.0e4),
+        (48866, 1.0e4),
+        (48916, 1.0e4),
+        (48917, -1.0e4),
+        (49076, -1.0e4),
+        (49077, -1.0e3),
+        (49261, -1.0e3),
     ],
 )
 def test_pf5_gain_history_including_the_new_48372_boundary(shot, expected):
     assert _coil_gain_by_index(shot)[PF5_INDEX] == pytest.approx(expected)
 
 
-@pytest.mark.parametrize("shot", [45964, 45965, 48371, 48372])
+@pytest.mark.parametrize("shot", [45964, 45965, 48371, 48372, 48862, 48866, 48917, 49077])
 def test_unrelated_coil_gains_are_unchanged_across_the_new_boundary(shot):
     gains = _coil_gain_by_index(shot)
     assert gains[PF2_INDEX] == pytest.approx(1.0e3)
@@ -423,11 +431,13 @@ def test_every_consumer_of_the_currents_refuses_an_unrecorded_coil(tmp_path):
 
 
 def test_a_complete_pf_active_passes_every_guard(tmp_path):
-    from vaft.machine_mapping.pf_active import require_acquired_pf_currents, unacquired_pf_coils
-
     from omas import ODS
 
-    from vaft.machine_mapping.pf_active import vfit_pf_active_dynamic
+    from vaft.machine_mapping.pf_active import (
+        require_acquired_pf_currents,
+        unacquired_pf_coils,
+        vfit_pf_active_dynamic,
+    )
 
     ods = ODS(consistency_check=False)
     for index in range(10):
@@ -444,3 +454,144 @@ def test_the_strict_reader_reports_the_lowest_empty_field_first(tmp_path):
 
     with pytest.raises(RawSignalUnavailableError, match="field 5"):
         vfit_pf(_GAP_SHOT, raw_source=_gap_dump(tmp_path, fields=(4, 62, 65)))
+
+
+
+# --------------------------------------------------------------------------
+# Baseline policy (#1424): constant window / median-PCHIP drift, numerics in
+# vaft.process.signal_processing.subtract_baseline
+# --------------------------------------------------------------------------
+
+
+def _drifting_record():
+    time = np.arange(0.0, 1.0, 4e-5)
+    # A slow excursion common to the channel, rising from 0.1 s and decaying
+    # linearly after 0.58 s, under a fast pulse that is over by 0.36 s.
+    drift = np.where(
+        time < 0.1,
+        0.0,
+        np.where(time < 0.58, 2.0 * np.sin(np.pi / 2 * (time - 0.1) / 0.48), 2.0 - 0.8 * (time - 0.58)),
+    )
+    x = np.clip(time - 0.2765, 0.0, None)
+    pulse = -4.4 * (x / 0.0075) * np.exp(1.0 - x / 0.0075) * (time > 0.2765)
+    return time, drift, pulse
+
+
+def _fit_indices(time):
+    return np.flatnonzero((time < 0.274) | (time >= 0.42))
+
+
+def test_median_pchip_recovers_a_pulse_under_a_slow_drift():
+    from vaft.process.signal_processing import subtract_baseline
+
+    time, drift, pulse = _drifting_record()
+    recovered, _ = subtract_baseline(time, pulse + drift, _fit_indices(time), "median_pchip", bin_width=0.005)
+    window = (time >= 0.26) & (time < 0.36)
+    assert np.max(np.abs(recovered[window] - pulse[window])) < 0.03 * np.max(np.abs(pulse))
+    assert np.max(np.abs(recovered[time >= 0.42])) < 1e-3
+
+
+def test_median_pchip_leaves_a_drift_free_pulse_alone():
+    from vaft.process.signal_processing import subtract_baseline
+
+    time, _drift, pulse = _drifting_record()
+    _, baseline = subtract_baseline(time, pulse, _fit_indices(time), "median_pchip", bin_width=0.005)
+    assert np.max(np.abs(baseline)) < 1e-6
+
+
+def test_median_pchip_uses_only_complete_bins_and_needs_two():
+    from vaft.process.signal_processing import (
+        DegenerateBaselineWindowError,
+        subtract_baseline,
+    )
+
+    time = np.arange(0.0, 1.0, 4e-5)
+    with pytest.raises(DegenerateBaselineWindowError, match="requires >= 2"):
+        subtract_baseline(time, np.zeros_like(time), np.flatnonzero(time < 0.007), "median_pchip", bin_width=0.005)
+    with pytest.raises(ValueError, match="bin_width"):
+        subtract_baseline(time, np.zeros_like(time), _fit_indices(time), "median_pchip")
+
+
+def test_constant_baseline_is_the_mean_of_the_selected_samples():
+    from vaft.process.signal_processing import (
+        DegenerateBaselineWindowError,
+        subtract_baseline,
+    )
+
+    time = np.arange(0.0, 1.0, 4e-5)
+    values = np.where(time < 0.274, -2.0 * time, -0.548)
+    indices = np.flatnonzero((time >= 0.262) & (time < 0.274))
+    corrected, baseline = subtract_baseline(time, values, indices, "constant")
+    assert baseline[0] == np.mean(values[indices])
+    assert np.array_equal(corrected, values - np.mean(values[indices]))
+    with pytest.raises(DegenerateBaselineWindowError):
+        subtract_baseline(time, values, np.array([], dtype=int), "constant")
+
+
+def test_pf_baseline_policy_window_samples_and_an_empty_window():
+    from vaft.machine_mapping.pf_active import _subtract_pf_baseline
+    from vaft.machine_mapping.utils import VestConfigurationError
+
+    time = np.arange(0.0, 1.0, 4e-5)
+    values = np.where(time < 0.274, -2.0 * time, -0.548)
+    windowed = _subtract_pf_baseline(
+        time, values, {"baseline": {"samples": 5000, "window": [0.262, 0.274]}}, coil_index=PF5_INDEX
+    )
+    assert np.mean(windowed[(time >= 0.262) & (time < 0.274)]) == pytest.approx(0.0, abs=1e-12)
+    leading = _subtract_pf_baseline(time, values, {"baseline": {"samples": 5000}}, coil_index=PF5_INDEX)
+    assert np.array_equal(leading, values - np.mean(values[:5000]))
+    late = np.arange(0.3, 1.0, 4e-5)
+    with pytest.raises(VestConfigurationError, match="holds no sample"):
+        _subtract_pf_baseline(late, np.zeros_like(late), {"baseline": {"window": [0.262, 0.274]}}, coil_index=0)
+
+
+@pytest.mark.parametrize(
+    ("shot", "window"),
+    [(48861, None), (48862, [0.262, 0.274]), (49077, [0.262, 0.274])],
+)
+def test_baseline_window_is_scoped_to_the_2026_autumn_eras(shot, window):
+    from vaft.machine_mapping.utils import resolve_vest_diagnostic as _resolve
+
+    baseline = _resolve(shot, "pf_active")["processing"]["baseline"]
+    assert baseline.get("window") == window
+    assert int(baseline["samples"]) == 5000
+
+
+@pytest.mark.parametrize(
+    ("shot", "coils"),
+    [(48865, None), (48866, [5]), (49076, [5]), (49077, [4, 5]), (49220, [4, 5]), (49221, None)],
+)
+def test_drift_correction_is_scoped_to_the_drifting_eras(shot, coils):
+    from vaft.machine_mapping.utils import resolve_vest_diagnostic as _resolve
+
+    drift = _resolve(shot, "pf_active")["processing"].get("drift")
+    assert (None if drift is None else [int(c) for c in drift["coils"]]) == coils
+    if drift is not None:
+        assert drift["correction"] == "median_pchip"
+
+
+def test_vfit_pf_applies_the_drift_correction_per_coil(monkeypatch):
+    """End to end through the channel loop on a drift-era shot: PF5 and PF6
+    (drift coils there) lose the drift, PF1 keeps the pre-pulse level."""
+    import vaft.machine_mapping.pf_active as pf_active
+
+    time, drift, pulse = _drifting_record()
+    records = {
+        59: pulse + 0.05,  # PF1: a constant offset, no drift
+        5: pulse + drift,  # PF5 under the common drift
+        62: 0.6 * pulse + drift,  # PF6 under the same drift
+        65: np.zeros_like(time),
+        4: np.zeros_like(time),
+    }
+    monkeypatch.setattr(pf_active, "_safe_vest_load", lambda shot, field, raw_source=None: (time, records[field]))
+    out_time, currents = vfit_pf(49100)
+    out_time = np.asarray(out_time)
+    window = (out_time >= 0.26) & (out_time < 0.36)
+    late = out_time >= 0.5
+    for index in (PF5_INDEX, PF6_INDEX):
+        current = np.asarray(currents[index])
+        assert np.max(np.abs(current[late])) < 5.0
+        assert np.max(np.abs(current[window])) > 1.0e3
+    pf1 = np.asarray(currents[PF1_INDEX])
+    # 0.270 s: the 251-tap filter spreads the 0.2765 s onset ~5 ms back.
+    assert abs(np.mean(pf1[(out_time >= 0.262) & (out_time < 0.270)])) < 1.0

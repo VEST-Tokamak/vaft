@@ -75,3 +75,17 @@ def test_a_barometry_entry_must_name_the_main_gauge_field(tmp_path):
              "from_shot": 46993, "kind": "calibration_unverified", "reason": "test"}
     with pytest.raises(VestConfigurationError, match="field 12"):
         known_diagnostic_faults(47000, info_file=_write(tmp_path, [entry]))
+
+
+@pytest.mark.parametrize(("shot", "drifting"), [(48865, False), (48866, True), (49220, True), (49221, False)])
+def test_pf6_drift_window(shot, drifting):
+    assert (("pf_active", "PF6", "baseline_drift") in _labels(shot)) is drifting
+
+
+def test_a_pf_active_entry_must_name_the_coil_and_its_field(tmp_path):
+    entry = {"ids": "pf_active", "node": "coil.5.current", "label": "PF6", "field": 62,
+             "from_shot": 48866, "kind": "baseline_drift", "reason": "test"}
+    with pytest.raises(VestConfigurationError, match="reads field 62"):
+        known_diagnostic_faults(49000, info_file=_write(tmp_path, [entry | {"field": 5}], "f.yaml"))
+    with pytest.raises(VestConfigurationError, match="is PF6"):
+        known_diagnostic_faults(49000, info_file=_write(tmp_path, [entry | {"label": "PF5"}], "l.yaml"))

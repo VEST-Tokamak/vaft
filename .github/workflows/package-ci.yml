@@ -113,6 +113,23 @@ jobs:
       - name: Check for undefined names
         run: python -m ruff check --select F821 --output-format concise vaft/formula/
 
+      # A reference_id names fixed bytes (#2328). On a pull request the lock is
+      # also compared with the base branch's, so an entry cannot be dropped,
+      # rewritten or marked published by hand; anything newly marked published
+      # must exist on the Release with its recorded size.
+      - name: Check the reference-sample release lock
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            python -m vaft.data.sample_release --check --base "origin/$BASE_REF"
+            python workflow/reference_samples/publish_release.py --verify-published --base "origin/$BASE_REF"
+          else
+            python -m vaft.data.sample_release --check
+          fi
+
       - name: Run the development-confidence selection
         # This job is NOT a Linux platform-support claim. Linux is simply the
         # canonical environment the development-confidence suite runs in; the
