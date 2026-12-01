@@ -178,10 +178,10 @@ IMAS_CORE_REMEDIATION = (
 def check_imas_core(*, importer: Optional[Callable[[str], object]] = None) -> CheckResult:
     """imas_core's compiled access layer loads, not merely its package.
 
-    ``import imas_core`` alone does not open the bundled shared libraries; the
-    first ``imas.DBEntry`` does, so a missing system library (#2463) used to
-    surface only at the first ``vaft.database.load``. VAFT is imported first so
-    its libnsl compatibility shim is in place, exactly as at run time.
+    ``import vaft`` never imports imas_core (IMAS access is lazy), so a missing
+    system library behind it (#2463) used to surface only at the first
+    ``vaft.database.load``. VAFT is imported first so its libnsl compatibility
+    shim is in place, exactly as at run time.
     """
     load = importer or importlib.import_module
     label = "imas_core access layer"

@@ -507,9 +507,38 @@ def _libnsl_search_directories() -> list[Path]:
     return unique
 
 
-def _shim_cache_directory() -> Path:
-    base = os.environ.get("XDG_CACHE_HOME") or str(user_home() / ".cache")
-    return Path(base) / "vaft" / "compat"
+def _shim_cache_directories() -> list[Path]:
+    """The per-user cache first, then a per-uid directory under the temp root.
+
+    The temp fallback serves read-only or absent homes (cluster nodes,
+    containers whose uid has no passwd entry, where ``Path.home()`` raises).
+    """
+    directories: list[Path] = []
+    try:
+        base = os.environ.get("XDG_CACHE_HOME") or str(user_home() / ".cache")
+        directories.append(Path(base) / "vaft" / "compat")
+    except (KeyError, RuntimeError, OSError):
+        pass
+    directories.append(Path(tempfile.gettempdir()) / f"vaft-compat-{os.getuid()}")
+    return directories
+
+
+def _private_directory(directory: Path) -> Path:
+    """Create ``directory`` (mode 0700) and insist only this user can write it.
+
+    A library is about to be loaded from here, so a directory another user owns
+    or can write -- a pre-created ``/tmp/vaft-compat-<uid>`` -- must be refused,
+    not trusted.
+    """
+    directory.mkdir(parents=True, exist_ok=True, mode=0o700)
+    info = directory.lstat()
+    import stat
+
+    if not stat.S_ISDIR(info.st_mode):
+        raise OSError(f"{directory} is not a directory")
+    if info.st_uid != os.getuid() or info.st_mode & 0o022:
+        raise OSError(f"{directory} is not private to uid {os.getuid()}; refusing to load from it")
+    return directory
 
 
 def _build_soname_shim(donor: Path, soname: str, cache_directory: Path) -> Path:
@@ -533,10 +562,14 @@ def _build_soname_shim(donor: Path, soname: str, cache_directory: Path) -> Path:
     data[offset : offset + len(soname)] = soname.encode("ascii")
 
     digest = hashlib.sha256(data).hexdigest()[:16]
+    _private_directory(cache_directory)
     target = cache_directory / f"{soname}.vaft-{digest}"
-    if target.is_file():
-        return target
-    cache_directory.mkdir(parents=True, exist_ok=True)
+    # Reuse only a byte-identical file: a truncated or substituted one is rewritten.
+    try:
+        if target.read_bytes() == data:
+            return target
+    except OSError:
+        pass
     handle, temporary = tempfile.mkstemp(dir=cache_directory, prefix=".shim-")
     try:
         with os.fdopen(handle, "wb") as stream:
@@ -570,8 +603,6 @@ def ensure_imas_core_libnsl(
     Never raises: it runs during ``import vaft`` and must not break code that
     never touches IMAS. Set ``VAFT_DISABLE_LIBNSL_SHIM=1`` to skip it.
     """
-    import ctypes
-
     def finish(status: str, detail: str = "") -> str:
         _LIBNSL_SHIM_STATE.clear()
         _LIBNSL_SHIM_STATE.update(status=status, detail=detail)
@@ -583,6 +614,8 @@ def ensure_imas_core_libnsl(
         return finish("disabled", f"{_LIBNSL_SHIM_DISABLE_ENV} is set")
     if libs_directory is None and "imas_core" in sys.modules:
         return finish("already-imported")
+    import ctypes
+
     load = loader or (lambda name, **kwargs: ctypes.CDLL(name, **kwargs))
 
     try:
@@ -617,9 +650,7 @@ def ensure_imas_core_libnsl(
             searched = ", ".join(str(directory) for directory in directories)
             return finish("missing", f"no {soname} or {'/'.join(_LIBNSL_DONOR_SONAMES)} in {searched}")
 
-        caches = [cache_directory or _shim_cache_directory()]
-        # An unwritable home (read-only cluster nodes) falls back to /tmp.
-        caches.append(Path(tempfile.gettempdir()) / f"vaft-compat-{os.getuid()}")
+        caches = [cache_directory] if cache_directory else _shim_cache_directories()
         errors: list[str] = []
         for donor in donors:
             shim = None
@@ -634,8 +665,11 @@ def ensure_imas_core_libnsl(
                     break
             if shim is None:
                 continue
+            # RTLD_LOCAL (ctypes' default): SONAME matching does not need the
+            # global scope, and a libnsl2 donor depends on the *system*
+            # libtirpc, which must not take over imas_core's bundled copy.
             try:
-                load(str(shim), mode=getattr(ctypes, "RTLD_GLOBAL", 0))
+                load(str(shim))
             except OSError as error:
                 errors.append(f"{shim}: {error}")
                 continue

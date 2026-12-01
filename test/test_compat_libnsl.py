@@ -67,6 +67,12 @@ def _soname(path: Path) -> str:
     return strings[compat._DT_SONAME][0][1]
 
 
+@pytest.fixture(autouse=True)
+def isolated_shim_state(monkeypatch):
+    """Keep the import-time shim result intact for the rest of the suite."""
+    monkeypatch.setattr(compat, "_LIBNSL_SHIM_STATE", {})
+
+
 @pytest.fixture
 def affected_wheel(tmp_path):
     """An ``imas_core.libs`` directory shaped like the 5.7.3 cp312 wheel's."""
@@ -255,3 +261,71 @@ def test_environment_checker_passes_and_mentions_an_active_shim(monkeypatch):
     result = checker.check_imas_core(importer=importer)
     assert result.status == checker.PASS
     assert "5.7.3" in result.detail and "compatibility shim" in result.detail
+
+
+posix_only = pytest.mark.skipif(not hasattr(__import__("os"), "getuid"), reason="POSIX permissions")
+
+
+@posix_only
+def test_a_directory_others_can_write_is_refused(tmp_path, donor_directory):
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o777)
+    with pytest.raises(OSError, match="not private"):
+        compat._build_soname_shim(donor_directory / "libnsl.so.3", "libnsl.so.1", shared)
+
+
+@posix_only
+def test_a_planted_cache_file_is_replaced_not_loaded(tmp_path, donor_directory):
+    cache = tmp_path / "cache"
+    shim = compat._build_soname_shim(donor_directory / "libnsl.so.3", "libnsl.so.1", cache)
+    good = shim.read_bytes()
+    shim.write_bytes(b"\x7fELF planted")
+    assert compat._build_soname_shim(donor_directory / "libnsl.so.3", "libnsl.so.1", cache) == shim
+    assert shim.read_bytes() == good
+
+
+@posix_only
+def test_an_unusable_first_cache_falls_back_to_the_next(monkeypatch, tmp_path, affected_wheel, donor_directory):
+    shared = tmp_path / "shared"
+    shared.mkdir()
+    shared.chmod(0o777)
+    private = tmp_path / "private"
+    monkeypatch.setattr(compat, "_shim_cache_directories", lambda: [shared, private])
+    loader = FailingThenRecordingLoader()
+    status = _ensure(affected_wheel, search_directories=[donor_directory], loader=loader)
+    assert status == "shimmed"
+    assert Path(loader.loaded[0]).parent == private
+    assert list(shared.iterdir()) == []
+
+
+def test_a_home_lookup_failure_still_offers_the_temp_cache(monkeypatch):
+    monkeypatch.delenv("XDG_CACHE_HOME", raising=False)
+
+    def no_home():
+        raise RuntimeError("Could not determine home directory")
+
+    monkeypatch.setattr(compat, "user_home", no_home)
+    if not hasattr(__import__("os"), "getuid"):
+        pytest.skip("POSIX only")
+    directories = compat._shim_cache_directories()
+    assert len(directories) == 1 and directories[0].name.startswith("vaft-compat-")
+
+
+def test_the_shim_is_loaded_without_rtld_global(tmp_path, affected_wheel, donor_directory):
+    """A libnsl2 donor pulls in the system libtirpc; global scope would let it
+    override imas_core's bundled copy."""
+    modes = []
+
+    def loader(name, **kwargs):
+        if "/" not in name:
+            raise OSError("absent")
+        modes.append(kwargs)
+
+    _ensure(affected_wheel, search_directories=[donor_directory], cache_directory=tmp_path / "c", loader=loader)
+    assert modes == [{}]
+
+
+def test_already_imported_imas_core_is_not_touched(monkeypatch):
+    monkeypatch.setitem(sys.modules, "imas_core", object())
+    assert compat.ensure_imas_core_libnsl(platform="linux") == "already-imported"
