@@ -1,0 +1,98 @@
+{
+  "generated": "2026-12-02T17:44:11",
+  "shot_range": [
+    41000,
+    49289
+  ],
+  "sql_source": "VEST SQL shot / shotDataWaveform_2 / shotDataWaveform_3 (read-only)",
+  "field_275_db_label": {
+    "name": "HI_PlasmaCurrent",
+    "unit": "A",
+    "status": "label stated wrong by the user (2026-12-02); not used"
+  },
+  "field_109_db_label": {
+    "name": "Rogowski Coil-Inner #3",
+    "unit": "V"
+  },
+  "quiet_window_s": [
+    0.26,
+    0.27
+  ],
+  "fit_window_s": [
+    0.26,
+    0.36
+  ],
+  "flat_max_levels": 50,
+  "summary": {
+    "shots_examined": 8286,
+    "status_275_counts": {
+      "missing_field": 2241,
+      "active": 4127,
+      "flat": 1914,
+      "load_failed": 4
+    },
+    "stored_275_first_last_n": [
+      41751,
+      49289,
+      6045
+    ],
+    "active_275_first_last_n": [
+      41751,
+      49289,
+      4127
+    ],
+    "paired_active_first_last_n": [
+      42675,
+      49289,
+      4109
+    ],
+    "pair_verdict_counts": {
+      "inconsistent": 665,
+      "small_signal": 1082,
+      "consistent": 2362
+    },
+    "consistent_first_last_n": [
+      44795,
+      49289,
+      2362
+    ],
+    "consistent_gain_by_era_and_clipping": {
+      "pre_carbon_fitted": {
+        "n": 465,
+        "gain_per_s_median": -478.3,
+        "gain_per_s_iqr": [
+          -479.2,
+          -477.5
+        ],
+        "drift_v_per_s_median": 0.047
+      },
+      "pre_carbon_fitted_clipped": {
+        "n": 666,
+        "gain_per_s_median": -481.7,
+        "gain_per_s_iqr": [
+          -487.9,
+          -479.0
+        ],
+        "drift_v_per_s_median": 0.321
+      },
+      "carbon_fitted": {
+        "n": 331,
+        "gain_per_s_median": -481.8,
+        "gain_per_s_iqr": [
+          -485.3,
+          -478.8
+        ],
+        "drift_v_per_s_median": 0.032
+      },
+      "carbon_fitted_clipped": {
+        "n": 900,
+        "gain_per_s_median": -490.8,
+        "gain_per_s_iqr": [
+          -512.4,
+          -481.5
+        ],
+        "drift_v_per_s_median": 0.814
+      }
+    }
+  }
+}
