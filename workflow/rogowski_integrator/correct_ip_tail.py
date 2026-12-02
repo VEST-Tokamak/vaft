@@ -380,11 +380,17 @@ def main(argv: list[str] | None = None) -> int:
     def resolved(v):
         return v is not None and math.isfinite(v) and v < 0.99 * TAU_FIT_MAX_S
 
-    fitted = np.array([v for v in taus.values() if resolved(v)])
-    no_decay = sum(1 for v in taus.values() if v is not None and not math.isnan(v) and not resolved(v))
+    taus_here = [v for k, v in taus.items() if int(k) in set(shots)]
+    fitted = np.array([v for v in taus_here if resolved(v)])
+    no_decay = sum(1 for v in taus_here if v is not None and not math.isnan(v) and not resolved(v))
     tau_s = float(np.median(fitted))
 
     # pass 2: correct every shot, validate on odd shots
+    # rows corrected with another tau (an earlier run on fewer even shots)
+    # must not be mixed into this summary
+    if cache.get("rows_tau_s") != tau_s:
+        cache["rows"] = {}
+    cache["rows_tau_s"] = tau_s
     rows = cache.setdefault("rows", {})
     keep_for_plot: dict[int, dict] = {}
     plot_list = [int(s) for s in args.plot_shots.split(",") if s.strip()]
@@ -406,7 +412,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.cache:
         args.cache.write_text(json.dumps(cache))
 
-    valid = [r for r in rows.values() if r is not None]
+    in_range = {str(s) for s in shots}
+    valid = [r for k, r in rows.items() if r is not None and k in in_range]
     held_out = [r for r in valid if r["shot"] % 2]
     summary = {
         "tau_s": round(tau_s, 3),

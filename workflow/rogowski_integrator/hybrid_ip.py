@@ -35,8 +35,11 @@ it with 109 locates the step:
 * the step forms inside clusters: the hybrid inherits it. Both channels are
   unreliable there, so the shot is reported as unresolved, not corrected.
 
-``unsat_step_ka`` (the part of the 109 step that forms outside clusters) and
-``cluster_step_ka`` (the part inside clusters) are the per-shot answer.
+A step that forms in 109 after the 275 record ends (about 0.357 s) is also
+inherited, through the handover offset, so this test only covers steps that
+form before the handover window. ``leak_minus_hybrid_ka`` (109 minus hybrid,
+30-80 ms after the end) and ``cluster_jump_sum_ka`` (the 109 jumps the hybrid
+took across clusters from the peak on) are the per-shot quantities.
 """
 
 from __future__ import annotations
@@ -330,8 +333,12 @@ def plot(results: list[dict], path: Path, tau_s: float) -> None:
 def summarize(rows: list[dict]) -> dict:
     """The two population questions, plus the cluster bound test.
 
-    Q1: on shots whose 275 record never saturates, does the 275 integral end
-    without the negative tail that 109 shows? Q2: does the 109 step track the
+    Q1: on shots whose 275 record never reaches a rail anywhere
+    (``sat_frac == 0``, so the hybrid is the 275 integral with no 109 jump
+    until the handover), does it end without the negative tail that 109
+    shows? The tail window lies partly after the 275 record, where the hybrid
+    is 109 plus the handover offset, so this compares 109 with 109 corrected
+    by what 275 says happened up to the handover. Q2: does the 109 step track the
     amount of quench saturation in 275, also at fixed peak current?
     """
     from scipy.stats import spearmanr
@@ -341,6 +348,7 @@ def summarize(rows: list[dict]) -> dict:
     step = np.array([r["tail_leak_ka"] for r in ok])
     hyb = np.array([r["tail_hybrid_ka"] for r in ok])
     sat_us = np.array([r["sat_quench_us"] for r in ok])
+    sat_any = np.array([r["sat_frac"] for r in ok]) > 0
     sat_pos = np.array([r["sat_pos_quench"] for r in ok])
     sat_neg = np.array([r["sat_neg_quench"] for r in ok])
 
@@ -352,7 +360,7 @@ def summarize(rows: list[dict]) -> dict:
         return round(float(spearmanr(x, y).correlation), 3) if x.size > 10 else None
 
     bins = ((100, 150), (150, 200), (200, 250), (250, 1000))
-    unsat, sat = sat_us == 0, sat_us > 0
+    unsat, sat = ~sat_any, sat_any
     q1 = {f"{lo}-{hi}": {"tail_109_leak_ka": stats(step[unsat & (peak >= lo) & (peak < hi)]),
                          "tail_275_integral_ka": stats(hyb[unsat & (peak >= lo) & (peak < hi)])}
           for lo, hi in bins}
@@ -367,6 +375,18 @@ def summarize(rows: list[dict]) -> dict:
                             "rho_step_sat_us": rho(step[m], sat_us[m]),
                             "rho_step_sat_neg": rho(step[m], sat_neg[m])}
     bounds = [b for r in ok for b in r["bounds"]]
+    # the bound's sigma is statistical only: a relative 109/275 lag (tens of
+    # us, survey) and the per-shot gain error add systematic kA during a
+    # quench. Count how many violations survive an added margin, and how many
+    # one-sided clusters sit as far on the allowed side, as a scale check.
+    margins = {}
+    for m in (0.0, 2.0, 5.0, 10.0):
+        one = [x for x in bounds if x["kind"] in ("positive", "negative")]
+        sign = [1.0 if x["kind"] == "positive" else -1.0 for x in one]
+        z = [sg * x["excess_ka"] - (3 * x["sigma_ka"] + m) for sg, x in zip(sign, one, strict=True)]
+        violated = sum(1 for sg, x in zip(sign, one, strict=True)
+                       if sg * x["excess_ka"] < -(3 * x["sigma_ka"] + m))
+        margins[f"{m:g}_ka"] = {"violated": violated, "allowed_side_as_far": sum(1 for v in z if v > 0)}
     tally: dict[str, int] = {}
     for b in bounds:
         key = f"{b['kind']}_{b['verdict']}"
@@ -378,6 +398,7 @@ def summarize(rows: list[dict]) -> dict:
                                  for a in sorted({r["adc_range"] for r in ok})},
         "q1_unsaturated": q1, "saturated_for_contrast": q1_sat, "q2_spearman": q2,
         "cluster_bound_test": tally,
+        "cluster_bound_margin_check": margins,
         "positive_only_excess_ka": stats(np.array([b["excess_ka"] for b in bounds if b["kind"] == "positive"])),
         "negative_only_excess_ka": stats(np.array([b["excess_ka"] for b in bounds if b["kind"] == "negative"])),
     }
@@ -394,11 +415,11 @@ def plot_population(rows: list[dict], path: Path) -> None:
     step = np.array([r["tail_leak_ka"] for r in ok])
     hyb = np.array([r["tail_hybrid_ka"] for r in ok])
     sat_pos = np.array([r["sat_pos_quench"] for r in ok])
-    unsat = np.array([r["sat_quench_us"] == 0 for r in ok])
+    unsat = np.array([r["sat_frac"] == 0 for r in ok])
     fig, axes = plt.subplots(1, 3, figsize=(15, 4.3))
     axes[0].scatter(peak[unsat], step[unsat], s=12, label="109 (leak-corrected)")
-    axes[0].scatter(peak[unsat], hyb[unsat], s=12, marker="x", label="275 digital integral")
-    axes[0].set_title(f"Q1: 275 never saturated (n={unsat.sum()})\ntail 30-80 ms after end", fontsize=9)
+    axes[0].scatter(peak[unsat], hyb[unsat], s=12, marker="x", label="hybrid (275 integral, 109 after the record)")
+    axes[0].set_title(f"Q1: 275 never on a rail (n={unsat.sum()})\ntail 30-80 ms after end", fontsize=9)
     axes[0].set_xlabel("peak Ip [kA]")
     sc = axes[1].scatter(sat_pos[~unsat] + 1, step[~unsat], c=peak[~unsat], s=6, cmap="viridis")
     axes[1].set_xscale("log")
@@ -408,7 +429,7 @@ def plot_population(rows: list[dict], path: Path) -> None:
     axes[2].scatter(step[~unsat], hyb[~unsat], s=6, alpha=0.5)
     lim = [min(step.min(), hyb.min()), max(step.max(), hyb.max())]
     axes[2].plot(lim, lim, color="0.5", lw=0.6)
-    axes[2].set_title("saturated shots: hybrid inherits the step\n(it forms inside the saturated clusters)", fontsize=9)
+    axes[2].set_title("saturated shots: hybrid inherits the step\n(the step is already in 109 where the hybrid borrows it)", fontsize=9)
     axes[2].set_xlabel("109 tail [kA]")
     axes[2].set_ylabel("hybrid tail [kA]")
     for ax in axes[:2]:

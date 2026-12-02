@@ -8,39 +8,25 @@
  "q1_unsaturated": {
   "100-150": {
    "tail_109_leak_ka": {
-    "n": 36,
-    "median": -0.67,
+    "n": 28,
+    "median": -0.69,
     "iqr": [
-     -0.94,
-     -0.1
+     -0.93,
+     -0.31
     ]
    },
    "tail_275_integral_ka": {
-    "n": 36,
-    "median": 0.04,
+    "n": 28,
+    "median": 0.0,
     "iqr": [
-     -0.04,
-     0.48
+     -0.05,
+     0.31
     ]
    }
   },
   "150-200": {
-   "tail_109_leak_ka": {
-    "n": 2,
-    "median": 0.73,
-    "iqr": [
-     -0.51,
-     1.98
-    ]
-   },
-   "tail_275_integral_ka": {
-    "n": 2,
-    "median": -1.6,
-    "iqr": [
-     -2.2,
-     -0.99
-    ]
-   }
+   "tail_109_leak_ka": null,
+   "tail_275_integral_ka": null
   },
   "200-250": {
    "tail_109_leak_ka": null,
@@ -54,36 +40,36 @@
  "saturated_for_contrast": {
   "100-150": {
    "tail_109_leak_ka": {
-    "n": 326,
+    "n": 334,
     "median": 0.15,
     "iqr": [
      -1.72,
-     0.53
+     0.54
     ]
    },
    "tail_hybrid_ka": {
-    "n": 326,
-    "median": 0.37,
+    "n": 334,
+    "median": 0.38,
     "iqr": [
-     -1.65,
-     0.85
+     -1.2,
+     0.87
     ]
    }
   },
   "150-200": {
    "tail_109_leak_ka": {
-    "n": 320,
-    "median": -5.24,
+    "n": 322,
+    "median": -4.99,
     "iqr": [
-     -13.35,
-     0.09
+     -13.33,
+     0.11
     ]
    },
    "tail_hybrid_ka": {
-    "n": 320,
-    "median": -4.49,
+    "n": 322,
+    "median": -4.08,
     "iqr": [
-     -12.48,
+     -12.41,
      0.48
     ]
    }
@@ -133,16 +119,16 @@
    "rho_step_peak": -0.481
   },
   "100-150": {
-   "n": 326,
-   "rho_step_sat_pos": -0.613,
-   "rho_step_sat_us": -0.423,
-   "rho_step_sat_neg": -0.385
+   "n": 334,
+   "rho_step_sat_pos": -0.605,
+   "rho_step_sat_us": -0.411,
+   "rho_step_sat_neg": -0.376
   },
   "150-200": {
-   "n": 320,
-   "rho_step_sat_pos": -0.617,
-   "rho_step_sat_us": -0.712,
-   "rho_step_sat_neg": -0.705
+   "n": 322,
+   "rho_step_sat_pos": -0.62,
+   "rho_step_sat_us": -0.714,
+   "rho_step_sat_neg": -0.706
   },
   "200-1000": {
    "n": 245,
@@ -157,6 +143,24 @@
   "negative_satisfied": 437,
   "positive_violated": 51,
   "negative_violated": 10
+ },
+ "cluster_bound_margin_check": {
+  "0_ka": {
+   "violated": 61,
+   "allowed_side_as_far": 250
+  },
+  "2_ka": {
+   "violated": 34,
+   "allowed_side_as_far": 130
+  },
+  "5_ka": {
+   "violated": 13,
+   "allowed_side_as_far": 55
+  },
+  "10_ka": {
+   "violated": 0,
+   "allowed_side_as_far": 30
+  }
  },
  "positive_only_excess_ka": {
   "n": 418,
