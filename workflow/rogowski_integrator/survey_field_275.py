@@ -51,10 +51,19 @@ from vaft.database import raw as raw_db
 RAW_FIELD = 275
 INTEGRATED_FIELD = 109
 
-#: Quiet window for offset and noise estimates [s, machine time]. VEST
-#: breakdown is after 0.28 s in every era surveyed, and the 275 record starts
-#: at the fast-DAQ trigger (0.26 s), so the first 10 ms precede the discharge.
+#: Longest quiet window for offset and noise estimates [s, machine time]. The
+#: 275 record starts at the fast-DAQ trigger (0.26 s). The window is cut short
+#: at the first event in it (see :func:`quiet_mask`): on some shots a pulse
+#: arrives at 0.2675 s, and a fixed 0.26-0.27 s window then biases the offset
+#: (a 30 mV error integrates to a 15 V/s drift in the fit).
 QUIET_WINDOW_S = (0.260, 0.270)
+
+#: Event detection for the quiet window: a sample further than this many
+#: robust standard deviations from the median of the first 2 ms ends it.
+QUIET_EVENT_SIGMA = 12.0
+#: Margin kept before a detected event [s], and the shortest usable window.
+QUIET_EVENT_MARGIN_S = 2e-4
+QUIET_MIN_S = 1e-3
 
 #: Fit window for the 275/109 relative check [s]. This is the overlap of the
 #: 275 fast record (0.26-0.36 s) with the 109 slow record.
@@ -67,13 +76,26 @@ LAG_SEARCH_S = np.arange(-200e-6, 200.1e-6, 5e-6)
 #: called flat: a DC level with ADC noise, no waveform.
 FLAT_MAX_LEVELS = 50
 
-#: Minimum number of samples at one rail before the record is called clipped.
-MIN_RAIL_HITS = 2
+#: Samples at a rail before the record is called clipped. One is enough: a
+#: sample *at* the rail is a saturated sample by definition.
+MIN_RAIL_HITS = 1
 
-#: Field-275 ADC rails [V], *observed* as the saturated extremes shared by
-#: every clipped record from 45000 on (-2.04717 / +2.04769). Not documented
-#: hardware values; a sample within half a quantization step counts as a hit.
-RAIL_275_V = (-2.04717, 2.04769)
+#: Field-275 ADC ranges, told apart by the quantization step [V].
+#: ``2V``: lsb ~6.2e-5 V, the setting on almost every record.
+#: ``5V``: lsb ~1.56e-4 V, on 217 records, mostly 44813-45035. Its
+#: excursions reach 4.84 V.
+ADC_RANGE_BY_LSB_V = {"2V": (5.5e-5, 7.0e-5), "5V": (1.4e-4, 1.7e-4)}
+
+#: Saturation thresholds [V] per ADC range, *observed*, not documented
+#: hardware values. A sample within half a quantization step of a threshold,
+#: or beyond it, counts as a hit.
+#: ``2V``: the ADC rails, the exact extremes shared by thousands of records
+#: (-2.04717 at 1,742 records, +2.04769 at 1,306).
+#: ``5V``: no shared extreme value. Records flat-top at 4.5-4.65 V, which
+#: differs from shot to shot: a front-end saturation, not an ADC code. 4.4 V
+#: marks its onset.
+RAILS_275_V = {"2V": (-2.04717, 2.04769), "5V": (-4.4, 4.4)}
+RAIL_275_V = RAILS_275_V["2V"]
 
 #: Pair verdict thresholds. ``consistent`` means the 109 record is explained
 #: by the integrated 275 record: R^2 of the binned fit at least
@@ -89,6 +111,8 @@ CONSISTENT_GAIN_PER_S = (-600.0, -380.0)
 #: ``small_signal``: the binned record is then dominated by noise and pickup,
 #: so a low R^2 there says nothing about the chain.
 SMALL_SIGNAL_109_V = 0.1
+
+LAG_EDGE_NOTE = "lag at search edge"
 
 #: Physical inboard-limiter transition (#214/#216): the empirically identified
 #: carbon change. Not the legacy processing switch (47117).
@@ -120,6 +144,8 @@ class ShotRow:
     max_275_v: float = math.nan
     quiet_mean_275_v: float = math.nan
     quiet_std_275_v: float = math.nan
+    quiet_end_275_s: float = math.nan
+    adc_range_275: str = ""
     rail_hits_pos_275: int = 0
     rail_hits_neg_275: int = 0
     # field-109 content
@@ -205,6 +231,40 @@ def _window(time: np.ndarray, bounds: tuple[float, float]) -> np.ndarray:
     return (time >= bounds[0]) & (time < bounds[1])
 
 
+def quiet_mask(time: np.ndarray, values: np.ndarray) -> tuple[np.ndarray, bool]:
+    """Quiet-window mask ending before the first event, and whether it is short.
+
+    The reference is the first 2 ms of ``QUIET_WINDOW_S``. Its median and
+    MAD-based spread define "quiet"; the first later sample beyond
+    ``QUIET_EVENT_SIGMA`` spreads ends the window, less a margin. A window
+    shorter than ``QUIET_MIN_S`` is kept at that length and reported as short.
+    """
+    start, _stop = QUIET_WINDOW_S
+    ref = _window(time, (start, start + 2e-3))
+    full = _window(time, QUIET_WINDOW_S)
+    if ref.sum() < 10:
+        return full, False
+    median = float(np.median(values[ref]))
+    spread = 1.4826 * float(np.median(np.abs(values[ref] - median)))
+    if spread <= 0:
+        spread = float(np.std(values[ref])) or 1e-12
+    beyond = full & (np.abs(values - median) > QUIET_EVENT_SIGMA * spread)
+    if not beyond.any():
+        return full, False
+    t_event = float(time[np.argmax(beyond)])
+    end = t_event - QUIET_EVENT_MARGIN_S
+    short = end - start < QUIET_MIN_S
+    return _window(time, (start, max(end, start + QUIET_MIN_S))), short
+
+
+def adc_range(lsb: float) -> str:
+    """The field-275 ADC range a quantization step belongs to, or ``other``."""
+    for name, (lo, hi) in ADC_RANGE_BY_LSB_V.items():
+        if lsb is not None and lo <= lsb <= hi:
+            return name
+    return "other"
+
+
 def describe_275(row: ShotRow, time: np.ndarray, values: np.ndarray) -> None:
     row.n_275 = int(values.size)
     if values.size < 3:
@@ -222,7 +282,10 @@ def describe_275(row: ShotRow, time: np.ndarray, values: np.ndarray) -> None:
     row.levels_275 = int(np.unique(values).size)
     row.lsb_275_v = _quantization_step(values)
     row.min_275_v, row.max_275_v = float(values.min()), float(values.max())
-    quiet = _window(time, QUIET_WINDOW_S)
+    quiet, short = quiet_mask(time, values)
+    row.quiet_end_275_s = float(time[quiet][-1]) if quiet.any() else math.nan
+    if short:
+        row.notes.append("quiet window short")
     if quiet.sum() > 10:
         row.quiet_mean_275_v = float(values[quiet].mean())
         row.quiet_std_275_v = float(values[quiet].std())
@@ -231,8 +294,11 @@ def describe_275(row: ShotRow, time: np.ndarray, values: np.ndarray) -> None:
     if span_levels < FLAT_MAX_LEVELS:
         row.status_275 = "flat"
         return
-    row.rail_hits_neg_275 = int(np.sum(values <= RAIL_275_V[0] + 0.5 * lsb))
-    row.rail_hits_pos_275 = int(np.sum(values >= RAIL_275_V[1] - 0.5 * lsb))
+    row.adc_range_275 = adc_range(row.lsb_275_v)
+    rails = RAILS_275_V.get(row.adc_range_275)
+    if rails is not None:
+        row.rail_hits_neg_275 = int(np.sum(values <= rails[0] + 0.5 * lsb))
+        row.rail_hits_pos_275 = int(np.sum(values >= rails[1] - 0.5 * lsb))
     row.status_275 = "active"
 
 
@@ -288,7 +354,7 @@ def relative_fit(
     mean is removed before integration and the residual linear term is
     reported, not interpreted.
     """
-    quiet = _window(t275, QUIET_WINDOW_S)
+    quiet, _ = quiet_mask(t275, v275)
     centred = v275 - v275[quiet].mean()
     integral = _cumulative_integral(t275, centred)
     in_fit = _window(t109, FIT_WINDOW_S)
@@ -297,7 +363,7 @@ def relative_fit(
     in_fit &= (t109 >= t275[0] + margin) & (t109 <= t275[-1] - margin)
     tf, yf = t109[in_fit], v109[in_fit]
     dt109 = (t109[-1] - t109[0]) / (t109.size - 1)
-    per_bin = max(1, int(round(FIT_BIN_S / dt109)))
+    per_bin = max(1, round(FIT_BIN_S / dt109))
     tb, yb = _bin_mean(tf, per_bin), _bin_mean(yf, per_bin)
     if tb.size < 20:
         raise ValueError("fewer than 20 fit bins overlap the 275 record")
@@ -374,10 +440,7 @@ def survey_shot(shot: int, date: str, tables: dict[int, str]) -> ShotRow:
             else:
                 describe_109(row, *data_109)
         if row.status_275 == "active" and row.status_109 == "active":
-            clipped = (
-                row.rail_hits_pos_275 >= MIN_RAIL_HITS
-                or row.rail_hits_neg_275 >= MIN_RAIL_HITS
-            )
+            clipped = is_clipped(asdict(row))
             # A clipped derivative integrates to a wrong current, so a
             # clipped shot's fit partly measures the clipping. It is fitted
             # anyway and kept apart by its status.
@@ -389,11 +452,11 @@ def survey_shot(shot: int, date: str, tables: dict[int, str]) -> ShotRow:
             row.fit_r2 = fit["r2"]
             row.fit_resid_rms_v = fit["rms"]
             row.peak_abs_109_v = fit["peak"]
-            if abs(fit["lag"]) >= float(np.max(np.abs(LAG_SEARCH_S))) - 1e-9:
-                row.notes.append("lag at search edge")
+            if lag_at_edge(fit["lag"]):
+                row.notes.append(LAG_EDGE_NOTE)
     except raw_db.MixedCadenceError as exc:  # pragma: no cover - live data
         row.error = f"MixedCadenceError: {exc}"
-    except Exception as exc:  # pragma: no cover - live data
+    except Exception as exc:  # noqa: BLE001 - pragma: no cover - live data
         row.error = f"{type(exc).__name__}: {exc}"
     return row
 
@@ -410,8 +473,45 @@ def _read_cache(path: Path | None) -> dict[int, dict]:
     for line in path.read_text().splitlines():
         if line.strip():
             item = json.loads(line)
-            rows[int(item["shot"])] = item
+            rows[int(item["shot"])] = normalize_row(item)
     return rows
+
+
+def is_clipped(row: dict) -> bool:
+    return (
+        int(row.get("rail_hits_pos_275") or 0) >= MIN_RAIL_HITS
+        or int(row.get("rail_hits_neg_275") or 0) >= MIN_RAIL_HITS
+    )
+
+
+def lag_at_edge(lag: float | None) -> bool:
+    edge = float(np.max(np.abs(LAG_SEARCH_S)))
+    return lag is not None and math.isfinite(lag) and abs(lag) >= edge - 1e-9
+
+
+def normalize_row(item: dict) -> dict:
+    """Re-derive the rule-dependent fields of a cached row.
+
+    The cache stores what was *measured* (extremes, quantization step, rail
+    counts, fit). The ADC range, the rail rule, the clipped label and the
+    verdict are rules applied to those measurements, so they are re-applied
+    here on every read and a rule change takes effect without re-reading SQL.
+    The exceptions are the rail counts and the quiet window, which need the
+    waveform: changing ``RAILS_275_V`` or the quiet-window rule needs a fresh
+    cache. A row whose
+    read raised (``error``) is cached too and is not retried on resume.
+    """
+    item = dict(item)
+    if item.get("status_275") == "active":
+        item["adc_range_275"] = adc_range(item.get("lsb_275_v"))
+        if item["adc_range_275"] not in RAILS_275_V:
+            # no rail is known for this range, so no sample is a rail hit
+            item["rail_hits_pos_275"] = item["rail_hits_neg_275"] = 0
+    else:
+        item.setdefault("adc_range_275", "")
+    if str(item.get("pair_status", "")).startswith("fitted"):
+        item["pair_status"] = "fitted_clipped" if is_clipped(item) else "fitted"
+    return item
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -497,17 +597,36 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def pair_verdict(row: dict) -> str:
-    """``consistent`` / ``small_signal`` / ``inconsistent``, or ``""`` if unfitted."""
+    """``consistent`` / ``small_signal`` / ``inconsistent``, or ``""`` if unfitted.
+
+    The signal floor comes first: below it a fit is ``small_signal`` whatever
+    its R^2, because a vacuum or PF-only record can match the gain band
+    without testing the chain on a discharge.
+    """
     if not str(row.get("pair_status", "")).startswith("fitted"):
         return ""
+    peak = row.get("peak_abs_109_v")
+    if peak is None or not math.isfinite(peak) or peak < SMALL_SIGNAL_109_V:
+        return "small_signal"
     gain, r2 = row.get("fit_gain_per_s"), row.get("fit_r2")
     lo, hi = CONSISTENT_GAIN_PER_S
     if r2 is not None and r2 >= CONSISTENT_R2 and gain is not None and lo < gain < hi:
         return "consistent"
-    peak = row.get("peak_abs_109_v")
-    if peak is not None and peak < SMALL_SIGNAL_109_V:
-        return "small_signal"
     return "inconsistent"
+
+
+def in_gain_population(row: dict) -> bool:
+    """Consistent, 2V ADC range, and a lag inside the search range.
+
+    The lag search runs on 1 ms bins and is not constrained on real records.
+    Where it ends at the search edge, ``K`` was taken at an arbitrary lag, so
+    those shots are counted but kept out of the gain statistics.
+    """
+    return (
+        pair_verdict(row) == "consistent"
+        and row.get("adc_range_275") == "2V"
+        and not lag_at_edge(row.get("fit_lag_s"))
+    )
 
 
 def _fmt(value):
@@ -534,16 +653,19 @@ def summarize(rows: list[dict]) -> dict:
         hits = [r["shot"] for r in rows if pred(r)]
         return (min(hits), max(hits), len(hits)) if hits else None
 
-    count: dict[str, int] = {}
-    for r in rows:
-        count[r["status_275"]] = count.get(r["status_275"], 0) + 1
-    verdicts: dict[str, int] = {}
-    for r in rows:
-        v = pair_verdict(r)
-        if v:
-            verdicts[v] = verdicts.get(v, 0) + 1
+    def tally(key_of, subset):
+        out: dict[str, int] = {}
+        for r in subset:
+            key = key_of(r)
+            if key:
+                out[key] = out.get(key, 0) + 1
+        return out
+
     consistent = [r for r in rows if pair_verdict(r) == "consistent"]
     first_consistent = min((r["shot"] for r in consistent), default=None)
+    paired_era = [r for r in rows if first_consistent is not None and r["shot"] >= first_consistent]
+    fitted = [r for r in paired_era if str(r.get("pair_status", "")).startswith("fitted")]
+    population = [r for r in rows if in_gain_population(r)]
     by_era = {}
     for label, lo, hi in (
         ("pre_carbon", first_consistent or 0, CARBON_TRANSITION_SHOT - 1),
@@ -551,19 +673,37 @@ def summarize(rows: list[dict]) -> dict:
     ):
         for status in ("fitted", "fitted_clipped"):
             by_era[f"{label}_{status}"] = _gain_stats(
-                [r for r in consistent if lo <= r["shot"] <= hi and r["pair_status"] == status]
+                [r for r in population if lo <= r["shot"] <= hi and r["pair_status"] == status]
             )
+    five_volt = [
+        r for r in consistent
+        if r.get("adc_range_275") == "5V" and not lag_at_edge(r.get("fit_lag_s"))
+    ]
     return {
         "shots_examined": len(rows),
-        "status_275_counts": count,
+        "status_275_counts": tally(lambda r: r["status_275"], rows),
+        "status_109_counts_on_275_shots": tally(
+            lambda r: r["status_109"], [r for r in rows if r["table_275"]]
+        ),
         "stored_275_first_last_n": first(lambda r: bool(r["table_275"])),
+        "read_errors": sum(1 for r in rows if r.get("error")),
         "active_275_first_last_n": first(lambda r: r["status_275"] == "active"),
+        "adc_range_counts_active": tally(
+            lambda r: r.get("adc_range_275"), [r for r in rows if r["status_275"] == "active"]
+        ),
         "paired_active_first_last_n": first(
             lambda r: r["status_275"] == "active" and r["status_109"] == "active"
         ),
-        "pair_verdict_counts": verdicts,
+        "pair_verdict_counts": tally(pair_verdict, rows),
         "consistent_first_last_n": first(lambda r: pair_verdict(r) == "consistent"),
-        "consistent_gain_by_era_and_clipping": by_era,
+        "paired_era_status_275_counts": tally(lambda r: r["status_275"], paired_era),
+        "paired_era_fitted_n": len(fitted),
+        "paired_era_fitted_clipped_n": sum(1 for r in fitted if r["pair_status"] == "fitted_clipped"),
+        "paired_era_lag_at_edge_n": sum(1 for r in fitted if lag_at_edge(r.get("fit_lag_s"))),
+        "consistent_lag_at_edge_n": sum(1 for r in consistent if lag_at_edge(r.get("fit_lag_s"))),
+        "gain_population_n": len(population),
+        "gain_population_by_era_and_clipping_2V": by_era,
+        "consistent_gain_5V_range": _gain_stats(five_volt),
     }
 
 

@@ -62,7 +62,8 @@ def test_flat_dc_record_is_flat(sv):
     values = _quantize(0.47 + 6e-5 * rng.standard_normal(FAST_T.size))
     sv.describe_275(row, FAST_T, values)
     assert row.status_275 == "flat"
-    assert row.levels_275 < sv.FLAT_MAX_LEVELS
+    # the criterion is the peak-to-peak span in quantization steps
+    assert (row.max_275_v - row.min_275_v) / row.lsb_275_v < sv.FLAT_MAX_LEVELS
 
 
 def test_placeholder_and_nonfinite(sv):
@@ -101,6 +102,8 @@ def test_relative_fit_recovers_gain_sign_drift_and_lag(sv):
     fit = sv.relative_fit(FAST_T, v275, SLOW_T, v109)
     assert fit["gain"] == pytest.approx(gain, rel=0.02)
     assert fit["drift"] == pytest.approx(drift, abs=0.02)
+    # recovered here on noise-free synthetic data only; on real records the
+    # 1 ms-binned lag is often unconstrained (see in_gain_population)
     assert fit["lag"] == pytest.approx(lag, abs=10e-6)
     assert fit["r2"] > 0.99
 
@@ -135,3 +138,59 @@ def test_unbinned_alias_would_bias_r2(sv, monkeypatch):
 )
 def test_pair_verdict(sv, row, expected):
     assert sv.pair_verdict(row) == expected
+
+
+def test_signal_floor_precedes_gain_band(sv):
+    """A vacuum/PF-only record inside the gain band is not evidence of the chain."""
+    row = {"pair_status": "fitted", "fit_gain_per_s": -478.0, "fit_r2": 0.99,
+           "peak_abs_109_v": 0.5 * sv.SMALL_SIGNAL_109_V}
+    assert sv.pair_verdict(row) == "small_signal"
+
+
+def test_five_volt_range_rails(sv):
+    """Past the 2V rail is not clipping on a 5V record; its own saturation is."""
+    lsb = 1.559e-4
+    row = sv.ShotRow(shot=1)
+    values = np.round(4.0 * np.sin(2 * np.pi * 50 * (FAST_T - 0.26)) / lsb) * lsb
+    sv.describe_275(row, FAST_T, values)
+    assert row.adc_range_275 == "5V"
+    assert row.rail_hits_pos_275 == row.rail_hits_neg_275 == 0
+
+    row = sv.ShotRow(shot=1)
+    saturated = np.round(np.clip(6.0 * np.sin(2 * np.pi * 50 * (FAST_T - 0.26)), -4.53, 4.63) / lsb) * lsb
+    sv.describe_275(row, FAST_T, saturated)
+    assert row.rail_hits_pos_275 > 0 and row.rail_hits_neg_275 > 0
+
+
+def test_unknown_range_is_never_clipped(sv):
+    cached = {"status_275": "active", "lsb_275_v": 1e-3, "rail_hits_pos_275": 49,
+              "rail_hits_neg_275": 488, "pair_status": "fitted_clipped"}
+    fixed = sv.normalize_row(cached)
+    assert fixed["adc_range_275"] == "other"
+    assert fixed["pair_status"] == "fitted"
+
+
+def test_quiet_window_stops_before_an_early_event(sv):
+    rng = np.random.default_rng(3)
+    values = 0.02 + 4e-3 * rng.standard_normal(FAST_T.size)
+    event = (FAST_T >= 0.2675) & (FAST_T < 0.2685)
+    values[event] -= 1.0
+    mask, short = sv.quiet_mask(FAST_T, values)
+    assert not short
+    assert FAST_T[mask][-1] < 0.2675 - 0.5 * sv.QUIET_EVENT_MARGIN_S
+    assert values[mask].mean() == pytest.approx(0.02, abs=1e-3)
+
+
+def test_single_rail_sample_is_clipped(sv):
+    row = {"status_275": "active", "lsb_275_v": 6.2e-5, "rail_hits_pos_275": 1,
+           "rail_hits_neg_275": 0, "pair_status": "fitted"}
+    assert sv.normalize_row(row)["pair_status"] == "fitted_clipped"
+
+
+def test_lag_at_edge_is_out_of_gain_population(sv):
+    base = {"pair_status": "fitted", "fit_gain_per_s": -478.0, "fit_r2": 0.99,
+            "peak_abs_109_v": 1.0, "adc_range_275": "2V", "fit_lag_s": 0.0}
+    assert sv.in_gain_population(base)
+    edge = dict(base, fit_lag_s=float(np.max(np.abs(sv.LAG_SEARCH_S))))
+    assert not sv.in_gain_population(edge)
+    assert not sv.in_gain_population(dict(base, adc_range_275="5V"))
