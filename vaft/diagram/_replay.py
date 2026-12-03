@@ -264,6 +264,7 @@ def make_payload(recipe):
             "model": model.parameters,
             "trajectory_meta": exb_trajectory_meta(model, times, recipe["driver"]),
         },
+        extra_sources=("vaft/diagram/_particle_replay.py",),
         fps=30,
         observables=observables,
     )
@@ -350,7 +351,11 @@ def validate_payload(data):
     for observable in data.get("observables", []):
         if len(observable["values"]) != len(values) or not observable.get("unit"):
             raise ValueError("Observable/driver shape mismatch")
-    meta = data.get("parameters", {}).get("trajectory_meta")
+    parameters = data.get("parameters", {})
+    if "trajectory_meta" in (parameters.get("model") or {}):
+        # #2488 would project it as a model.trajectory_meta fixed parameter.
+        raise ValueError("trajectory_meta belongs beside parameters.model, not inside it")
+    meta = parameters.get("trajectory_meta")
     if meta is not None:
         from ._particle_replay import validate_trajectory_meta
 
@@ -441,6 +446,8 @@ def catalog_rows(root=ROOT):
             raise ValueError("Animation size budget mismatch")
         data = json.loads(raw)
         validate_payload(data)
+        if row["representation"] == "trajectory_replay" and "trajectory_meta" not in data["parameters"]:
+            raise ValueError(f"{row['id']}: a trajectory replay must carry trajectory_meta")
         if (
             data["builder"],
             data["variant"],

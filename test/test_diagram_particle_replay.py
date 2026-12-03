@@ -19,6 +19,7 @@ from vaft.process.particle import (
 )
 
 CASES = [r for r in RECIPES if "case" in r]
+EXB = next(r for r in RECIPES if r["builder"] == "exb_drift")
 
 
 @pytest.fixture(scope="module")
@@ -130,6 +131,17 @@ def _corrupt(data, change):
         lambda m, d: d["observables"][0].update(unit="m/s"),
         lambda m, d: m["controls_domain"][0].update(name="speed"),
         lambda m, d: m.update(schema="particle_trajectory.v2"),
+        lambda m, d: d["observables"][0].update(unit="normalized length"),  # mixed units
+        lambda m, d: m["field"].update(units="normalized"),
+        lambda m, d: m.update(trajectories={}),
+        lambda m, d: m["trajectories"]["guiding_center"].clear(),
+        lambda m, d: m["validity"].update(fidelity="analytic_limit"),  # with dense sampling
+        lambda m, d: m["controls_domain"][1].update(default=9.0),
+        lambda m, d: m["controls_domain"][0].update(default=0.5),
+        lambda m, d: m["driver"].update(unit="ms"),
+        lambda m, d: m.update(units=None),
+        lambda m, d: m["species"][0].update(charge_C="1"),
+        lambda m, d: m.update(controls_domain=None),
     ],
 )
 def test_inconsistent_metadata_is_refused(payloads, change):
@@ -137,6 +149,13 @@ def test_inconsistent_metadata_is_refused(payloads, change):
     with pytest.raises(ValueError):
         validate_trajectory_meta(meta, data)
     with pytest.raises(ValueError):
+        validate_payload(data)
+
+
+def test_metadata_inside_the_model_parameters_is_refused(payloads):
+    # #2488 would project parameters.model.* as fixed model parameters.
+    meta, data = _corrupt(payloads["gyration"], lambda m, d: d["parameters"].update(model={"trajectory_meta": m}))
+    with pytest.raises(ValueError, match="beside parameters.model"):
         validate_payload(data)
 
 
@@ -156,12 +175,17 @@ def test_physical_species_must_match_codata(payloads):
 
 
 def test_exb_replay_carries_normalized_metadata_without_changing_states():
-    data = make_payload(RECIPES[1])
+    data = make_payload(EXB)
     meta = data["parameters"]["trajectory_meta"]
+    validate_trajectory_meta(meta, data)
     assert meta["units"]["system"] == "normalized"
     assert [s["id"] for s in meta["species"]] == ["ion", "electron"]
     assert {r["sampling"] for r in meta["trajectories"]["guiding_center"]} == {"analytic"}
-    assert set(data["parameters"]) == {*RECIPES[1]["parameters"], "model", "trajectory_meta"}
+    assert set(data["parameters"]) == {*EXB["parameters"], "model", "trajectory_meta"}
+    shifted = copy.deepcopy(data)
+    shifted["parameters"]["trajectory_meta"]["driver"]["selection"]["dt"] *= 1.5
+    with pytest.raises(ValueError, match="integrator nodes"):
+        validate_payload(shifted)
 
 
 @pytest.mark.parametrize("case", sorted(CASE_DOMAINS))
@@ -169,16 +193,16 @@ def test_controls_domain_corners_complete_and_charge_reverses_drift(case):
     domain = {p["name"]: p for p in CASE_DOMAINS[case]}
     pitch = domain["pitch_angle"]
     assert pitch["min"] <= pitch["default"] <= pitch["max"]
-    drift = {}
-    for charge in domain["charge"]["values"]:
-        for angle in (pitch["min"], pitch["max"]):
+    # Signed charge reverses the drift: along y in the slab (grad B along x,
+    # B along z), along z for the toroidal curvature reference.
+    axis = 1 if case == "grad_b_drift" else 2
+    for angle in (pitch["min"], pitch["max"]):
+        drift = {}
+        for charge in domain["charge"]["values"]:
             comparison = particle_motion_case(case, charge=charge, pitch_angle=angle)
             assert comparison.full.termination == "completed"
             assert comparison.guiding_center.termination == "completed"
-        gc = comparison.guiding_center.position
-        drift[charge] = gc[-1] - gc[0]
-    if case != "gyration":
-        # Signed charge reverses the drift: along y in the slab (grad B along x,
-        # B along z), along z for the toroidal curvature reference.
-        axis = 1 if case == "grad_b_drift" else 2
-        assert drift[1.0][axis] * drift[-1.0][axis] < 0
+            gc = comparison.guiding_center.position
+            drift[charge] = gc[-1, axis] - gc[0, axis]
+        if case != "gyration":
+            assert drift[1.0] * drift[-1.0] < 0

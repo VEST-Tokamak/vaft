@@ -88,78 +88,132 @@ def _physical_species():
 PHYSICAL_SPECIES = _physical_species()
 
 
+def _require(condition, message):
+    if not condition:
+        raise ValueError(message)
+
+
+def _number(value):
+    return isinstance(value, (int, float)) and not isinstance(value, bool) and np.isfinite(value)
+
+
+def allowed_units(system):
+    """Observable/driver units consistent with one unit system."""
+    time, length = UNIT_SYSTEMS[system]
+    base = {"1", "rad", "deg", time, length}
+    return base | ({"T"} if system != "normalized" else set())
+
+
 def validate_trajectory_meta(meta, payload):
     """Raise ValueError unless ``meta`` is a consistent v1 block for ``payload``."""
-    if meta.get("schema") != SCHEMA:
-        raise ValueError("unsupported particle trajectory schema")
-    units = meta.get("units", {})
+    _require(isinstance(meta, dict) and meta.get("schema") == SCHEMA,
+             "unsupported particle trajectory schema")
+    units = meta.get("units")
+    _require(isinstance(units, dict), "units must be a mapping")
     system = units.get("system")
-    if system not in UNIT_SYSTEMS or (units.get("time"), units.get("length")) != UNIT_SYSTEMS[system]:
-        raise ValueError("unit system and its time/length units disagree")
-    species = meta.get("species") or []
+    _require(system in UNIT_SYSTEMS
+             and (units.get("time"), units.get("length")) == UNIT_SYSTEMS[system],
+             "unit system and its time/length units disagree")
+    species = meta.get("species")
+    _require(isinstance(species, list) and species and all(isinstance(s, dict) for s in species),
+             "species must be a nonempty list of records")
     ids = [s.get("id") for s in species]
-    if not species or len(set(ids)) != len(ids):
-        raise ValueError("species must be a nonempty list with unique ids")
+    _require(len(set(ids)) == len(ids), "species ids must be unique")
     for s in species:
-        if set(s) != _SPECIES_KEYS[system]:
-            raise ValueError(f"species {s.get('id')!r} keys do not match unit system {system}")
+        _require(set(s) == _SPECIES_KEYS[system],
+                 f"species {s.get('id')!r} keys do not match unit system {system}")
         charge, mass = (s["charge_C"], s["mass_kg"]) if system != "normalized" else (s["charge"], s["mass"])
-        if not np.isfinite(charge) or charge == 0 or not np.isfinite(mass) or mass <= 0:
-            raise ValueError("species charge must be nonzero and mass positive")
-        if system == "unit_si" and (abs(charge) != 1.0 or mass != 1.0):
-            raise ValueError("unit_si species are the illustrative q = +-1 C, m = 1 kg particle")
-        if system == "physical_si" and PHYSICAL_SPECIES.get(s["id"]) != (charge, mass):
-            raise ValueError(f"physical_si species {s['id']!r} must use the CODATA table")
-    driver, replay = meta.get("driver", {}), payload["driver"]
-    if any(driver.get(k) != replay.get(k) for k in ("kind", "name", "unit")):
-        raise ValueError("trajectory driver disagrees with the replay driver")
-    if driver.get("quantity") not in QUANTITIES.get(driver["kind"], ()):
-        raise ValueError("driver quantity does not refine its kind")
+        _require(_number(charge) and charge != 0 and _number(mass) and mass > 0,
+                 "species charge must be nonzero and mass positive, both finite numbers")
+        if system == "unit_si":
+            _require(abs(charge) == 1.0 and mass == 1.0,
+                     "unit_si species are the illustrative q = +-1 C, m = 1 kg particle")
+        if system == "physical_si":
+            _require(PHYSICAL_SPECIES.get(s["id"]) == (charge, mass),
+                     f"physical_si species {s['id']!r} must use the CODATA table")
+    field = meta.get("field")
+    _require(isinstance(field, dict) and field.get("static") is True, "field must be a static record")
+    _require((field.get("units") == "normalized") == (system == "normalized")
+             and (system == "normalized" or field.get("units") == "SI"),
+             "field units disagree with the unit system")
+    driver, replay = meta.get("driver"), payload["driver"]
+    _require(isinstance(driver, dict) and all(driver.get(k) == replay.get(k) for k in ("kind", "name", "unit")),
+             "trajectory driver disagrees with the replay driver")
+    _require(driver.get("quantity") in QUANTITIES.get(driver["kind"], ()),
+             "driver quantity does not refine its kind")
+    units_ok = allowed_units(system)
+    _require(driver["unit"] in units_ok, "driver unit is outside the unit system")
     if driver["kind"] == "physical_time":
-        if driver["unit"] != units["time"]:
-            raise ValueError("physical-time driver must use the unit system's time unit")
-        selection = driver.get("selection", {})
+        _require(driver["unit"] == units["time"],
+                 "physical-time driver must use the unit system's time unit")
+        selection = driver.get("selection")
+        _require(isinstance(selection, dict), "physical time needs a node selection")
         indices = np.asarray(selection.get("indices", []))
-        if indices.dtype.kind != "i" or len(indices) != len(replay["values"]):
-            raise ValueError("selection needs one integer index per stored state")
+        _require(indices.dtype.kind == "i" and len(indices) == len(replay["values"]),
+                 "selection needs one integer index per stored state")
         if selection.get("rule") == "native_full_orbit_nodes":
             from vaft.data.particle import decode_timebase
 
             native = decode_timebase(selection["native_timebase"])
-            if indices.min() < 0 or indices.max() >= len(native):
-                raise ValueError("selection index outside the native timebase")
+            _require(indices.min() >= 0 and indices.max() < len(native),
+                     "selection index outside the native timebase")
             selected = native[indices]
         elif selection.get("rule") == "fixed_step_index":
+            _require(_number(selection.get("t0")) and _number(selection.get("dt")),
+                     "fixed_step_index needs numeric t0 and dt")
             selected = selection["t0"] + indices.astype(float) * selection["dt"]
         else:
             raise ValueError("unknown physical-time selection rule")
-        if not np.array_equal(selected, np.asarray(replay["values"], float)):
-            raise ValueError("stored driver values are not the declared integrator nodes")
-    trajectories = meta.get("trajectories", {})
+        _require(np.array_equal(selected, np.asarray(replay["values"], float)),
+                 "stored driver values are not the declared integrator nodes")
+    trajectories = meta.get("trajectories")
+    _require(isinstance(trajectories, dict), "trajectories must be a mapping")
+    validity = meta.get("validity")
+    _require(isinstance(validity, dict) and validity.get("fidelity") in FIDELITIES
+             and validity.get("static_fields") is True,
+             "validity needs a known fidelity; only static fields are supported")
+    # Each fidelity names how the GC states were obtained.
+    samplings = {"analytic_limit": {"analytic"},
+                 "native_boris_gc": {"dop853_dense_output", "native"},
+                 "external_solver": {"native"}}[validity["fidelity"]]
     for key in ("full_orbit", "guiding_center"):
-        for record in trajectories.get(key) or []:
-            if record.get("species") not in ids or not record.get("method"):
-                raise ValueError(f"{key} record needs a declared species and method")
-            if key == "guiding_center" and record.get("sampling") not in GC_SAMPLINGS:
-                raise ValueError("unknown guiding-centre sampling")
-    validity = meta.get("validity", {})
-    if validity.get("fidelity") not in FIDELITIES or validity.get("static_fields") is not True:
-        raise ValueError("validity needs a known fidelity; only static fields are supported")
+        records = trajectories.get(key)
+        _require(isinstance(records, list) and sorted(r.get("species") for r in records) == sorted(ids),
+                 f"{key} needs exactly one record per declared species")
+        for record in records:
+            _require(bool(record.get("method")) and bool(record.get("termination")),
+                     f"{key} record needs a method and termination")
+            if key == "guiding_center":
+                _require(record.get("sampling") in GC_SAMPLINGS, "unknown guiding-centre sampling")
+                _require(record["sampling"] in samplings, "GC sampling disagrees with the fidelity")
     for observable in payload.get("observables", []):
-        if observable["unit"] not in OBSERVABLE_UNITS:
-            raise ValueError(f"observable unit {observable['unit']!r} is outside the interaction vocabulary")
+        _require(observable["unit"] in units_ok,
+                 f"observable unit {observable['unit']!r} is outside the {system} unit vocabulary")
     well = meta.get("stationary_well")
     if well is not None:
+        _require(isinstance(well, dict), "stationary well must be a mapping")
         n = len(well.get("s", []))
-        if well.get("static") is not True or n < 2 or any(
-            len(well.get(k, [])) != n for k in ("B", "U_eff")
-        ):
-            raise ValueError("stationary well arrays must share one static grid")
-    for parameter in meta.get("controls_domain", []):
-        if parameter.get("kind") not in ("choice", "range") or type(parameter.get("argument")) is not bool:
-            raise ValueError("controls_domain entries are choice/range declarations saying argument")
-        if parameter.get("name") not in meta.get("reproduce", {}).get("kwargs", {}):
-            raise ValueError("controls_domain names must be keywords of the reproduce call")
+        _require(well.get("static") is True and n >= 2
+                 and all(len(well.get(k, [])) == n for k in ("B", "U_eff")),
+                 "stationary well arrays must share one static grid")
+    domain = meta.get("controls_domain", [])
+    _require(isinstance(domain, list), "controls_domain must be a list")
+    kwargs = (meta.get("reproduce") or {}).get("kwargs", {})
+    for parameter in domain:
+        _require(isinstance(parameter, dict) and parameter.get("kind") in ("choice", "range")
+                 and type(parameter.get("argument")) is bool,
+                 "controls_domain entries are choice/range declarations saying argument")
+        _require(parameter.get("name") in kwargs,
+                 "controls_domain names must be keywords of the reproduce call")
+        _require(parameter.get("unit_declared") is (parameter.get("unit") is not None),
+                 "controls_domain unit_declared disagrees with unit")
+        if parameter["kind"] == "choice":
+            _require(isinstance(parameter.get("values"), list) and parameter.get("default") in parameter["values"],
+                     "choice default must be one of its values")
+        else:
+            low, high, default = (parameter.get(k) for k in ("min", "max", "default"))
+            _require(all(_number(v) for v in (low, high, default)) and low <= default <= high,
+                     "range needs finite min <= default <= max")
 
 
 def _domain(name, kind, default, *, values=None, low=None, high=None, unit=None):
@@ -214,7 +268,7 @@ def _toroidal_field_lines(field, gc):
     """Arcs of the vacuum toroidal field through the first and last GC heights."""
     if field.provenance.get("R0_m") is None:
         return []
-    phi = np.arctan2(gc[:, 1], gc[:, 0])
+    phi = np.unwrap(np.arctan2(gc[:, 1], gc[:, 0]))
     angle = np.linspace(phi.min() - 0.15, phi.max() + 0.15, 90)
     lines = []
     for point in (gc[0], gc[-1]):
@@ -269,9 +323,12 @@ def case_replay(recipe):
     def screen(x):
         return (_project(np.asarray(x), projection) - center) * scale
 
+    # The player colours by sign: "ion" red for positive, "electron" blue for
+    # negative charge; the unit-SI particle is neither species.
+    style = "orbit ion" if full.charge > 0 else "orbit electron"
     static = [Polyline.of(screen(l), "surface", role="field_line") for l in lines]
     static += [
-        Polyline.of(screen(full.position), "orbit ion", role="particle_trail"),
+        Polyline.of(screen(full.position), style, role="particle_trail"),
         Polyline.of(screen(sampled.position), "guiding centre", role="gc_trail"),
     ]
     scenes = []
@@ -279,7 +336,7 @@ def case_replay(recipe):
         particle, centre = screen(full.position[index]), screen(sampled.position[i])
         scenes.append(Scene(tuple(static + [
             Arrow(tuple(centre), tuple(particle), "vector", role="gyroradius"),
-            Marker(tuple(particle), "o", "orbit ion", role="particle_marker"),
+            Marker(tuple(particle), "o", style, role="particle_marker"),
             Marker(tuple(centre), "x", "guiding centre", role="gc_marker"),
         ])))
     separation = np.linalg.norm(
@@ -357,8 +414,11 @@ def exb_trajectory_meta(model, times, driver):
                   "E": [p["E"], 0.0, 0.0], "B": [0.0, 0.0, p["B"]]},
         "driver": {
             **driver, "quantity": "time",
-            "selection": {"rule": "fixed_step_index", "t0": 0.0, "dt": p["ion_dt"],
-                          "indices": list(range(len(times)))},
+            # Ion nodes are exact; electron node j = rint(t/electron_dt) is
+            # checked equal to each stored time within 1e-12 by the recipe.
+            "selection": {"rule": "fixed_step_index", "species": "ion", "t0": 0.0, "dt": p["ion_dt"],
+                          "indices": list(range(len(times))),
+                          "other_species": "electron nodes coincide within 1e-12 normalized time"},
         },
         "trajectories": {
             "full_orbit": [

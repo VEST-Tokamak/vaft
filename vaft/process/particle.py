@@ -396,6 +396,8 @@ def sample_guiding_center(
     -----------
     Dense output is the solver's order-7 continuous extension, not an extra
     accuracy guarantee. Requested times after a termination are not returned.
+    Dense output evaluates the field at extra stage points; a field error
+    there ends the run, a termination the native trace alone may not meet.
 
     Provenance
     ----------
@@ -434,6 +436,8 @@ def sample_guiding_center(
         dt=dt, t0=t0, rtol=rtol, atol=atol, on_step=collect,
     )
     states = np.array(sampled)
+    if termination == "completed" and len(states) != len(requested):
+        raise ValueError("completed GC run did not reach every requested time")
     return _gc_trajectory(
         q, m, mu, field, requested[: len(states)], states, termination,
         _record(
