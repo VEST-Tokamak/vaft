@@ -634,3 +634,144 @@ def test_a_measured_value_and_a_reconstructed_value_of_one_quantity_are_told_apa
     for quantity, path in measured:
         plain = path[3:].replace("(:)", "")
         assert any(plain == p or plain.startswith(p + "/") for p in systems[quantity]), (quantity, path)
+
+
+# --------------------------------------------------------------------------
+# reviewed code -> diagram / plot references (#2508)
+# --------------------------------------------------------------------------
+
+
+def _code(code_id):
+    from vaft import _ecosystem
+
+    return next(code for code in _ecosystem.EXTERNAL_CODES if code.id == code_id)
+
+
+def _with_refs(code_id, refs=(), gaps=()):
+    import dataclasses
+
+    return dataclasses.replace(_code(code_id), resource_refs=tuple(refs), resource_gaps=tuple(gaps))
+
+
+def _graph_with_plots():
+    graph = ontology._Graph()
+    ontology._taxonomy(graph)
+    ontology._plots(graph)
+    return graph
+
+
+def test_every_resource_reference_is_a_typed_edge_to_its_canonical_node(snapshot):
+    from vaft import _ecosystem
+
+    nodes = _nodes(snapshot)
+    edges = {(e["source"], e["target"], e["kind"]): e for e in snapshot["edges"]}
+    for code in _ecosystem.EXTERNAL_CODES:
+        for ref in code.resource_refs:
+            relation = {"diagram": "illustrated_by", "plot": "plottable_by"}[ref.kind]
+            edge = edges[(f"code:{code.id}", f"{ref.kind}:{ref.id}", relation)]
+            assert {"role": ref.role, "scope": ref.scope, "evidence": ref.evidence,
+                    "reviewed": ref.reviewed} in edge["references"]
+            # identity only: the label is the canonical id, no title or preview is copied
+            assert nodes[f"{ref.kind}:{ref.id}"]["label"] == ref.id
+    diagrams = [node for node in snapshot["nodes"] if node["kind"] == "diagram"]
+    assert diagrams and all(node["facets"]["diagram_url"] == f"/reference/diagram/#{node['label']}"
+                            for node in diagrams)
+    assert all("implementations" in node["views"] for node in diagrams)
+
+
+def test_the_pilot_codes_resolve_to_published_builders_and_registered_plots():
+    from vaft.diagram.docs_catalog import builder_names
+    from vaft.plot import registry
+
+    builders, plots = set(builder_names()), {spec.name for spec in registry.specs(status=None)}
+    for code_id in ("efit", "gpec"):
+        code = _code(code_id)
+        assert {ref.kind for ref in code.resource_refs} == {"diagram", "plot"}, code_id
+        for ref in code.resource_refs:
+            assert ref.id in (builders if ref.kind == "diagram" else plots), (code_id, ref.id)
+
+
+def test_a_shared_resource_is_one_node_reached_from_each_scope(snapshot):
+    """dcon_rdcon_stability serves two GPEC-suite capabilities: one node, one edge, two reviewed scopes."""
+    nodes = [n for n in snapshot["nodes"] if n["id"] == "diagram:dcon_rdcon_stability"]
+    assert len(nodes) == 1
+    edge = next(e for e in snapshot["edges"]
+                if (e["source"], e["target"], e["kind"]) == ("code:gpec", "diagram:dcon_rdcon_stability",
+                                                             "illustrated_by"))
+    assert {r["scope"] for r in edge["references"]} == {"vaft.code.gpec._types:DCONOptions",
+                                                        "vaft.code.gpec._types:RDCONOptions"}
+
+
+def test_slayer_is_a_gpec_capability_never_a_code(snapshot):
+    assert not any(node["id"].startswith("code:slayer") for node in snapshot["nodes"])
+    scopes = {r["scope"] for e in snapshot["edges"] if e["source"] == "code:gpec" for r in e.get("references", [])}
+    assert "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag" in scopes
+
+
+def test_reverse_lookup_from_a_resource_reaches_its_codes(snapshot):
+    sources = {e["source"] for e in snapshot["edges"]
+               if e["target"] == "plot:equilibrium_overview_residuals" and e["kind"] == "plottable_by"}
+    assert sources == {"code:efit"}
+
+
+@pytest.mark.parametrize("kind", ["diagram", "plot"])
+def test_a_dangling_resource_id_fails_generation(kind):
+    from vaft import _ecosystem
+
+    ref = _ecosystem.ResourceRef(kind, "no_such_resource", "output_visualization" if kind == "plot"
+                                 else "physical_principle", "vaft/_ecosystem.py", "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="no_such_resource"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref])])
+
+
+def test_a_duplicate_reference_fails_generation_but_another_scope_does_not():
+    from vaft import _ecosystem
+
+    ref = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
+                                 "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="twice"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref, ref])])
+    scoped = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
+                                    "2026-12-03", "vaft.code.efit:kinetic_pressure_points")
+    ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref, scoped])])
+
+
+@pytest.mark.parametrize("field, value, match", [
+    ("role", "output_visualization", "not a diagram role"),
+    ("kind", "animation", "unknown resource kind"),
+    ("evidence", "no/such/file.py", "not a repository file"),
+    ("reviewed", "yesterday", "not YYYY-MM-DD"),
+    ("scope", "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag", "inside vaft.code.efit"),
+    ("scope", "vaft.code.efit:no_such_capability", "names nothing"),
+])
+def test_an_invalid_reference_contract_fails_generation(field, value, match):
+    import dataclasses
+
+    from vaft import _ecosystem
+
+    ref = dataclasses.replace(_ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow",
+                                                     "vaft/_ecosystem.py", "2026-12-03"), **{field: value})
+    with pytest.raises(ontology.OntologyError, match=match):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref])])
+
+
+def test_the_coverage_report_lists_gaps_and_unreviewed_codes(snapshot):
+    from vaft import _ecosystem
+
+    rows = {row["code"]: row for row in snapshot["resource_coverage"]}
+    assert set(rows) == {f"code:{code.id}" for code in _ecosystem.EXTERNAL_CODES}
+    assert rows["code:efit"]["status"] == rows["code:gpec"]["status"] == "reviewed"
+    assert rows["code:chease"]["status"] == "unreviewed" and not rows["code:chease"]["covered"]
+    slayer = [gap for gap in rows["code:gpec"]["gaps"]
+              if gap["scope"] == "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag"]
+    assert {(gap["kind"], gap["role"]) for gap in slayer} >= {("plot", "output_visualization"),
+                                                              ("diagram", "mathematical_formulation")}
+    assert {"kind": "plot", "role": "numerical_diagnostics"} in rows["code:efit"]["covered"]
+
+
+def test_a_gap_must_say_what_is_missing():
+    from vaft import _ecosystem
+
+    gap = _ecosystem.ResourceGap("plot", "output_visualization", "", "vaft/_ecosystem.py", "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="what is missing"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", gaps=[gap])])
