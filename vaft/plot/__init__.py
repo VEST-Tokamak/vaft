@@ -310,6 +310,7 @@ from .renderers.lines import (
     equilibrium_time_diamagnetic_flux,
     equilibrium_time_li,
     equilibrium_time_major_radius,
+    equilibrium_time_d_r_sep,
     equilibrium_time_minor_radius,
     equilibrium_time_elongation,
     equilibrium_time_triangularity,
@@ -364,7 +365,13 @@ from .renderers.gyrokinetics import (
     turbulent_transport_profile_energy_flux,
     turbulent_transport_profile_particle_flux,
 )
+from .renderers.transport_hierarchy import (
+    transport_hierarchy_overview,
+    transport_hierarchy_profile_electron_energy_flux,
+    transport_hierarchy_profile_ion_energy_flux,
+)
 from .renderers.panels import (
+    ntms_overview_delta_prime,
     chease_overview_profile_validity,
     chease_overview_refinement_summary,
     core_profiles_time_volume_averaged,

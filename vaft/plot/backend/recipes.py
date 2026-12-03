@@ -845,7 +845,7 @@ EQUILIBRIUM_FIELD_NAMES = tuple(EQUILIBRIUM_FIELDS)
 
 #: What a poloidal map may draw over the field: the machine's parts, plus the
 #: boundary and axis that belong to the equilibrium itself.
-POLOIDAL_OVERLAYS = ("coils", "passive", "wall", "boundary", "axis", "x_points")
+POLOIDAL_OVERLAYS = ("coils", "passive", "wall", "boundary", "axis", "x_points", "d_r_sep")
 
 #: The machine context every poloidal map carries unless the caller says
 #: otherwise; an equilibrium field adds its own boundary and axis to it.
@@ -6347,6 +6347,208 @@ RECIPES["turbulent_transport_overview"] = PanelRecipe(
     share_x=True,
     suptitle="Turbulent transport (core_transport, anomalous models)",
 )
+
+
+# --- transport hierarchy: classical, neoclassical, turbulent on one axis -------
+#
+# One series per core_transport model entry of one state. The family comes from
+# the DD identifier (5 neoclassical, 6 anomalous) or VAFT's private classical
+# entry (-1 named "classical"); closed forms are told from solvers by code.name.
+
+_TH_FAMILIES = {-1: "classical", 5: "neoclassical", 6: "turbulent"}
+_TH_COLOURS = {"classical": 0, "neoclassical": 1, "turbulent": 3}
+_TH_CLOSED_FORM = {
+    "vaft.process.transport_state.classical_heat_fluxes": "Braginskii",
+    "vaft.process.transport_state.chang_hinton_heat_flux": "Chang-Hinton",
+}
+_TH_MARKERS = {"NEO": "o", "TGLF": "s", "CGYRO": "D"}
+#: Default slice-matching window: the campaign's EFIT-to-profiles pairing (0.5 ms).
+_TH_TIME_TOLERANCE_S = 5e-4
+
+
+def _th_models(obj: Any) -> list[tuple[int, str]]:
+    found = []
+    for m in range(_count(obj, "core_transport.model")):
+        index = _get(obj, f"core_transport.model.{m}.identifier.index")
+        try:
+            index = int(index)
+        except (TypeError, ValueError):
+            continue
+        if index == -1 and _get(obj, f"core_transport.model.{m}.identifier.name") != "classical":
+            continue  # a private -1 that is not VAFT's classical entry
+        if index in _TH_FAMILIES:
+            found.append((m, _TH_FAMILIES[index]))
+    return found
+
+
+def _th_main_ion(obj: Any, base: str) -> int | None:
+    """The lowest positive charge among the slice's ions (ion.0 when none is stated)."""
+    count = _count(obj, f"{base}.ion")
+    if not count:
+        return None
+    charges = []
+    for k in range(count):
+        z = _get(obj, f"{base}.ion.{k}.z_ion", None)
+        charges.append(np.inf if z is None else float(np.ravel(z)[0]))
+    return int(np.argmin(charges)) if np.isfinite(min(charges)) else 0
+
+
+def _th_available(channel: str):
+    def available(obj: Any) -> str | None:
+        families = set()
+        for m, family in _th_models(obj):
+            base = f"core_transport.model.{m}.profiles_1d"
+            for t in range(_count(obj, base)):
+                ion = None if channel == "electrons" else _th_main_ion(obj, f"{base}.{t}")
+                if channel != "electrons" and ion is None:
+                    continue
+                path = (f"{base}.{t}.electrons.energy.flux" if channel == "electrons"
+                        else f"{base}.{t}.ion.{ion}.energy.flux")
+                if _has(obj, path):
+                    families.add(family)
+        if not families:
+            return (f"no classical (-1), neoclassical (5) or anomalous (6) core_transport model "
+                    f"carries a {'electron' if channel == 'electrons' else 'main-ion'} energy flux")
+        return None
+    return available
+
+
+def _th_label(obj: Any, m: int, family: str) -> tuple[str, bool, str]:
+    """``(label, closed_form, code)`` for one model entry."""
+    code = str(_get(obj, f"core_transport.model.{m}.code.name") or f"model {m}")
+    if code in _TH_CLOSED_FORM:
+        return f"{family}: {_TH_CLOSED_FORM[code]}", True, code
+    tokens = [code]
+    if family == "turbulent":
+        from vaft.code.gacode.result_identity import parameters as result_parameters
+        identity = result_parameters(_get(obj, f"core_transport.model.{m}.code.parameters")) or {}
+        config = identity.get("configuration", {}) or {}
+        if "SAT_RULE" in config:
+            tokens.append(f"SAT{int(config['SAT_RULE'])}")
+        if "USE_BPER" in config:
+            tokens.append("EM" if config["USE_BPER"] else "ES")
+    return f"{family}: {' '.join(tokens)}", False, code
+
+
+def _th_builder(channel: str):
+    word = "electron" if channel == "electrons" else "main-ion"
+
+    def builder(entries: Sequence[tuple[str, Any]], **options: Any) -> Profile1D:
+        time = options.get("time")
+        tolerance = options.get("time_tolerance")
+        tolerance = _TH_TIME_TOLERANCE_S if tolerance is None else float(tolerance)
+        labelled = _labelled(entries)
+        if time is None:
+            for _label, obj in labelled:
+                for m, _family in _th_models(obj):
+                    stored = _get(obj, f"core_transport.model.{m}.profiles_1d.0.time", None)
+                    if stored is not None:
+                        time = float(stored)
+                        break
+                if time is not None:
+                    break
+        series, models, unmatched = [], {}, {}
+        for entry_label, obj in labelled:
+            for m, family in sorted(_th_models(obj), key=lambda item: list(_TH_COLOURS).index(item[1])):
+                label, closed_form, code = _th_label(obj, m, family)
+                if entry_label:
+                    label = f"{entry_label} {label}"
+                if label in models or label in unmatched:
+                    # Two entries the label cannot tell apart (other settings differ):
+                    # never let the second overwrite the first's metadata.
+                    label = f"{label} [model {m}]"
+                base = f"core_transport.model.{m}.profiles_1d"
+                times = np.array([_get(obj, f"{base}.{t}.time", np.nan)
+                                  for t in range(_count(obj, base))], dtype=float)
+                matches = (np.flatnonzero(np.abs(times - time) <= tolerance)
+                           if time is not None else np.array([], dtype=int))
+                if matches.size != 1:
+                    unmatched[label] = ("no slice" if matches.size == 0 else "several slices") + \
+                        f" within {tolerance:g} s of {time}"
+                    continue
+                t = int(matches[0])
+                profile = f"{base}.{t}"
+                rho = _array(obj, f"{profile}.grid_flux.rho_tor_norm")
+                ion = None
+                if channel == "electrons":
+                    y = _array(obj, f"{profile}.electrons.energy.flux")
+                else:
+                    ion = _th_main_ion(obj, profile)
+                    y = None if ion is None else _array(obj, f"{profile}.ion.{ion}.energy.flux")
+                if rho is None or y is None:
+                    continue
+                if rho.shape != y.shape:
+                    raise ValueError(f"{label}: energy flux and grid_flux differ in shape")
+                colour = palette(_TH_COLOURS[family])
+                if closed_form:
+                    style = {"color": colour, "linestyle": "-", "linewidth": 1.8}
+                else:
+                    style = {"color": colour, "linestyle": "none",
+                             "marker": _TH_MARKERS.get(code, "^"), "markersize": 6.5,
+                             "markeredgecolor": "white", "markeredgewidth": 0.6, "zorder": 3}
+                series.append(Series(x=rho, y=y, label=label, style=style))
+                models[label] = {
+                    "family": family, "identifier_index": int(_get(obj, f"core_transport.model.{m}.identifier.index")),
+                    "code": code, "closed_form": closed_form, "model_index": m, "slice_index": t,
+                    "slice_time": float(times[t]), "surfaces": int(rho.size),
+                    "ion": None if ion is None else {
+                        "index": ion, "z_ion": _get(obj, f"{profile}.ion.{ion}.z_ion", None)},
+                    "flux_multiplier": _get(obj, f"core_transport.model.{m}.flux_multiplier", None),
+                }
+        if not series:
+            raise ValueError(f"no {word} energy flux from a classical, neoclassical or turbulent model "
+                             "at the requested time")
+        magnitudes = np.concatenate([np.abs(item.y[np.isfinite(item.y)]) for item in series])
+        peak = float(magnitudes.max()) if magnitudes.size else 0.0
+        # Four decades of logarithmic range below the peak; linear (and signed) beneath.
+        linthresh = 10.0 ** np.floor(np.log10(peak * 1e-4)) if peak > 0 else 1.0
+        return Profile1D(
+            series=tuple(series), coordinate_label=r"$\rho_{tor,N}$",
+            y_label=f"{word} energy flux", y_unit="W.m^-2",
+            title=f"{word.capitalize()} energy flux",
+            metadata={"time": time, "time_tolerance": tolerance, "models": models,
+                      "unmatched": unmatched,
+                      "y_scale": {"scale": "symlog", "linthresh": float(linthresh)}},
+        )
+    return builder
+
+
+def _th_reads(channel: str) -> tuple[str, ...]:
+    base = "core_transport.model.{i}"
+    flux = ((f"{base}.profiles_1d.{{j}}.electrons.energy.flux",) if channel == "electrons" else
+            (f"{base}.profiles_1d.{{j}}.ion.{{k}}.energy.flux", f"{base}.profiles_1d.{{j}}.ion.{{k}}.z_ion"))
+    return (f"{base}.identifier.index", f"{base}.identifier.name", f"{base}.code.name",
+            f"{base}.code.parameters", f"{base}.flux_multiplier", f"{base}.profiles_1d.{{j}}.time",
+            f"{base}.profiles_1d.{{j}}.grid_flux.rho_tor_norm", *flux)
+
+
+RECIPES["transport_hierarchy_profile_electron_energy_flux"] = CallableRecipe(
+    builder=_th_builder("electrons"),
+    description="Classical, neoclassical and turbulent electron energy flux of one state against "
+                "rho_tor_norm; closed forms as lines, solver surfaces as markers.",
+    available=_th_available("electrons"),
+    reads=_th_reads("electrons"),
+    backend=NEUTRAL,
+    multi_entry=True,
+    time_axis=OWN_TIME,
+)
+RECIPES["transport_hierarchy_profile_ion_energy_flux"] = CallableRecipe(
+    builder=_th_builder("ions"),
+    description="Classical, neoclassical and turbulent main-ion energy flux of one state against "
+                "rho_tor_norm; closed forms as lines, solver surfaces as markers.",
+    available=_th_available("ions"),
+    reads=_th_reads("ions"),
+    backend=NEUTRAL,
+    multi_entry=True,
+    time_axis=OWN_TIME,
+)
+RECIPES["transport_hierarchy_overview"] = PanelRecipe(
+    members=("transport_hierarchy_profile_electron_energy_flux",
+             "transport_hierarchy_profile_ion_energy_flux"),
+    ncols=2,
+    share_x=True,
+    suptitle="Classical, neoclassical and turbulent transport",
+)
 RECIPES["machine_geometry_poloidal"] = CallableRecipe(
     builder=_build_machine_poloidal,
     description="Wall, coils, passive structure and diagnostic positions; equilibrium_section selects the same-shot EFIT section.",
@@ -9956,6 +10158,8 @@ def declares_option(name: str, option: str) -> bool:
         return name in VACUUM_BENCHMARK_PLOTS
     if option in KINETIC_STATE_OPTIONS:
         return name in KINETIC_STATE_PLOTS
+    if option in SEPARATRIX_BALANCE_OPTIONS:
+        return name in SEPARATRIX_BALANCE_PLOTS
     if sequence_declaration_for(name, option) is not None:
         return True
     return choice_options_for(name, option) is not None
@@ -11162,6 +11366,8 @@ def _poloidal_overlays(
             ))
     if "x_points" in names:
         layers.extend(_x_point_layers(ods, time_slice))
+    if "d_r_sep" in names:
+        layers.extend(_d_r_sep_layers(ods, time_slice))
     return layers
 
 
@@ -11204,6 +11410,32 @@ def _x_point_layers(ods: Any, time_slice: int) -> list[GeometryLayer]:
                 r=np.array([point.r for point in points]), z=np.array([point.z for point in points]),
                 kind="points", label=label, style=style, role=EQUILIBRIUM_ROLE,
             ))
+    return layers
+
+
+def _d_r_sep_layers(ods: Any, time_slice: int) -> list[GeometryLayer]:
+    """The separatrices, X-point roles and midplane crossings of the slice's dRsep.
+
+    Drawn by :func:`vaft.plot.equilibrium_section.separatrix_balance_layers`
+    from :func:`vaft.process.equilibrium.derive_boundary_representation`; the
+    plot adds no analysis of its own (#2270).
+    """
+    try:
+        from vaft.plot.equilibrium_section import separatrix_balance_layers
+        from vaft.process.equilibrium import as_equilibrium, derive_boundary_representation
+
+        equilibrium = as_equilibrium(ods, time_index=time_slice)
+        representation = derive_boundary_representation(equilibrium)
+    except Exception as exc:  # noqa: BLE001 -- the map is still worth drawing
+        warnings.warn(f"d_r_sep overlay: the slice could not be analysed ({exc})", stacklevel=3)
+        return []
+    layers = list(separatrix_balance_layers(representation, equilibrium))
+    if not layers:
+        warnings.warn(
+            f"d_r_sep overlay: no separatrix X-point on this slice ({representation.topology.value}; "
+            f"{representation.d_r_sep.reason or 'no reason recorded'})",
+            stacklevel=3,
+        )
     return layers
 
 
@@ -14079,6 +14311,109 @@ RECIPES["ntms_time_delta_prime"] = CallableRecipe(
     description="Classical tearing index against time, per rational surface.",
     reads=("ntms.time", "ntms.time_slice.{i}.mode.{j}.n_tor", "ntms.time_slice.{i}.mode.{j}.m_pol", "ntms.time_slice.{i}.mode.{j}.deltaw.{k}.name", "ntms.time_slice.{i}.mode.{j}.deltaw.{k}.value"),
     backend=NEUTRAL,
+)
+
+
+def _build_ntms_overview_delta_prime(ods: Any, **options: Any) -> Panels:
+    """Safety factor with its rational surfaces, and Delta-prime surface by surface.
+
+    One time slice and one RDCON/STRIDE run (``solver``, ``n_tor``): the top
+    panel is the solver's own ``q(psi_N)`` with every ``q = m/n`` surface it
+    matched across marked on it, the bottom panel the classical (diagonal)
+    tearing index of each of those surfaces at its ``psi_N``.  Both come from
+    the solver's mapped record (:func:`vaft.machine_mapping.mhd_linear.extract_rdcon_stability`),
+    so the surfaces of the two panels are the same surfaces by construction.
+
+    The points are the diagonal; the bottom title names the **least-stable
+    coupled mode** -- the eigenvalue of the full ``Delta'`` matrix with the
+    largest real part, and the surface that dominates its eigenvector -- because
+    the off-diagonal coupling can make that eigenvalue positive while every
+    diagonal entry is negative.  Without a matrix the title falls back to the
+    largest diagonal entry and says so.
+    """
+    from vaft.machine_mapping.mhd_linear import extract_rdcon_stability
+
+    time_slice = int(options.pop("time_slice", 0))
+    solver = options.pop("solver", None)
+    n_tor = options.pop("n_tor", None)
+    rows = [
+        row
+        for row in extract_rdcon_stability(ods)
+        if row["time_slice"] == time_slice
+        and (solver is None or row["solver"] == solver)
+        and (n_tor is None or int(row["n_tor"]) == int(n_tor))
+    ]
+    if not rows:
+        raise ValueError(
+            "ODS carries no RDCON/STRIDE record for this selection "
+            f"(time_slice={time_slice}, solver={solver!r}, n_tor={n_tor!r}); "
+            "only the GPEC-suite mapping of a resistive run writes one"
+        )
+    if len(rows) > 1:
+        names = ", ".join(f"{row['solver']} n={row['n_tor']}" for row in rows)
+        raise ValueError(f"several resistive records match ({names}); choose one with solver= and n_tor=")
+    [row] = rows
+    surfaces = [s for s in row["surfaces"] if s.get("psi_n") is not None and s.get("delta_prime") is not None]
+    if not surfaces:
+        raise ValueError(f"{row['solver']} n={row['n_tor']} carries no rational surface with a Delta-prime")
+    n_value = int(row["n_tor"])
+    colors = [palette(index) for index in range(len(surfaces))]
+
+    q_series = []
+    if row.get("psi_n") is not None and row.get("q") is not None:
+        q_series.append(Series(x=np.asarray(row["psi_n"], float), y=np.asarray(row["q"], float),
+                               label=f"q ({row['solver']})", style={"color": "emphasis:strong"}))
+    dp_series = [Series(x=np.array([0.0, 1.0]), y=np.zeros(2), label="$\\Delta' = 0$",
+                        style={"color": "emphasis:faint", "linestyle": "--", "linewidth": 0.8})]
+    for color, surface in zip(colors, surfaces):
+        m_value = int(surface["m"])
+        label = f"m/n = {m_value}/{n_value}"
+        psi = float(surface["psi_n"])
+        q_value = surface.get("q")
+        if q_value is not None:
+            q_series.append(Series(x=np.array([psi]), y=np.array([float(q_value)]), label="",
+                                   style={"marker": "o", "color": color, "linestyle": "none"}))
+        dp_series.append(Series(x=np.array([psi]), y=np.array([float(np.real(surface["delta_prime"]))]),
+                                label=label, style={"marker": "o", "color": color, "linestyle": "none"}))
+    pulse = _get(ods, "dataset_description.data_entry.pulse", "")
+    solver_name = str(row["solver"]).upper()
+    matrix = row.get("delta_prime_matrix")
+    m_values = [int(surface["m"]) for surface in row["surfaces"]]
+    matrix = None if matrix is None else np.asarray(matrix, dtype=complex)
+    if matrix is not None and matrix.ndim == 2 and matrix.shape == (len(m_values), len(m_values)) \
+            and np.all(np.isfinite(matrix)):
+        eigenvalues, eigenvectors = np.linalg.eig(matrix)
+        k = int(np.argmax(eigenvalues.real))
+        least = float(eigenvalues[k].real)
+        m_least = m_values[int(np.argmax(np.abs(eigenvectors[:, k])))]
+        what = "least-stable coupled mode: max Re eig($\\Delta'$)"
+    else:
+        diagonal = [float(np.real(surface["delta_prime"])) for surface in surfaces]
+        k = int(np.argmax(diagonal))
+        least, m_least = diagonal[k], int(surfaces[k]["m"])
+        what = "largest diagonal $\\Delta'$ (no matrix)"
+    verdict = "tearing drive" if least > 0 else "stable"
+    top = LineSeries(series=tuple(q_series), x_label="$\\psi_N$", y_label="q",
+                     title=f"Rational surfaces q = m/{n_value} matched by {solver_name}")
+    bottom = LineSeries(series=tuple(dp_series), x_label="$\\psi_N$", y_label="Re $\\Delta'$ (diagonal)",
+                        title=f"{what} = {least:+.3g} (dominant m/n = {m_least}/{n_value}): {verdict}")
+    return Panels(models=(top, bottom), nrows=2, ncols=1, share_x=True,
+                  suptitle=f"{solver_name} n={n_value} — shot {pulse}".rstrip(" —shot"))
+
+
+RECIPES["ntms_overview_delta_prime"] = CallableRecipe(
+    builder=_build_ntms_overview_delta_prime,
+    description="Safety factor with matched rational surfaces, and the classical tearing index per surface.",
+    reads=(
+        "mhd_linear.code.parameters",
+        "ntms.code.parameters",
+        "ntms.time_slice.{i}.mode.{j}.n_tor",
+        "ntms.time_slice.{i}.mode.{j}.m_pol",
+        "ntms.time_slice.{i}.mode.{j}.deltaw.{k}.value",
+        "dataset_description.data_entry.pulse",
+    ),
+    backend=OMAS_BOUND,
+    reason="vaft.machine_mapping.mhd_linear.extract_rdcon_stability subscripts the ODS",
 )
 
 
@@ -17811,6 +18146,235 @@ for _name in EDGE_Q_VIEWS:
             "start_configuration": ChoiceDeclaration(None, START_CONFIGURATIONS),
         },
     )
+
+# ---------------------------------------------------------------------------
+# Separatrix balance: signed dRsep against time (#2325)
+# ---------------------------------------------------------------------------
+
+#: The plots that read the separatrix-balance history, and the options only
+#: they declare: ``dn_tolerance`` (metres, an explicitly requested DN band)
+#: and ``native_overlay`` (the source code's own value beside the derived one).
+SEPARATRIX_BALANCE_PLOTS = frozenset({"equilibrium_time_d_r_sep"})
+SEPARATRIX_BALANCE_OPTIONS = frozenset({"dn_tolerance", "native_overlay"})
+
+#: Legend names of the traces, kept apart so a confirmed limited slice can
+#: never be read as a balanced double null at zero.
+D_R_SEP_CHANNEL = "dRsep"
+D_R_SEP_LIMITED_CHANNEL = "limited (no dRsep)"
+D_R_SEP_NATIVE_CHANNEL = "EFIT DRSEP (native)"
+
+#: What :func:`vaft.process.equilibrium.separatrix_balance_series` reads: one
+#: boundary analysis per slice (:func:`as_equilibrium`) and the a-file scalars.
+_D_R_SEP_READS = (
+    "equilibrium.time", "equilibrium.time_slice.{i}.time",
+    "equilibrium.time_slice.{i}.profiles_2d.0.grid.dim1",
+    "equilibrium.time_slice.{i}.profiles_2d.0.grid.dim2",
+    "equilibrium.time_slice.{i}.profiles_2d.0.psi",
+    "equilibrium.time_slice.{i}.global_quantities.psi_axis",
+    "equilibrium.time_slice.{i}.global_quantities.psi_boundary",
+    "equilibrium.time_slice.{i}.global_quantities.ip",
+    "equilibrium.time_slice.{i}.global_quantities.magnetic_axis.r",
+    "equilibrium.time_slice.{i}.global_quantities.magnetic_axis.z",
+    "equilibrium.time_slice.{i}.boundary.outline.r",
+    "equilibrium.time_slice.{i}.boundary.outline.z",
+    # as_equilibrium carries the flux functions along with the map.
+    "equilibrium.time_slice.{i}.profiles_1d.psi", "equilibrium.time_slice.{i}.profiles_1d.q",
+    "equilibrium.time_slice.{i}.profiles_1d.f", "equilibrium.time_slice.{i}.profiles_1d.pressure",
+    "equilibrium.time_slice.{i}.profiles_1d.dpressure_dpsi",
+    "equilibrium.time_slice.{i}.profiles_1d.f_df_dpsi",
+    "equilibrium.ids_properties.cocos",
+    "equilibrium.vacuum_toroidal_field.r0", "equilibrium.vacuum_toroidal_field.b0",
+    "wall.description_2d.0.limiter.unit.0.outline.r",
+    "wall.description_2d.0.limiter.unit.0.outline.z",
+    "equilibrium.code.parameters",
+    "dataset_description.data_entry.pulse",
+)
+
+
+def _d_r_sep_available(ods: Any) -> str | None:
+    """Why ``ods`` holds no equilibrium slice with a psi map to analyse."""
+    if not _count(ods, "equilibrium.time_slice"):
+        return "needs equilibrium.time_slice entries"
+    for index in range(_count(ods, "equilibrium.time_slice")):
+        if _array(ods, f"equilibrium.time_slice.{index}.profiles_2d.0.psi") is not None:
+            return None
+    return "needs an equilibrium slice with profiles_2d.0.psi"
+
+
+#: ``dn_tolerance=`` value that draws each slice's declared eps_DN
+#: (:attr:`SeparatrixBalanceSeries.double_null_tolerance`) instead of one width.
+DN_TOLERANCE_DECLARED = "declared"
+
+
+def _dn_tolerance_option(options: Mapping[str, Any]) -> float | str | None:
+    """The requested DN band: a half-width in metres, ``"declared"``, or ``None``."""
+    value = options.get("dn_tolerance")
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if value != DN_TOLERANCE_DECLARED:
+            raise ValueError(
+                f"dn_tolerance must be a distance in metres or {DN_TOLERANCE_DECLARED!r}; got {value!r}")
+        return value
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(f"dn_tolerance must be a distance in metres; got {value!r}")
+    tolerance = float(value)
+    if not (np.isfinite(tolerance) and tolerance > 0.0):
+        raise ValueError(f"dn_tolerance must be a positive distance in metres; got {value!r}")
+    return tolerance
+
+
+#: Half-width [s] given to the reference lines when every drawn slice sits at
+#: one time, so the zero line still has a length to be drawn over.
+_D_R_SEP_POINT_SPAN_S = 1e-3
+
+
+def _d_r_sep_slices(record: Any, window: tuple[float, float] | None) -> tuple[np.ndarray, ...]:
+    """``(time, state, d_r_sep, native, eps_DN)`` of one record, in drawing order.
+
+    Slices stay in stored order when their finite times already increase, so
+    a slice without a time remains in the trace as a NaN sample and still
+    breaks the line where it sits.  An unordered history is sorted by time,
+    and a slice without a time then has no place: it is dropped with a
+    warning.  Only a valid slice keeps a number.
+    """
+    time = np.asarray(record.time, dtype=float)
+    state = np.asarray(record.state, dtype=object)
+    finite = np.isfinite(time)
+    inside = np.ones(time.shape, dtype=bool) if window is None else (
+        ~finite | ((time >= window[0]) & (time <= window[1])))
+    if np.all(np.diff(time[finite]) >= 0.0):
+        order = np.flatnonzero(inside)
+    else:
+        if (~finite).any():
+            warnings.warn(
+                f"equilibrium_time_d_r_sep: {int((~finite).sum())} slice(s) without a time are dropped "
+                "from an unordered history", stacklevel=3)
+        kept = np.flatnonzero(inside & finite)
+        order = kept[np.argsort(time[kept], kind="stable")]
+    state = state[order]
+    # The record already holds NaN for every state but valid; the plot does
+    # not rely on that staying so.
+    values = np.where(state == "valid", np.asarray(record.d_r_sep, dtype=float)[order], np.nan)
+    return (time[order], state, values, np.asarray(record.native_d_r_sep, dtype=float)[order],
+            np.asarray(record.double_null_tolerance, dtype=float)[order])
+
+
+def _build_d_r_sep_time(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    """Signed dRsep against time, every entry overlaid on its own time base.
+
+    Every number comes from :func:`vaft.process.equilibrium.separatrix_balance_series`;
+    nothing here locates a saddle or inverts a flux map (#2270), and the input
+    is never written.  A valid slice is drawn as its signed value; a confirmed
+    limited slice is an ``x`` at zero under its own legend entry -- a category
+    on the axis, not a sample, and absent from the dRsep trace itself; every
+    other state is a NaN in the trace, so no line joins across it.  The zero
+    line is drawn whenever there is a time to draw it over.
+    ``native_overlay=True`` adds the aligned EFIT ``DRSEP``; ``dn_tolerance=``
+    draws the band's limits about zero only when asked for: one half-width in
+    metres, or ``"declared"`` for each slice's own eps_DN = 0.005 a (the
+    width the topology classification uses).
+    """
+    from vaft.process.equilibrium import separatrix_balance_series
+
+    if options.get("smooth") is not None:
+        raise ValueError("equilibrium_time_d_r_sep takes no smooth=: a rolling window would bridge its gaps")
+    window = _range_option(options, "time_range")
+    tolerance = _dn_tolerance_option(options)
+    native = options.get("native_overlay", False)
+    if not isinstance(native, (bool, np.bool_)):
+        raise ValueError(f"native_overlay must be True or False; got {native!r}")
+    records = [(str(label), *_d_r_sep_slices(separatrix_balance_series(ods), window)) for label, ods in entries]
+    x_display = _resolve_axis_display(
+        "s", unit=options.get("xunit"), subject="equilibrium",
+        series_values=[time[np.isfinite(time)] for _, time, *_ in records],
+    )
+    y_display = _resolve_axis_display(
+        "m", unit=options.get("yunit"), subject="equilibrium",
+        series_values=[values[np.isfinite(values)] for _, _, _, values, *_ in records],
+    )
+    xs, ys = x_display.scale, y_display.scale
+    series: list[Series] = []
+    for position, (label, time, state, values, native_values, declared) in enumerate(records):
+        color = palette(position)
+        if np.isfinite(values).any():
+            series.append(Series(
+                x=time * xs, y=values * ys, entry=label, channel=D_R_SEP_CHANNEL,
+                # A marker on every sample: a valid slice between two gaps has
+                # no neighbour to draw a line to and would otherwise vanish.
+                style={"color": color, "marker": ".", "linewidth": 1.4},
+            ))
+        limited = state == "limited"
+        if limited.any():
+            series.append(Series(
+                x=time[limited] * xs, y=np.zeros(int(limited.sum())), entry=label,
+                channel=D_R_SEP_LIMITED_CHANNEL,
+                style={"color": color, "marker": "x", "linestyle": "none", "markersize": 7,
+                       "markeredgewidth": 1.5},
+            ))
+        if native and np.isfinite(native_values).any():
+            series.append(Series(
+                x=time * xs, y=native_values * ys, entry=label, channel=D_R_SEP_NATIVE_CHANNEL,
+                style={"color": color, "linestyle": "--", "marker": "+", "linewidth": 1.0, "alpha": 0.8},
+            ))
+        if tolerance == DN_TOLERANCE_DECLARED and np.isfinite(declared).any():
+            # eps_DN = 0.005 a changes with the minor radius, so the declared
+            # band follows its slices and has a gap where none was declared.
+            half = declared * ys
+            series.append(Series(
+                x=np.r_[time, np.nan, time] * xs, y=np.r_[half, np.nan, -half],
+                entry=label, channel="DN tolerance ±eps_DN (declared)",
+                # A tick at every slice keeps a lone declared value visible.
+                style={"color": color, "linestyle": ":", "linewidth": 1.0, "marker": "_", "markersize": 8},
+            ))
+    if window is not None:
+        span = (window[0], window[1])
+    else:
+        finite = np.concatenate([time[np.isfinite(time)] for _, time, *_ in records])
+        span = None if finite.size == 0 else (float(finite.min()), float(finite.max()))
+        if span is not None and span[1] == span[0]:
+            span = (span[0] - _D_R_SEP_POINT_SPAN_S, span[1] + _D_R_SEP_POINT_SPAN_S)
+    references: list[Series] = []
+    if span is not None:
+        span = (span[0] * xs, span[1] * xs)
+        if tolerance is not None and tolerance != DN_TOLERANCE_DECLARED:
+            # The limits of the band as lines, not a fill: a fill drawn
+            # through the uncertainty machinery would follow uncertainty=.
+            half = tolerance * ys
+            references.append(Series(
+                x=np.array([span[0], span[1], np.nan, span[0], span[1]]),
+                y=np.array([half, half, np.nan, -half, -half]),
+                label=f"DN tolerance ±{half:g} {y_display.unit}",
+                style={"color": "emphasis:medium", "linestyle": ":", "linewidth": 1.0},
+            ))
+        # The zero of the signed axis: balanced double null.
+        references.append(Series(x=np.array(span), y=np.zeros(2),
+                                 style={"color": "emphasis:strong", "linewidth": 0.8}))
+    heading = "Separatrix balance dRsep"
+    return LineSeries(
+        series=tuple(references + series),
+        x_label="Time", x_unit=x_display.unit,
+        y_label="dRsep = R_L - R_U", y_unit=y_display.unit,
+        title=options.get("title") or _decorated_title(heading, y_display.unit, entries),
+        x_limits=options.get("x_limits") or span,
+        display=y_display,
+    )
+
+
+RECIPES["equilibrium_time_d_r_sep"] = CallableRecipe(
+    builder=_build_d_r_sep_time,
+    description=(
+        "Signed outboard-midplane separatrix separation dRsep = R_L - R_U against time "
+        "(vaft.process.equilibrium.separatrix_balance_series): limited slices as categorical "
+        "markers, every other non-diverted slice a gap."
+    ),
+    available=_d_r_sep_available,
+    reads=_D_R_SEP_READS,
+    backend=OMAS_BOUND,
+    reason="vaft.process.equilibrium.separatrix_balance_series subscripts the equilibrium IDS",
+    multi_entry=True,
+    windowed=True,
+)
 
 # The non-graphical views (tables and text summaries) keep their builders in
 # their own module and register into RECIPES here, once every helper they share is defined.

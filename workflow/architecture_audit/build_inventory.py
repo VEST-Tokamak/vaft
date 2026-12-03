@@ -209,7 +209,7 @@ MAGNETICS_LOADERS = {
 #: its definition. Every ``vaft.*`` key of :data:`PRIMITIVES` is added too.
 DEFINITION_OPERATIONS = {
     "vaft.plot.soft_x_rays._baseline_correct": "baseline",
-    "vaft.machine_mapping.pf_active._baseline_mean": "baseline",
+    "vaft.machine_mapping.pf_active._subtract_pf_baseline": "baseline",
     "vaft.machine_mapping.magnetics._baseline_correct_limiter_voltage": "baseline",
     "vaft.code.efit.legacy.box_average": "smoothing",
     "vaft.code.efit.legacy.box_average_series": "smoothing",
@@ -557,12 +557,12 @@ CURATED.update(
             "recommended_action": "keep.",
             "related_issue": "",
         },
-        ("vaft/machine_mapping/pf_active.py", "vaft.machine_mapping.pf_active._baseline_mean"): {
+        ("vaft/machine_mapping/pf_active.py", "vaft.machine_mapping.pf_active._subtract_pf_baseline"): {
             "classification": "intentional_specialization",
-            "algorithm_semantics": "mean of the first baseline_samples (5000) samples.",
+            "algorithm_semantics": "reads the vest.yaml baseline/drift policy and delegates to signal_processing.subtract_baseline: 'constant' over the leading samples (5000) or a pre-pulse window, 'median_pchip' through pre/post fit windows for the drift coils of an era.",
             "scientific_risk": "low",
-            "recommended_action": "keep (offset, not drift, removal).",
-            "related_issue": "",
+            "recommended_action": "keep: policy adapter; the numerics are the canonical subtract_baseline (#1424).",
+            "related_issue": "#1424, #2467",
         },
         ("vaft/machine_mapping/impa.py", "vaft.machine_mapping.impa._resample"): {
             "classification": "unverified",

@@ -194,3 +194,18 @@ def external_code_integration(*, labels: bool = True) -> Diagram:
     model = {"lifecycle": tuple(keys),
              "installation": {k: tuple(v) for k, v in sorted(groups.items())}}
     return Diagram("external_code_integration", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "software_dependency_ecosystem", "external_code_integration",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "software_dependency_ecosystem", "external_code_integration",
+    )},
+}

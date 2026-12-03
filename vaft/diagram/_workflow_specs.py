@@ -1570,3 +1570,40 @@ def coordinate_cocos_conversions(*, labels: bool = True, references: bool = Fals
 def power_balance_confinement(*, labels: bool = True, references: bool = False) -> Diagram:
     """The experimental Ohmic chain and the modelled power budget."""
     return _render_workflow(WORKFLOWS["power_balance_confinement"], labels=labels, references=references)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "plasma_parameter_inference", "romero_transformer_balance", "resistive_zeff_inference", "magnetic_efit",
+    "kinetic_efit", "analytic_mhd_equilibrium", "chease_coupling", "tokamaker_coupling",
+    "dcon_rdcon_stability", "gpec_plasma_response", "flare_field_line_topology", "neo_neoclassical",
+    "tglf_cgyro_local_transport", "parameter_inference_overview", "parameter_inference_dependency_graph",
+    "eddy_current_model", "kinetic_profile_fitting", "transport_hierarchy", "neoclassical_model_comparison",
+    "machine_model_history", "signal_processing", "quality_validation", "fault_anomaly_detection",
+    "shot_classification", "event_detection", "vacuum_field_proxies", "derived_mhd_parameters",
+    "synthetic_diagnostics", "coordinate_cocos_conversions", "power_balance_confinement",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "plasma_parameter_inference", "romero_transformer_balance", "resistive_zeff_inference",
+        "magnetic_efit", "kinetic_efit", "analytic_mhd_equilibrium", "chease_coupling", "tokamaker_coupling",
+        "dcon_rdcon_stability", "gpec_plasma_response", "flare_field_line_topology", "neo_neoclassical",
+        "tglf_cgyro_local_transport",
+    )},
+    "parameter_inference_overview.svg": ("parameter_inference_overview", {"references": True}),
+    "parameter_inference_dependency_graph.svg": ("parameter_inference_dependency_graph", {"references": True}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "eddy_current_model", "kinetic_profile_fitting",
+    )},
+    "transport_hierarchy.svg": ("transport_hierarchy", {"references": True}),
+    "neoclassical_model_comparison.svg": ("neoclassical_model_comparison", {"references": True}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "machine_model_history", "signal_processing", "quality_validation", "fault_anomaly_detection",
+        "shot_classification", "event_detection", "vacuum_field_proxies", "derived_mhd_parameters",
+        "synthetic_diagnostics", "coordinate_cocos_conversions", "power_balance_confinement",
+    )},
+}

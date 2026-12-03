@@ -35,6 +35,7 @@ NEUTRAL = frozenset({
     "gyrokinetics_spectrum_energy_flux", "gyrokinetics_spectrum_particle_flux",
     "gyrokinetics_profile_eigenfunction", "gyrokinetics_overview",
     "turbulent_transport_profile_energy_flux", "turbulent_transport_profile_particle_flux",
+    "transport_hierarchy_profile_electron_energy_flux", "transport_hierarchy_profile_ion_energy_flux",
     "nbi_profile_electron_heating", "nbi_profile_ion_heating", "nbi_profile_current_drive",
     "interferometer_spectrogram", "passive_structure_time_current",
     "impa_time_field", "impa_time_voltage", "impa_profile_field",
@@ -79,6 +80,8 @@ NEUTRAL = frozenset({
     "current_overview_reconstruction",
 })
 OMAS_BOUND = frozenset({
+    # Tutorial 05 (#2278): surfaces and Delta-prime via extract_rdcon_stability.
+    "ntms_overview_delta_prime",
     "kinetic_overview_profiles",
     # the Thomson channels go through equilibrium_mapping_points.
     "kinetic_overview_state",
@@ -88,6 +91,8 @@ OMAS_BOUND = frozenset({
     "equilibrium_field_psi_vacuum", "vacuum_field", "summary_time_power_balance",
     "summary_time_resistive_zeff",
     "summary_time_romero_balance",
+    # signed dRsep: separatrix_balance_series subscripts the equilibrium IDS (#2325).
+    "equilibrium_time_d_r_sep",
     "camera_visible_image", "camera_visible_image_frame", "camera_visible_image_efit_overlay",
     "camera_visible_image_field_line", "camera_visible_image_fluctuation",
     "camera_visible_image_mhd_power", "equilibrium_overview",

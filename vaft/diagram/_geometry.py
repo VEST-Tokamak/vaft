@@ -330,3 +330,20 @@ def mode_number_mapping(m: int = 2, n: int = 1, *, labels: bool = True) -> Diagr
                   "$e^{i(m\\theta - n\\phi)}$", "note", anchor="north", role="note"),
         ]
     return Diagram("mode_number_mapping", scene + Scene(tuple(items)), model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "geometry_ordering_map", "field_line_geometry", "mode_number_mapping",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "geometry_ordering_map.svg": ("geometry_ordering_map", {}),
+    "field_line_geometry_toroidal.svg": ("field_line_geometry", {"geometry": "toroidal"}),
+    "field_line_geometry_cylindrical.svg": ("field_line_geometry", {"geometry": "cylindrical"}),
+    "field_line_geometry_slab.svg": ("field_line_geometry", {"geometry": "slab"}),
+    "mode_number_mapping.svg": ("mode_number_mapping", {}),
+}

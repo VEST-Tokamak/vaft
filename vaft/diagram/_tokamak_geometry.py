@@ -623,3 +623,24 @@ def field_line_pitch(q: float = 1.0, *, labels: bool = True) -> Diagram:
         ]
     model = {"q": q, "field_line": line, "point": P, "B": B, "tangent": tangent, "B_theta_over_B_phi": B_theta / B_phi}
     return Diagram("field_line_pitch", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "tokamak_torus", "flux_surfaces", "shaping_family", "hfs_lfs_field", "safety_factor_winding",
+    "flux_coordinates", "poloidal_angle_comparison", "unwrapped_flux_surface", "field_line_pitch",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "tokamak_torus_3d.svg": ("tokamak_torus", {"projection": "3d"}),
+    "tokamak_torus_poloidal.svg": ("tokamak_torus", {"projection": "poloidal"}),
+    "flux_surfaces_circular.svg": ("flux_surfaces", {"shape": "circular"}),
+    "flux_surfaces_shifted.svg": ("flux_surfaces", {"shape": "shifted"}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "shaping_family", "hfs_lfs_field", "safety_factor_winding", "flux_coordinates",
+        "poloidal_angle_comparison", "unwrapped_flux_surface", "field_line_pitch",
+    )},
+}

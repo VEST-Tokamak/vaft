@@ -1040,6 +1040,71 @@ vaft.diagram.divertor_heat_footprint(lambda_q=0.004, spreading=0.0015, target="o
 ```
 
 ![footprint]({{ '/assets/diagrams/divertor_heat_footprint.svg' | relative_url }})
+
+### Divertor topology and upper/lower separatrix balance
+
+Eight diagrams for the signed outboard-midplane separatrix separation
+$dR_\mathrm{sep} = R_\mathrm{out}(\psi_{X,\mathrm{lower}}) - R_\mathrm{out}(\psi_{X,\mathrm{upper}})$, taken at the
+magnetic-axis height (#2325). It is negative for a lower single null, zero for a balanced double null, and positive
+for an upper single null, the DIII-D/EFIT convention. The formulas are `vaft.formula.separatrix_radial_separation`,
+`xpoint_flux_imbalance` and `separatrix_separation_from_flux_imbalance`. In `vaft.formula.sol` they are
+`separatrix_imbalance_to_heat_flux_width` and `secondary_separatrix_exponential_factor`.
+
+All eight use one illustrative analytic flux map, $\psi = (R-1)^2 + Z^2 - Z^4/a^2 + sZ^3$ with $a = 0.65$ m (a flux-map parameter; the LCFS minor radius $a_\mathrm{min}$ that sets $\varepsilon_\mathrm{DN} = 0.005\,a_\mathrm{min}$ is about 0.33 m), inside an
+octagonal vessel. The skew $s$ biases the two saddles: $s > 0$ gives a lower single null. It is not a VEST
+reconstruction. The topology, each X-point's `role` (primary or secondary) and `branch`, and $dR_\mathrm{sep}$ with its
+`quality` all come from `vaft.process.equilibrium.derive_boundary_representation`. The diagrams contour the flux and
+draw that output; they do not look for saddles themselves.
+
+Open field lines are traced by following their flux contour, which is the poloidal projection of an axisymmetric field
+line, until it meets the wall. Wall edges at $|Z| \geq 0.45$ m are the divertor targets. This is axisymmetric balance.
+The non-axisymmetric splitting in `separatrix_lobes` is a different effect.
+
+```python
+vaft.diagram.divertor_topology_classification()
+vaft.diagram.secondary_separatrix_balance(bias=0.08)
+vaft.diagram.sol_magnetic_connectivity(bias=0.15)
+vaft.diagram.separatrix_balance_transport_scale(lambda_q=0.003, d_r_sep=(-0.001, -0.003, -0.009))
+vaft.diagram.separatrix_balance_calculation(bias=0.01)
+vaft.diagram.limited_plasma_topology()
+vaft.diagram.lower_single_null_topology()
+vaft.diagram.double_null_topology()
+```
+
+One topology at a time, each element named by an arrow:
+
+![limited]({{ '/assets/diagrams/limited_plasma_topology.svg' | relative_url }})
+
+![lower single null]({{ '/assets/diagrams/lower_single_null_topology.svg' | relative_url }})
+
+![double null]({{ '/assets/diagrams/double_null_topology.svg' | relative_url }})
+
+Comparisons across topologies, the transport scale and the procedure:
+
+![topology classification]({{ '/assets/diagrams/divertor_topology_classification.svg' | relative_url }})
+
+![secondary separatrix balance]({{ '/assets/diagrams/secondary_separatrix_balance.svg' | relative_url }})
+
+![SOL connectivity]({{ '/assets/diagrams/sol_magnetic_connectivity.svg' | relative_url }})
+
+![transport scale]({{ '/assets/diagrams/separatrix_balance_transport_scale.svg' | relative_url }})
+
+![calculation]({{ '/assets/diagrams/separatrix_balance_calculation.svg' | relative_url }})
+
+| Diagram | Kind | Concept |
+| --- | --- | --- |
+| `divertor_topology_classification` | concept | LIMITED, LSN, near-DN, balanced DN and USN, each captioned with the process's topology and $dR_\mathrm{sep}$. Active X-points are dark, inactive ones grey; the secondary separatrix is dashed. The limited plasma rests on an inboard limiter tip with two external nulls, so its $dR_\mathrm{sep}$ is geometric only and not a diverted balance sample. Diverted panels are classified by the signed $dR_\mathrm{sep}$ against $\varepsilon_\mathrm{DN} = 0.005\,a_\mathrm{min}$, printed under each: near-DN ($-3.0$ mm, $\varepsilon_\mathrm{DN} = 1.6$ mm) is therefore LSN. Two X-points alone do not make a double null |
+| `secondary_separatrix_balance` | concept | Lower-biased, balanced and upper-biased cases in three views: R-Z with the reference line $Z = Z_\mathrm{axis}$; flux, with $\psi_N$ of both X-points and $\Delta\psi_X = \psi_L - \psi_U$; and $\psi_N(R)$ on the outboard midplane with $R_L$, $R_U$ and $dR_\mathrm{sep} = R_L - R_U$. Under (c) the rule that classified it: $|dR_\mathrm{sep}| \le \varepsilon_\mathrm{DN} = 0.005\,a_\mathrm{min}$ is DN, below $-\varepsilon_\mathrm{DN}$ LSN, above $+\varepsilon_\mathrm{DN}$ USN |
+| `sol_magnetic_connectivity` | concept | Shaded regions (`region_fills`: core, primary SOL, common SOL, private flux), named by arrows, and field lines traced to the wall and coloured by the targets they reach. The primary SOL, between the two separatrices, has both ends on the primary divertor. The common SOL, outside the secondary separatrix, links lower and upper outer targets on the outboard side and lower and upper inner targets on the inboard side. The private flux regions lie beyond each X-point. In a balanced DN the primary SOL has zero width, so inboard and outboard SOL are disconnected |
+| `separatrix_balance_transport_scale` | concept | The model profile $q_\parallel(x)/q_0 = e^{-x/\lambda_q}$ outside the primary separatrix, the secondary separatrix at $x = \lvert dR_\mathrm{sep}\rvert$, and $\chi = dR_\mathrm{sep}/\lambda_q$ on a signed axis. A formula box gives $\chi$ and $q(\lvert dR_\mathrm{sep}\rvert)/q_0 = e^{-\lvert\chi\rvert}$ from the formulas' own catalog entries; in this model $e^{-\lvert\chi\rvert}$ is also the common SOL's share of the upstream heat flux. Magnetic balance (geometry) is not power balance (transport): drifts, the inner/outer asymmetry, recycling, detachment and $\lambda_q$ itself move the split, so $e^{-\lvert\chi\rvert}$ is not the power fraction to the secondary divertor. The builder's docstring gives the full reading. Illustrative only |
+| `separatrix_balance_calculation` | procedure | Flux map, critical points ($\det H_\psi < 0$), midplane crossings $R_L$ and $R_U$, the signed $dR_\mathrm{sep}$ with its grid uncertainty $\pm\delta_R$, then the classification: $|dR_\mathrm{sep}| \le \varepsilon_\mathrm{DN} = 0.005\,a_\mathrm{min}$ is DN, below LSN, above USN (the shaded band). $\delta_R$ never decides the class; when it exceeds $\varepsilon_\mathrm{DN}$ the result is flagged `topology_unresolved_on_grid`. Each box carries a small picture computed from a near-DN case; as a concept figure it states the rules, not the case's numbers. Four outcome boxes, the four classes LSN, DN, USN and LIMITED, each a small panel of a real case with the rule that selects it and what $dR_\mathrm{sep}$ means there: a diverted balance for LSN, DN and USN (a DN keeps its sign), geometric only for LIMITED. A missing X-point or axis gives `None` with a reason, never zero |
+| `limited_plasma_topology` | concept | One limited plasma: the LCFS through the inboard limiter tip, the two external nulls and their separatrices outside it, the limiter SOL, and $R_L$, $R_U$ kept as geometric only |
+| `lower_single_null_topology` | concept | One LSN: the active lower and inactive upper X-point, the LCFS as the closed part of the primary separatrix, the secondary separatrix, the primary SOL (lower divertor only), the common SOL, both private-flux regions, the strike points, and $dR_\mathrm{sep} < 0$ |
+| `double_null_topology` | concept | One balanced DN: both X-points active, one LCFS through both, $R_L = R_U$, no primary SOL, the outboard and inboard SOL disconnected, two private-flux regions and four strike points |
+
+The magnetic-balance references are Petrie et al. (DIII-D, 1999–2003) and Brunner et al., Nucl. Fusion 58 (2018) 076010
+(Alcator C-Mod power sharing). `vaft.diagram.divertor_heat_footprint` covers the target heat flux of a single null.
+
 ## Disruption physics: quench sequence, runaways and energy paths
 
 The chain from loss of confinement to a runaway plateau, each link a relation in the new
@@ -1603,6 +1668,11 @@ vaft.diagram.blob_regimes(epsilon_x=0.1)  # Lambda against Theta = delta_hat^{5/
 These diagrams describe what VAFT is and how scientific data moves through it. They work at the level of
 scientific capabilities, not deployment: no storage backend, endpoint, path or module name appears in them, and
 a test enforces this. The README uses the four pillars, the research cycle and the managed pipeline.
+The [Design principles and methodological foundations]({{ '/reference/design-principles/' | relative_url }})
+guide extends the compact scientific-infrastructure principles diagram with two
+documentation-level Mermaid diagrams: an expanded overview and a distinct, explicitly
+qualified intellectual-lineage map. It also links each principle to source-level evidence.
+The versioned SVG below is intentionally retained as the compact canonical API diagram.
 
 ```python
 vaft.diagram.vaft_four_pillars()
@@ -1615,6 +1685,7 @@ vaft.diagram.scientific_infrastructure_principles()
 vaft.diagram.machine_agnostic_architecture()
 vaft.diagram.experiment_modeling_theory_data_network()   # "point_to_point", "common_model", "equilibrium"
 vaft.diagram.integrated_scientific_framework()           # domain=None or "equilibrium"
+vaft.diagram.integration_paradigms_lineage()
 vaft.diagram.human_ai_interface()
 vaft.diagram.machine_research_archive()
 ```
@@ -1627,10 +1698,11 @@ vaft.diagram.machine_research_archive()
 | `interoperability_layers` | From machine to scientific workflows in both directions, through the native representation, validation/standardization, the Common Data Model (IMAS) and the IMAS database. Native artifacts are stored alongside the standard (the dashed path) |
 | `scientific_provenance_chain` | An example tokamak analysis chain: raw signal → processed data → equilibrium reconstruction and profile fitting → derived physics quantities → analysis and visualization. Versioned inputs and configurations are kept apart from the cross-cutting quality metadata |
 | `plasma_state_provenance` | The information layers of one plasma state (Tutorial 03): measured quantities ($I_p$, magnetics, diamagnetic flux, Thomson and charge-exchange profiles) and assumed priors (profile model, weights and uncertainties, $Z_\mathrm{eff}$, boundary conditions) both enter the reconstruction or fit, whose fields and profiles feed the derived descriptors ($\kappa$, $\delta$, $q_{95}$, $\beta$, $\ell_i$, pressures, $\nu^*$, $\rho^*$, $a/L_T$). A derived number is never itself a measurement |
-| `scientific_infrastructure_principles` | Two foundations, both converging on VAFT. On one side are the common principles for modern scientific infrastructure (FAIR, W3C PROV, TRUST). On the other are three fusion-community requirements: verification and validation, integrated modelling and data analysis, and multi-machine comparison and extrapolation. Each side's references, FAIR4RS among them, sit beneath it |
+| `scientific_infrastructure_principles` | Compact foundations diagram: FAIR, W3C PROV and TRUST beside fusion-community V&V, integrated modelling and multi-machine requirements, with no one-to-one ancestry or compliance claim. The [expanded principles and lineage diagrams]({{ '/reference/design-principles/' | relative_url }}) additionally explain FAIR4RS, workflow FAIRness, semantic interoperability, born-readable findings and knowledge stewardship without overloading this API figure |
 | `machine_agnostic_architecture` | Theory, experiment, modelling and simulation, and data-driven methods share one scientific framework and one Common Data Model (IMAS), which holds design, experimental and simulation data and is stored in the IMAS database. Machine-specific data access and mapping absorbs device differences, so the same architecture serves existing fusion experiments and future devices and reactor concepts. No device is named |
 | `experiment_modeling_theory_data_network` | A three-step argument for a common data model. Point to point needs $N(N-1)/2$ pairwise adapters, and a new mode needs $N-1$ more. The Common Data Model (IMAS) needs $N$ adapters, and a new mode needs one. The IMAS equilibrium IDS, a standardized equilibrium representation, then serves as a tokamak example with representative routes and references |
 | `integrated_scientific_framework` | The common-model network one level up. The same four research modes and Common Data Model (IMAS), placed exactly as in the network, sit inside an Integrated Framework boundary, and the shared state feeds one Analysis node. The Common Data Model is the shared representation; the framework connects, runs, compares and reproduces research through it; analysis is the scientific use. With `domain="equilibrium"` the routes and the IMAS equilibrium IDS return, and the analysis reads MHD parameters, plasma shape and operational space. These are equilibrium-derived descriptors; stability codes such as DCON and RDCON are downstream models and stay out |
+| `integration_paradigms_lineage` | Steps 1–3 of the progression below in one row: pairwise coupling of the four research modes ($N(N-1)/2$ possible undirected interfaces, OMFIT as a representative conceptual precedent rather than its literal software topology), the same modes around the Common Data Model (IMAS), with the IMAS Data Dictionary as the precedent for a shared semantic representation, and `integrated_scientific_framework()` unchanged. The panels are the three figures reused, so the modes stand on one row. It compares paradigms; it does not claim that OMFIT evolved into IMAS or VAFT, and no arrow joins the panels |
 | `human_ai_interface` | Three layers: actors, shared access interfaces and one backend. Human researchers and AI agents collaborate through the Python API, CLI, GUI, repository and docs, and MCP (planned). The interface layer reaches the framework and the IMAS database through one common connection |
 | `machine_research_archive` | VEST's institutional and scientific memory since 2012: machine history, research on VEST and research knowledge feed one living archive, which new analyses and research build on. No dates are drawn beyond the start of operation |
 
@@ -1655,12 +1727,17 @@ validated, and the labels stay authoritative.
 ![Scientific provenance chain]({{ '/assets/diagrams/scientific_provenance_chain.svg' | relative_url }})
 ![Plasma state provenance]({{ '/assets/diagrams/plasma_state_provenance.svg' | relative_url }})
 ![Principles for scientific infrastructure]({{ '/assets/diagrams/scientific_infrastructure_principles.svg' | relative_url }})
+
+For the expanded principles map, the new intellectual-lineage diagram, and the
+implementation-evidence matrix, see [Methodological foundations]({{ '/reference/design-principles/' | relative_url }}).
+
 ![Machine-agnostic architecture]({{ '/assets/diagrams/machine_agnostic_architecture.svg' | relative_url }})
 ![Without a common model]({{ '/assets/diagrams/experiment_modeling_theory_data_network_point_to_point.svg' | relative_url }})
 ![With a common model]({{ '/assets/diagrams/experiment_modeling_theory_data_network.svg' | relative_url }})
 ![The IMAS equilibrium as a common model]({{ '/assets/diagrams/experiment_modeling_theory_data_network_equilibrium.svg' | relative_url }})
 ![Integrated scientific framework]({{ '/assets/diagrams/integrated_scientific_framework.svg' | relative_url }})
 ![Integrated scientific framework: equilibrium]({{ '/assets/diagrams/integrated_scientific_framework_equilibrium.svg' | relative_url }})
+![Integration paradigms: pairwise, common data model, integrated framework]({{ '/assets/diagrams/integration_paradigms_lineage.svg' | relative_url }})
 ![Human-AI collaborative access]({{ '/assets/diagrams/human_ai_interface.svg' | relative_url }})
 ![Machine and research archive]({{ '/assets/diagrams/machine_research_archive.svg' | relative_url }})
 
@@ -1673,7 +1750,8 @@ cross:
 1. pairwise interfaces, `experiment_modeling_theory_data_network("point_to_point")`;
 2. a shared scientific representation, `experiment_modeling_theory_data_network("common_model")`;
 3. an integrated scientific framework, `integrated_scientific_framework()`, and its equilibrium example,
-   `integrated_scientific_framework(domain="equilibrium")`;
+   `integrated_scientific_framework(domain="equilibrium")`. Steps 1–3 side by side are
+   `integration_paradigms_lineage()`;
 4. the broader research infrastructure, `experimental_research_infrastructure()`;
 5. the managed workflow, `scientific_workflow()`;
 6. the VEST implementation, `vest_data_platform()`.
@@ -3346,7 +3424,12 @@ template.
 ```bash
 python -m vaft.diagram.build            # re-render diagrams whose TikZ source changed
 python -m vaft.diagram.build --check    # verify the committed assets; needs no TeX
+python -m vaft.diagram.build --index    # regenerate vaft/diagram/_index.py after editing a module's EXPORTS
 ```
+
+A new diagram is registered in its own family module -- its name in `EXPORTS`, its committed SVGs in
+`CANONICAL_ASSETS` -- and `--index` regenerates the sorted index `vaft.diagram` resolves names from;
+`--check` also fails while that index is stale. `CONTRIBUTING.md` has the full recipe.
 
 Each SVG carries its own build record: one comment line after the XML declaration holding the call,
 the SHA-256 of the generated TikZ document it was rendered from, and the SHA-256 of the SVG without

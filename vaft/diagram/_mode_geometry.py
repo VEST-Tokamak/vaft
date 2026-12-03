@@ -177,3 +177,16 @@ def mhd_mode_geometry_map(*, labels: bool = True) -> Diagram:
         "relations": {k: v[1] for k, v in RELATIONS.items()},
     }
     return Diagram("mhd_mode_geometry_map", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "mhd_mode_geometry_map",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "mhd_mode_geometry_map.svg": ("mhd_mode_geometry_map", {}),
+}

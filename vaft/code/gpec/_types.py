@@ -61,6 +61,13 @@ class DCONOptions:
     bal_flag: bool = False
     thmax0: float = 1.0
     con_flag: Optional[bool] = None
+    #: ``termbycross_flag`` stops the ODE integration at the first zero
+    #: crossing of DCON's ``crit`` -- including crossings DCON's own midpoint
+    #: test then rejects -- and such a run writes no netCDF. The packaged
+    #: template ships ``t``. ``None`` leaves the template's value, as for
+    #: ``con_flag``; ``False`` integrates to the edge and records confirmed
+    #: crossings in ``dcon.out``, which is what a stability verdict wants.
+    termbycross_flag: Optional[bool] = None
 
 
 @dataclass(frozen=True)
@@ -655,6 +662,11 @@ class GPECSuiteConfig:
     coil_data_dir: Path | str | None = None
     psilow: float = 1e-2
     psihigh: float = 0.994
+    #: Radial grid intervals of the equilibrium splines (``equil.in`` ``mpsi``).
+    #: ``None`` keeps the template's value (128 in the packaged one). A sign
+    #: verdict is only trusted when two resolutions agree (#142), so a
+    #: stability study sets this explicitly, e.g. 256 and 512.
+    mpsi: Optional[int] = None
     verify_outputs: bool = False
     timeout: Optional[float] = 1200.0
     env: Mapping[str, str] = field(default_factory=dict)
@@ -698,11 +710,18 @@ class GPECModuleRun:
     mode: int
     workdir: Path
     returncode: Optional[int] = None
-    #: ``prepared`` | ``completed`` | ``stable`` | ``skipped`` | ``failed``.
+    #: ``prepared`` | ``completed`` | ``stable`` | ``unstable`` | ``skipped`` |
+    #: ``failed``.
     #:
     #: ``stable`` is a *successful* outcome, kept apart from ``completed``
     #: because a stable equilibrium produces no unstable-mode output and so
     #: cannot be told from a broken run by what it wrote.
+    #:
+    #: ``unstable`` is DCON stopped by ``termbycross_flag`` at a zero crossing:
+    #: a physics verdict (ideally unstable to this n), not a failure, so the
+    #: suite's return code does not count it.  It is not :attr:`ok` either --
+    #: the cell holds no usable DCON products -- and ideal GPEC for the same
+    #: mode is skipped with the same reason.
     status: str = "prepared"
     reason: str = ""
     logs: tuple[Path, ...] = ()

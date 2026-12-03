@@ -279,3 +279,18 @@ def computation_record_layers(*, labels: bool = True) -> Diagram:
                 "provenance completeness $\\neq$ scientific correctness", anchor="north", style="note", role="note")
     return g.diagram("computation_record_layers", layers=tuple(k for k, *_ in RECORD_LAYERS),
                      relations=dict(RELATIONS))
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "scientific_computation_contract", "computation_record_layers",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "scientific_computation_contract", "computation_record_layers",
+    )},
+}
