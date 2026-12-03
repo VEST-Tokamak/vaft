@@ -34,19 +34,23 @@ __all__ = [
 _DEFAULT_FIGSIZE = (5.0, 6.0)
 
 
-def _colorbar_extend(values: Any, vmin: float | None, vmax: float | None) -> str:
+def _colorbar_extend(frames: Any, vmin: float | None, vmax: float | None) -> str:
     """Which ends of the colour bar get an arrow: where values lie beyond the limits.
 
-    ``values`` is one frame or a sequence of same-shape frames.
+    ``frames`` is an iterable of frames, scanned one at a time so a long
+    sequence is never copied whole.
     """
     if vmin is None and vmax is None:
         return "neither"
-    array = np.asarray(values, dtype=float)
-    finite = array[np.isfinite(array)]
-    if not finite.size:
-        return "neither"
-    below = vmin is not None and float(finite.min()) < vmin
-    above = vmax is not None and float(finite.max()) > vmax
+    below = above = False
+    for frame in frames:
+        array = np.asarray(frame, dtype=float)
+        if vmin is not None and not below:
+            below = bool(np.nanmin(array, initial=np.inf) < vmin)
+        if vmax is not None and not above:
+            above = bool(np.nanmax(array, initial=-np.inf) > vmax)
+        if below and above:
+            break
     return "both" if below and above else "min" if below else "max" if above else "neither"
 
 
@@ -76,6 +80,8 @@ def render_image_2d(
     # The builder reads cmap= too and stores it on the model; the same
     # keyword reaching here as a style must not be passed to imshow twice.
     cmap = style.pop("cmap", None) or model.cmap
+    # A movie fixes its colour-bar arrows over the sequence (internal key).
+    fixed_extend = style.pop("_colorbar_extend", None)
 
     image = axes.imshow(
         model.values, cmap=cmap, origin=model.origin,
@@ -83,7 +89,7 @@ def render_image_2d(
     )
     if colorbar:
         # Arrows on the colour bar say the range is clipped (#2533).
-        extend = _colorbar_extend(model.values, model.vmin, model.vmax)
+        extend = fixed_extend or _colorbar_extend((model.values,), model.vmin, model.vmax)
         if colorbar_axes is not None:
             figure.colorbar(image, cax=colorbar_axes, label=model.value_label, extend=extend)
         else:
@@ -150,6 +156,7 @@ def render_image_sequence(
     figure, axes = resolve_axes(ax, figsize=figsize or _DEFAULT_FIGSIZE)
 
     cmap = style.pop("cmap", None) or model.cmap
+    style.pop("_colorbar_extend", None)
     image = axes.imshow(
         model.frames[0], cmap=cmap, origin=model.origin,
         vmin=model.vmin, vmax=model.vmax, **style,

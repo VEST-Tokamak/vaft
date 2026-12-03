@@ -7900,6 +7900,18 @@ def _build_camera_visible_image(ods: Any, **options: Any) -> Image2D:
     )
 
 
+def _explicit_colour_limits(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The caller's ``vmin``/``vmax``, refused unless finite numbers."""
+    given = {name: options.get(name) for name in ("vmin", "vmax")}
+    for name, value in given.items():
+        if value is not None and not (
+            isinstance(value, (int, float, np.integer, np.floating))
+            and not isinstance(value, bool) and np.isfinite(value)
+        ):
+            raise ValueError(f"{name} must be a finite number; got {value!r}")
+    return given
+
+
 def _camera_colour_scale(
     image: np.ndarray, options: Mapping[str, Any], *, label: str, symmetric: bool = False,
 ) -> tuple[float | None, float | None, str]:
@@ -7918,13 +7930,7 @@ def _camera_colour_scale(
         symmetric_range_note,
     )
 
-    given = {name: options.get(name) for name in ("vmin", "vmax")}
-    for name, value in given.items():
-        if value is not None and not (
-            isinstance(value, (int, float, np.integer, np.floating))
-            and not isinstance(value, bool) and np.isfinite(value)
-        ):
-            raise ValueError(f"{name} must be a finite number; got {value!r}")
+    given = _explicit_colour_limits(options)
     if given["vmin"] is not None and given["vmax"] is not None:
         if not given["vmin"] < given["vmax"]:
             raise ValueError(f"vmin must be below vmax; got {given['vmin']!r}, {given['vmax']!r}")
@@ -8105,7 +8111,7 @@ def _build_camera_visible_animation_frames(ods: Any, **options: Any) -> ImageSeq
     from vaft.plot.color_limits import robust_limits, robust_range_note
 
     ranges = [r for r in (robust_limits(frame) for frame in frames) if r[0] is not None]
-    explicit = {k: options.get(k) for k in ("vmin", "vmax")}
+    explicit = _explicit_colour_limits(options)
     value_label = "Digital levels"
     vmin = vmax = None
     if ranges:

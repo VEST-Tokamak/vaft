@@ -193,3 +193,40 @@ def test_an_explicit_movie_range_still_wins(ods):
     scale = animation.normalization()
     assert (scale["vmin"], scale["vmax"]) == (0.0, 255.0)
     assert scale["source"] == "caller"
+
+
+def test_a_blank_frame_does_not_undo_the_movie_clip():
+    """A constant frame (before breakdown) has no range of its own; the rest keep theirs."""
+    ods = ODS(consistency_check=False)
+    ods["camera_visible.channel.0.name"] = "Fast Camera"
+    ods["camera_visible.channel.0.detector.0.lines_n"] = SHAPE[0]
+    ods["camera_visible.channel.0.detector.0.columns_n"] = SHAPE[1]
+    ods["camera_visible.channel.0.detector.0.exposure_time"] = 2.0e-5
+    for i in range(4):
+        image = np.zeros(SHAPE, dtype=int) if i == 0 else _scene(i)
+        ods[f"camera_visible.channel.0.detector.0.frame.{i}.image_raw"] = image
+        ods[f"camera_visible.channel.0.detector.0.frame.{i}.time"] = 0.300 + i * 2.0e-5
+    scale = vomas.plot_camera_visible_image(ods, frame_index=[0, 1, 2, 3], animation=True).normalization()
+    assert scale["vmax"] < 255
+    assert scale["source"] == "widest of the frames' own ranges"
+    assert scale["colorbar_extend"] == "both"
+
+
+def test_one_explicit_movie_limit_that_inverts_the_range_is_refused(ods):
+    animation = vomas.plot_camera_visible_image(ods, frame_index=[5, 10], animation=True, vmin=250)
+    with pytest.raises(ValueError, match="leaves no range"):
+        animation.normalization()
+
+
+def test_the_frame_sequence_refuses_a_non_finite_limit(ods):
+    with pytest.raises(ValueError, match="finite number"):
+        _model(ods, "camera_visible_animation_frames", vmin=float("nan"))
+
+
+def test_the_movie_colour_bar_arrows_are_fixed_over_the_frames(ods, tmp_path):
+    animation = vomas.plot_camera_visible_image(ods, frame_index=[5, 10, 15], animation=True)
+    extend = animation.normalization()["colorbar_extend"]
+    for position in range(3):
+        figure = animation._figure(position)
+        (image,) = [a for a in figure.axes if a.images][0].images
+        assert image.colorbar.extend == extend
