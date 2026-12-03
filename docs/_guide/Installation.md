@@ -54,7 +54,7 @@ The project defines fifteen extras (thirteen optional-dependency groups, the emp
 | `public` | pyarrow | `vaft.data.public.load_public_equilibrium` for DIII-D (Fusion Equilibrium Challenge parquet) and MAST (FAIR-MAST Zarr chunks, zstd before Python 3.14); TCV, STEP, SPARC and VEST need no extra |
 | `accel` | numba | nothing yet: no VAFT module imports it. Reserved for acceleration that measurements justify (Open: #1013) |
 | `optimize` | optuna | nothing yet: reserved for domain-owned adaptive optimization in `vaft.process.*` / `vaft.code.*` (Open: #1875); a method that adopts it imports Optuna only when that strategy runs, and SciPy remains the default optimizer |
-| `mcp` | mcp (the Model Context Protocol SDK) | `python -m vaft.mcp` / `vaft mcp`: the local, read-only MCP server for agent clients ([MCP server]({{ site.baseurl }}/reference/mcp/)); `import vaft` never needs it |
+| `mcp` | mcp (the Model Context Protocol SDK) | `python -m vaft.mcp` / `vaft mcp`: the local MCP server for agent clients (read tools; workflow execution on opt-in) ([MCP server]({{ site.baseurl }}/reference/mcp/)); `import vaft` never needs it |
 | `gui` | nothing | kept so that `vaft[gui]` still installs: Panel, which `vaft gui` ([Browser GUI]({{ site.baseurl }}/workflows/gui/)) needs, is a core dependency |
 | `architecture` | grimp | `python -m vaft._dependency_graph`: generating the import graph behind the [dependency explorer]({{ site.baseurl }}/reference/dependency-graph/); documentation tooling, never needed by `import vaft` |
 | `dev` | pytest, pytest-xdist, pre-commit, the two runtimes above, PyAV, the MCP SDK, grimp and pyarrow | running the test suite and contributing |
