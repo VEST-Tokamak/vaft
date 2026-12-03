@@ -229,6 +229,15 @@ def test_side_panel_and_direction_triad(payloads, case, formulas, roles):
     static_roles = {r["role"] for r in data["static"]}
     assert {"axis_x", "axis_y", "axis_z"} | roles <= static_roles
     assert data["panel"]["conventions"][0].startswith("Right-handed Cartesian")
+    headline = {"gyration": "gyrofrequency", "grad_b_drift": "grad_b_drift_velocity",
+                "curvature_drift": "curvature_drift_velocity"}[case]
+    # One representative canonical equation is drawn inside the figure.
+    assert data["panel"]["headline"] == formula_equation(getattr(formula, headline))
+    assert any("DOP853" in item for item in data["panel"]["parameters"])
+    # Physical vectors start on the orbit at the final guiding-centre position.
+    gc_end = rows(data, len(data["states"]) - 1)["gc_marker"]["at"]
+    arrows = [r for r in data["static"] if r["type"] == "arrow" and r["role"] in roles]
+    assert arrows and all(r["start"] == gc_end for r in arrows)
 
 
 def test_drift_directions_in_the_panel_follow_the_integrated_orbit(payloads):
@@ -248,6 +257,9 @@ def test_drift_directions_in_the_panel_follow_the_integrated_orbit(payloads):
         {"conventions": [""]},
         {"equations": [{"label": "x"}]},
         {"conventions": ["a"], "extra": []},
+        {"headline": ""},
+        {"headline": ["x"]},
+        {"parameters": [1]},
     ],
 )
 def test_malformed_side_panel_is_refused(payloads, panel):

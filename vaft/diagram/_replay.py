@@ -3,8 +3,9 @@
 No solver runs while generating the catalog or building the site. Recipes here
 are the single declaration of animation capabilities, not a second science API.
 The browser selects stored float64 states, never interpolates or integrates.
-An optional ``panel`` ({conventions: [text with inline TeX], equations:
-[{label, tex}]}) is shown beside the stage; its equations are the canonical
+An optional ``panel`` ({headline: TeX, equations: [{label, tex}], conventions,
+parameters: [text with inline TeX]}) is shown with the stage: the headline
+inside the figure, the rest as toggles. Its equations are the canonical
 ``vaft.formula`` definitions (``formula_equation``), never restated physics.
 """
 
@@ -365,8 +366,12 @@ def validate_payload(data):
         # canonical formula equations the scene illustrates.
         if (
             not isinstance(panel, dict)
-            or set(panel) - {"conventions", "equations"}
-            or not all(isinstance(c, str) and c for c in panel.get("conventions", []))
+            or set(panel) - {"headline", "conventions", "equations", "parameters"}
+            or not isinstance(panel.get("headline", "x"), str) or not panel.get("headline", "x")
+            or not all(
+                isinstance(c, str) and c
+                for c in panel.get("conventions", []) + panel.get("parameters", [])
+            )
             or not all(
                 isinstance(e, dict) and set(e) == {"label", "tex"}
                 and all(isinstance(v, str) and v for v in e.values())

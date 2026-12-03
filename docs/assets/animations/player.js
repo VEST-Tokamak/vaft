@@ -31,7 +31,7 @@ function check(data) {
     }
   }
   if ((data.observables || []).some(o=>o.values.length !== data.states.length || !o.unit)) throw Error('Observable state mismatch');
-  if (data.panel !== undefined && (typeof data.panel !== 'object' || ![...(data.panel.conventions||[])].every(c=>typeof c === 'string') || ![...(data.panel.equations||[])].every(e=>typeof e?.label === 'string' && typeof e?.tex === 'string'))) throw Error('Invalid side panel');
+  if (data.panel !== undefined && (typeof data.panel !== 'object' || ![...(data.panel.conventions||[]),...(data.panel.parameters||[])].every(c=>typeof c === 'string') || (data.panel.headline !== undefined && typeof data.panel.headline !== 'string') || ![...(data.panel.equations||[])].every(e=>typeof e?.label === 'string' && typeof e?.tex === 'string'))) throw Error('Invalid side panel');
 }
 async function artifact(url, hash, signal) {
   const key = `${url}:${hash}`;
@@ -87,7 +87,13 @@ export async function mount(root, {signal, onPlay}) {
       else if (row.kind === 'x') el.setAttribute('d',`M${x-.07},${y-.07} L${x+.07},${y+.07} M${x-.07},${y+.07} L${x+.07},${y-.07}`);
       else {el.setAttribute('cx',x);el.setAttribute('cy',y);el.setAttribute('r',row.kind==='.'?'.02':'.06');}
     } else {
-      el.setAttribute('transform',`translate(${row.at[0]},${row.at[1]}) scale(1,-1)`); el.setAttribute('font-size','.18'); el.setAttribute('fill',colours[row.role] || '#172337'); el.setAttribute('stroke','none');
+      const axis = /^axis\b/.test(row.style || '');
+      el.setAttribute('transform',`translate(${row.at[0]},${row.at[1]}) scale(1,-1)`); el.setAttribute('font-size',axis?'.15':'.18');
+      el.setAttribute('fill',colours[row.role] || (axis ? '#64748b' : '#172337')); if(axis) el.setAttribute('font-style','italic');
+      if (row.anchor === 'west') el.setAttribute('text-anchor','start'); else if (row.anchor === 'east') el.setAttribute('text-anchor','end'); else el.setAttribute('text-anchor','middle');
+      el.setAttribute('dominant-baseline','central');
+      // A white halo keeps labels legible where they cross the orbit.
+      el.setAttribute('stroke','white'); el.setAttribute('stroke-width','.05'); el.setAttribute('stroke-linejoin','round'); el.setAttribute('paint-order','stroke');
       el.textContent = row.text.replace(/\$/g,'');
     }
   }
@@ -111,16 +117,21 @@ export async function mount(root, {signal, onPlay}) {
   });enlarge.setAttribute('aria-pressed','false');
   dialog.addEventListener('close',()=>{if(!signal.aborted){panel.classList.remove('va-enlarged');root.append(panel);dialog.remove();enlarge.setAttribute('aria-pressed','false');enlarge.focus();}},{signal});
   const readout=document.createElement('output');readout.className='va-readout';
-  // Beside the stage: conventions and canonical equations, typeset by the page's MathJax.
+  // The representative equation sits inside the figure; equations, conventions
+  // and parameters are collapsed toggles below the controls. TeX is typeset by
+  // the page's MathJax.
   const figure=document.createElement('div');figure.className='va-figure';figure.append(stage);
+  const toggles=document.createElement('div');toggles.className='va-toggles';
   if(data.panel){
-    const notes=document.createElement('aside');notes.className='va-notes';notes.setAttribute('aria-label','Conventions and equations');
-    const heading=t=>{const e=document.createElement('h4');e.textContent=t;notes.append(e);};
-    if(data.panel.conventions?.length){heading('Conventions');const list=document.createElement('ul');for(const c of data.panel.conventions){const item=document.createElement('li');item.textContent=c;list.append(item);}notes.append(list);}
-    if(data.panel.equations?.length){heading('Equations');for(const e of data.panel.equations){const box=document.createElement('div');box.className='va-equation';const name=document.createElement('span');name.textContent=e.label;const math=document.createElement('div');math.textContent=`\\[${e.tex}\\]`;box.append(name,math);notes.append(box);}}
-    figure.classList.add('va-with-notes');figure.append(notes);typeset(notes);
+    if(data.panel.headline){const eq=document.createElement('div');eq.className='va-figure-equation';eq.textContent=`\\(${data.panel.headline}\\)`;figure.append(eq);typeset(eq);}
+    const toggle=(name,fill)=>{const box=document.createElement('details');box.className='va-toggle';const summary=document.createElement('summary');summary.textContent=name;box.append(summary);fill(box);toggles.append(box);typeset(box);};
+    const list=items=>box=>{const ul=document.createElement('ul');for(const c of items){const li=document.createElement('li');li.textContent=c;ul.append(li);}box.append(ul);};
+    if(data.panel.equations?.length)toggle('Equations',box=>{for(const e of data.panel.equations){const row=document.createElement('div');row.className='va-equation';const name=document.createElement('span');name.textContent=e.label;const math=document.createElement('div');math.textContent=`\\[${e.tex}\\]`;row.append(name,math);box.append(row);}});
+    if(data.panel.conventions?.length)toggle('Conventions',list(data.panel.conventions));
+    if(data.panel.parameters?.length)toggle('Parameters',list(data.panel.parameters));
   }
   panel.append(figure,readout,controls);
+  if(toggles.childElementCount)panel.append(toggles);
   function typeset(el,done=()=>{}){const run=()=>{if(!window.MathJax?.typesetPromise)return false;window.MathJax.typesetPromise([el]).then(done,()=>{});return true;};if(!run())window.addEventListener('load',run,{once:true,signal});}
   const traces=[];
   const unitText=u=>u==='1'?'':` ${u}`;
