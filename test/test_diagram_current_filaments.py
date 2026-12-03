@@ -1,0 +1,159 @@
+"""Current filament diagrams, part 1 (#2468): every drawn number is checked against an independent truth."""
+
+import math
+
+import numpy as np
+import pytest
+from _diagram_layout import assert_clean, check_layout
+
+import vaft.diagram
+from vaft.diagram import _current_filaments as cf
+from vaft.diagram._scene import Label
+from vaft.formula.constants import MU0
+from vaft.formula.green import green_br_bz_exact, green_psi_exact
+from vaft.formula.magnetics import project_poloidal_field
+from vaft.process.equilibrium import filament_flux_and_field, solovev_example
+
+NAMES = cf.EXPORTS
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_deterministic_exported_and_registered(name):
+    fn = getattr(vaft.diagram, name)
+    assert fn().tikz == fn().tikz
+    assert f"{name}.svg" in cf.CANONICAL_ASSETS
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_labels_toggle_and_validation(name):
+    fn = getattr(vaft.diagram, name)
+    bare = fn(labels=False)
+    # chart axes keep their titles and ticks; the annotations, titles and notes go
+    annotations = [it for it in bare.scene.items if isinstance(it, Label) and it.role not in ("axes", "ticks")]
+    assert not annotations
+    with pytest.raises(ValueError):
+        fn(labels="yes")
+
+
+@pytest.mark.parametrize("name", NAMES)
+def test_layout_is_clean(name):
+    assert_clean(check_layout(getattr(vaft.diagram, name)()), name)
+
+
+# ----------------------------------------------------------------- toroidal_current_filament
+
+
+def test_lumped_rings_keep_the_distributed_current_and_centroid_but_not_the_axis():
+    model = vaft.diagram.toroidal_current_filament().model
+    assert model["lumped_total"] == pytest.approx(model["distributed_total"], rel=1e-12)
+    np.testing.assert_allclose(model["lumped_centroid"], model["distributed_centroid"], rtol=1e-12, atol=1e-12)
+    # the analytic equilibrium's own plasma current, not the rings', is the reference
+    assert model["distributed_total"] == pytest.approx(solovev_example("limited").ip, rel=2e-3)
+    # lumping loses the variance inside each lattice cell
+    assert np.trace(model["lumped_covariance"]) < np.trace(model["distributed_covariance"])
+    assert np.all(np.linalg.eigvalsh(model["lumped_covariance"]) > 0)
+    # the current centroid is a moment, the axis an extremum of psi: they differ
+    assert math.dist(model["lumped_centroid"], model["axis"]) > 0.01
+
+
+def test_the_drawn_ring_is_one_of_the_lumped_filaments():
+    d = vaft.diagram.toroidal_current_filament()
+    rk, zk, ik = d.model["filament"]
+    fil = cf.equivalent_filaments()
+    k = int(np.argmin(np.hypot(fil["r"] - rk, fil["z"] - zk)))
+    assert (fil["r"][k], fil["z"][k], fil["current"][k]) == (rk, zk, ik)
+    assert d.scene.role("filament_ring") and d.scene.role("filament_current")
+
+
+# ----------------------------------------------------------------- current_filament_magnetic_response
+
+
+def test_response_matrix_columns_are_the_ring_green_functions():
+    m = cf.response_model()
+    loops, probes, angles = m["loops"], m["probes"], m["angles"]
+    sources = np.concatenate([m["sources"][g] for g in ("plasma", "PF", "wall")])
+    assert m["matrix"].shape == (len(loops) + len(probes), len(sources))
+    for j, (r, z) in enumerate(sources):
+        np.testing.assert_allclose(m["matrix"][:len(loops), j], green_psi_exact(loops[:, 0], loops[:, 1], r, z))
+        br, bz = green_br_bz_exact(probes[:, 0], probes[:, 1], r, z)
+        np.testing.assert_allclose(m["matrix"][len(loops):, j], project_poloidal_field(br, bz, angles))
+
+
+def test_response_is_linear_in_the_source_currents():
+    m = cf.response_model()
+    fil = cf.equivalent_filaments()
+    psi, br, bz = filament_flux_and_field(fil["r"], fil["z"], fil["current"], m["loops"][:, 0], m["loops"][:, 1],
+                                          psi_per_radian=False)
+    _, br, bz = filament_flux_and_field(fil["r"], fil["z"], fil["current"], m["probes"][:, 0], m["probes"][:, 1],
+                                        psi_per_radian=False)
+    expected = np.concatenate([psi, project_poloidal_field(br, bz, m["angles"])])
+    np.testing.assert_allclose(m["plasma_signals"], expected, rtol=1e-12)
+
+
+def test_flux_loop_response_is_reciprocal():
+    # Green's reciprocity: a unit ring at a loop puts the same flux on a source ring as the reverse
+    m = cf.response_model()
+    loops = m["loops"]
+    wall = m["sources"]["wall"]
+    first_wall = list(m["groups"]).index("wall")
+    for i, (rl, zl) in enumerate(loops):
+        for j, (rw, zw) in enumerate(wall):
+            assert m["matrix"][i, first_wall + j] == pytest.approx(float(green_psi_exact(rw, zw, rl, zl)), rel=1e-10)
+
+
+def test_probe_orientation_is_tangential_to_the_probe_ring():
+    _, angles = cf._probes()
+    pos, _ = cf._probes()
+    c_r, c_z = np.cos(angles), -np.sin(angles)                       # probe_axis of the DD clockwise angle
+    radial = pos - np.array([0.425, 0.0])
+    normal = radial / np.array([0.25**2, 0.53**2])                    # the ellipse's gradient
+    assert np.allclose(c_r * normal[:, 0] + c_z * normal[:, 1], 0.0, atol=1e-12)
+
+
+# ----------------------------------------------------------------- filament_singularity_regularization
+
+
+def test_ring_field_is_a_line_current_near_the_ring_and_the_core_removes_the_singularity():
+    m = vaft.diagram.filament_singularity_regularization().model
+    x, ring_b, core_b = m["x"], m["ring_b"], m["core_b"]
+    near = x < -1.0
+    slope = np.polyfit(x[near], np.log10(ring_b[near]), 1)[0]
+    assert slope == pytest.approx(-1.0, abs=0.01)                     # |B| ~ 1/d
+    inside = x < -0.05
+    assert np.all(np.diff(core_b[inside]) > 0)                        # linear rise inside the core
+    assert core_b.max() == pytest.approx(1.0, rel=1e-3)              # B_a at the surface
+    outside = (x > 0.05) & (x < 0.5)
+    np.testing.assert_allclose(core_b[outside], ring_b[outside], rtol=0.05)  # O(d/R) apart outside
+
+
+def test_core_sampled_as_rings_follows_the_core_not_the_ring():
+    m = vaft.diagram.filament_singularity_regularization().model
+    core_at = np.interp(m["xs"], m["x"], m["core_b"])
+    ring_at = np.interp(m["xs"], m["x"], m["ring_b"])
+    inside = m["xs"] < 0
+    # inside the core: the rings add the ring's own O(a/R) toroidal field, a few percent of B_a
+    assert np.max(np.abs(m["samples_b"][inside] - core_at[inside])) < 0.05
+    deep = m["xs"] < -0.3
+    assert np.all(ring_at[deep] > 2 * m["samples_b"][deep])
+    psi_core = np.interp(m["xs"], m["x"], m["core_psi"])
+    np.testing.assert_allclose(m["samples_psi"], psi_core, rtol=0.02)
+
+
+def test_flux_is_logarithmic_for_the_ring_and_finite_for_the_core():
+    m = vaft.diagram.filament_singularity_regularization().model
+    r, a = cf._RING_R, cf._CORE_A
+    d = a * 10.0 ** m["x"]
+    thin = m["x"] < -1.0
+    np.testing.assert_allclose(m["ring_psi"][thin], np.log(8 * r / d[thin]) - 2, rtol=5e-3)
+    assert m["core_psi"][0] == pytest.approx(np.log(8 * r / a) - 1.5, rel=1e-3)
+    assert MU0 > 0  # the scaling psi/(mu0 I R) is dimensionless
+
+
+def test_fractional_weights_and_finer_lattices_reduce_the_phase_error():
+    errors = vaft.diagram.filament_singularity_regularization().model["errors"]
+    worst = {k: float(np.max(np.abs(v))) for k, v in errors.items()}
+    assert worst["fractional_coarse"] < 0.25 * worst["binary_coarse"]
+    assert worst["binary_fine"] < 0.5 * worst["binary_coarse"]
+    # one full lattice shift is the identity
+    for v in errors.values():
+        assert v[0] == pytest.approx(v[-1], abs=0.05 * max(worst.values()))
