@@ -1,4 +1,4 @@
-"""Clebsch labels, field-aligned and ballooning representations (#1075).
+"""Clebsch labels, field-aligned and ballooning representations.
 
 ``clebsch_field_line_label``
     a field line is the intersection of $\\psi$ = const and $\\alpha$ = const;
@@ -374,3 +374,20 @@ def ballooning_workflow(*, labels: bool = True) -> Diagram:
                            "sfl\\_coordinate\\_taxonomy for the coordinates", 12.2, -3.9))
     model = {"nodes": tuple(nodes)}
     return Diagram("ballooning_workflow", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "clebsch_field_line_label", "ballooning_curvature_drive", "ballooning_newcomb_test",
+    "ballooning_harmonic_envelope", "ballooning_workflow",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "clebsch_field_line_label", "ballooning_curvature_drive", "ballooning_newcomb_test",
+        "ballooning_harmonic_envelope", "ballooning_workflow",
+    )},
+}

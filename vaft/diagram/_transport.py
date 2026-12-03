@@ -1,4 +1,4 @@
-"""Canonical transport concepts: random walk, flux and gradient, reference scales (#1112).
+"""Canonical transport concepts: random walk, flux and gradient, reference scales.
 
 ``random_walk_diffusion``
     one correlated radial motion seen three ways -- sample trajectories, the
@@ -15,7 +15,7 @@
     -- not by size.
 
 The banana / plateau / Pfirsch--Schlueter regimes are
-``neoclassical_collisionality`` (#1111), which already states its
+``neoclassical_collisionality``, which already states its
 collisionality convention.
 """
 
@@ -300,3 +300,18 @@ def transport_reference_scales(*, labels: bool = True) -> Diagram:
                    model={"groups": {"collisional": ["classical", "neoclassical"], "empirical": ["bohm"],
                                      "turbulence": ["gyrobohm"]},
                           "equations": eq, "magnitude_axis": None})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "random_walk_diffusion", "transport_flux_gradient", "transport_reference_scales",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "random_walk_diffusion", "transport_flux_gradient", "transport_reference_scales",
+    )},
+}

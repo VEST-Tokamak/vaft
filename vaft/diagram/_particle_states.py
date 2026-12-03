@@ -1,4 +1,4 @@
-"""Time-selected scenes from precomputed Lorentz/GC trajectories (#2003–#2009).
+"""Time-selected scenes from precomputed Lorentz/GC trajectories.
 
 All integrations and quantitative reductions belong to process.particle. This
 module only selects, projects and annotates the resulting scientific states.
@@ -430,3 +430,18 @@ def magnetic_mirror(
         dpi=dpi,
         frame_label=frame_label,
     )
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "gyration", "grad_b_drift", "magnetic_mirror",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "gyration", "grad_b_drift", "magnetic_mirror",
+    )},
+}

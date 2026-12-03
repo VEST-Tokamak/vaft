@@ -10,7 +10,10 @@ This module is what `develop` is gated on. `test/conftest.py` marks every item
 collected from a module named here with ``pytest.mark.core``, so the selection
 is one reviewable list rather than a `pytestmark` line scattered across forty
 files: a reviewer can see the entire develop gate in a single diff, and a
-module cannot drift into or out of the gate without that diff.
+module cannot drift into or out of the gate without that diff. The one
+exception is a family that grows one file per PR (the diagram tests): it is
+selected by a pattern in ``CORE_GLOBS``, and what the pattern leaves out is
+listed with a reason in ``CORE_EXCLUDED``.
 
 Membership was chosen from measured per-module wall clock, not from filenames.
 The bar is a contract that fails loudly and cheaply -- import and namespace
@@ -213,6 +216,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_notebook_outputs.py",
     "test_packaging_issue45.py",
     "test_process_docstrings.py",
+    # Reference-sample release lock: a reference_id never names new bytes (#2328).
+    "test_sample_release.py",
     # ML backbone. The framework-free lifecycle -- group split, fingerprint,
     # hash-pinned artifact, registry resolution -- on the NumPy backend, and the
     # scikit-learn (ONNX) and PyTorch backends, which skip where not installed;
@@ -230,12 +235,10 @@ CORE_MODULES: tuple[str, ...] = (
     # VAFT is, the site's navigation contract, and whether a documented snippet
     # names an API that exists -- a library rename breaks the last without its
     # author ever opening docs/, which is exactly what develop should catch.
-    # The committed diagram SVGs are checked against their TikZ source too,
-    # and the generated import graph against Grimp, which stays optional,
+    # The generated import graph is checked against Grimp, which stays optional,
     # the dependency/external-code registry against pyproject and install/,
     # and the generated ontology's identity contract.
     "test_dependency_graph.py",
-    "test_diagram_render.py",
     "test_docs_api.py",
     "test_docs_catalogs.py",
     "test_docs_content.py",
@@ -266,61 +269,6 @@ CORE_MODULES: tuple[str, ...] = (
     "test_equilibrium_state.py",
     "test_li_qa.py",
     "test_operational_space.py",
-    # Diagram physics: every drawn O-point, drift and field is the formula's.
-    # The s-alpha charts are not here: their boundary solves cost ~2.5 min.
-    "test_diagram_ballooning.py",
-    "test_diagram_ballooning_formulations.py",
-    "test_diagram_blob.py",
-    "test_diagram_cold_plasma_waves.py",
-    "test_diagram_collision.py",
-    "test_diagram_computation_contracts.py",
-    "test_diagram_concept_pictograms.py",
-    "test_diagram_current_diffusion.py",
-    "test_diagram_cylindrical_modes.py",
-    "test_diagram_density_semantics.py",
-    "test_diagram_disruption.py",
-    "test_diagram_divertor_footprint.py",
-    "test_diagram_docs_pictograms.py",
-    "test_diagram_equilibrium_phenomena.py",
-    "test_diagram_equilibrium_profiles.py",
-    "test_diagram_field_aligned.py",
-    "test_diagram_field_configurations.py",
-    "test_diagram_geometry.py",
-    "test_diagram_gs_equilibrium.py",
-    "test_diagram_guiding_center.py",
-    "test_diagram_harmonic.py",
-    "test_diagram_infrastructure.py",
-    "test_diagram_integrated_modeling.py",
-    "test_diagram_iteration_dynamics.py",
-    "test_diagram_magnetic_island.py",
-    "test_diagram_marfe.py",
-    "test_diagram_mhd_waves.py",
-    "test_diagram_mode_geometry.py",
-    "test_diagram_nbi.py",
-    "test_diagram_ordering_contracts.py",
-    "test_diagram_orderings.py",
-    "test_diagram_particle_motion.py",
-    "test_diagram_pictograms.py",
-    "test_diagram_platform.py",
-    "test_diagram_pwi.py",
-    "test_diagram_reduced_representations.py",
-    "test_diagram_reduced_stability.py",
-    "test_diagram_research_concepts.py",
-    "test_diagram_ripple.py",
-    "test_diagram_sfl_coordinates.py",
-    "test_diagram_sfl_coordinates_part2.py",
-    "test_diagram_slab_parity.py",
-    "test_diagram_spatial.py",
-    "test_diagram_spectroscopy.py",
-    "test_diagram_tearing.py",
-    "test_diagram_tokamak_geometry.py",
-    "test_diagram_transport.py",
-    "test_diagram_transport_regimes.py",
-    "test_diagram_turbulence.py",
-    "test_diagram_vaft_concepts.py",
-    "test_diagram_vde.py",
-    "test_diagram_wall_conditioning.py",
-    "test_diagram_workflows.py",
     # The new-shot worker: SQLite state, fake SQL and a fake runner only.
     # The per-shot master lock: an in-memory HSDS, ~4 s of threads.
     "test_hsds_master_lock.py",
@@ -367,10 +315,12 @@ CORE_MODULES: tuple[str, ...] = (
     # The atlas renderers draw synthetic tables only. The classical core_transport
     # projection and its summary preset use one packaged state plus synthetic
     # records; the neoclassical summary's bootstrap <-> NEO flux correspondence
-    # uses synthetic products plus the recorded 48224 NEO fixture run.
+    # uses synthetic products plus the recorded 48224 NEO fixture run. The
+    # transport-hierarchy writer, its NEO/summary guards and recipes are synthetic.
     "test_classical_transport_summary.py",
     "test_neoclassical_summary.py",
     "test_plot_transport_atlas.py",
+    "test_transport_hierarchy.py",
     "test_transport_projection.py",
     "test_transport_state.py",
     # Class-shot diagnostics (lane U): the checklist on synthetic ODS,
@@ -471,6 +421,9 @@ CORE_MODULES: tuple[str, ...] = (
     # GACODE-suite formalism: NEO/TGLF/TGLF-NN/CGYRO records derived from the
     # written input, and the distinctions that must not collapse. Pure Python, <1 s.
     "test_gacode_plasma_formalism.py",
+    # Cross-backend formalism consistency: schema/semantic/backend layers,
+    # reference and future fixtures, pairwise non-conflation, queries, grouping keys. Under 10 s.
+    "test_formalism_consistency.py",
     # Ordering contracts: the registry against applicability's rules,
     # the cited kernels against the catalog, and evaluation on synthetic states.
     "test_validation_orderings.py",
@@ -484,8 +437,6 @@ CORE_MODULES: tuple[str, ...] = (
     # Adapter-mode ordering contracts: formalism mapping, registry vs the GPEC resolver and CGYRO,
     # and the advisory check. Under 5 s.
     "test_validation_model_contracts.py",
-    # Plasma-model guide figures: nodes computed from ADAPTER_MODES and AXES. Under 5 s.
-    "test_diagram_plasma_models.py",
     # Advisory ordering checks in EFIT, GPEC-suite and CGYRO run provenance. Under 10 s.
     "test_adapter_ordering_provenance.py",
     # Core q / rational / low-shear / boundary context (lane N): synthetic
@@ -517,6 +468,42 @@ CORE_MODULES: tuple[str, ...] = (
 # It still runs on the main gate and on the push to develop.
 
 
+#: Patterns, relative to ``test/``, whose every match joins the gate unless it is
+#: in :data:`CORE_EXCLUDED`. A family of tests that grows by one file per PR is
+#: selected by pattern, so adding a module edits no shared line here.
+#:
+#: Diagram tests: every drawn O-point, drift and field is the formula's, every
+#: registry entry resolves, and the committed SVGs match their TikZ source. A new
+#: ``test_diagram_*.py`` too slow for this gate is listed in ``CORE_EXCLUDED`` below
+#: (a ``slow`` marker alone fails ``test_core_excludes_slow_modules``).
+CORE_GLOBS: tuple[str, ...] = ("test_diagram_*.py",)
+
+#: Glob matches kept out of the gate, each with the reason that fits on one line.
+#: Wall clock measured serially on a developer Mac (2026-12-03). The three
+#: cheap ones were simply never listed before the glob existed; they stay out so
+#: that introducing the glob leaves the gate's membership unchanged.
+CORE_EXCLUDED: dict[str, str] = {
+    "test_diagram_cross_domain.py": "never listed before the glob (~4 s); left for a separate gate decision",
+    "test_diagram_island_animation.py": "renders every animation frame of the island scans, ~19 s",
+    "test_diagram_replay.py": "re-hashes the committed animation artifacts against the source tree, ~18 s; "
+                              "release qualification, regenerated by python -m vaft.diagram._replay",
+    "test_diagram_side_by_side.py": "never listed before the glob (<1 s); left for a separate gate decision",
+    "test_diagram_stability_space.py": "s-alpha ballooning boundary solves, ~40 s locally and ~2.5 min on CI",
+    "test_diagram_stability_transport_io.py": "never listed before the glob (<1 s); left for a separate gate decision",
+}
+
+
+def globbed_modules() -> tuple[str, ...]:
+    """Modules ``CORE_GLOBS`` selects, minus :data:`CORE_EXCLUDED`, relative to ``test/`` and sorted."""
+    matched = {
+        path.relative_to(TEST_ROOT).as_posix()
+        for pattern in CORE_GLOBS
+        for path in TEST_ROOT.glob(pattern)
+        if path.is_file()
+    }
+    return tuple(sorted(matched - set(CORE_EXCLUDED)))
+
+
 def core_paths() -> tuple[Path, ...]:
-    """Absolute paths of the declared core modules."""
-    return tuple(TEST_ROOT / relative for relative in CORE_MODULES)
+    """Absolute paths of the core modules: :data:`CORE_MODULES`, then the glob-selected ones."""
+    return tuple(TEST_ROOT / relative for relative in (*CORE_MODULES, *globbed_modules()))

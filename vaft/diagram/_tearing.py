@@ -1,4 +1,4 @@
-"""Tearing physics upstream of the island: rational surface, Delta-prime, layer matching (#1039).
+"""Tearing physics upstream of the island: rational surface, Delta-prime, layer matching.
 
 Three single-concept diagrams, each independent of any equilibrium, shot or
 solver output:
@@ -302,3 +302,18 @@ def tearing_layer_matching(*, labels: bool = True) -> Diagram:
     # the band sits under the curves
     scene = Scene((band,) + scene.items + tuple(items[1:]))
     return Diagram("tearing_layer_matching", scene, model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "rational_surface", "delta_prime", "tearing_layer_matching",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "rational_surface", "delta_prime", "tearing_layer_matching",
+    )},
+}

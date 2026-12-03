@@ -66,12 +66,82 @@ way. `source` (default
 `"local"`) only labels the `source`/`equilibrium_source` columns. Both paths list the shots they
 skipped, with the reason, in `attrs["skipped"]`.
 
+### How each value was obtained
+
+`provenance=True` (on either path) records, for every row and column, how the value was obtained.
+The values are the same as without it; the record is attached as `attrs["provenance"]`:
+
+```python
+slices = vaft.database.summary(odss=samples, preset="equilibrium_global", provenance=True)
+record = slices.attrs["provenance"]
+record.table       # one row per (row key, column): status, step, reason, inputs
+record.counts()    # status counts per column
+record.code        # {"vaft_version", "commit", "dirty"} of the code that ran
+```
+
+| status | meaning |
+|---|---|
+| `computed` | calculated in this run by its primary method; `step` names the updater or the extractor (a recomputation that reproduces the stored number says so) |
+| `copied` | the stored value, read as it is (unit conversion aside): no updater exists for it, or the updater skipped this slice, and `reason` says why |
+| `fallback` | calculated through a substitute branch; `inputs` names it |
+| `failed` | a step raised; `reason` carries the exception and the value is NaN |
+| `missing` | NaN because an input is absent; `reason` says which, from the updater's own warning where it gave one |
+| `unrecorded` | the preset's extractor does not record provenance yet |
+
+`equilibrium_global` records every column. The branches it names as `fallback` are the ones that
+change values silently otherwise: `R0` taken from `tf.r0` because the stored
+`vacuum_toroidal_field.r0` disagrees with the TF field (moves `beta_pol`, `li_3` and, through the
+rebuilt `B0`, the toroidal betas), the stored `B0` kept because `profiles_1d.f` has no finite
+boundary value, and a slice with no stored time. `inputs` carries the `R0` and `B0` source on every
+column that depends on them. The other presets report `unrecorded`/`missing` until their extractors
+record. `record` compares by identity, so `concat` and `merge` of the table work as usual; a shot
+in `attrs["skipped"]` has no record rows.
+
+## Preset row contracts
+
+Every preset declares what one row is and what each column measures. The contract changes no value
+and no column name; it is carried with the table:
+
+<!-- preset-contract-table: generated from vaft.database.summary_contract(); test_summary_preset_contract checks it -->
+| preset | grain | identity | time (IDS time base) | columns | with quantity |
+|---|---|---|---|---|---|
+| `equilibrium_global` | slice | `shot` | `time_s` (`equilibrium.time`) | 69 | 11 |
+| `core_profiles` | slice | `shot` | `time_s` (`core_profiles.time`) | 25 | 3 |
+| `volume_averaged` | slice | `shot` | `time_core_s` (`core_profiles.time`) | 12 | 0 |
+| `efit_magnetic_reliability` | measurement | `shot`, `measurement_type`, `measurement_index` | `time_s` (`equilibrium.time`) | 25 | 0 |
+| `efit_kinetic_reliability` | measurement | `shot`, `measurement_type`, `measurement_index` | `time_s` (`equilibrium.time`) | 25 | 0 |
+| `neoclassical` | model_output | `shot` | `time_s` (`core_profiles.time`) | 32 | 0 |
+| `turbulent_transport` | model_output | `source`, `shot`, `model_index`, `profile_index` | `time_s` (`core_transport.model[:].profiles_1d[:].time`) | 27 | 0 |
+| `classical_transport` | model_output | `source`, `shot`, `model_index`, `profile_index` | `time_s` (`core_transport.model[:].profiles_1d[:].time`) | 28 | 0 |
+| `shot_overview` | shot | `shot` | — | 9 | 0 |
+<!-- /preset-contract-table -->
+
+```python
+vaft.database.summary_contract()                       # the overview above
+vaft.database.summary_contract("equilibrium_global")   # column, unit, quantity, definition, formula, ids_path
+slices.attrs["units"]["beta_normal"]                   # '% m T/MA'
+slices.attrs["quantities"]["li_3"]                     # 'internal_inductance_li3'
+vaft.database.summary_contract(slices.attrs["preset"])   # definitions travel with the contract, not the frame
+```
+
+- `unit` is `-` for a dimensionless column and empty for one that is not a physical quantity
+  (an index, a label, a flag, a timestamp). A unit in a column name can be wrong; the declared unit
+  is read from the extractor (`ne_volume_m3` holds m^-3).
+- `quantity` names a `vaft.formula.boundaries` quantity only where the column *is* that quantity in
+  the same unit: `li_3` is `internal_inductance_li3`, `virial_li_volume` is `internal_inductance_li1`,
+  `beta_normal` is `normalized_beta`. `beta_tor` declares none: it is a fraction, the registered
+  toroidal beta is in percent. Same-named columns of different definitions (`beta_pol` and
+  `beta_pol_circumference`) stay distinct quantities.
+- `vaft.plot.operational_space` reads `attrs["quantities"]` and `attrs["units"]`, so a summary table
+  draws its reference boundaries without renaming columns:
+  `operational_space_population(slices, "beta_n_li")` plots `beta_normal` against `li_3` with Troyon.
+
 ## Transport summary hierarchy
 
 `equilibrium_global` and `core_profiles` describe their respective time
 slices. `neoclassical` summarizes bootstrap current from canonical
 `core_profiles`, one row per slice. Each row also carries the NEO `core_transport`
-slice that corresponds to it (#1655):
+slice that corresponds to it:
 
 - **Status column.** `transport_match_status` names the result.
 - **When the descriptors fill.** The flux descriptors (`q_e`/`q_i`/`gamma_e` point counts, finite `rho_tor_norm` coverage, |peak|, `transport_rho_grid_*`) are filled only when the status is `matched`.
@@ -109,9 +179,10 @@ provenance. `configuration_status=not_standardized` makes that limit explicit.
 The current TGLF mapper reuses its anomalous model slot and does not persist
 SAT/field settings there, so comparisons across settings need the upstream
 run record until that mapping contract is extended.
-`classical_transport` summarizes the classical (Braginskii) baseline of #1435
-once `vaft.machine_mapping.classical.core_transport_from_classical` has written it
-to `core_transport` (#1654). The data dictionary has no classical identifier, so
+`classical_transport` summarizes the classical (Braginskii) baseline of
+`vaft.process.transport_state.classical_heat_fluxes` once
+`vaft.machine_mapping.classical.core_transport_from_classical` has written it
+to `core_transport`. The data dictionary has no classical identifier, so
 the entry uses the private index `-1` with the name `classical`, and both are
 required. One entry holds one formulation and one EFIT lineage, and every time
 slice names its resolved `state_identity` in `code.parameters`. Rows therefore
@@ -135,7 +206,7 @@ What each source field means, and where it goes:
 | `model` (`CLASSICAL_MODEL`) | Formulation text | `code.parameters` | `formulation_sha256` |
 
 Some quantities never appear at all:
-- **Reference scale.** The order-of-magnitude `nu rho^2` reference scale (#780/#1112) is not a product of #1435 and is never written or summarized.
+- **Reference scale.** The order-of-magnitude `nu rho^2` reference scale (`vaft.formula.transport.classical_diffusivity_from_nu_rho`) is not a product of the classical-flux model and is never written or summarized.
 - **Undefined surfaces.** A surface below 10 eV, where the electron Coulomb logarithm is undefined, is dropped and named rather than filled.
 - **Missing versus zero.** Missing data shows as zero points and NaN peaks. A stored zero is a physical zero.
 
@@ -153,8 +224,8 @@ summary row: q_e_peak_abs_W_m2 42.1, q_i_peak_abs_W_m2 181.5,
 
 The negative inner electron flux is real: VEST's hollow `T_e` makes the inner
 gradient point outward, and the peak columns report magnitudes.
-`power_balance` likewise awaits the stored-energy and loss-power definitions
-tracked in issues #1282 and #548.
+`power_balance` has no summary yet: it awaits validated stored-energy and
+loss-power definitions (Open: #548).
 
 | Back-end | Module | What a shot looks like | What you get back |
 | --- | --- | --- | --- |
@@ -283,21 +354,18 @@ be declared in `VAFT_HSDS_EXTRA_SOURCES`.
 ### Transitional TGLF configuration sources
 
 TGLF results depend on the saturation rule (SAT0–SAT3) and the field model
-(`es`, `em-bper`, `em-bper-bpar`), and no configuration is the default
-([#1482](https://github.com/VEST-Tokamak/vaft/issues/1482)). Each
+(`es`, `em-bper`, `em-bper-bpar`), and no configuration is the default. Each
 configuration is therefore stored as its own sparse source beneath the
 reconstruction its state was mapped on, so alternative configurations of one
-state coexist instead of overwriting one another
-([#1900](https://github.com/VEST-Tokamak/vaft/issues/1900)). The
+state coexist instead of overwriting one another. The
 `turbulent_transport` stage owns `core_transport` only. Its FileDB product is
 `omas/turbulent_transport/{family}/tglf-sat<n>-<field>/{shot}/`, and
 `replication_for_stage("turbulent_transport", family=..., product="tglf-sat3-em-bper")`
 names its destination. There is no default configuration: a call without
 `product` is refused.
 
-These sources are **transitional**. In the self-describing occurrence model of
-[#1128](https://github.com/VEST-Tokamak/vaft/issues/1128) and
-[#1129](https://github.com/VEST-Tokamak/vaft/issues/1129), each one becomes a
+These sources are **transitional**. Once IDS occurrences are self-describing
+(Open: #1128; the VEST IDS-instance catalog is Open: #1129), each one becomes a
 named `core_transport` occurrence. The builder already writes the future name
 into `ids_properties.name`, so migration renames nothing:
 
@@ -319,7 +387,7 @@ travels in `core_transport.model[:].code.parameters` and in the stage manifest.
 Coexistence holds across configurations and lineages. Alternative Ti
 assumptions of one state (a different `--ti-te-ratio`, `--use-inferred-ti` or
 `--rho-max` gives a different state identity on the same path) are refused, not
-stored side by side, until #1128/#1129: writing a product whose state
+stored side by side, until that occurrence catalog exists: writing a product whose state
 identities differ from the stored one raises, and rewriting the same states is
 allowed.
 
@@ -377,6 +445,67 @@ The same operations are available from Python in `vaft.database.hsds_cache` (`in
 - **Failures.** The cache is best-effort. A failed cache write or eviction is logged and the load
   still returns its data. An unreadable `VAFT_HSDS_CACHE_MAX` or config file is logged and the
   default cap applies.
+
+### The shared cache root and its namespaces
+
+The HSDS cache is one *namespace* under a shared cache root, `$VAFT_CACHE_DIR`
+(`vaft.data.storage`, #2317). With nothing set, `hsds` keeps its historical location while the other
+namespaces use the platform cache root, so on macOS they sit in two different directories. The root holds only disposable copies, things VAFT can
+fetch or generate again. FileDB (`VAFT_FILEDB_DIR`) stays the persistent store,
+and the MCP artifact root (`VAFT_ARTIFACT_DIR`) stays an access boundary for the
+MCP server. Neither is derived from the cache root.
+
+| Namespace | Holds | Location when nothing is set | Eviction |
+| --- | --- | --- | --- |
+| `hsds` | validated HSDS domain copies | `~/.cache/vaft/hsds` (all platforms, unchanged) | LRU cap, 1 GiB |
+| `public` | verified downloads of registered public databases | platform cache root `/public` | explicit only |
+| `references/samples` | verified Release copies of reference samples | platform cache root `/references/samples` | explicit only |
+| `references/efit-baseline` | the single published EFIT Green-table baseline | platform cache root `/references/efit-baseline` | explicit only |
+| `generated/efund` | EFUND tables keyed by calculation identity | platform cache root `/generated/efund` | explicit only |
+
+The platform cache root is `~/Library/Caches/vaft` on macOS, `%LOCALAPPDATA%\vaft` on Windows,
+and `$XDG_CACHE_HOME/vaft` (else `~/.cache/vaft`) elsewhere. With `VAFT_CACHE_DIR` set, every
+namespace moves under it. For public data, `VAFT_PUBLIC_DATA_DIR` still wins over
+`VAFT_CACHE_DIR/public`.
+
+Nothing is moved, and nothing is downloaded twice, when you set the variable. If
+`$VAFT_CACHE_DIR/public` does not exist yet but the old platform location does, the old
+location keeps being used. Move it yourself if you want it under the new root. An empty variable
+counts as unset. The cache root may sit on the same volume as FileDB
+(`VAFT_CACHE_DIR=$VAFT_FILEDB_DIR/.vaft-cache`). It is still only a cache, and removal refuses a
+namespace that contains the FileDB root.
+
+`vaft cache` keeps its HSDS behaviour unless you pass `--type`:
+
+```bash
+vaft cache info --all                               # every namespace: location, size, eviction
+vaft cache list --type references                   # Release copies VAFT has verified
+vaft cache prune --type generated --older-than 90d  # no cap here: say what to remove
+vaft cache clear --type generated --entry <id> --dry-run
+vaft cache clear --type public --yes                # only registered, checksum-verified files
+```
+
+- **No caps outside `hsds`.** Release references and EFUND tables are not size-capped and are
+  never evicted automatically.
+- **Removal needs an explicit scope.** `prune --type X` needs `--older-than`, and `clear --type X`
+  needs `--entry` or `--yes`. `--type all` is accepted only by `info` and `list`. `--cache <dir>`
+  names one directory, so it works with `--type public` or `--type generated` but not with
+  `--type references`, which covers two namespaces; set `VAFT_CACHE_DIR` instead. When one
+  namespace fails, the others still run, and the command exits 1.
+- **Only VAFT's content is removed.** In `references/*` and `generated/*`, that is a sub-directory
+  holding a `.vaft-entry.json` record, inside a directory marked `.vaft-cache-namespace`. VAFT refuses
+  to mark a directory that already holds other files. Symbolic links, stray files and other
+  directories are reported and left alone. The one exception is VAFT's own interrupted writes,
+  `.<entry>.<random>.part` directories that nothing has touched for an hour: they are removed and
+  reported. In `public`, only files
+  named in the public-source registry whose SHA-256 matches are removed. A mismatching file is kept
+  for inspection, as `fetch` already does.
+- **Atomic writes.** Providers write entries through `vaft.data.storage.publish_entry`, which builds
+  the entry in a private `.part` directory, writes its record last and renames it into place. A
+  reader never sees a half-written entry. The download or generation runs without the namespace
+  lock; only the final rename holds it, so `vaft cache` is not blocked by a long download.
+- **Last use.** For entries, last use is the record's modification time. For public files, it is
+  the file's, which `fetch` refreshes on every cache hit.
 
 Canonical IMAS images remain authoritative after a save. The default
 `derived_cache="auto"` also creates per-IDS images; the historical full-ODS
@@ -516,7 +645,7 @@ from the supplied object and rejects a conflicting explicit `representation`.
 A write **adds** to the shot rather than replacing it. A shot's `master.h5` links every IDS file stored
 beside it, and a reader resolves the shot through those links. Each write therefore replaces the
 master with the stored one plus its own IDS. It re-reads the stored master immediately before
-replacing it, and holds a per-shot lock while it does (issue #913). Two writes of one shot on the same
+replacing it, and holds a per-shot lock while it does. Two writes of one shot on the same
 host can no longer drop each other's links, and different shots never wait for each other. The lock
 lives in `$VAFT_HSDS_LOCK_DIR` (default `/tmp/vaft-hsds-locks`); if this account cannot create files
 there, the writer locks in a per-user directory under the temp root and warns once. It does not
@@ -672,7 +801,7 @@ directory instead of the SQL table; it is described in the Pipelines guide and i
 `workflow/automatic_pipeline_2_corrective_data_update/DEPLOYMENT.md`. The rest of this section is the routine worker.
 
 On the VEST server, `vaft pipeline-worker run` polls the SQL `shot` table and runs the routine
-Snakemake pipeline on each new shot as soon as its upload has finished (issue #58). The upload
+Snakemake pipeline on each new shot as soon as its upload has finished. The upload
 counts as finished when either condition holds:
 
 - the shot's field inventory contains every field the previous shot had, and nothing new has

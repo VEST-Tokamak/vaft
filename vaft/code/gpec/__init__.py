@@ -110,10 +110,12 @@ from ._solvers import (
     Solver,
     SolverContext,
     _check_nc_variable,
+    dcon_zero_crossing,
     free_boundary_stable,
     missing_companion_outputs,
     required_outputs,
     stage_dcon_products,
+    zero_crossing_reason,
 )
 from ._types import (
     DEFAULT_MODES,
@@ -445,7 +447,7 @@ def _threshold_blockers_in_dcon(dcon_dir: Path) -> list[str]:
 
 
 def _attach_formalism(record: GPECModuleRun, config: GPECSuiteConfig, *, dcon_dir: Path | None = None) -> None:
-    """Record the run's plasma formalism (#1734) from the namelists it was prepared with.
+    """Record the run's plasma formalism from the namelists it was prepared with.
 
     Only for a cell this call prepared and ran (or deliberately left at
     ``prepare_only``): a cell skipped for a missing executable, an invalid DCON
@@ -501,11 +503,14 @@ def prepare_gpec_suite_case(
             run_dir.mkdir(parents=True, exist_ok=True)
             if module in STABILITY_MODULES:
                 rt.copy_gfile_for_gpec(geqdsk, run_dir / eq_filename, shot=inputs.shot, time_ms=inputs.time_ms)
-                rt.write_template(
-                    template_dir / "equil.in",
-                    run_dir / "equil.in",
-                    {"eq_filename": eq_filename, "psilow": config.psilow, "psihigh": config.psihigh},
-                )
+                equil_values: dict[str, object] = {
+                    "eq_filename": eq_filename,
+                    "psilow": config.psilow,
+                    "psihigh": config.psihigh,
+                }
+                if config.mpsi is not None:
+                    equil_values["mpsi"] = int(config.mpsi)
+                rt.write_template(template_dir / "equil.in", run_dir / "equil.in", equil_values)
                 shutil.copy2(template_dir / "vac.in", run_dir / "vac.in")
             ctx = SolverContext(
                 run_dir=run_dir,
@@ -573,6 +578,15 @@ def _run_module(
 
     if module == "gpec":
         dcon_dir = _dcon_run_dir(inputs, mode, Path(inputs.geqdsk))
+        # An ideally unstable DCON is a physics verdict, not a missing
+        # prerequisite, so it is a skip under every policy.  Checked before the
+        # products: DCON may have written part of `euler.bin` before stopping,
+        # and without `verify_outputs` that part would pass for a result.
+        crossing = dcon_zero_crossing(dcon_dir)
+        if crossing is not None:
+            return GPECModuleRun(
+                module, mode, run_dir, status="skipped", reason=zero_crossing_reason(crossing)
+            )
         problems = validate_dcon_result(dcon_dir, mode, verify_outputs=config.verify_outputs)
         if problems:
             reason = (
@@ -633,7 +647,7 @@ def _run_module(
     # strand the cell without an eigenfunction just as permanently.
     #
     # Except on a stable equilibrium: there the companion has nothing to match
-    # and legitimately writes nothing (#423; with the packaged scalar `eta`,
+    # and legitimately writes nothing (with the packaged scalar `eta`,
     # `rmatch` stops before `delta.out` on every stable RDCON cell), so its
     # missing output is this cell's finished state, not a step to retry.
     # Without the condition every such cell was solved again on each call.
@@ -682,7 +696,7 @@ def _run_module(
         companion_failures: list[str] = []
         if returncode == 0:
             # A companion's namelist may depend on what the solver just wrote --
-            # rmatch's per-surface eta/massden do (#716) -- so solvers get a
+            # rmatch's per-surface eta/massden do -- so solvers get a
             # chance to refine those inputs here, between the two programs.
             refine = getattr(solver, "prepare_companions", None)
             if refine is not None:
@@ -707,7 +721,7 @@ def _run_module(
 
         # A companion that exists only to analyse an unstable mode has nothing
         # to do on a stable equilibrium, so its exit code is a note about the
-        # chain rather than this cell's verdict (issue #423). The verdict comes
+        # chain rather than this cell's verdict. The verdict comes
         # from the solver's own output, so it cannot be reached at all unless
         # the solver wrote one.
         stable = status == "completed" and _is_stable(solver, run_dir, mode)
@@ -731,12 +745,24 @@ def _run_module(
                 status = "failed"
                 reason = check_reason
 
+        # DCON stopping at a zero crossing (`termbycross_flag`) exits 0 without
+        # `dcon_output_n<n>.nc`, which reads as a broken run.  It is a finding:
+        # the equilibrium is ideally unstable to this n.  Classified from DCON's
+        # own stop message, and only for a run that otherwise exited cleanly.
+        if module == "dcon" and returncode == 0 and status in ("completed", "failed"):
+            crossing = dcon_zero_crossing(run_dir)
+            if crossing is not None:
+                status = "unstable"
+                reason = zero_crossing_reason(crossing)
+
         if status == "completed" and stable:
             status = "stable"
         outputs = tuple(path for pattern in solver.output_patterns(mode) if (path := run_dir / pattern).exists())
         missing_optional = missing_companion_outputs(solver, run_dir, mode)
         if status in ("completed", "stable"):
             reason = _completion_reason(reason, missing_optional)
+        elif status == "unstable":
+            outputs = ()
         return GPECModuleRun(
             module=module,
             mode=mode,
@@ -936,8 +962,8 @@ __all__ = [
     "run_pentrc",
     "validate_pentrc_inputs",
     "write_threshold_pentrc_input",
-    # The native PENTRC reader, owned here since #1883 (vaft.code.pentrc re-exports it).
-    # The advisory ordering state of a case, from its g-file or stage ODS (#1987).
+    # The native PENTRC reader, owned here (vaft.code.pentrc re-exports it).
+    # The advisory ordering state of a case, from its g-file or stage ODS.
     "ordering_state_for_case",
     "PentrcFormatError",
     "PentrcOutput",

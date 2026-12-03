@@ -1,4 +1,4 @@
-"""Reduced physical representations: how plasma information is compressed (#1626).
+"""Reduced physical representations: how plasma information is compressed.
 
 ``reduced_representation_hierarchy``
     fields, profiles and scalars down one axis, dimensional and
@@ -357,3 +357,22 @@ def reduction_graph(family: str = "current_q", *, labels: bool = True) -> Diagra
     model = {"family": family, "layers": dict(depth), "edges": tuple(edges),
              "nodes": {k: (b.x, b.y) for k, b in nodes.items()}}
     return Diagram(f"reduction_graph_{family}", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "reduced_representation_hierarchy", "reduced_representation_hierarchy_compact", "reduction_graph",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "reduced_representation_hierarchy", "reduced_representation_hierarchy_compact",
+    )},
+    "reduction_graph_current_q.svg": ("reduction_graph", {"family": "current_q"}),
+    "reduction_graph_pressure_energy.svg": ("reduction_graph", {"family": "pressure_energy"}),
+    "reduction_graph_kinetic_profiles.svg": ("reduction_graph", {"family": "kinetic_profiles"}),
+    "reduction_graph_dimensionless_similarity.svg": ("reduction_graph", {"family": "dimensionless_similarity"}),
+}

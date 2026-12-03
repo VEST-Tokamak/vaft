@@ -1,4 +1,4 @@
-"""VAFT framework concept diagrams (#1090): what the framework is and how scientific data moves through it.
+"""VAFT framework concept diagrams: what the framework is and how scientific data moves through it.
 
 ``vaft_four_pillars``
     four capabilities at one level -- standardized data interface, traceable
@@ -34,7 +34,7 @@
     on one backend;
 ``machine_research_archive``
     machine history, the research carried out on VEST and research knowledge
-    since 2012, feeding a living archive that new research builds on (#497).
+    since 2012, feeding a living archive that new research builds on.
 
 These are conceptual, capability-level diagrams: no storage backend,
 endpoint, path or module name appears in them (implementation diagrams are
@@ -129,7 +129,7 @@ PILLARS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
     ("archive", "Machine Knowledge Archive",
      ("machine configuration & history", "decisions & documentation", "tutorials, notebooks, know-how")),
 )
-#: each pillar's pictogram (#2109)
+#: each pillar's pictogram
 PILLAR_SYMBOLS: Dict[str, str] = {"interface": "interface", "pipeline": "workflow", "repository": "database",
                                   "archive": "archive"}
 #: the framework-level design principles, stated once for all four pillars
@@ -152,7 +152,7 @@ def vaft_four_pillars(*, labels: bool = True) -> Diagram:
     """
     labels = _check_labels(labels)
     width, gap, height = 4.1, 0.45, 3.9
-    # the pillars grow downward by icon_room, so each pictogram has its own row above the title (#2109)
+    # the pillars grow downward by icon_room, so each pictogram has its own row above the title
     icon_room = 0.9
     span = 4 * width + 3 * gap
     x0 = -0.5 * span
@@ -167,7 +167,7 @@ def vaft_four_pillars(*, labels: bool = True) -> Diagram:
                 + "\\\\[1pt]".join(map(escape_latex, points)) + "}")
         outline, text = box(cx, -0.5 * icon_room, width, height + icon_room, body, style="concept pillar",
                             role=f"pillar:{key}", latex=True).items
-        # the capability's pictogram (#2109) in a common row; every pillar's text starts just below it
+        # the capability's pictogram in a common row; every pillar's text starts just below it
         items += [outline, replace(text, at=(cx, 0.5 * height - icon_room - 0.12), anchor="north")]
         items += pictogram(PILLAR_SYMBOLS[key], (cx, 0.5 * height - 0.5), 0.72, role=f"symbol:pillar:{key}").items
     principles = box(0.0, -0.5 * height - icon_room - 0.6, span + 0.8, 0.8,
@@ -195,7 +195,7 @@ LIFECYCLE: Tuple[Tuple[str, str, str], ...] = (
     ("discovery", "Discovery & New Questions", "new questions drive the next experiment"),
 )
 
-#: each stage's pictogram (#2109): seven distinct symbols for seven distinct stages
+#: each stage's pictogram: seven distinct symbols for seven distinct stages
 LIFECYCLE_SYMBOLS: Dict[str, str] = {"experiment": "experiment", "raw": "signal", "processing": "processing",
                                      "modelling": "computation", "interpretation": "analysis",
                                      "comparison": "comparison", "discovery": "discovery"}
@@ -219,7 +219,7 @@ def fusion_science_knowledge_lifecycle(*, labels: bool = True) -> Diagram:
     items: List = []
     edges: List = []
     boxes: Dict[str, Box] = {}
-    # 0.25 cm taller than text alone needs, so each stage's badge clears its first line (#2109)
+    # 0.25 cm taller than text alone needs, so each stage's badge clears its first line
     rx, ry, w, h = 7.7, 5.3, 4.9, 1.95
     n = len(LIFECYCLE)
     for i, (key, title, sub) in enumerate(LIFECYCLE):
@@ -260,7 +260,7 @@ MANAGEMENT: Tuple[Tuple[str, str, str], ...] = (
     ("vv", "Verification, Validation & Quality Assessment", "quality metrics"),
 )
 
-#: the pictogram of each workflow phase that names a kind of work (#2101)
+#: the pictogram of each workflow phase that names a kind of work
 WORKFLOW_SYMBOLS: Dict[str, str] = {"diagnostic": "processing", "reconstruction": "reconstruction",
                                     "simulation": "computation", "vv": "validation"}
 
@@ -329,7 +329,7 @@ def scientific_workflow(*, labels: bool = True) -> Diagram:
     for key, b in nodes.items():
         if not key.startswith("source:"):  # the sources were drawn inside their group
             items += list(b.items)
-    # semantic pictograms (#2101): the machine sources, and a badge clipped on each phase's top-left corner
+    # semantic pictograms: the machine sources, and a badge clipped on each phase's top-left corner
     items += pictogram("tokamak", (-0.5 * main_w + 0.6, 12.4), 0.8, role="symbol:group:sources").items
     for key, name in WORKFLOW_SYMBOLS.items():
         items += badge(name, corner(nodes[key], 0.78), 0.78, role=f"symbol:node:{key}").items
@@ -422,7 +422,7 @@ PROVENANCE: Tuple[Tuple[str, str, str], ...] = (
     ("derived", "Derived Physics Quantities", "definition, units, uncertainty"),
     ("analysis", "Analysis & Visualization", "analysis method, selection criteria, environment"),
 )
-#: each product stage's pictogram (#2113); the quality and versioned metadata get none: provenance is not validation
+#: each product stage's pictogram; the quality and versioned metadata get none: provenance is not validation
 PROVENANCE_SYMBOLS: Dict[str, str] = {"raw": "signal", "processed": "processing", "reconstruction": "reconstruction",
                                       "derived": "calculation", "analysis": "analysis"}
 #: what is versioned, and what quality metadata travels with every product
@@ -878,7 +878,7 @@ EQUILIBRIUM_ANALYSIS: Tuple[Tuple[str, str], ...] = (
 def integrated_scientific_framework(domain: Optional[str] = None, *, labels: bool = True, frame: bool = True,
                                     analysis: bool = True, references: bool = True, ids_key: bool = False,
                                     boundary_models: bool = False, one_way: Tuple[str, ...] = ()) -> Diagram:
-    r"""The research modes and their common state inside one integrated framework, serving analysis (#1698).
+    r"""The research modes and their common state inside one integrated framework, serving analysis.
 
     The four research modes and the Common Data Model (IMAS) sit exactly as in
     ``experiment_modeling_theory_data_network("common_model")``, inside an
@@ -971,6 +971,84 @@ def integrated_scientific_framework(domain: Optional[str] = None, *, labels: boo
                                      dict(EQUILIBRIUM_ROUTES) if example else {}), "edges": tuple(edges)})
 
 
+#: the three integration paradigms side by side: (key, heading, caption lines, representative precedent)
+INTEGRATION_PARADIGMS: Tuple[Tuple[str, str, Tuple[str, ...], str], ...] = (
+    ("pairwise", "Direct pairwise coupling",
+     ("Six undirected pairwise links ($K_4$)", "$N(N-1)/2$ possible pairwise interfaces"), "OMFIT"),
+    ("common_model", "Common data model",
+     ("Four hub--mode links", "Shared standardized meaning"), "IMAS Data Dictionary"),
+    ("framework", "Integrated framework",
+     ("Research modes, common data model and analysis", "connected inside one framework"), "VAFT"),
+)
+#: compact references of the two precedents
+INTEGRATION_REFERENCES: Tuple[str, ...] = (
+    "OMFIT: Meneghini et al., Nucl. Fusion 55, 083008 (2015)",
+    "IMAS: Imbeaux et al., Nucl. Fusion 55, 123006 (2015)",
+)
+#: where each panel's centre sits: far enough apart that the framework boundary clears its neighbour
+_PARADIGM_X = (0.0, 13.4, 27.0)
+
+
+def _panel_role(panel: str, role: str) -> str:
+    """A reused item's role, namespaced by its panel; an edge stays an edge between namespaced nodes."""
+    if role.startswith("edge:"):
+        src, dst = role[len("edge:"):].split("->")
+        return f"edge:{panel}:{src}->{panel}:{dst}"
+    return f"panel:{panel}:{role}"
+
+
+def integration_paradigms_lineage(*, labels: bool = True) -> Diagram:
+    r"""Three integration paradigms in one row: pairwise coupling, a common data model, an integrated framework.
+
+    Panel A is ``experiment_modeling_theory_data_network("point_to_point")``:
+    the four research modes coupled pairwise, $N(N-1)/2$ possible undirected
+    interfaces, with OMFIT as a representative conceptual precedent -- not
+    the literal OMFIT software topology, and the count is of possible links,
+    not of verified OMFIT interfaces. Panel B is the ``"common_model"``
+    network: the same modes each exchanging with one Common Data Model
+    (IMAS), the IMAS Data Dictionary as precedent for a shared semantic
+    representation (not a workflow engine). Panel C is
+    ``integrated_scientific_framework()`` unchanged: the framework boundary,
+    the modes, the IMAS hub and the downstream Analysis node.
+
+    The panels are reused, not redrawn, so their research modes stand on one
+    row. They compare paradigms; they do not claim that OMFIT evolved into
+    IMAS or VAFT, nor that one supersedes another.
+    """
+    labels = _check_labels(labels)
+    panels = (experiment_modeling_theory_data_network("point_to_point", labels=False),
+              experiment_modeling_theory_data_network("common_model", labels=False),
+              integrated_scientific_framework(labels=False))
+    d = _MODE_OFFSET
+    heading_y = d + 0.5 + 1.25 + 0.55  # above the framework boundary of panel C
+    caption_y = {"pairwise": -d - 1.0, "common_model": -d - 1.0, "framework": -d - 3.85}
+    items: List = []
+    edges: List = []
+    for (key, heading, lines, precedent), diagram, x, letter in zip(INTEGRATION_PARADIGMS, panels, _PARADIGM_X,
+                                                                    "ABC"):
+        # each panel's own caption counts adapters; the comparison names its paradigm instead
+        scene = Scene(tuple(item for item in diagram.scene.items if item.role != "caption"))
+        items += [replace(item, role=_panel_role(key, item.role)) for item in scene.transformed(offset=(x, 0.0)).items]
+        edges += [(f"{key}:{a}", f"{key}:{b}", kind) for a, b, kind in diagram.model["edges"]]
+        items.append(Label((x, heading_y), "{\\large\\strut\\textbf{" + letter + "\\quad " + escape_latex(heading) + "}}",
+                           "concept plain", anchor="south", role=f"heading:{key}"))
+        example = ("Representative conceptual precedent: " if key != "framework" else "This framework: ") + precedent
+        body = "\\\\".join(lines) + "\\\\{\\small\\itshape " + escape_latex(example) + "}"
+        items.append(Label((x, caption_y[key]), body, "concept plain", anchor="north", role=f"caption:{key}"))
+    bottom = caption_y["framework"] - 1.75  # beneath the deepest caption, panel C's
+    items.append(Label((_PARADIGM_X[1], bottom), "; ".join(INTEGRATION_REFERENCES), "concept reference",
+                       anchor="north", role="references"))
+    if labels:
+        note = ("Conceptual comparison of integration paradigms, not a historical lineage: "
+                "no panel claims to supersede another")
+        items.append(Label((_PARADIGM_X[1], bottom - 0.65), note, "note", anchor="north", role="note"))
+    return Diagram("integration_paradigms_lineage", Scene(tuple(items)),
+                   model={"paradigms": tuple(k for k, _, _, _ in INTEGRATION_PARADIGMS),
+                          "precedents": {k: p for k, _, _, p in INTEGRATION_PARADIGMS},
+                          "activities": tuple(k for k, _, _ in ACTIVITIES), "edges": tuple(edges),
+                          "pairwise_links": panels[0].model["adapters"], "hub_links": panels[1].model["adapters"]})
+
+
 #: interfaces and the interaction each one is for: (key, name, use, planned)
 INTERFACES: Tuple[Tuple[str, str, str, bool], ...] = (
     ("python", "Python API", "scripts, notebooks", False),
@@ -980,7 +1058,7 @@ INTERFACES: Tuple[Tuple[str, str, str, bool], ...] = (
     ("mcp", "MCP", "agent tools", True),
 )
 
-#: the pictograms of the two actors and the five interfaces (#2109)
+#: the pictograms of the two actors and the five interfaces
 INTERFACE_SYMBOLS: Dict[str, str] = {"actor:human": "researcher", "actor:agent": "ai_agent", "python": "code",
                                      "cli": "terminal", "gui": "monitor", "repository": "repository",
                                      "mcp": "integration"}
@@ -1066,7 +1144,7 @@ ARCHIVE_TRACKS: Tuple[Tuple[str, str, Tuple[str, ...]], ...] = (
                                         "publications & reproducible analyses")),
 )
 
-#: each track's pictogram (#2113): the VEST machine, research carried out on it, research knowledge
+#: each track's pictogram: the VEST machine, research carried out on it, research knowledge
 ARCHIVE_SYMBOLS: Dict[str, str] = {"machine": "tokamak", "studies": "experiment", "research": "library"}
 
 
@@ -1096,7 +1174,7 @@ def machine_research_archive(*, labels: bool = True) -> Diagram:
     for key, title, entries in ARCHIVE_TRACKS:
         y = track_y[key]
         items += band(x0, x1, y - 1.3, y + 1.3, role=f"track:{key}")
-        # one pictogram per track (#2113), none per entry; the title follows it
+        # one pictogram per track, none per entry; the title follows it
         items += pictogram(ARCHIVE_SYMBOLS[key], (x0 + 0.5, y + 0.83), 0.5, role=f"symbol:track:{key}").items
         items.append(Label((x0 + 0.85, y + 1.0), "\\textbf{" + escape_latex(title) + "}", "concept plain",
                            anchor="north west", role=f"track:{key}"))
@@ -1144,3 +1222,34 @@ def machine_research_archive(*, labels: bool = True) -> Diagram:
     return Diagram("machine_research_archive", Scene(tuple(items)),
                    model={"tracks": tuple(k for k, _, _ in ARCHIVE_TRACKS),
                           "entries": {k: e for k, _, e in ARCHIVE_TRACKS}, "edges": tuple(edges), "start": 2012})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "fusion_science_knowledge_lifecycle", "vaft_four_pillars", "scientific_workflow",
+    "interoperability_layers", "scientific_provenance_chain", "plasma_state_provenance",
+    "scientific_infrastructure_principles", "machine_agnostic_architecture",
+    "experiment_modeling_theory_data_network", "integrated_scientific_framework",
+    "integration_paradigms_lineage", "human_ai_interface", "machine_research_archive",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "fusion_science_knowledge_lifecycle", "vaft_four_pillars", "scientific_workflow",
+        "interoperability_layers", "scientific_provenance_chain", "plasma_state_provenance",
+        "scientific_infrastructure_principles", "machine_agnostic_architecture",
+        "experiment_modeling_theory_data_network",
+    )},
+    "experiment_modeling_theory_data_network_point_to_point.svg": ("experiment_modeling_theory_data_network",
+                                                                   {"communication": "point_to_point"}),
+    "experiment_modeling_theory_data_network_equilibrium.svg": ("experiment_modeling_theory_data_network",
+                                                                {"communication": "equilibrium"}),
+    "integrated_scientific_framework.svg": ("integrated_scientific_framework", {}),
+    "integrated_scientific_framework_equilibrium.svg": ("integrated_scientific_framework", {"domain": "equilibrium"}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "integration_paradigms_lineage", "human_ai_interface", "machine_research_archive",
+    )},
+}

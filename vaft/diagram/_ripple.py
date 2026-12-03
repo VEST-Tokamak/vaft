@@ -1,4 +1,4 @@
-"""Toroidicity and TF ripple, one concept per diagram (#1070).
+"""Toroidicity and TF ripple, one concept per diagram.
 
 ``trapped_and_passing_orbits``
     the $1/R$ mirror splits guiding-centre orbits into passing and trapped
@@ -327,3 +327,19 @@ def stochastic_ripple_orbit(*, labels: bool = True, trajectory=None, time=None, 
                   CHART_WIDTH / 2, -2.8),
         ]
     return Diagram("stochastic_ripple_orbit", scene + Scene(tuple(items)), model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "trapped_and_passing_orbits", "toroidal_field_ripple", "ripple_well_formation", "stochastic_ripple_orbit",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "trapped_and_passing_orbits", "toroidal_field_ripple", "ripple_well_formation",
+        "stochastic_ripple_orbit",
+    )},
+}
