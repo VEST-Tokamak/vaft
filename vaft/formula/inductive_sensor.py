@@ -257,7 +257,8 @@ def integrator_transfer(s, tau_int, tau_leak=np.inf):
     ----------
     Laplace variable with $e^{st}$ time dependence, as in
     :func:`coil_rlc_transfer`: the gain is convention-free, the phase
-    needs $s = \pm i\omega$ to be chosen.  An inverting active stage
+    needs $s = \pm i\omega$ to be chosen.  The ideal integrator is
+    singular at $s = 0$ and returns a real infinity there.  An inverting active stage
     multiplies by $-1$; that sign is wiring, not included here.
 
     Physical interpretation
@@ -274,7 +275,10 @@ def integrator_transfer(s, tau_int, tau_leak=np.inf):
     """
     s = np.asarray(s, dtype=complex)
     leak = 0.0 if np.isinf(float(tau_leak)) else 1.0 / float(tau_leak)
-    return 1.0 / (float(tau_int) * (s + leak))
+    denominator = float(tau_int) * (s + leak)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = np.where(denominator == 0, complex(np.inf, 0.0), 1.0 / np.where(denominator == 0, 1.0, denominator))
+    return out if out.ndim else complex(out)
 
 
 def integrator_offset_drift(time, offset_voltage, tau_int, tau_leak=np.inf):
@@ -341,7 +345,7 @@ def trapezoid_integrator_gain_ratio(frequency, sample_rate):
     Returns
     -------
     float or ndarray
-        Digital over ideal integrator gain; 1 at DC, 0 at Nyquist [-].
+        Digital over ideal integrator gain; 1 at DC, tending to 0 as $f \\to f_s/2$ [-].
 
     Physical interpretation
     -----------------------
@@ -372,7 +376,7 @@ def helmholtz_axial_field(current, turns, radius, z=0.0):
     $B_z(z) = \tfrac12\mu_0 N I a^2 \left\{[a^2 + (z - a/2)^2]^{-3/2}
     + [a^2 + (z + a/2)^2]^{-3/2}\right\}$,
 
-    which is $(4/5)^{3/2}\mu_0 N I/a$ at the centre, with no $z^2$ term.
+    which is $(4/5)^{3/2}\mu_0 N I/a$ at the centre.
 
     Parameters
     ----------
@@ -393,7 +397,7 @@ def helmholtz_axial_field(current, turns, radius, z=0.0):
     Physical interpretation
     -----------------------
     The separation $a$ cancels the curvature of the field at the centre,
-    so the field is uniform to fourth order there: the known field a
+    so the field has no $z^2$ term there and first deviates as $z^4$: the known field a
     pick-up coil's effective area $NA$ is calibrated against.
 
     References

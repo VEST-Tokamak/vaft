@@ -43,6 +43,19 @@ def test_rlc_transfer_matches_its_resonance_parameters_off_the_axis():
                            np.conj(coil_rlc_transfer(s, R, L, C, r_load)))
 
 
+def test_finite_load_transfer_is_the_series_shunt_voltage_divider():
+    s = 2j * np.pi * np.logspace(2, 8, 60)
+    for r_load in (50.0, 1e4):
+        z_shunt = r_load / (1 + s * r_load * C)             # C parallel to R_L
+        divider = z_shunt / (R + s * L + z_shunt)
+        assert np.allclose(coil_rlc_transfer(s, R, L, C, r_load), divider, rtol=1e-12)
+
+
+def test_ideal_integrator_is_singular_only_at_zero():
+    assert integrator_transfer(0.0, 1e-3) == complex(np.inf, 0.0)
+    assert np.isfinite(integrator_transfer(0.0, 1e-3, 1e-2))
+
+
 def test_open_load_resonance_is_the_lc_frequency_and_rings_at_one_over_two_zeta():
     f0, zeta, k = coil_rlc_resonance(R, L, C)
     assert f0 == pytest.approx(1 / (2 * np.pi * np.sqrt(L * C)))

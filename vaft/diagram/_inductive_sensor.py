@@ -81,7 +81,7 @@ def _check_labels(labels) -> None:
 #: (key, box text, caveat under the box, band) of each stage, left to right
 _STAGES: Tuple[Tuple[str, str, str, str], ...] = (
     ("field", "Field at the coil\\\\$B_n(t)$",
-     "vessel and eddy\\\\currents add field", "physics"),
+     "vessel and eddy\\\\currents add field" + _cite(1), "physics"),
     ("coil", "Pick-up coil\\\\area $NA$",
      "polarity, alignment,\\\\finite size" + _cite(1), "measured"),
     ("circuit", "Coil, cable, load\\\\$R$, $L$, $C$, $R_L$",
@@ -105,20 +105,22 @@ def _schematic(items: List, columns: Dict[str, float], y: float) -> Dict[str, Tu
     g = y - 1.45                                       # ground rail height
     xc, xr, xi = columns["coil"], columns["circuit"], columns["integrator"]
     parts: Dict[str, Tuple[float, float]] = {}
-    # the coil: its EMF across a wound coil, then its series inductance and resistance
+    # the coil drawn as its EMF source, then its own inductance and resistance in series (the equivalent circuit)
     coil_left = xc - 1.45
     items += cc.pickup_coil((coil_left + 0.1, y + 0.75), length=1.0, radius=0.28, turns=5)
     items.append(Arrow((coil_left - 0.75, y + 0.75), (coil_left + 0.95, y + 0.75), "->,islanddark,line width=1.1pt",
                        role="circuit:field"))
     items.append(Label((coil_left - 0.8, y + 0.75), "$B_n$", "small label,text=islanddark", anchor="east",
                        role="circuit:field"))
-    items.append(cc.wire([(coil_left - 0.35, y + 0.47), (coil_left - 0.35, y), (xc - 0.95, y)]))
-    items += cc.inductor((xc - 0.95, y), (xc + 0.05, y), body=0.8)
-    items.append(Label((xc - 0.45, y + 0.35), "$L$", "small label", anchor="south", role="circuit:L"))
+    items.append(Label((coil_left + 0.1, y + 1.1), "emf", "small label,text=black!60", anchor="south",
+                       role="circuit:emf"))
+    items.append(cc.wire([(coil_left + 0.55, y + 0.47), (coil_left + 0.55, y), (xc - 0.75, y)]))
+    items += cc.inductor((xc - 0.75, y), (xc + 0.05, y), body=0.7)
+    items.append(Label((xc - 0.35, y + 0.35), "$L$", "small label", anchor="south", role="circuit:L"))
     items += cc.resistor((xc + 0.05, y), (xc + 1.25, y), body=0.8)
     items.append(Label((xc + 0.65, y + 0.25), "$R$", "small label", anchor="south", role="circuit:R"))
-    items.append(cc.wire([(coil_left + 0.55, y + 0.47), (coil_left + 0.55, g)]))
-    parts["coil"] = (xc - 0.45, y)
+    items.append(cc.wire([(coil_left - 0.35, y + 0.47), (coil_left - 0.35, g)]))
+    parts["coil"] = (xc - 0.35, y)
     # cable shunt capacitance and the acquisition load to the ground rail
     xcap, xload = xr - 0.6, xr + 0.6
     items.append(cc.wire([(xc + 1.25, y), (xi - 1.55, y)]))
@@ -142,7 +144,7 @@ def _schematic(items: List, columns: Dict[str, float], y: float) -> Dict[str, Tu
     top, leak = y + 0.85, y + 1.95
     xo = out[0] + 0.3
     items.append(cc.wire([(minus[0] - 0.35, y), (minus[0] - 0.35, top)]))
-    items += cc.capacitor((minus[0] - 0.35, top), (xo, top), gap=0.14, plate=0.45)
+    items += cc.capacitor((minus[0] - 0.35, top), (xo, top), gap=0.14, plate_length=0.45)
     items.append(Label((0.5 * (minus[0] - 0.35 + xo), top + 0.3), "$C_i$", "small label", anchor="south",
                        role="circuit:Ci"))
     items.append(cc.wire([(minus[0] - 0.35, top), (minus[0] - 0.35, leak)], style=cc.OPTIONAL))
@@ -161,8 +163,11 @@ def _schematic(items: List, columns: Dict[str, float], y: float) -> Dict[str, Tu
                        role="circuit:to_adc"))
     parts["adc"] = (adc.x, adc.y)
     # the ground rail under the coil, the shunt elements and the amplifier
-    items.append(cc.wire([(coil_left + 0.55, g), (plus[0] - 0.2, g)]))
-    items += cc.ground((xload + 0.7, g), lead=0.0)
+    items.append(cc.wire([(coil_left - 0.35, g), (plus[0] - 0.2, g)]))
+    for x in (xcap, xload):                            # T-joins on the rail
+        items.append(cc.junction((x, g)))
+    items += cc.ground((xload + 0.7, g), lead=0.25)
+    items.append(cc.junction((xload + 0.7, g)))
     return parts
 
 
@@ -298,7 +303,7 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
 
 #: the integrators compared: (key, legend text, style)
 _INTEGRATORS = (
-    ("ideal", "ideal $1/s\\tau_\\mathrm{int}$", "black,line width=1.2pt,densely dotted"),
+    ("ideal", "ideal integrator", "black,line width=1.2pt,densely dotted"),
     ("leaky", "leaky, $\\tau_\\mathrm{leak} = 10$ ms", "chartblue,line width=1.8pt"),
     ("passive", "passive $RC = 1$ ms", "islandblue,line width=1.6pt,densely dashed"),
     ("digital", "trapezoid, $f_s = 1$ MHz", "driftred,line width=1.8pt"),
@@ -339,12 +344,12 @@ def integrator_response_and_drift(*, labels: bool = True) -> Diagram:
         response.curves[key] = np.round(np.c_[np.log10(f), ratio[key]], 9)
     nyquist = np.log10(0.5 * p["sample_rate"])
     response.curves["nyquist"] = np.array([[nyquist, 0.0], [nyquist, 1.2]])
-    response.labels.update({"slow": (3.7, 0.35), "nyq": (nyquist - 0.4, 1.12)})
+    response.labels.update({"slow": (1.4, 0.42), "nyq": (nyquist - 0.4, 1.12)})
     response_scene = render_chart(
         response, x_label="frequency $f$ [Hz]", y_label="gain / ideal gain",
         curve_styles={"nyquist": "black!45,densely dotted,line width=0.9pt",
                       **{key: style for key, _, style in _INTEGRATORS[1:]}, "ideal": _INTEGRATORS[0][2]},
-        region_text={"slow": "below a corner: slow flux lost", "nyq": "$f_s/2$"} if labels else {},
+        region_text={"slow": "\\begin{tabular}{c}slow flux\\\\lost\\end{tabular}", "nyq": "$f_s/2$"} if labels else {},
         region_styles={"slow": "small label", "nyq": "small label,anchor=east"},
         x_ticks=[0.0, 2.0, 4.0, 6.0], x_tick_text=["$1$", "$10^2$", "$10^4$", "$10^6$"],
         y_ticks=[0.0, 0.5, 1.0])
@@ -361,7 +366,7 @@ def integrator_response_and_drift(*, labels: bool = True) -> Diagram:
         drift, x_label="$t / \\tau_\\mathrm{leak}$",
         y_label="$V_\\mathrm{out}\\,\\tau_\\mathrm{int} / V_\\mathrm{off}\\tau_\\mathrm{leak}$",
         curve_styles={"level": "black!45,densely dotted,line width=0.9pt",
-                      "ideal": _INTEGRATORS[0][2].replace("densely dotted", "solid"),
+                      "ideal": _INTEGRATORS[0][2],
                       "leaky": _INTEGRATORS[1][2]},
         region_text={"ramp": "ideal: ramps forever", "sat": "leaky: saturates"} if labels else {},
         region_styles={"ramp": "small label", "sat": "small label"},
@@ -375,7 +380,7 @@ def integrator_response_and_drift(*, labels: bool = True) -> Diagram:
             items.append(Polyline.of([(x0, y_leg), (x0 + 0.9, y_leg)], style, role="legend"))
             items.append(Label((x0 + 1.05, y_leg), name, "small label", anchor="west", role="legend"))
         items.append(Label((0.0, CHART_HEIGHT + 1.0),
-                           "Gain relative to $1/s\\tau_\\mathrm{int}$ for a sinusoid" + _cite(1, 3),
+                           "Gain relative to an ideal integrator, for a sinusoid" + _cite(1, 3),
                            "small label,text=black!70", anchor="south west", role="note"))
         items.append(Label((gap, CHART_HEIGHT + 1.0), "A constant input offset from $t = 0$" + _cite(1, 2),
                            "small label,text=black!70", anchor="south west", role="note"))

@@ -11,6 +11,12 @@ families that build on it (#2386-#2392) import them rather than redraw.
 Two-terminal elements run from terminal ``a`` to terminal ``b`` in any
 direction; the symbol body is centred between them and straight leads fill
 the rest, so a caller places terminals and wires them with :func:`wire`.
+
+Conductors carry the caller's ``role``; the parts of a symbol that leads end
+on by construction -- capacitor plates, the amplifier outline and its input
+signs, the earth bars -- carry ``role + ":plate"``, ``":body"``, ``":sign"`` or
+``":bar"``, so a wiring check (no unmarked crossing, a junction dot at every
+T-join) can look at the conductors alone.
 """
 
 from __future__ import annotations
@@ -79,13 +85,14 @@ def inductor(a: Point, b: Point, *, body: float = 1.0, loops: int = 4, style: st
     return [Polyline.of(np.vstack(points), style, role=role)]
 
 
-def capacitor(a: Point, b: Point, *, gap: float = 0.16, plate: float = 0.55, style: str = WIRE,
+def capacitor(a: Point, b: Point, *, gap: float = 0.16, plate_length: float = 0.55, style: str = WIRE,
               role: str = "circuit") -> List[Polyline]:
     """Two parallel plates across a->b, each with its lead."""
     pa, pb, u, n, s0, s1 = _frame(a, b, gap)
-    half = 0.5 * plate * n
-    return [Polyline.of([pa, s0], style, role=role), Polyline.of([s0 - half, s0 + half], style, role=role),
-            Polyline.of([s1 - half, s1 + half], style, role=role), Polyline.of([s1, pb], style, role=role)]
+    half = 0.5 * plate_length * n
+    plate = f"{role}:plate"   # the leads end on the plates by construction: a wiring check skips them
+    return [Polyline.of([pa, s0], style, role=role), Polyline.of([s0 - half, s0 + half], style, role=plate),
+            Polyline.of([s1 - half, s1 + half], style, role=plate), Polyline.of([s1, pb], style, role=role)]
 
 
 def ground(at: Point, *, lead: float = 0.0, width: float = 0.5, style: str = WIRE,
@@ -98,7 +105,7 @@ def ground(at: Point, *, lead: float = 0.0, width: float = 0.5, style: str = WIR
         y -= lead
     for k, frac in enumerate((1.0, 0.62, 0.26)):
         h = 0.5 * width * frac
-        items.append(Polyline.of([(x - h, y - 0.12 * k), (x + h, y - 0.12 * k)], style, role=role))
+        items.append(Polyline.of([(x - h, y - 0.12 * k), (x + h, y - 0.12 * k)], style, role=f"{role}:bar"))
     return items
 
 
@@ -120,12 +127,14 @@ def opamp(at: Point, *, width: float = 1.1, height: float = 1.2, style: str = WI
     """
     x, y = map(float, at)
     h = 0.5 * height
-    tri = Polyline.of([(x, y + h), (x + width, y), (x, y - h)], style, role=role, closed=True)
+    # the outline is a symbol, not a conductor: inputs end on it by construction
+    tri = Polyline.of([(x, y + h), (x + width, y), (x, y - h)], style, role=f"{role}:body", closed=True)
     minus, plus = (x, y + 0.5 * h), (x, y - 0.5 * h)
     m = 0.1
-    marks = [Polyline.of([(x + 0.12, minus[1]), (x + 0.12 + 2 * m, minus[1])], style, role=role),
-             Polyline.of([(x + 0.12, plus[1]), (x + 0.12 + 2 * m, plus[1])], style, role=role),
-             Polyline.of([(x + 0.12 + m, plus[1] - m), (x + 0.12 + m, plus[1] + m)], style, role=role)]
+    sign = f"{role}:sign"   # the input signs are glyphs, not conductors: a wiring check skips them
+    marks = [Polyline.of([(x + 0.12, minus[1]), (x + 0.12 + 2 * m, minus[1])], style, role=sign),
+             Polyline.of([(x + 0.12, plus[1]), (x + 0.12 + 2 * m, plus[1])], style, role=sign),
+             Polyline.of([(x + 0.12 + m, plus[1] - m), (x + 0.12 + m, plus[1] + m)], style, role=sign)]
     return OpAmp((tri, *marks), {"minus": minus, "plus": plus, "out": (x + width, y)})
 
 

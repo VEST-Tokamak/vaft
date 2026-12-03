@@ -4,13 +4,13 @@ Every pick-up coil, flux loop and Rogowski coil measures a **voltage**. The fiel
 
 ![Inductive sensor chain]({{ '/assets/diagrams/inductive_sensor_chain.svg' | relative_url }})
 
-`inductive_sensor_chain()` lays out the chain. The circuit drawn under it has the pick-up coil with its series $L$ and $R$, the cable's shunt $C$ and the acquisition load $R_L$, an inverting integrator with an optional leak resistor, and the digitizer. The grey text under each stage names what that stage can get wrong. For a Rogowski coil, the enclosed current is not the plasma current alone.
+`inductive_sensor_chain()` lays out the chain. The circuit drawn under it has the pick-up coil as the EMF source, with its series $L$ and $R$, the cable's shunt $C$ and the acquisition load $R_L$, an inverting integrator with an optional leak resistor, and the digitizer. The grey text under each stage names what that stage can get wrong. For a Rogowski coil, the enclosed current is not the plasma current alone.
 
 ![Coil RLC Bode plot]({{ '/assets/diagrams/inductive_coil_rlc_bode.svg' | relative_url }})
 
 `inductive_coil_rlc_bode()` plots `coil_rlc_transfer` for four damping ratios of an open-load coil:
 
-- **Gain:** flat below the $LC$ resonance $f_0$, peaking at $1/2\zeta$ when the coil is underdamped, and shunted away above $f_0$.
+- **Gain:** flat below the $LC$ resonance $f_0$, reaching $1/2\zeta$ at $f_0$ (a resonant peak when the coil is underdamped), and shunted away above $f_0$.
 - **Phase lag:** the output's delay behind the EMF. The kernels take the Laplace variable $s$, and the lag is a physical delay, so neither panel depends on a Fourier sign convention. That convention is reviewed on #2385.
 
 ![Integrator response and drift]({{ '/assets/diagrams/integrator_response_and_drift.svg' | relative_url }})

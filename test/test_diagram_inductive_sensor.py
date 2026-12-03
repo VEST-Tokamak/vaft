@@ -6,6 +6,7 @@ from _diagram_layout import HAS_TEX, assert_clean, boxes, check_layout, edges
 
 import vaft.diagram
 from vaft.diagram import _circuit as cc
+from vaft.diagram._scene import Marker, Polyline
 from vaft.diagram._inductive_sensor import BODE_DAMPING, INTEGRATOR_PARAMETERS, REFERENCES
 from vaft.formula.inductive_sensor import trapezoid_integrator_gain_ratio
 
@@ -53,7 +54,7 @@ def bode():
     return vaft.diagram.inductive_coil_rlc_bode()
 
 
-def test_bode_gain_peaks_at_one_over_two_zeta_and_is_flat_below_resonance(bode):
+def test_bode_gain_is_one_over_two_zeta_at_f0_and_flat_below_resonance(bode):
     gain, lag = bode.model["gain"], bode.model["lag"]
     for zeta in BODE_DAMPING:
         key = f"zeta={zeta:.3g}"
@@ -103,3 +104,48 @@ def test_two_terminal_symbols_end_on_their_terminals():
     assert amp.terminals["minus"][1] > 0 > amp.terminals["plus"][1]
     with pytest.raises(ValueError):
         cc.resistor((0.0, 0.0), (0.5, 0.0))     # shorter than the symbol body
+
+
+def _segments(polyline):
+    pts = np.asarray(polyline.points)
+    if polyline.closed:
+        pts = np.vstack([pts, pts[:1]])
+    return list(zip(pts[:-1], pts[1:]))
+
+
+def _cross(p, q, a, b, eps=1e-9):
+    """Whether segments pq and ab cross at a point interior to both."""
+    d1, d2 = q - p, b - a
+    den = d1[0] * d2[1] - d1[1] * d2[0]
+    if abs(den) < eps:
+        return False
+    t = ((a[0] - p[0]) * d2[1] - (a[1] - p[1]) * d2[0]) / den
+    u = ((a[0] - p[0]) * d1[1] - (a[1] - p[1]) * d1[0]) / den
+    return eps < t < 1 - eps and eps < u < 1 - eps
+
+
+def _on_interior(point, polyline, eps=1e-9):
+    for a, b in _segments(polyline):
+        d = b - a
+        length2 = float(d @ d)
+        if length2 == 0.0:
+            continue
+        t = float((point - a) @ d) / length2
+        if eps < t < 1 - eps and np.hypot(*(a + t * d - point)) < eps:
+            return True
+    return False
+
+
+def test_schematic_wires_never_cross_and_every_t_join_has_a_junction(chain):
+    wires = [it for it in chain.scene.items if isinstance(it, Polyline) and it.role == "circuit"]
+    dots = {tuple(np.round(it.at, 9)) for it in chain.scene.items if isinstance(it, Marker) and it.role == "circuit"}
+    for i, w1 in enumerate(wires):
+        for w2 in wires[i + 1:]:
+            for p, q in _segments(w1):
+                for a, b in _segments(w2):
+                    assert not _cross(p, q, a, b), f"wires cross at an unmarked point near {p}"
+    for w in wires:
+        for end in (np.asarray(w.points[0]), np.asarray(w.points[-1])):
+            for other in wires:
+                if other is not w and _on_interior(end, other):
+                    assert tuple(np.round(end, 9)) in dots, f"T-join at {end} has no junction dot"
