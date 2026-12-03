@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 390
+  "unverified": 393
  },
  "entry_modules": {
   "pipeline1": [
@@ -2297,6 +2297,7 @@
     "vaft.machine_mapping.magnetics.vest_diamagnetic_rogowski_current",
     "vaft.process.magnetics.b_field_pol_probe_field",
     "vaft.process.magnetics.flux_loop_flux",
+    "vaft.process.magnetics.rogowski_coil_leak_inverse",
     "vaft.process.magnetics.vest_flux_loop_flux_from_voltage"
    ],
    "classification": "canonical",
@@ -5245,7 +5246,7 @@
     }
    ],
    "callers": [
-    "vaft.machine_mapping.magnetics.vfit_plasma_current"
+    "vaft.machine_mapping.magnetics._compensate_and_sign"
    ],
    "classification": "intentional_specialization",
    "configuration_source": "vest.yaml 0.diagnostics.plasma_current.processing.reference revisions.",
@@ -5302,6 +5303,45 @@
    "source_file": "vaft/machine_mapping/magnetics.py"
   },
   {
+   "algorithm_semantics": "calls numpy.interp, vaft.machine_mapping.magnetics._linear_baseline_subtract (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(time, flux_time, raw_flux)"
+    },
+    {
+     "call": "vaft.machine_mapping.magnetics._linear_baseline_subtract",
+     "snippet": "_linear_baseline_subtract(time, ip_ref, x_base)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.magnetics.vfit_plasma_current"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.machine_mapping.magnetics._compensate_and_sign",
+   "operation": [
+    "baseline",
+    "resampling"
+   ],
+   "owning_layer": "machine_mapping",
+   "primitives": [
+    "numpy.interp",
+    "vaft.machine_mapping.magnetics._linear_baseline_subtract"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/machine_mapping/magnetics.py"
+  },
+  {
    "algorithm_semantics": "np.interp onto the policy grid for flux loops and probes (already on magnetics_time), Ip (_map_ip) and diamagnetic flux (native grid, unfiltered); the comment now says so (B3.8).",
    "assets": [],
    "audit_scope": "preprocessing",
@@ -5352,6 +5392,7 @@
     }
    ],
    "callers": [
+    "vaft.machine_mapping.magnetics._compensate_and_sign",
     "vaft.machine_mapping.magnetics.vfit_plasma_current"
    ],
    "classification": "legacy",
@@ -5673,10 +5714,6 @@
    "call_sites": [
     {
      "call": "numpy.interp",
-     "snippet": "np.interp(time, flux_time, raw_flux)"
-    },
-    {
-     "call": "numpy.interp",
      "snippet": "np.interp(time, reference_time, reference_values)"
     },
     {
@@ -5686,10 +5723,6 @@
     {
      "call": "vaft.machine_mapping.magnetics._linear_baseline_subtract",
      "snippet": "_linear_baseline_subtract(time, calibrated_ip, x_base)"
-    },
-    {
-     "call": "vaft.machine_mapping.magnetics._linear_baseline_subtract",
-     "snippet": "_linear_baseline_subtract(time, ip_ref, x_base)"
     },
     {
      "call": "vaft.machine_mapping.utils.calibrate_vest_signal",
@@ -12741,6 +12774,72 @@
    "source_file": "vaft/process/magnetics.py"
   },
   {
+   "algorithm_semantics": "calls vaft.compat.cumtrapz_compat (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "vaft.compat.cumtrapz_compat",
+     "snippet": "cumtrapz_compat(out[after], time[after], initial=0.0)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.magnetics.vfit_plasma_current"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.magnetics.rogowski_coil_leak_inverse",
+   "operation": [
+    "integration"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "vaft.compat.cumtrapz_compat"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/magnetics.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.cumsum (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "numpy.cumsum",
+     "snippet": "np.cumsum(increments)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.magnetics._remove_quench_step"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.magnetics.rogowski_coil_quench_step_removal",
+   "operation": [
+    "cumulative_sum"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "numpy.cumsum"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/magnetics.py"
+  },
+  {
    "algorithm_semantics": "per channel: probe chain or flux chain on the native grid, then np.interp onto timebase()[index_start:index_end+1]. The flux-loop branch comment claims 'an already low-passed loop voltage'; the code applies no low pass, so in the native-DAQ era (>= 46404, 250 kHz loops) the decimating np.interp onto 25 kHz has no anti-alias filter beyond the integration's 1/f roll-off.",
    "assets": [],
    "audit_scope": "preprocessing",
@@ -13164,6 +13263,7 @@
     }
    ],
    "callers": [
+    "vaft.process.magnetics.rogowski_coil_quench_step_removal",
     "vaft.process.onset._active_window",
     "vaft.process.onset.robust_peak",
     "vaft.process.onset.sustained_excess_onset",

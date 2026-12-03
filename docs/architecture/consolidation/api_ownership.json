@@ -50,6 +50,7 @@
     }
    ],
    "affected_callers": [
+    "vaft.machine_mapping.magnetics._compensate_and_sign",
     "vaft.machine_mapping.magnetics.vfit_plasma_current",
     "vaft.machine_mapping.pf_active._subtract_pf_baseline",
     "vaft.process.magnetics.b_field_pol_probe_field",
@@ -156,6 +157,7 @@
     "vaft.machine_mapping.magnetics.vest_diamagnetic_rogowski_current",
     "vaft.process.magnetics.b_field_pol_probe_field",
     "vaft.process.magnetics.flux_loop_flux",
+    "vaft.process.magnetics.rogowski_coil_leak_inverse",
     "vaft.process.magnetics.vest_flux_loop_flux_from_voltage"
    ],
    "numerical_equivalence": "bit_identical (same SciPy routine, same initial and axis)",
