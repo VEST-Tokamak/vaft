@@ -21,3 +21,12 @@
 .va-dialog{box-sizing:border-box;overflow:auto;width:min(1200px,96vw);max-width:96vw;max-height:94vh;padding:1rem;border:2px solid #1c67d2;border-radius:8px;background:white;color:#172337}
 .va-dialog::backdrop{background:#10253d88}
 .va-dialog .va-player.va-enlarged{position:static;inset:auto;padding:0;border:0;box-shadow:none;overflow:visible}
+.va-figure{display:flex;flex-direction:column}
+.va-figure-equation{order:-1;align-self:flex-start;max-width:100%;padding:.3rem .5rem 0;color:#172337;font-size:17px;line-height:1.2;overflow:visible}
+.va-toggles{display:flex;flex-wrap:wrap;gap:.4rem .6rem;margin:.5rem 0 .25rem;align-items:flex-start}
+.va-toggle{flex:1 1 16rem;min-width:0;border:1px solid #d7dde5;border-radius:6px;padding:.25rem .6rem;font-size:14px;line-height:1.45;color:#172337;overflow-wrap:anywhere}
+.va-toggle[open]{flex-basis:100%}
+.va-toggle summary{cursor:pointer;font-weight:600}
+.va-toggle ul{margin:.3rem 0 .4rem;padding-left:1.1rem}.va-toggle li{margin:.15rem 0}
+.va-equation{margin:.3rem 0 .5rem}.va-equation span{display:block;color:#475569;font-size:12px}.va-equation div{overflow-x:auto}
+.va-toggles:empty{display:none}

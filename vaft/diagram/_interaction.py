@@ -66,6 +66,10 @@ UNITS = {
 STATE_ARGUMENTS = {
     "magnetic_island--phase_scan": "phase",
     "exb_drift--particle_motion": None,
+    # Particle replays (#2004): one call yields every stored state.
+    "gyration--uniform_b": None,
+    "grad_b_drift--slab": None,
+    "curvature_drift--curved": None,
 }
 
 _REQUIRED = (
