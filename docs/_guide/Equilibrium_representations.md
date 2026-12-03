@@ -18,8 +18,8 @@ A tokamak equilibrium reaches an analysis as $\psi(R,Z)$, a $q(\psi)$ profile, a
 $\rho_{tor,N}$ grid, a set of Miller numbers, Fourier boundary coefficients, a PEST grid, camera
 pixels, a field-line trajectory, an $m/n$ helical perturbation or a local transport input. These
 forms are related, but they are not interchangeable. This page names the five kinds of object
-VAFT derives from an equilibrium, maps the hierarchy of issue #1201 onto the functions that
-implement it, and lists what is not yet implemented.
+VAFT derives from an equilibrium (coordinates, projections, representations, derived quantities and
+solver conventions), maps each onto the functions that implement it, and lists what is not yet implemented.
 
 Every branch starts from one canonical record, `vaft.data.EquilibriumData`, built by
 `vaft.process.as_equilibrium` from an ODS, a GEQDSK or an analytic generator. The record keeps the
@@ -135,7 +135,7 @@ defined only once its derivative coordinate and its reference length are stated.
 
 ### Profile gradients
 
-`vaft.process.profile_gradients` (#551) computes $-L\,d\ln f/dx_g$ with four separate roles:
+`vaft.process.profile_gradients` computes $-L\,d\ln f/dx_g$ with four separate roles:
 
 | argument | role | values |
 | --- | --- | --- |
@@ -245,22 +245,144 @@ Local Miller fits report RMS, maximum, and Hausdorff contour errors. Fits near
 the separatrix (`psi_n >= 0.995`) or within `0.05a` of an X-point are flagged
 because the local form is unreliable there. The analytic Solov'ev model assumes
 axisymmetric constant-`p'` and constant-`FF'` solutions; it is an example and
-regression model rather than a general experimental equilibrium solver. Edge
-`dRsep` is the upper-minus-lower X-point flux-surface radius at the outboard
-midplane, and is reported only for diverted configurations.
+regression model rather than a general experimental equilibrium solver.
+
+Edge `dRsep` follows the DIII-D/EFIT sign: `R_out(psi_X,lower) - R_out(psi_X,upper)`
+at the magnetic-axis height, in metres. It is negative for a lower single null,
+zero for a balanced double null and positive for an upper single null, the
+meaning of the EFIT a-file `DRSEP` and of the published magnetic-balance scans.
+**Sign change (#2324/#2325):** earlier versions published upper-minus-lower, so
+every stored signed value from them is reversed. Absolute jumps, such as the
+free-boundary scan's `d_r_sep_jump_m`, are unaffected. The formula is
+`vaft.formula.separatrix_radial_separation`. Its first-order flux form and
+the normalisation by `lambda_q` are `separatrix_separation_from_flux_imbalance`
+and `separatrix_imbalance_to_heat_flux_width`. That ratio compares the
+magnetic offset with the SOL heat channel. It does not predict how power is
+shared between the divertors.
+
+The upper and lower X-points behind it are chosen per side of the magnetic
+axis. An active X-point is used if there is one. Otherwise the choice is the
+saddle that lies outside the separatrix (`psi_n >= 1 - window`, never an
+interior saddle), sits in the divertor sector (`|Z_X - Z_axis| >= |R_X - R_axis|`),
+bounds the plasma's own flux basin, and has the smallest `psi_n`, so a
+downstream null further out is not used. Two such saddles that the grid
+cannot tell apart in flux leave that side ambiguous. The chosen X-points carry
+`role` (`primary` or `secondary`) and `branch` on `x_points`. The radii,
+fluxes, flux unit, crossings and resolution are in `d_r_sep.quality`.
+
+The value is published as available only for a diverted topology. A limited
+or ambiguous boundary with two external nulls keeps the geometric number in
+`d_r_sep.value`, with `quality["applicability"] == "geometric_only"` and a
+reason, so it is never mistaken for a magnetic-balance sample. A missing
+secondary null, an unreached flux level or a missing magnetic axis is
+unavailable, never zero, and the geometric centre is not used as a fallback
+reference height.
+
+**IMAS/OMAS mapping (DD 3.41).** The data dictionary has no leaf for a signed
+upper-minus-lower separation. VAFT therefore writes only the standard topology
+leaves, and re-derives the signed value from the stored flux map when it is
+needed.
+
+- `GEQDSK.to_omas` (with derived data) and
+  `vaft.omas.update.update_equilibrium_boundary_topology` write:
+  - `boundary.type` and `boundary_separatrix.type`: 0 limiter or 1 diverted,
+    and only when the topology is determinate;
+  - `boundary.x_point` and `boundary_separatrix.x_point`: the active X-points
+    only;
+  - `boundary_separatrix.psi`;
+  - for a diverted boundary with a secondary X-point,
+    `boundary_secondary_separatrix.psi`, its `x_point` and its
+    `distance_inner_outer`.
+- `distance_inner_outer` is the DD's own quantity: unsigned, inner to outer,
+  at the height of the inner separatrix's largest R. It is not `|dRsep|`.
+- Every topology leaf is cleared before it is written. Reprocessing a slice
+  into a limited, ambiguous or failed state therefore leaves no stale
+  secondary separatrix.
+- A vacuum or terminated slice is cleared, not labelled limited.
+- Fluxes are written in the ODS's convention.
+  `boundary_secondary_separatrix.psi` is on the COCOS psi-scaling list.
+- `update_equilibrium_boundary` stays geometry-only and cheap. The topology
+  update is a separate call, because it runs the full saddle analysis.
+
+`vaft.process.equilibrium.separatrix_balance_series(ods)` returns a
+`SeparatrixBalanceSeries` for an equilibrium history. It holds, per slice:
+- the signed dRsep, which is NaN unless the slice is a diverted balance sample;
+- a state: `valid`, `limited`, `unavailable`, `ambiguous`, `no_plasma` or
+  `failed`;
+- the geometric value of limited or ambiguous slices;
+- the DN/near-DN resolution;
+- the native EFIT `DRSEP`, aligned to metres.
+
+It never modifies its input. EFIT's `DRSEP` is centimetres with the same sign
+(`shapesurf.F90`), but some values do not carry that sign:
+- EFIT writes a 40 cm default whenever its LCFS lies within 10 cm of a wall
+  region. On VEST that is nearly every slice.
+- `MAR` is an unsigned magnitude.
+
+Only `SNT`, `SNB` and `DN` values are compared. Everything else is NaN with a
+reason. Newer DD 4.x boundary representations are not mapped yet.
+
+Two plots draw these results without computing anything themselves.
+`vaft.omas.plot_equilibrium_time_d_r_sep(ods_or_list)` draws the signed history
+from `vaft.process.equilibrium.separatrix_balance_series`. Each discharge
+keeps its own time base, and the usual `label=`, `time_range=` and
+`xunit=` options apply, with `yunit="mm"` or `"m"`. A valid slice is drawn as
+its signed value. A confirmed limited slice is an `x` at zero with its own
+legend entry: it is a category, not a balanced double null. An unavailable,
+ambiguous, failed or no-plasma slice is a gap, and no line joins across it. A
+zero line is always drawn. `dn_tolerance=` adds a band about zero only when
+you pass it: a half-width in metres, or `"declared"` for each slice's own
+`eps_DN`, the width the classification uses. `native_overlay=True` adds EFIT's own `DRSEP` where it
+is a signed separation. To inspect one slice, use the flux map with
+`overlay=["d_r_sep"]` (`vaft.omas.plot_equilibrium_field_psi(ods,
+time_slice=i, overlay=["boundary", "d_r_sep"])`) or call
+`build_equilibrium_section(..., separatrix_balance=True)`. Both draw the
+primary and secondary separatrices with their X-point roles, the common
+outboard reference height, and the `R_U`/`R_L` crossings the value is formed
+from.
 
 Boundary topology is inferred from the flux map without machine-specific
 geometry. Stationary points are classified by the Hessian determinant; a
 saddle becomes an active X-point only if its flux matches the boundary within
 a curvature- and grid-dependent window and the confined region reaches it.
 Irrelevant numerical saddles remain in `x_points` with `active=False`.
+A reconstruction often traces its boundary a fraction of a percent inside the
+separatrix. When no saddle passes the flux window, a vacuum-side saddle that
+the source LCFS itself runs into, with a flux offset of at most
+`BOUNDARY_FLUX_OFFSET_LIMIT` (1 % of the axis-to-boundary flux, or the
+caller's `flux_tolerance`), is therefore active. The exception is when the
+LCFS rests on the wall anywhere away from that saddle. Only the nearest such
+saddle in flux is taken, so a resolved secondary null stays secondary. In that case the wall sets the boundary. Without this rule a
+coarse g-file of a diverted plasma came out limited (#2324). When it applies,
+`topology_evidence["caveat"]` records it, so the numerical caveat stays
+separate from the physical classification.
 A diverted boundary yields upper single-null, lower single-null, or
 double-null topology. A wall-contacting LCFS without an active X-point is
 limited; a clipped region, missing wall, or indeterminate boundary is
 `AMBIGUOUS` with a reason.
 
-The branches of #1201 §2, their category, and where each starts in the code. **Status** follows the
-acceptance audit posted on #1201: *met* means a public API plus a test or documentation demonstrates
+**Double null is a declared tolerance, not a grid effect.** When a diverted
+boundary has both an upper and a lower X-point, its class comes from the
+signed separation:
+- `|dRsep| <= eps_DN` is a double null;
+- `dRsep < -eps_DN` is a lower single null;
+- `dRsep > +eps_DN` is an upper single null.
+
+`eps_DN = 0.005 a` by default (`DOUBLE_NULL_TOLERANCE_FRACTION`,
+`double_null_tolerance=` per call). That is about 1.5 mm on VEST, the scale of
+the published few-millimetre DN band. Only the X-points inside the band are
+active, so the other one is `secondary` however close its flux. Both
+`eps_DN` and its fraction are recorded in `topology_evidence`.
+
+The grid's dRsep resolution (`d_r_sep.quality["resolution_m"]`) is an
+uncertainty on the number, never a class boundary. When it exceeds `eps_DN`,
+`topology_evidence["topology_unresolved_on_grid"]` is set. With only one
+relevant X-point, the single null follows that X-point's side. The scan
+classifier applies the same rule. Its `NEAR_NULL` stays a tag for a
+*non-diverted* boundary approaching a null.
+
+The branches, their category, and where each starts in the code. **Status** follows the acceptance
+audit of the equilibrium-representation framework (provenance: #1201): *met* means a public API plus a test or documentation demonstrates
 it.
 
 | Branch | Category | Canonical entry points | Status |
@@ -316,14 +438,16 @@ miller = vaft.process.fit_miller_surface(eq.lcfs)
 fourier = vaft.process.fit_fourier_surface(eq.lcfs, modes=6)
 print("Miller  nRMS", round(miller.normalized_rms_error, 4), "accepted", miller.accepted)
 print("Fourier nRMS", round(fourier.normalized_rms_error, 4), "angle", fourier.surface.angle_convention)
-print("Miller provenance carries a convention:", miller.provenance.convention is not None)  # False: #604
+print("Miller provenance carries a convention:", miller.provenance.convention is not None)  # False: a bare contour has no convention
 
 eq_rad = vaft.process.convert_cocos(eq, 1)                  # same state, psi per radian
 print("flux-span ratio", (eq.psi_boundary - eq.psi_axis) / (eq_rad.psi_boundary - eq_rad.psi_axis))  # 2*pi
 ```
 
-The last lines show where the thread breaks today. A Miller fit of a bare contour carries no time
-or convention (#604), so the caller has to keep them.
+The last lines show where the thread breaks. A Miller fit of a bare contour carries no time or
+convention, by design: a contour alone does not define one, so the caller has to keep them.
+`fit_miller_sequence`, which fits the surfaces of an equilibrium, attaches that equilibrium's
+convention to every nested fit.
 
 The whole chain is `notebooks/equilibrium_representation_reference.ipynb`. It takes the 39915
 slice at 0.319 s through the four radial coordinates, the R–Z map, a PEST grid with a $q$
@@ -332,10 +456,42 @@ island with a field-line check, a 3-D embedding and a camera projection, and che
 COCOS and flux unit at each step. The GPEC response step is missing because no GPEC output is
 packaged.
 
+## Public equilibria from other machines
+
+`vaft.data.public.load_public_equilibrium(device)` fetches one audited third-party equilibrium,
+checks its SHA-256 against the pinned revision and returns an ODS with a provenance record
+(#2285). A source is listed only when the licence of its *data* was read at the level of the file
+or Zarr group; a software licence or a readable URL does not count.
+
+| Device | Artefact | Data licence | What it carries |
+| --- | --- | --- | --- |
+| VEST | packaged sample 39915 | VAFT reference | full EFIT |
+| TCV | TCV-X21 `65402_t1.eqdsk` | CC BY 4.0 | full g-file, experimental reference |
+| DIII-D | Fusion Equilibrium Challenge, `diii_d_train` record | CC BY 4.0 | flux map, LCFS, q95 and βN only |
+| MAST | FAIR-MAST level 2, shot 30420, `equilibrium` group | CC BY-SA 4.0 | EFIT++ flux map, LCFS, F, p, B0, q95 |
+| STEP | OpenSTEP SPP-001 EB-CC flat-top JETTO g-file | CC BY 4.0 | full g-file, design |
+| SPARC | SPARCPublic `sparc_1593` g-file | MIT (CFS), treated as the file's licence | full g-file, design |
+| ITER | ITER Organization IMAS example, Zenodo 17062700, scenario 53298 (DD3 netCDF) | CC BY 4.0 | full IMAS equilibrium, modelled 15 MA / 5.3 T JINTRAC scenario |
+
+JET and MAST-U are in `EXCLUDED_EQUILIBRIUM_SOURCES` and raise `EquilibriumLicenceError`: the
+redistribution rights of their underlying data (FUSE.jl samples) were not established. MAST does
+not stand in for MAST-U. ITER is read from the ITER Organization's own CC BY 4.0 release, not from
+the FUSE ITER sample; only its equilibrium IDS is returned.
+
+The adapters construct nothing a source does not ship. The DIII-D record has no F, p, q or
+toroidal field, so those stay missing and `as_equilibrium` reads no B0. FAIR-MAST stores q on a
+midplane coordinate rather than on ψ_N, so only q95 is mapped. Values are copied apart from the 2π
+that takes a per-radian flux into the ODS's weber ψ. A few fields are derived from shipped data and
+are named as such in the ODS comment: the DIII-D axis and boundary flux and its Ip (interpolated from
+the flux map, the LCFS and the magnetics current), and the MAST ψ grid of the 1-D profiles. A COCOS
+index is written only when one index is pinned. `public_equilibrium_provenance(results)` tabulates the producer, licence,
+attribution, share-alike obligation, revision, hash and selected slice of whatever was loaded.
+DIII-D and MAST need `pip install 'vaft[public]'` (pyarrow).
+
 ## Gaps
 
-These are the items the #1201 audit grades *not met* or *partly met*, with the issue that owns
-each. "Unowned" means no issue other than #1201 tracks it.
+These are the items the audit grades *not met* or *partly met*. `Open: #N` names the open issue that
+tracks an item; "unowned" means no issue other than the framework umbrella (#1201) tracks it.
 
 **Partly met**
 
@@ -347,46 +503,47 @@ each. "Unowned" means no issue other than #1201 tracks it.
     leaf does not (unowned).
 * Geometric radii.
   * `r_minor`, `r_minor_norm` and `r_center` are defined in
-    `vaft.process.profile_gradients.RADIAL_COORDINATES` (#551).
+    `vaft.process.profile_gradients.RADIAL_COORDINATES`.
   * The older tuples in `vaft.plot` and `vaft.process.profile` are not unified with it.
-  * `vaft/plot/onedim.py` still uses $r - r_{axis}$ (#479).
+  * `vaft/plot/onedim.py` still uses $r - r_{axis}$.
 * Flux coordinates. The native map is PEST only. There is no direct inverse
   $(\psi,\theta^*)\to(R,Z)$, no Jacobian output, no native Boozer or Hamada map (only the
-  per-surface formulas), and no closure or Jacobian residual on the map (#472).
+  per-surface formulas), and no closure or Jacobian residual on the map (Open: #472).
 * Angle identity on the read path:
   * `straight_field_line_tables` returns bare `(lab, sfl)` tuples.
   * `vaft/machine_mapping/mhd_linear.py` defaults an unrecorded Jacobian to `"hamada"` (unowned).
 * On-surface view. There is no first-class $f(\theta \mid \psi)$ view; the notebook builds one
-  from `StraightFieldLineMap.surface()` (#1201 phase E).
+  from `StraightFieldLineMap.surface()` (unowned).
 * Projections:
   * There is no projection abstraction and no general 3-D embedding. `sweep_toroidal` is a camera
     helper that works in centimetres and calls the toroidal angle `theta`.
   * The camera overlay reads raw ODS paths instead of going through `as_equilibrium`.
-  * The camera's toroidal frame is not reconciled with the port frame (#746).
+  * The camera's toroidal frame is not reconciled with the port frame (Open: #746).
 * Compact representations:
   * `MillerSurface` mixes geometry with $q$, shear and $\alpha$.
   * `BoundaryRepresentation.fourier_coefficients` and `MXHChebyshevRepresentation` do not record
-    their angle convention (#942).
+    their angle convention (unowned).
 * Flow equilibria. `EquilibriumData` has no governing-equation field. A Guazzotto–Freidberg flow
-  case is kept distinct only because exporting it raises (#1149).
+  case is kept distinct only because exporting it raises.
 * Code presets. TGLF and CGYRO resolve fixed. GS2 and GKW resolve only the configurations their
-  manuals fix, and GENE resolves only from the run's own metadata (#551).
-* Advanced divertors. Snowflake, X-divertor and Super-X exist only as a TES input (#950).
-* Islands and perturbations (unowned; #886 covers the prescribed island):
+  manuals fix, and GENE resolves only from the run's own metadata.
+* Advanced divertors. Snowflake, X-divertor and Super-X exist only as a TES input (Open: #950).
+* Islands and perturbations (unowned; the prescribed island itself is `vaft.process.magnetic_island.MagneticIslandSpec`):
   * The solver-derived island separatrix is reconstructed only inside the plot backend.
   * No island record says whether it is prescribed or solver-derived.
   * There is no public real-space or diagnostic-space projection of a complex GPEC perturbation.
 * Conventions:
-  * A default-constructed record falls back to Wb/rad (#603).
-  * Miller provenance carries no convention (#604).
+  * A default-constructed record falls back to Wb/rad (Open: #603).
 * Discovery. No API lists the available coordinates, projections and representations with their
-  required source data (#1201 phase H).
+  required source data (unowned).
 
-Two audit findings have been fixed since the audit:
+Three audit findings no longer apply:
 
-* The kinetic plot recipes drew $\sqrt{\psi_N}$ under a $\psi_N$ label (#1314).
-* `make_equilibrium_field_interpolator` assumed Wb/rad when no COCOS was given. It now reads the
-  convention from the record (#1313).
+* Nested Miller fits carry the equilibrium's angle convention (`fit_miller_sequence` attaches it);
+  a bare-contour fit is convention-free by design.
+* The kinetic plot recipes label $\sqrt{\psi_N}$ as such, not as $\psi_N$.
+* `make_equilibrium_field_interpolator` reads the flux convention from the record instead of
+  assuming Wb/rad when no COCOS is given.
 
 ## See also
 

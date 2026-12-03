@@ -32,7 +32,8 @@ explaining that it was removed.  The one exception is ``_guide/Diagrams.md``:
 its prose is a catalog that points every concept figure at the model
 function or class behind it, so a backticked ``vaft.*`` name there is a
 reference, not history, and ``test_every_prose_reference_in_the_diagram_catalog_resolves``
-reads it (cold review 0.8.0 delta-absorb-16 diagram-docs F1: the page cited
+reads it, shell and section files (``_includes/diagrams/``) alike (cold
+review 0.8.0 delta-absorb-16 diagram-docs F1: the page cited
 ``vaft.process.magnetic_island.IslandSpec`` for a class named
 ``MagneticIslandSpec``).
 """
@@ -86,7 +87,9 @@ def _front_matter(path: Path) -> dict:
 
 
 def _all_pages() -> list[Path]:
-    pages = sorted(DOCS.glob("_guide/*.md")) + sorted(DOCS.glob("_pages/*.md"))
+    # the Diagrams guide's sections are published inside _guide/Diagrams.md
+    pages = (sorted(DOCS.glob("_guide/*.md")) + sorted(DOCS.glob("_includes/diagrams/*.md"))
+             + sorted(DOCS.glob("_pages/*.md")))
     return [p for p in pages + [DOCS / "index.markdown"] if p.is_file()]
 
 
@@ -269,7 +272,7 @@ def test_the_extractor_still_sees_snippet_code(tmp_path, names):
 
 
 def test_every_documented_vaft_attribute_resolves(names):
-    """A snippet that names something absent cannot run for anyone (#775)."""
+    """A snippet that names something absent cannot run for anyone."""
     problems = [
         f"{page.relative_to(ROOT)}:{lineno}: {dotted} does not resolve\n    ({why})"
         for page, lineno, dotted in names
@@ -279,8 +282,10 @@ def test_every_documented_vaft_attribute_resolves(names):
 
 
 PROSE_REFERENCE = re.compile(r"`(vaft(?:\.[A-Za-z_][A-Za-z0-9_]*)+)(?:\(\))?`")
-PROSE_CATALOG_PAGES = ("_guide/Diagrams.md",)
-#: A floor for the Diagrams.md scan, so a changed backtick style cannot make
+#: The Diagrams guide: its shell and the section files it includes.
+PROSE_CATALOG_PAGES = ("_guide/Diagrams.md", *sorted(
+    path.relative_to(DOCS).as_posix() for path in DOCS.glob("_includes/diagrams/*.md")))
+#: A floor for the whole guide's scan, so a changed backtick style cannot make
 #: the test pass by finding nothing.
 MINIMUM_PROSE_REFERENCES = 60
 
@@ -315,17 +320,17 @@ def test_the_prose_scanner_reads_backticks_outside_fences_only(tmp_path):
     ]
 
 
-@pytest.mark.parametrize("relative", PROSE_CATALOG_PAGES)
-def test_every_prose_reference_in_the_diagram_catalog_resolves(relative):
+def test_every_prose_reference_in_the_diagram_catalog_resolves():
     """The diagram catalog's prose cites the model behind each figure; the citation must exist."""
-    page = DOCS / relative
-    references = _prose_references(page)
+    assert len(PROSE_CATALOG_PAGES) > 1, "the Diagrams guide's sections under _includes/diagrams/ were not found"
+    references = [(DOCS / relative, lineno, dotted)
+                  for relative in PROSE_CATALOG_PAGES for lineno, dotted in _prose_references(DOCS / relative)]
     assert len(references) >= MINIMUM_PROSE_REFERENCES, (
-        f"only {len(references)} prose references found in {relative}; the backtick regex is probably broken"
+        f"only {len(references)} prose references found in the Diagrams guide; the backtick regex is probably broken"
     )
     problems = [
         f"{page.relative_to(ROOT)}:{lineno}: {dotted} does not resolve\n    ({why})"
-        for lineno, dotted in references
+        for page, lineno, dotted in references
         if (why := _resolve(dotted)) and not _allowed(page, dotted)
     ]
     assert not problems, _report(problems)
@@ -407,7 +412,7 @@ def test_a_submodule_used_as_an_attribute_is_one_after_a_plain_import():
 
 
 def test_no_snippet_teaches_a_superseded_plot_name(names):
-    """Resolution cannot see this: a deprecated alias resolves fine (#774)."""
+    """Resolution cannot see this: a deprecated alias resolves fine."""
     problems = []
     for page, lineno, dotted in names:
         superseded = _legacy(dotted)

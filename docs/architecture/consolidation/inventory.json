@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 383
+  "unverified": 394
  },
  "entry_modules": {
   "pipeline1": [
@@ -2297,6 +2297,7 @@
     "vaft.machine_mapping.magnetics.vest_diamagnetic_rogowski_current",
     "vaft.process.magnetics.b_field_pol_probe_field",
     "vaft.process.magnetics.flux_loop_flux",
+    "vaft.process.magnetics.rogowski_coil_leak_inverse",
     "vaft.process.magnetics.vest_flux_loop_flux_from_voltage"
    ],
    "classification": "canonical",
@@ -2477,6 +2478,7 @@
     }
    ],
    "callers": [
+    "vaft.data.public.equilibria._read_vest_sample",
     "vaft.mcp._tools.list_samples",
     "vaft.omas.sample.sample_ods",
     "vaft.plot.docs_catalog._thumbnails",
@@ -2537,6 +2539,37 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/data/pfile.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(times_ms, np.asarray(row['magnetics_plasma_current_times'], dtype=float), np.asarray(row['magnetics_plasma_current'], dtype=float), left=np.nan, ri..."
+    }
+   ],
+   "callers": [],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.data.public.equilibria._read_neurips_parquet",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "data",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/data/public/equilibria.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp, numpy.trapezoid, scipy.interpolate.RegularGridInterpolator (not curated)",
@@ -3026,6 +3059,43 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/diagram/_divertor_footprint.py"
+  },
+  {
+   "algorithm_semantics": "calls scipy.interpolate.RectBivariateSpline (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "scipy.interpolate.RectBivariateSpline",
+     "snippet": "RectBivariateSpline(eq.r, eq.z, np.asarray(eq.psi, dtype=float))"
+    }
+   ],
+   "callers": [
+    "vaft.diagram._divertor_topology._anatomy",
+    "vaft.diagram._divertor_topology.divertor_topology_classification",
+    "vaft.diagram._divertor_topology.secondary_separatrix_balance",
+    "vaft.diagram._divertor_topology.separatrix_balance_calculation",
+    "vaft.diagram._divertor_topology.sol_magnetic_connectivity"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.diagram._divertor_topology.balance_state",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "diagram",
+   "primitives": [
+    "scipy.interpolate.RectBivariateSpline"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/diagram/_divertor_topology.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp, numpy.polyfit (not curated)",
@@ -3723,6 +3793,39 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/diagram/_sawtooth.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.polyfit (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.polyfit",
+     "snippet": "np.polyfit(np.log(1.0 / delta[-6:]), q_close[-6:], 1)"
+    }
+   ],
+   "callers": [
+    "vaft.diagram._separatrix.separatrix_q_asymptotics"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.diagram._separatrix.separatrix_model",
+   "operation": [
+    "polynomial_fit"
+   ],
+   "owning_layer": "diagram",
+   "primitives": [
+    "numpy.polyfit"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/diagram/_separatrix.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp (not curated)",
@@ -4533,6 +4636,39 @@
    "source_file": "vaft/formula/statistics.py"
   },
   {
+   "algorithm_semantics": "calls numpy.gradient (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "numpy.gradient",
+     "snippet": "np.gradient(ys, xs)"
+    }
+   ],
+   "callers": [
+    "vaft.formula.utils.fit_eped_tanh"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.formula.utils._eped_steepest_seed",
+   "operation": [
+    "differentiation"
+   ],
+   "owning_layer": "formula",
+   "primitives": [
+    "numpy.gradient"
+   ],
+   "production_reachability": "pipeline2",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/formula/utils.py"
+  },
+  {
    "algorithm_semantics": "calls numpy.gradient, numpy.polyfit (not curated)",
    "assets": [],
    "audit_scope": "preprocessing",
@@ -4572,6 +4708,40 @@
    "source_file": "vaft/formula/utils.py"
   },
   {
+   "algorithm_semantics": "calls scipy.optimize.curve_fit (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "scipy.optimize.curve_fit",
+     "snippet": "curve_fit(_eped_tanh_model, x, y, **kwargs)"
+    }
+   ],
+   "callers": [
+    "vaft.formula.utils.fit_profile",
+    "vaft.process._pedestal.characterize_pedestal"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.formula.utils.fit_eped_tanh",
+   "operation": [
+    "curve_fit"
+   ],
+   "owning_layer": "formula",
+   "primitives": [
+    "scipy.optimize.curve_fit"
+   ],
+   "production_reachability": "pipeline2",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/formula/utils.py"
+  },
+  {
    "algorithm_semantics": "curve_fit(absolute_sigma=True) of string-dispatched profile models; parametric modes return zero y_std (no propagated profile uncertainty).",
    "assets": [],
    "audit_scope": "preprocessing",
@@ -4583,14 +4753,6 @@
     {
      "call": "scipy.optimize.curve_fit",
      "snippet": "curve_fit(_core_poly_edge_exp_model, x.ravel(), y, sigma=y_std, absolute_sigma=True, p0=p0, maxfev=20000)"
-    },
-    {
-     "call": "scipy.optimize.curve_fit",
-     "snippet": "curve_fit(_eped_tanh_model, x.ravel(), y, **kwargs)"
-    },
-    {
-     "call": "scipy.optimize.curve_fit",
-     "snippet": "curve_fit(_eped_tanh_model, x.ravel(), y, sigma=y_std, absolute_sigma=True, **kwargs)"
     },
     {
      "call": "scipy.optimize.curve_fit",
@@ -4606,7 +4768,8 @@
     "vaft.formula.utils.fit_profile",
     "vaft.process.profile._fit_charge_exchange",
     "vaft.process.profile._fit_thomson",
-    "vaft.process.profile.pedestal_top"
+    "vaft.process.profile._fit_thomson._ne_fit",
+    "vaft.process.profile._pedestal_top_legacy"
    ],
    "classification": "canonical",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -5116,7 +5279,7 @@
     }
    ],
    "callers": [
-    "vaft.machine_mapping.magnetics.vfit_plasma_current"
+    "vaft.machine_mapping.magnetics._compensate_and_sign"
    ],
    "classification": "intentional_specialization",
    "configuration_source": "vest.yaml 0.diagnostics.plasma_current.processing.reference revisions.",
@@ -5173,6 +5336,45 @@
    "source_file": "vaft/machine_mapping/magnetics.py"
   },
   {
+   "algorithm_semantics": "calls numpy.interp, vaft.machine_mapping.magnetics._linear_baseline_subtract (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(time, flux_time, raw_flux)"
+    },
+    {
+     "call": "vaft.machine_mapping.magnetics._linear_baseline_subtract",
+     "snippet": "_linear_baseline_subtract(time, ip_ref, x_base)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.magnetics.vfit_plasma_current"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.machine_mapping.magnetics._compensate_and_sign",
+   "operation": [
+    "baseline",
+    "resampling"
+   ],
+   "owning_layer": "machine_mapping",
+   "primitives": [
+    "numpy.interp",
+    "vaft.machine_mapping.magnetics._linear_baseline_subtract"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/machine_mapping/magnetics.py"
+  },
+  {
    "algorithm_semantics": "np.interp onto the policy grid for flux loops and probes (already on magnetics_time), Ip (_map_ip) and diamagnetic flux (native grid, unfiltered); the comment now says so (B3.8).",
    "assets": [],
    "audit_scope": "preprocessing",
@@ -5223,6 +5425,7 @@
     }
    ],
    "callers": [
+    "vaft.machine_mapping.magnetics._compensate_and_sign",
     "vaft.machine_mapping.magnetics.vfit_plasma_current"
    ],
    "classification": "legacy",
@@ -5544,10 +5747,6 @@
    "call_sites": [
     {
      "call": "numpy.interp",
-     "snippet": "np.interp(time, flux_time, raw_flux)"
-    },
-    {
-     "call": "numpy.interp",
      "snippet": "np.interp(time, reference_time, reference_values)"
     },
     {
@@ -5557,10 +5756,6 @@
     {
      "call": "vaft.machine_mapping.magnetics._linear_baseline_subtract",
      "snippet": "_linear_baseline_subtract(time, calibrated_ip, x_base)"
-    },
-    {
-     "call": "vaft.machine_mapping.magnetics._linear_baseline_subtract",
-     "snippet": "_linear_baseline_subtract(time, ip_ref, x_base)"
     },
     {
      "call": "vaft.machine_mapping.utils.calibrate_vest_signal",
@@ -5644,37 +5839,6 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/machine_mapping/neoclassical.py"
-  },
-  {
-   "algorithm_semantics": "mean of the first baseline_samples (5000) samples.",
-   "assets": [],
-   "audit_scope": "preprocessing",
-   "call_sites": [
-    {
-     "call": "<definition>",
-     "snippet": "def _baseline_mean"
-    }
-   ],
-   "callers": [
-    "vaft.machine_mapping.pf_active._read_pf_circuits"
-   ],
-   "classification": "intentional_specialization",
-   "configuration_source": "caller arguments / module literals (not curated)",
-   "curated": true,
-   "evidence": "",
-   "implementation": "vaft.machine_mapping.pf_active._baseline_mean",
-   "operation": [
-    "baseline"
-   ],
-   "owning_layer": "machine_mapping",
-   "primitives": [],
-   "production_reachability": "pipeline1",
-   "production_reachability_note": "",
-   "recommended_action": "keep (offset, not drift, removal).",
-   "related_issue": "",
-   "resolved_by": "",
-   "scientific_risk": "low",
-   "source_file": "vaft/machine_mapping/pf_active.py"
   },
   {
    "algorithm_semantics": "np.interp of each PF circuit onto the first circuit's grid (same DAQ, no rate change).",
@@ -5774,6 +5938,47 @@
    "related_issue": "",
    "resolved_by": "",
    "scientific_risk": "unassessed",
+   "source_file": "vaft/machine_mapping/pf_active.py"
+  },
+  {
+   "algorithm_semantics": "reads the vest.yaml baseline/drift policy and delegates to signal_processing.subtract_baseline: 'constant' over the leading samples (5000) or a pre-pulse window, 'median_pchip' through pre/post fit windows for the drift coils of an era.",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "<definition>",
+     "snippet": "def _subtract_pf_baseline"
+    },
+    {
+     "call": "vaft.process.signal_processing.subtract_baseline",
+     "snippet": "subtract_baseline(time, values, indices, 'constant', context=context)"
+    },
+    {
+     "call": "vaft.process.signal_processing.subtract_baseline",
+     "snippet": "subtract_baseline(time, values, indices, 'median_pchip', bin_width=float(drift['bin']), context=context)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.pf_active._read_pf_circuits"
+   ],
+   "classification": "intentional_specialization",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": true,
+   "evidence": "",
+   "implementation": "vaft.machine_mapping.pf_active._subtract_pf_baseline",
+   "operation": [
+    "baseline"
+   ],
+   "owning_layer": "machine_mapping",
+   "primitives": [
+    "vaft.process.signal_processing.subtract_baseline"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "keep: policy adapter; the numerics are the canonical subtract_baseline (#1424).",
+   "related_issue": "#1424, #2467",
+   "resolved_by": "",
+   "scientific_risk": "low",
    "source_file": "vaft/machine_mapping/pf_active.py"
   },
   {
@@ -6109,6 +6314,7 @@
    "callers": [
     "vaft.machine_mapping.classical.core_transport_from_classical",
     "vaft.machine_mapping.gyrokinetics._core_transport_from_cgyro",
+    "vaft.machine_mapping.neoclassical.core_transport_from_chang_hinton",
     "vaft.machine_mapping.turbulence._core_transport_from_tglf"
    ],
    "classification": "unverified",
@@ -7246,7 +7452,6 @@
     }
    ],
    "callers": [
-    "vaft.database._summary.extract_equilibrium_global",
     "vaft.plot.time.time_virial_equilibrium_quantities",
     "vaft.validation.equilibrium._virial_rows",
     "workflow.efit_uncertainty_calibration.weight_scan._virial",
@@ -7486,7 +7691,6 @@
     }
    ],
    "callers": [
-    "vaft.database._summary.extract_equilibrium_global",
     "vaft.plot.time.time_diamagnetic_flux"
    ],
    "classification": "unverified",
@@ -8923,13 +9127,14 @@
     }
    ],
    "callers": [
-    "vaft.process._equilibrium_parametric.derive_boundary_representation"
+    "vaft.process._equilibrium_parametric._outboard_midplane_radius",
+    "vaft.process._equilibrium_parametric._separatrix_balance"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": false,
    "evidence": "",
-   "implementation": "vaft.process._equilibrium_parametric._outboard_midplane_radius",
+   "implementation": "vaft.process._equilibrium_parametric._outboard_crossing",
    "operation": [
     "resampling"
    ],
@@ -8966,7 +9171,8 @@
    "callers": [
     "vaft.process._equilibrium_compact._dense",
     "vaft.process._equilibrium_parametric._arc_length_fourier",
-    "vaft.process._equilibrium_parametric._wall_contact_distance",
+    "vaft.process._equilibrium_parametric._lcfs_anchored_saddles",
+    "vaft.process._equilibrium_parametric._wall_contact",
     "vaft.process._equilibrium_parametric.fit_fourier_surface",
     "vaft.process._equilibrium_parametric.fit_miller_surface"
    ],
@@ -9057,6 +9263,7 @@
    "callers": [
     "vaft.process._equilibrium_compact.fit_solovev",
     "vaft.process._equilibrium_parametric.fit_miller_sequence",
+    "vaft.process._separatrix_balance.separatrix_balance_series",
     "vaft.process.q_profile_context.core_q_context"
    ],
    "classification": "unverified",
@@ -10864,7 +11071,8 @@
     }
    ],
    "callers": [
-    "vaft.plot.backend.recipes._build_mhd_linear_geometry_island"
+    "vaft.plot.backend.recipes._build_mhd_linear_geometry_island",
+    "vaft.process.perturbation.spectral_field_on_mesh"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -12599,6 +12807,72 @@
    "source_file": "vaft/process/magnetics.py"
   },
   {
+   "algorithm_semantics": "calls vaft.compat.cumtrapz_compat (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "vaft.compat.cumtrapz_compat",
+     "snippet": "cumtrapz_compat(out[after], time[after], initial=0.0)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.magnetics.vfit_plasma_current"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.magnetics.rogowski_coil_leak_inverse",
+   "operation": [
+    "integration"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "vaft.compat.cumtrapz_compat"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/magnetics.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.cumsum (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "numpy.cumsum",
+     "snippet": "np.cumsum(increments)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.magnetics._remove_quench_step"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.magnetics.rogowski_coil_quench_step_removal",
+   "operation": [
+    "cumulative_sum"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "numpy.cumsum"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/magnetics.py"
+  },
+  {
    "algorithm_semantics": "per channel: probe chain or flux chain on the native grid, then np.interp onto timebase()[index_start:index_end+1]. The flux-loop branch comment claims 'an already low-passed loop voltage'; the code applies no low pass, so in the native-DAQ era (>= 46404, 250 kHz loops) the decimating np.interp onto 25 kHz has no anti-alias filter beyond the integration's 1/f roll-off.",
    "assets": [],
    "audit_scope": "preprocessing",
@@ -13022,6 +13296,7 @@
     }
    ],
    "callers": [
+    "vaft.process.magnetics.rogowski_coil_quench_step_removal",
     "vaft.process.onset._active_window",
     "vaft.process.onset.robust_peak",
     "vaft.process.onset.sustained_excess_onset",
@@ -13376,6 +13651,41 @@
    "call_sites": [
     {
      "call": "numpy.interp",
+     "snippet": "np.interp(mesh_psi_norm, psi_norm, coefficients[:, j].imag)"
+    },
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(mesh_psi_norm, psi_norm, coefficients[:, j].real)"
+    }
+   ],
+   "callers": [],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.perturbation.spectral_field_on_mesh",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/perturbation.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
      "snippet": "np.interp(np.clip(self.position, 0, 1), self.grid, self.curve_std)"
     }
    ],
@@ -13440,13 +13750,11 @@
    "call_sites": [
     {
      "call": "numpy.interp",
-     "snippet": "np.interp(psi_norm[finite], x[order], y[order])"
+     "snippet": "np.interp(psi_norm[keep], x[order], y[order])"
     }
    ],
    "callers": [
-    "vaft.process.profile.equilibrium_mapping_charge_exchange",
-    "vaft.process.profile.equilibrium_mapping_points",
-    "vaft.process.profile.equilibrium_mapping_thomson_scattering"
+    "vaft.process.profile._map_points"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -13479,15 +13787,14 @@
     }
    ],
    "callers": [
-    "vaft.process.profile.equilibrium_mapping_charge_exchange",
-    "vaft.process.profile.equilibrium_mapping_points",
-    "vaft.process.profile.equilibrium_mapping_thomson_scattering"
+    "vaft.process.profile._edge_preserving_mapping",
+    "vaft.process.profile._psi_norm_from_equilibrium_points"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": false,
    "evidence": "",
-   "implementation": "vaft.process.profile._psi_norm_from_equilibrium_points",
+   "implementation": "vaft.process.profile._raw_psi_norm_from_equilibrium_points",
    "operation": [
     "resampling"
    ],
@@ -14117,6 +14424,39 @@
    "owning_layer": "process",
    "primitives": [
     "numpy.interp"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/signal_processing.py"
+  },
+  {
+   "algorithm_semantics": "calls scipy.interpolate.PchipInterpolator (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "scipy.interpolate.PchipInterpolator",
+     "snippet": "PchipInterpolator(centres, levels, extrapolate=True)"
+    }
+   ],
+   "callers": [
+    "vaft.process.signal_processing.subtract_baseline"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.signal_processing._median_pchip_baseline",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "scipy.interpolate.PchipInterpolator"
    ],
    "production_reachability": "pipeline1",
    "production_reachability_note": "",
@@ -14857,6 +15197,7 @@
    ],
    "callers": [
     "vaft.machine_mapping.magnetics._linear_baseline_subtract",
+    "vaft.machine_mapping.pf_active._subtract_pf_baseline",
     "vaft.process.magnetics.b_field_pol_probe_field",
     "vaft.process.magnetics.flux_loop_flux",
     "vaft.process.magnetics.rogowski_coil_ip"
@@ -17233,6 +17574,39 @@
    "resolved_by": "",
    "scientific_risk": "low",
    "source_file": "workflow/stability_atlas/build_atlas.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(r_over_a * rmin[-1], rmin, rho)"
+    }
+   ],
+   "callers": [
+    "workflow.transport_atlas.audit_tglf_nn.audit_state"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "workflow.transport_atlas.audit_tglf_nn._surface_rho",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "workflow_study",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "research/study script outside the production Snakefiles; not migrated unless promoted.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "low",
+   "source_file": "workflow/transport_atlas/audit_tglf_nn.py"
   }
  ],
  "scan_roots": [

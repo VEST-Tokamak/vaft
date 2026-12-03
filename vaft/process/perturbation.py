@@ -76,6 +76,7 @@ import numpy as np
 
 __all__ = [
     "align_surfaces_by_q",
+    "spectral_field_on_mesh",
     "AlignedSurface",
     "amplification_ratio",
     "chirikov",
@@ -99,6 +100,7 @@ __all__ = [
     "jump_width",
     "JumpWidthModel",
     "LEGACY_WINDOWS",
+    "RESONANT_BOUNDARY_CONVENTIONS",
     "lundquist_number",
     "nearest_surface_spacing",
     "NEGATIVE_EIGENVALUE_POLICIES",
@@ -210,7 +212,15 @@ class ResonantWindow:
         return (psi_norm >= self.low) & (psi_norm <= self.high)
 
 
-def resonant_windows(pedestal=None, *, legacy: bool = False) -> dict[str, ResonantWindow]:
+#: Which pedestal position a core/edge boundary is taken from: the legacy
+#: ``inner_edge`` (``x_c - w/2``, the default, for reproducing earlier
+#: windows), the canonical Groebner ``top`` (``x_c - w``, half the full width
+#: inside the centre) or the tanh ``center``.
+RESONANT_BOUNDARY_CONVENTIONS = ("inner_edge", "top", "center")
+
+
+def resonant_windows(pedestal=None, *, legacy: bool = False,
+                     boundary: str = "inner_edge") -> dict[str, ResonantWindow]:
     """The core, edge and total radial windows a reduction is taken over.
 
     The core/edge boundary comes from the pedestal rather than from a
@@ -226,6 +236,12 @@ def resonant_windows(pedestal=None, *, legacy: bool = False) -> dict[str, Resona
     legacy : bool, optional
         Return :data:`LEGACY_WINDOWS` instead, for reproducing a published
         number that used them [-].
+    boundary : str, optional
+        Which pedestal position divides core from edge, one of
+        :data:`RESONANT_BOUNDARY_CONVENTIONS`: ``"inner_edge"`` (default,
+        ``x_c - w/2``), ``"top"`` (canonical ``x_c - w``) or ``"center"``
+        (``x_c``); a pedestal without a fitted width uses its position for
+        all three [n/a].
 
     Returns
     -------
@@ -236,20 +252,26 @@ def resonant_windows(pedestal=None, *, legacy: bool = False) -> dict[str, Resona
     Raises
     ------
     ValueError
-        Neither a pedestal nor ``legacy=True`` was given, or the pedestal's
-        coordinate is not ``psi_norm``.
+        Neither a pedestal nor ``legacy=True`` was given, the pedestal's
+        coordinate is not ``psi_norm``, or ``boundary`` is not a known
+        convention.
 
     Defaults
     --------
     The 0.8 and 0.95 boundaries of :data:`LEGACY_WINDOWS` are a legacy
     compatibility value, not a physical one: they are what the metrics this
-    module replaces hard-coded.
+    module replaces hard-coded.  ``boundary="inner_edge"`` is a legacy
+    compatibility value too: it reproduces every window built before #2335,
+    while ``"top"`` is the canonical Groebner knee.
 
     Convention
     ----------
     Bounds are normalized poloidal flux, endpoints included at both ends, so
     a rational surface exactly at the boundary is counted in both neighbours
-    rather than dropped by one.
+    rather than dropped by one.  With the pedestal's native tanh scale ``w``
+    and centre ``x_c``, ``inner_edge`` is ``x_c - w/2`` (a quarter of the
+    Groebner full width ``2w`` inside the centre) and ``top`` is
+    ``x_c - w``; the window's ``source`` names the convention used.
 
     Applicability
     -------------
@@ -264,6 +286,10 @@ def resonant_windows(pedestal=None, *, legacy: bool = False) -> dict[str, Resona
     .. [C-16] Conventions register C-16: seven different core/edge/pedestal
        window sets were in use across the code this replaces.
     """
+    if boundary not in RESONANT_BOUNDARY_CONVENTIONS:
+        raise ValueError(
+            f"boundary must be one of {RESONANT_BOUNDARY_CONVENTIONS}, got {boundary!r}"
+        )
     if legacy:
         return {
             name: ResonantWindow(name, low, high, "legacy fixed window")
@@ -290,12 +316,29 @@ def resonant_windows(pedestal=None, *, legacy: bool = False) -> dict[str, Resona
             "normalized poloidal flux, and converting between the two needs an "
             "equilibrium this layer does not have"
         )
-    boundary = pedestal.inner_edge
+    convention = boundary
+    width = getattr(pedestal, "width", None)
+    if convention == "inner_edge":
+        boundary = pedestal.inner_edge
+    elif width is None:
+        boundary = None
+    elif convention == "top":
+        boundary = getattr(pedestal, "top", None)
+        if boundary is None:
+            # A duck-typed pedestal without the canonical property: width is
+            # PedestalTop's native tanh scale w, so the top is x_c - w.
+            boundary = float(pedestal.position) - float(width)
+    else:
+        boundary = float(pedestal.position)
     if boundary is None:
         boundary = float(pedestal.position)
         source = f"pedestal_top position ({pedestal.method})"
-    else:
+    elif convention == "inner_edge":
         source = f"pedestal_top inner edge ({pedestal.method})"
+    elif convention == "top":
+        source = f"pedestal_top canonical top x_c - w ({pedestal.method})"
+    else:
+        source = f"pedestal_top centre ({pedestal.method})"
     if not np.isfinite(boundary) or not 0.0 <= boundary <= 1.0:
         # Out of range the windows still *build*, and one of them silently
         # becomes the whole plasma under another name: a boundary of 1.3 makes
@@ -3300,3 +3343,123 @@ def toroidal_phase_audit(stored, sampled, phi_rad, *, n_tor: int) -> ToroidalPha
         sample_count=int(positions),
         phi_sample_count=int(phi.size),
     )
+
+
+def spectral_field_on_mesh(
+    psi_norm,
+    m_pol,
+    coefficients,
+    mesh_psi_norm,
+    mesh_theta_norm,
+    mesh_r,
+    q,
+    *,
+    n_tor: int,
+    phi_rad: float = 0.0,
+    jacobian: str = "hamada",
+) -> np.ndarray:
+    r"""A field's poloidal harmonics summed back to real space on a flux-surface mesh.
+
+    Parameters
+    ----------
+    psi_norm : array_like
+        Radial grid of the spectrum, strictly increasing [-].
+    m_pol : array_like
+        Poloidal mode numbers of the spectrum's columns [-].
+    coefficients : array_like
+        Complex harmonics, shape ``(psi_norm.size, m_pol.size)``, in the
+        run's own straight-field-line angles -- for GPEC the mapped
+        ``J b.grad(psi)`` [T].
+    mesh_psi_norm : array_like
+        Radial labels of the mesh, within ``psi_norm``'s range [-].
+    mesh_theta_norm : array_like
+        The run's own poloidal angle on the mesh, one circuit normalised to
+        ``0 ... 1`` [-].
+    mesh_r : array_like
+        Major radius of the mesh points, shape
+        ``(mesh_psi_norm.size, mesh_theta_norm.size)`` [m].
+    q : array_like
+        Safety factor at ``mesh_psi_norm`` [-].
+    n_tor : int
+        Toroidal mode number of the spectrum [-].
+    phi_rad : float
+        Machine toroidal angle of the section [rad].
+    jacobian : str
+        The run's ``jac_type``; ``"hamada"`` or ``"pest"`` [-].
+
+    Returns
+    -------
+    np.ndarray
+        ``Re sum_m c_m(psi) exp(i (m theta - n zeta))`` at every mesh point,
+        shape ``(mesh_psi_norm.size, mesh_theta_norm.size)``, in the units of
+        ``coefficients`` [T].
+
+    Raises
+    ------
+    ValueError
+        Shapes disagree, ``psi_norm`` is not strictly increasing, or the mesh
+        reaches outside the spectrum's radial range.
+
+    Convention
+    ----------
+    The harmonics are ``c_m exp(i (m theta_J - n zeta_J))`` in the run's
+    straight-field-line pair ``(theta_J, zeta_J)``.  Every such pair keeps
+    ``zeta - q theta`` constant along a field line, and PEST's toroidal angle
+    is the machine angle, so at machine angle ``phi`` the run's toroidal angle
+    is ``zeta_J = phi + q (theta_J - theta_PEST)``.  A section at fixed
+    ``phi`` is therefore not a section at fixed ``zeta_J``: for a Hamada run
+    the two differ by ``q`` times the Hamada-PEST angle difference, which is
+    up to about a radian at the edge.
+
+    Applicability
+    -------------
+    Machine-independent. One toroidal harmonic of a DCON-family run whose
+    jacobian is ``hamada`` or ``pest``, the two
+    :func:`vaft.process.equilibrium.pest_angle_from_jacobian_angle` converts
+    from ``R`` alone.
+
+    Processing steps
+    ----------------
+    1. Interpolate each harmonic's real and imaginary parts onto
+       ``mesh_psi_norm``.
+    2. On each surface, relabel the mesh angle into the PEST angle and form
+       ``zeta_J = phi + q (theta_J - theta_PEST)``.
+    3. Sum ``c_m exp(i (m theta_J - n zeta_J))`` over ``m`` and keep the real
+       part.
+
+    Provenance
+    ----------
+    .. [1] W. D. D'haeseleer et al., *Flux Coordinates and Magnetic Field Structure*, Springer, 1991, ch. 6 (straight-field-line coordinate pairs).
+    .. [2] GPEC v1.5.5 ``gpec_profile_output`` ``b_n`` against ``b_n_fun``, Tutorial 05 VEST case, 2026-11-12: the sign convention reproduced GPEC's real-space field to 1e-2; see ``test/test_spectral_field_on_mesh.py``.
+    """
+    from vaft.process.equilibrium import pest_angle_from_jacobian_angle
+
+    psi_norm = np.asarray(psi_norm, dtype=float)
+    m_pol = np.asarray(m_pol, dtype=float)
+    coefficients = np.asarray(coefficients, dtype=complex)
+    mesh_psi_norm = np.asarray(mesh_psi_norm, dtype=float)
+    mesh_theta_norm = np.asarray(mesh_theta_norm, dtype=float)
+    mesh_r = np.asarray(mesh_r, dtype=float)
+    q = np.asarray(q, dtype=float)
+    if coefficients.shape != (psi_norm.size, m_pol.size):
+        raise ValueError(f"coefficients {coefficients.shape} against ({psi_norm.size}, {m_pol.size})")
+    if mesh_r.shape != (mesh_psi_norm.size, mesh_theta_norm.size) or q.shape != mesh_psi_norm.shape:
+        raise ValueError("mesh_r must be (mesh_psi_norm, mesh_theta_norm) and q must match mesh_psi_norm")
+    if not np.all(np.diff(psi_norm) > 0):
+        raise ValueError("psi_norm must be strictly increasing")
+    if mesh_psi_norm.min() < psi_norm[0] - 1e-12 or mesh_psi_norm.max() > psi_norm[-1] + 1e-12:
+        raise ValueError("the mesh reaches outside the spectrum's radial range")
+    # anti-alias: radial interpolation in psi_N between flux surfaces, not a time-domain resample.
+    local = np.stack(
+        [np.interp(mesh_psi_norm, psi_norm, coefficients[:, j].real)
+         + 1j * np.interp(mesh_psi_norm, psi_norm, coefficients[:, j].imag) for j in range(m_pol.size)],
+        axis=1,
+    )
+    theta_j = 2.0 * np.pi * mesh_theta_norm
+    out = np.empty(mesh_r.shape)
+    for k in range(mesh_psi_norm.size):
+        theta_pest = pest_angle_from_jacobian_angle(mesh_theta_norm, mesh_r[k], jacobian)
+        zeta_j = phi_rad + q[k] * (theta_j - theta_pest)
+        phase = np.outer(theta_j, m_pol) - n_tor * zeta_j[:, None]
+        out[k] = np.real(np.exp(1j * phase) @ local[k])
+    return out

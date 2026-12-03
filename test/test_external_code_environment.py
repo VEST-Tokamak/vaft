@@ -37,15 +37,15 @@ _EXTERNAL_ENVIRONMENT = (
     # asserts nothing is configured.
     "TURBULENTTRANSPORTHOME",
     "TURBULENTTRANSPORT_ROOT",
-    # The vaft-nn model registry (#669): a checkout of published model metadata
+    # The vaft-nn model registry: a checkout of published model metadata
     # and a cache of verified release assets -- external, like the codes above.
     "VAFT_NN_HOME",
     "VAFT_NN_CACHE",
     # TokaMaker (Open FUSION Toolkit) is imported in-process rather than run
-    # as a $XHOME/bin binary; these steer library discovery and sys.path.
+    # as a $XHOME/bin binary; OFT_ROOTPATH points at a source build's install
+    # prefix. OFT_LIBRARY_DIR / OFT_INSTALL_DIR belonged to a local OFT fork
+    # and are read by neither VAFT nor upstream.
     "OFT_ROOTPATH",
-    "OFT_LIBRARY_DIR",
-    "OFT_INSTALL_DIR",
 )
 
 

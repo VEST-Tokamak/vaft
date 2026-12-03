@@ -1,11 +1,12 @@
-"""Collision processes in fusion plasmas: a classification diagram (#1215).
+"""Collision processes in fusion plasmas: a classification diagram.
 
 Three branches, kept apart because they are different physics: Coulomb
 collisions between charged particles (small-angle, cumulative relaxation),
 atomic processes between charged particles and neutrals or bound electrons,
 and nuclear fusion reactions. No collision frequency, Coulomb logarithm or
 cross-section is drawn; those belong to formula-backed diagrams such as the
-collisionality regimes of #1111.
+neoclassical collisionality-regime diagram
+(``neoclassical_collisionality``).
 """
 
 from __future__ import annotations
@@ -118,3 +119,16 @@ def collision_processes(*, labels: bool = True) -> Diagram:
     model = {"branches": tuple(_BRANCH_X), "leaves": {k: tuple(r for r, _ in v) for k, v in _leaves().items()},
              "alpha_energy_MeV": _alpha_energy_MeV()}
     return Diagram("collision_processes", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "collision_processes",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "collision_processes.svg": ("collision_processes", {}),
+}

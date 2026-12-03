@@ -169,7 +169,7 @@ enforced; `.hscfg` inherits the permissions of your user profile.
 
 | Field | Value |
 | --- | --- |
-| Server endpoint | `http://147.46.36.244:5101` |
+| Server endpoint | sent with the account (ask the contact below) |
 | Username | contact [peppertonic18@snu.ac.kr](mailto:peppertonic18@snu.ac.kr) |
 | Password | contact [peppertonic18@snu.ac.kr](mailto:peppertonic18@snu.ac.kr) |
 
@@ -669,7 +669,7 @@ CHEASE's native `EXPEQ` from the g-file (`NEQDSK=0`) and reads back the COCOS-2
 EQDSK, which upstream CHEASE writes for `NIDEAL=6`, its own documented default.
 `CHEASEConfig(output="geqdsk")`, the default, selects that; you do not set
 `NIDEAL` yourself. Other mappings, such as `NIDEAL=9` for GENE/ORB5, produce
-files the adapter does not read and are not part of it (#516).
+files the adapter does not read and are not part of it.
 
 The adapter used to expose `nideal` and default it to `11`, the value the VEST
 `jsk95` workflow runs against the CHEASE build that group uses. Upstream
@@ -682,7 +682,7 @@ WRONG VALUE FOR NIDEAL IT HAS TO BE 1,2,3,4,5,6,7,8,9 OR 10
 ```
 
 so a CHEASE built from the public repository refused the default configuration
-on every platform (#717). `CHEASEConfig(nideal=11)` still works against the
+on every platform; VAFT's default is now upstream's own 6. `CHEASEConfig(nideal=11)` still works against the
 jsk95 revision, as a deprecated raw override that warns; the pipeline passes it
 only when `chease.nideal` is set in its config.
 
@@ -1021,8 +1021,8 @@ there.
 
 If you build `rtes` from source, apply `install/tes/tes_limiter_and_powell.patch`
 first. It adds or changes about twenty lines, with one line of TES source
-around each change as an anchor, and fixes three upstream problems
-(issue #1469):
+around each change as an anchor, and fixes three upstream problems found
+while making TES represent the VEST inboard-limited state:
 
 - **Limiting-point check.** `TES/find_psiab.cpp` writes `if(j=max_index)`, an
   assignment, in the check that walks inward from a limiting-point candidate.
@@ -1108,11 +1108,25 @@ Open source, but a **Python package rather than an executable under a
 `*HOME`**, so it arrives through pip and not through a script here.
 
 `vaft.code.tokamaker` imports `OpenFUSIONToolkit`, a ctypes shim over the
-compiled `liboftpy`. Install it from a release, or from a source tree you built:
+compiled `liboftpy`. Install the upstream release from PyPI; its wheels (macOS
+arm64/x86_64, Linux x86_64/aarch64) bundle the compiled libraries and the
+Fortran runtime, so nothing is built and no environment variable is needed:
 
 ```bash
-pip install -e <OFT_ROOT>/src/python
+pip install 'vaft[tokamaker]'          # = pip install 'openfusiontoolkit>=26.9'
 ```
+
+**26.9 is the minimum.** Earlier releases rebuild F(psi) as a reflection about
+F0 instead of with its sign whenever F0 < 0 (B_T < 0) in the F*F' profile mode
+TokaMaker uses (upstream issue #321, fixed in #322): the equilibrium converges,
+but the FPOL, q and B_T it writes are wrong. `vaft.code.tokamaker` refuses a
+F0 < 0 solve on such a version.
+
+To use your own build of the official repository instead, run its
+`make install` and point `OFT_ROOTPATH` at that install prefix (the directory
+holding `python/` and `bin/`). A source tree that was never installed reports no
+version; for F0 < 0 it then needs `VAFT_TOKAMAKER_ALLOW_UNVERSIONED_OFT=1`, set
+only after checking that it contains upstream #322.
 
 Every import is deferred, so `vaft.code.tokamaker` imports cleanly on a machine
 without it and reports the absence when you actually call something. There is no

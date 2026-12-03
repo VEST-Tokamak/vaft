@@ -1,4 +1,4 @@
-"""Collisionality regimes: axisymmetric neoclassical and non-axisymmetric NTV (#1111).
+"""Collisionality regimes: axisymmetric neoclassical and non-axisymmetric NTV.
 
 ``neoclassical_collisionality``
     banana, plateau and Pfirsch--Schlueter along $\\hat\\nu = qR\\nu/v$, with the
@@ -55,7 +55,7 @@ def neoclassical_collisionality(*, epsilon: float = 0.1, labels: bool = True) ->
     $\epsilon$ widens the plateau. Each boundary sits in a shaded transition
     range, a factor :data:`TRANSITION_FACTOR` either side: real coefficients
     cross over smoothly, and where the crossover falls depends on the
-    collisionality convention and the coefficient fits (#1112).
+    collisionality convention and the coefficient fits.
     """
     labels = _check_labels(labels)
     if not 0.0 < epsilon < 1.0:
@@ -210,3 +210,18 @@ def ntv_precession_regimes(*, omega_magnetic: float = 1.0, band: float = 0.5, la
               "$\\nu_\\mathrm{eff} = |\\omega_d|$ are computed" if labels else ""),
     )
     return Diagram("ntv_precession_regimes", scene, model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "neoclassical_collisionality", "ntv_collisionality", "ntv_precession_regimes",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "neoclassical_collisionality", "ntv_collisionality", "ntv_precession_regimes",
+    )},
+}

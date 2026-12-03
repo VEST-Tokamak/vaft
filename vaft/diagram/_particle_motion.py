@@ -886,3 +886,24 @@ def _toroidal_top(figure: ParticleFigure, labels: bool) -> Scene:
         items.append(Label((0.0, -outer - 0.8), "the vertical drifts point out of this plane; see the poloidal view",
                            "note", role="note"))
     return Scene(tuple(items))
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "exb_drift", "curvature_drift", "magnetization_current", "toroidal_drift",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "exb_drift", "curvature_drift", "magnetization_current", "toroidal_drift",
+    )},
+    "exb_drift_3d.svg": ("exb_drift", {"projection": "3d"}),
+    "curvature_drift_poloidal.svg": ("curvature_drift", {"projection": "poloidal"}),
+    "curvature_drift_top.svg": ("curvature_drift", {"projection": "top"}),
+    "magnetization_current_3d.svg": ("magnetization_current", {"projection": "3d"}),
+    "toroidal_drift_poloidal.svg": ("toroidal_drift", {"projection": "poloidal"}),
+    "toroidal_drift_top.svg": ("toroidal_drift", {"projection": "top"}),
+}

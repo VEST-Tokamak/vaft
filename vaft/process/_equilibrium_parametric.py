@@ -14,7 +14,8 @@ from typing import Any, Iterable, Mapping, Sequence
 import numpy as np
 from scipy.constants import mu_0 as MU0
 from scipy.interpolate import RectBivariateSpline, UnivariateSpline
-from scipy.optimize import least_squares, root
+from scipy.ndimage import label as _label_regions
+from scipy.optimize import brentq, least_squares, root
 from scipy.spatial import cKDTree
 
 from vaft.data.cocos import VAFT_INTERNAL_COCOS, cocos_spec
@@ -53,7 +54,7 @@ def _mpl_path(points):
 
     Five call sites here want one point-in-polygon test.  Importing Matplotlib
     at module scope for it made every consumer of ``vaft.process.equilibrium``
-    pay for the whole plotting stack (issue #249).
+    pay for the whole plotting stack.
     """
     from matplotlib.path import Path as MplPath
 
@@ -62,8 +63,10 @@ def _mpl_path(points):
 
 
 def _path_get(item: Any, path: str, default: Any = None) -> Any:
+    if _is_ods_branch(item):
+        return _ods_get(item, path, default)
     try:
-        return item[path]
+        value = item[path]
     except Exception:
         node = item
         try:
@@ -76,9 +79,81 @@ def _path_get(item: Any, path: str, default: Any = None) -> Any:
                     node = getattr(node, part)
                 else:
                     node = node[part]
-            return node
         except Exception:
             return default
+        value = node
+    return default if _is_empty_branch(value) else value
+
+
+def _ods_get(ods: Any, path: str, default: Any = None) -> Any:
+    """Read ``path`` from an ODS without creating it.
+
+    ``ods[path]`` on an absent path materializes an empty branch -- a missing
+    time-dependent leaf such as ``vacuum_toroidal_field.b0`` comes back as
+    ``[None]``, which ``np.asarray`` turns into ``[0.]``: an ODS with no vacuum
+    field read as B0 = 0.0 and kept the phantom node (#2285). The path is
+    walked one key at a time through :func:`vaft.ods_access.path_value`, which
+    never creates; a trailing integer past an ODS leaf indexes the array, as
+    in ``b0.2``.
+    """
+    from vaft.ods_access import path_value
+
+    node = ods
+    for part in path.split("."):
+        if _is_ods_branch(node):
+            node = path_value(node, part, _MISSING_PATH)
+            if node is _MISSING_PATH:
+                return default
+        elif part.isdigit():
+            try:
+                node = node[int(part)]
+            except Exception:
+                return default
+        else:
+            return default
+    return default if node is None or _is_empty_branch(node) else node
+
+
+_MISSING_PATH = object()
+
+
+def _is_empty_branch(value: Any) -> bool:
+    """An OMAS ODS node holding no data (what a missing path reads back as).
+
+    A missing time-dependent leaf such as ``vacuum_toroidal_field.b0`` reads
+    back as a one-element branch ``[None]``, not as a childless one, so the
+    test is on the leaves, not on the keys.
+    """
+    if not _is_ods_branch(value):
+        return False
+    try:
+        return not _holds_data(value)
+    except Exception:
+        return False
+
+
+def _is_ods_branch(value: Any) -> bool:
+    return hasattr(value, "flat") and hasattr(value, "keys")
+
+
+def _holds_data(node: Any) -> bool:
+    """Whether any leaf under ``node`` is not ``None``; stops at the first one.
+
+    An OMAS ODS is walked through its ``omas_data`` store rather than by
+    subscripting: the probe only asks whether the branch is empty, so it must
+    not read every leaf beneath it as if the caller depended on it.
+    """
+    if not _is_ods_branch(node):
+        return node is not None
+    store = getattr(node, "omas_data", _MISSING_PATH)
+    # A dynamic (lazily loaded) ODS has not fetched what it has not been asked
+    # for: only its own keys()/subscript path knows what the store holds.
+    if store is _MISSING_PATH or getattr(node, "active_dynamic", False):
+        return any(_holds_data(node[key]) for key in node.keys())
+    if store is None:
+        return False
+    children = store.values() if isinstance(store, Mapping) else store
+    return any(_holds_data(child) for child in children)
 
 
 def _array(value: Any) -> np.ndarray | None:
@@ -201,7 +276,7 @@ def _from_geqdsk(source: Any, convention: int | None) -> EquilibriumData:
     match = re.search(r"COCOS\s*[=_-]?\s*(\d{1,2})", case, re.IGNORECASE)
     explicit = convention if convention is not None else (int(match.group(1)) if match else None)
     # Same source as to_omas: a g-file states its vacuum field twice and the
-    # FPOL half is the one the solution used (issue #325). Taking BCENTR here
+    # FPOL half is the one the solution used. Taking BCENTR here
     # while to_omas takes FPOL would put the two paths a few 1e-9 apart on a
     # merely round-off-inconsistent file, and much further apart on a corrupt one.
     from vaft.data.eqdsk import _vacuum_b0
@@ -261,8 +336,8 @@ def _from_ods(source: Any, time_index: int, profile_index: int, convention: int 
     )
     if conv.psi_per_radian is None:
         # Sign-based identification cannot separate the per-radian (1-8) from
-        # the full-weber (11-18) family; the dphi/dpsi-vs-q slope can (issue
-        # #236).  It reads the stored profiles directly, so it still answers on
+        # the full-weber (11-18) family; the dphi/dpsi-vs-q slope can.
+        # It reads the stored profiles directly, so it still answers on
         # an ODS whose LCFS or psi map is too thin for the Ampere-law test
         # `_resolve_convention` runs, and `_psi_family` keeps this answer when
         # that test abstains.  Candidates are left alone: `_detect_convention`
@@ -381,10 +456,10 @@ def check_equilibrium_requirements(
 ) -> ValidationReport:
     """Whether an equilibrium carries what a named algorithm needs to run.
 
-    A **precondition**, not a scientific verdict (issue #337): it answers "can the
+    A **precondition**, not a scientific verdict: it answers "can the
     global, Miller, edge or Solov'ev algorithms be applied to this input", which is
     why the answer depends on which one is asked about.  Whether the equilibrium is
-    *credible* is a different question, asked by :mod:`vaft.validation` (#72).
+    *credible* is a different question, asked by :mod:`vaft.validation`.
     Renamed from ``validate_equilibrium``, which read as the latter and is now the
     name of the latter.
 
@@ -531,7 +606,7 @@ def convert_cocos(equilibrium: EquilibriumData, target_cocos: int) -> Equilibriu
     the conversion crosses storage families, a candidate in the other family has
     no image -- the ``2*pi`` lands on the wrong side -- so it is dropped and named
     in the result's ``source`` rather than shifted to an index that does not
-    exist (#601).  If that leaves no candidate at all, the dropped ones are kept
+    exist.  If that leaves no candidate at all, the dropped ones are kept
     on ``convention.uncarried`` so the result stays ``contradicted``.
 
     Provenance
@@ -662,7 +737,7 @@ def _polygon_geometry(contour: Contour) -> dict[str, float]:
 
 
 #: Published definition of ``rho_tor_n``: names the variable actually integrated
-#: (normalized flux, not psi) and why the result needs no COCOS (#602).
+#: (normalized flux, not psi) and why the result needs no COCOS.
 _RHO_TOR_N_DEFINITION = (
     "sqrt(int_0^psi_n q dpsi_n' / int_0^1 q dpsi_n'), psi_n the normalized poloidal flux; "
     "convention-independent: the flux span and the COCOS 2*pi factor cancel"
@@ -1205,7 +1280,7 @@ def fit_miller_surface(
     design, not by omission: a bare contour has none to report.  When the fit is
     made from an equilibrium, :func:`fit_miller_sequence` attaches that
     equilibrium's convention to every nested fit, because the surfaces it returns
-    also carry ``q``, whose sign is convention-dependent (#604).
+    also carry ``q``, whose sign is convention-dependent.
     The residual is a symmetric point-set distance in metres, and the normalized
     form divides it by the fitted minor radius so the threshold means the same
     thing on every surface.
@@ -1221,12 +1296,13 @@ def fit_miller_surface(
     a surface whose corners are squarer or rounder than a sine can express has
     nowhere to put that shape either: it goes into the residual, and past
     *max_normalized_rms* the fit is rejected as "not Miller-like enough to use"
-    when what is true is "not five-parameter Miller-like" (#867).  Surfaces at or beyond
+    when what is true is "not five-parameter Miller-like".  Surfaces at or beyond
     95.5 percent of the normalized flux are rejected outright, because separatrix
     geometry is not locally Miller-like there.  The X-point proximity has to be
     determined by the caller; this function only honours the flag.  Unlike every
     other derived quantity in this module, the provenance recorded here carries no
-    convention, tracked in #604.
+    convention: a bare contour has none, and :func:`fit_miller_sequence` attaches
+    its equilibrium's.
 
     Provenance
     ----------
@@ -1489,7 +1565,7 @@ def fit_miller_sequence(
         )
         fit = fit_miller_surface(contour, radial_value=float(requested), radial_coordinate=radial_coordinate, max_normalized_rms=max_normalized_rms, near_xpoint=near)
         # The contour came from this equilibrium's psi, so the nested record names
-        # its convention like every other derived value does (#604).
+        # its convention like every other derived value does.
         fits.append(replace(fit, provenance=_provenance(
             eq, fit.provenance.method, ("psi",), radial_coordinate=radial_coordinate,
             fit_range=fit.provenance.fit_range, tolerances=fit.provenance.tolerances,
@@ -1686,8 +1762,8 @@ def evaluate_solovev(
     vector, ``-sigma_Bp (R dp/dpsi + F dF/dpsi / (mu0 R))`` per Sauter Eq. 12,
     which is what Ampere's law gives on the returned field; the historical
     fallback takes the right-handed member of its family (COCOS 3/7,
-    ``sigma_Bp = -1``). Before #966 the sign was dropped, so a COCOS 11
-    model reported the current opposite to its own field.
+    ``sigma_Bp = -1``). Dropping the sign would make a COCOS 11
+    model report the current opposite to its own field.
     :func:`solovev_to_equilibrium` is where this is reconciled with a declared
     convention, scaling the flux by 2*pi for full-weber conventions and
     transforming signs appropriately. Pressure and the squared poloidal
@@ -1796,7 +1872,7 @@ def solve_solovev_constraints(
         +1 and overrode the sign of *f_boundary*, so ``f_sign=-1`` with a
         positive *f_boundary* was accepted (and gave an F(psi) whose sign
         disagreed with ``bt0``); it is now refused -- pass a signed
-        *f_boundary* instead (#1307) [-].
+        *f_boundary* instead [-].
     basis : str, optional
         ``"classic"`` (five up-down symmetric terms), ``"cerfon_freidberg_even"``
         (seven symmetric terms, enough for a double null) or
@@ -1817,7 +1893,7 @@ def solve_solovev_constraints(
     ------
     ValueError
         A zero *f_boundary*, an *f_sign* that contradicts the sign of
-        *f_boundary* (#1307), an unknown basis, fewer constraints than basis
+        *f_boundary*, an unknown basis, fewer constraints than basis
         terms, an unrecognized constraint kind, a constraint set whose rank is
         below the basis size, or one whose condition number exceeds
         *max_condition_number*.
@@ -2249,7 +2325,7 @@ def solovev_to_equilibrium(
     and ``pressure`` are physical fields too.  Any orientation sign they carry
     under another *convention* is applied by :func:`convert_cocos`.  That says
     nothing about whether the sign of :func:`evaluate_solovev`'s ``j_phi`` is
-    consistent with its poloidal field; that is a separate question (#966).
+    consistent with its poloidal field; that is a separate question.
 
     Applicability
     -------------
@@ -2927,30 +3003,42 @@ def _boundary_relevant_saddles(
     scale = abs(eq.psi_boundary - eq.psi_axis)
 
     def flux_window(point: StationaryPoint) -> float:
-        """How precisely this saddle's flux label is known.
-
-        psi is stationary at a saddle, so a position error does not perturb it
-        to first order: displacing by one grid cell changes psi only by about
-        ``curvature*h^2/2``.  That makes the identity test far sharper than the
-        grid's generic flux resolution, and it is set by the saddle's own local
-        topology rather than by any global assumption.
-
-        It is not the only uncertainty, though, and on a fine grid it stops
-        being the dominant one.  ``psi_boundary`` is taken from the source and
-        no reconstruction places it at the X-point flux to one part in a
-        million -- EFIT routinely puts the boundary a fraction of a percent
-        inside the separatrix.  Without a floor the window shrinks as ``h^2``,
-        so refining the grid would start rejecting real X-points, which is
-        backwards.  :data:`BOUNDARY_FLUX_PRECISION` is that floor.
-        """
-        if tolerance is not None:
-            return tolerance
-        return max(0.5 * point.curvature * spacing**2 / scale, BOUNDARY_FLUX_PRECISION)
+        return _saddle_flux_window(point, tolerance, spacing, scale)
 
     candidates = [
         point for point in saddles
         if np.isfinite(point.psi_n) and abs(point.psi_n - 1.0) <= flux_window(point)
     ]
+    return _confined_reach_test(eq, candidates, resolution, minor_radius, spacing, scale)
+
+
+def _saddle_flux_window(point: StationaryPoint, tolerance: float | None, spacing: float, scale: float) -> float:
+    """How precisely this saddle's flux label is known.
+
+    psi is stationary at a saddle, so a position error does not perturb it
+    to first order: displacing by one grid cell changes psi only by about
+    ``curvature*h^2/2``.  That makes the identity test far sharper than the
+    grid's generic flux resolution, and it is set by the saddle's own local
+    topology rather than by any global assumption.
+
+    It is not the only uncertainty, though, and on a fine grid it stops
+    being the dominant one.  ``psi_boundary`` is taken from the source and
+    no reconstruction places it at the X-point flux to one part in a
+    million -- EFIT routinely puts the boundary a fraction of a percent
+    inside the separatrix.  Without a floor the window shrinks as ``h^2``,
+    so refining the grid would start rejecting real X-points, which is
+    backwards.  :data:`BOUNDARY_FLUX_PRECISION` is that floor.
+    """
+    if tolerance is not None:
+        return tolerance
+    return max(0.5 * point.curvature * spacing**2 / scale, BOUNDARY_FLUX_PRECISION)
+
+
+def _confined_reach_test(
+    eq: EquilibriumData, candidates: Sequence[StationaryPoint], resolution: float,
+    minor_radius: float, spacing: float, scale: float,
+) -> tuple[list[StationaryPoint], str | None]:
+    """Keep the flux-matching saddles that the confined region actually reaches."""
     if not candidates:
         return [], None
     offset = max(2.0 * resolution, 1e-4)
@@ -2977,15 +3065,232 @@ def _boundary_relevant_saddles(
     return active, None
 
 
-def _wall_contact_distance(eq: EquilibriumData) -> float | None:
-    """Closest approach between the LCFS and the limiter/first wall."""
+def _wall_contact(eq: EquilibriumData) -> tuple[float, tuple[float, float]] | None:
+    """Closest approach between the LCFS and the wall, and the LCFS point where it occurs."""
     if eq.limiter is None or eq.limiter.r.size < 2 or eq.lcfs is None or eq.lcfs.r.size < 2:
         return None
     try:
         wall = _resample_contour(eq.limiter, max(512, 8 * eq.limiter.r.size))
     except ValueError:
         return None
-    return float(np.min(cKDTree(wall.points).query(eq.lcfs.points)[0]))
+    distances = cKDTree(wall.points).query(eq.lcfs.points)[0]
+    index = int(np.argmin(distances))
+    return float(distances[index]), (float(eq.lcfs.r[index]), float(eq.lcfs.z[index]))
+
+
+def _wall_contact_distance(eq: EquilibriumData) -> float | None:
+    """Closest approach between the LCFS and the limiter/first wall."""
+    contact = _wall_contact(eq)
+    return None if contact is None else contact[0]
+
+
+#: The largest offset, as a fraction of the axis-to-boundary flux, between
+#: ``psi_boundary`` and a saddle that the source LCFS itself runs into, for the
+#: saddle still to count as the boundary's X-point.  Reconstructions place the
+#: boundary up to a fraction of a percent inside the separatrix (EFIT traces
+#: it at a small flux inset), which the grid-limited flux window of
+#: :data:`BOUNDARY_FLUX_PRECISION` rejects; the geometric anchoring test below
+#: is what keeps the wider window honest.  It stays a factor of seven below
+#: the nearest numerical artifact seen on VEST reconstructions (psi_n 1.073).
+BOUNDARY_FLUX_OFFSET_LIMIT = 1e-2
+
+
+def _lcfs_anchored_saddles(
+    eq: EquilibriumData, saddles: Sequence[StationaryPoint], flux_tolerance: float | None,
+    spacing: float, scale: float, minor_radius: float, touching: float,
+) -> tuple[list[StationaryPoint], list[dict[str, Any]]]:
+    """Saddles the LCFS runs into although their flux misses ``psi_boundary`` by a small offset.
+
+    Used only when no saddle passes the flux-window test, i.e. when the
+    boundary has no X-point by flux alone.  A boundary traced a flux offset
+    ``dpsi`` inside the separatrix passes the X-point at the quadratic retreat
+    ``sqrt(2*dpsi/curvature)``; a vacuum-side saddle the source LCFS
+    approaches that closely is the boundary's X-point whatever the grid
+    resolves of its flux.  Only the saddle with the smallest offset is taken,
+    together with any other whose offset the grid cannot tell from it, so a
+    resolved secondary null a little further out stays secondary.
+
+    The wall decides the case this cannot: if the LCFS rests on the wall
+    anywhere away from the saddle, the wall sets the boundary and the plasma is
+    a limited near-null.  An apparent contact in the saddle's own
+    neighbourhood is its divertor legs reaching the wall on a coarse grid and
+    does not count against it.  Without a wall contour that case cannot be
+    excluded, so the rule does not apply.  Only saddles in the divertor sector
+    (``|Z_X - Z_axis| >= |R_X - R_axis|``) qualify.
+
+    With an explicit ``flux_tolerance`` the anchored candidates are exactly the
+    flux-window saddles that failed the confined-region reach test; the LCFS
+    distance then replaces that test, which is what recovers a coarse grid on
+    which the probe contour sits too far inside to reach the X-point.
+
+    The offset is capped by ``flux_tolerance`` when the caller gives one, and
+    by :data:`BOUNDARY_FLUX_OFFSET_LIMIT` otherwise.
+    """
+    # Without a wall the limited near-null this rule must exclude cannot be
+    # told apart, so the boundary stays undetermined rather than diverted.
+    if eq.lcfs is None or eq.lcfs.r.size < 3 or eq.limiter is None or eq.limiter.r.size < 2:
+        return [], []
+    limit = BOUNDARY_FLUX_OFFSET_LIMIT if flux_tolerance is None else float(flux_tolerance)
+    touching_points = np.empty((0, 2))
+    if eq.limiter is not None and eq.limiter.r.size >= 2:
+        try:
+            wall = _resample_contour(eq.limiter, max(512, 8 * eq.limiter.r.size))
+            distances = cKDTree(wall.points).query(eq.lcfs.points)[0]
+            touching_points = eq.lcfs.points[distances <= touching]
+        except ValueError:
+            pass
+    passing: list[tuple[StationaryPoint, float]] = []
+    notes: list[dict[str, Any]] = []
+    for point in saddles:
+        if not np.isfinite(point.psi_n) or point.curvature <= 0:
+            continue
+        offset = point.psi_n - 1.0
+        # Vacuum side only: an interior saddle never bounds the plasma.
+        if offset < 0.0 or offset > limit:
+            continue
+        # A divertor X-point only: a midplane or coil saddle the LCFS happens to
+        # approach is not promoted by geometry alone.
+        if eq.magnetic_axis is not None and (
+            abs(point.z - eq.magnetic_axis[1]) < abs(point.r - eq.magnetic_axis[0])
+        ):
+            continue
+        retreat = np.sqrt(2.0 * max(offset, BOUNDARY_FLUX_PRECISION) * scale / point.curvature)
+        reach = min(max(2.0 * retreat, spacing), 0.25 * minor_radius)
+        separation = float(np.min(np.hypot(eq.lcfs.r - point.r, eq.lcfs.z - point.z)))
+        if separation > reach:
+            continue
+        note = {"r": point.r, "z": point.z, "psi_n": point.psi_n, "lcfs_separation_m": separation, "reach_m": reach}
+        if touching_points.size:
+            away = np.hypot(touching_points[:, 0] - point.r, touching_points[:, 1] - point.z)
+            note["farthest_wall_contact_m"] = float(np.max(away))
+            if np.any(away > max(2.0 * reach, touching)):
+                note["rejected"] = "the LCFS rests on the wall away from this saddle, so the wall sets the boundary"
+                notes.append(note)
+                continue
+        passing.append((point, offset))
+        notes.append(note)
+    if not passing:
+        return [], notes
+    smallest = min(offset for _, offset in passing)
+    anchored = [
+        point for point, offset in passing
+        if offset - smallest <= _saddle_flux_window(point, flux_tolerance, spacing, scale)
+    ]
+    for note in notes:
+        if "rejected" not in note and not any((p.r, p.z) == (note["r"], note["z"]) for p in anchored):
+            note["rejected"] = "a saddle nearer in flux already bounds the plasma"
+    return anchored, notes
+
+
+#: Half-angle of the vertical sector, about the axis's vertical line, in which a
+#: saddle counts as an upper or lower divertor X-point: the X-point must lie
+#: closer to vertical than to horizontal as seen from the magnetic axis.  It
+#: keeps an outboard or inboard midplane null, which belongs to neither
+#: divertor, out of the upper/lower balance.
+_DIVERTOR_SECTOR = "|Z_X - Z_axis| >= |R_X - R_axis|"
+
+
+def _basin_reaches(eq: EquilibriumData, point: StationaryPoint, window: float, scale: float, spacing: float, minor_radius: float) -> bool:
+    """Whether the region of flux below this saddle that holds the axis reaches it.
+
+    A saddle bounds the plasma's flux basin -- its separatrix belongs to this
+    plasma -- when the connected region ``psi_n < psi_n(saddle)`` containing
+    the magnetic axis extends to it.  The region is probed twice the saddle's
+    own flux window below it -- the flux change across about a cell at the
+    saddle, so the grid mask separates the basins the saddle joins -- and
+    retreats from a genuine X-point by the same quadratic scale as in
+    :func:`_confined_reach_test`.  A saddle of some other basin (between two
+    coils, say) is never reached.
+    """
+    if eq.magnetic_axis is None or eq.psi_axis is None or eq.psi_boundary is None:
+        return False
+    psi_n = (eq.psi - eq.psi_axis) / (eq.psi_boundary - eq.psi_axis)
+    offset = max(2.0 * window, 1e-4)
+    regions, _ = _label_regions(psi_n < point.psi_n - offset)
+    ia = int(np.argmin(np.abs(eq.r - eq.magnetic_axis[0])))
+    iz = int(np.argmin(np.abs(eq.z - eq.magnetic_axis[1])))
+    basin = regions[ia, iz]
+    if basin == 0:
+        return False
+    inside = np.argwhere(regions == basin)
+    distance = float(np.min(np.hypot(eq.r[inside[:, 0]] - point.r, eq.z[inside[:, 1]] - point.z)))
+    expected = np.sqrt(2.0 * offset * scale / point.curvature) if point.curvature > 0 else np.inf
+    reach = min(max(3.0 * expected, 4.0 * spacing), 0.5 * minor_radius)
+    return distance <= reach
+
+
+def _select_separatrix_x_points(
+    eq: EquilibriumData, saddles: Sequence[StationaryPoint], active: Sequence[StationaryPoint],
+    flux_tolerance: float | None, resolution: float, spacing: float, minor_radius: float,
+) -> tuple[dict[str, StationaryPoint], dict[str, str], dict[str, Any]]:
+    """Pick the upper and lower X-points whose separatrices define dRsep.
+
+    Per side of the magnetic axis: an active X-point if there is one;
+    otherwise the vacuum-side saddle (``psi_n >= 1 - window``, so never an
+    interior saddle) in the divertor sector whose basin test passes, taking the
+    smallest psi_n -- the first separatrix met going outward.  A downstream
+    null further out is not the secondary separatrix.  Two qualifying saddles
+    on one side whose fluxes the grid cannot separate leave that side
+    ambiguous (a snowflake-like multi-null) rather than guessed.
+    """
+    scale = abs(eq.psi_boundary - eq.psi_axis)
+    r_axis, z_axis = eq.magnetic_axis
+    chosen: dict[str, StationaryPoint] = {}
+    why: dict[str, str] = {}
+    evidence: dict[str, Any] = {"divertor_sector": _DIVERTOR_SECTOR}
+    for side, on_side in (("upper", lambda p: p.z >= z_axis), ("lower", lambda p: p.z < z_axis)):
+        side_active = sorted((p for p in active if on_side(p)), key=lambda p: abs(p.psi_n - 1.0))
+        if side_active:
+            chosen[side] = side_active[0]
+            continue
+        rejected: list[str] = []
+        candidates = []
+        for point in saddles:
+            if not on_side(point) or not np.isfinite(point.psi_n):
+                continue
+            window = _saddle_flux_window(point, flux_tolerance, spacing, scale)
+            if point.psi_n < 1.0 - window:
+                rejected.append(f"({point.r:.3g}, {point.z:.3g}) psi_n={point.psi_n:.4g} is inside the separatrix")
+            elif abs(point.z - z_axis) < abs(point.r - r_axis):
+                rejected.append(f"({point.r:.3g}, {point.z:.3g}) lies outside the divertor sector")
+            elif not _basin_reaches(eq, point, window, scale, spacing, minor_radius):
+                rejected.append(f"({point.r:.3g}, {point.z:.3g}) does not bound the plasma's flux basin")
+            else:
+                candidates.append((point, window))
+        if rejected:
+            evidence[f"{side}_rejected"] = rejected
+        if not candidates:
+            why[side] = f"no relevant {side} X-point outside the separatrix"
+            continue
+        candidates.sort(key=lambda item: item[0].psi_n)
+        first, window = candidates[0]
+        if len(candidates) > 1 and candidates[1][0].psi_n - first.psi_n <= window + candidates[1][1]:
+            why[side] = (f"{len(candidates)} {side} saddles share the secondary flux within the grid's resolution; "
+                         "the multi-null topology is ambiguous")
+            continue
+        chosen[side] = first
+    return chosen, why, evidence
+
+
+def _outboard_crossing(eq: EquilibriumData, psi_value: float, r_axis: float, z0: float) -> dict[str, float] | None:
+    """Root-refined first outboard crossing of ``psi_value`` on ``Z = z0``, with dpsi/dR there."""
+    if eq.r is None or eq.z is None or eq.psi is None:
+        return None
+    spline = RectBivariateSpline(eq.r, eq.z, eq.psi, kx=min(3, eq.r.size-1), ky=min(3, eq.z.size-1))
+    samples = np.linspace(r_axis, float(eq.r[-1]), 1024)
+    delta = np.asarray(spline.ev(samples, np.full_like(samples, z0)), dtype=float) - psi_value
+    crossings = np.where(delta[:-1] * delta[1:] <= 0)[0]
+    if not crossings.size:
+        return None
+    index = int(crossings[0])
+    lo, hi = float(samples[index]), float(samples[index + 1])
+    if delta[index] == 0.0:
+        radius = lo
+    elif delta[index + 1] == 0.0:
+        radius = hi
+    else:
+        radius = float(brentq(lambda rr: float(spline.ev(rr, z0)) - psi_value, lo, hi, xtol=1e-12))
+    return {"r": radius, "crossings": float(crossings.size), "dpsi_dr": float(spline.ev(radius, z0, dx=1, dy=0))}
 
 
 def _outboard_radius_at_z(contour: Contour, z0: float) -> float | None:
@@ -3038,23 +3343,12 @@ def _outboard_midplane_radius(eq: EquilibriumData, psi_value: float, r_axis: flo
     :func:`_outboard_radius_at_z`, which intersects an already-extracted
     contour and is therefore subject to that contour being clipped.
     """
-    if eq.r is None or eq.z is None or eq.psi is None:
-        return None
-    spline = RectBivariateSpline(eq.r, eq.z, eq.psi, kx=min(3, eq.r.size-1), ky=min(3, eq.z.size-1))
-    samples = np.linspace(r_axis, float(eq.r[-1]), 1024)
-    delta = np.asarray(spline.ev(samples, np.full_like(samples, z0)), dtype=float) - psi_value
-    crossings = np.where(delta[:-1] * delta[1:] <= 0)[0]
-    if not crossings.size:
-        return None
-    index = int(crossings[0])
-    if delta[index + 1] == delta[index]:
-        return float(samples[index])
-    weight = -delta[index] / (delta[index + 1] - delta[index])
-    return float(samples[index] + weight * (samples[index + 1] - samples[index]))
+    crossing = _outboard_crossing(eq, psi_value, r_axis, z0)
+    return None if crossing is None else crossing["r"]
 
 
 def _arc_length_fourier(contour: Contour, modes: int, samples: int | None = None) -> tuple[dict[str, np.ndarray], float, Contour, float]:
-    """The one Fourier definition of a closed contour (#945), shared with the LCFS.
+    """The one Fourier definition of a closed contour, shared with the LCFS.
 
     Returns the coefficients in the canonical arc-length convention of
     :class:`FourierSurface`, the RMS residual at the fitted samples, and the
@@ -3429,7 +3723,7 @@ def grad_shafranov_residual_modes(
     Limitations
     -----------
     The angle is geometric (arc length), not a straight-field-line angle; a
-    PEST projection waits on the flux-coordinate framework (#472).  The
+    PEST projection waits on the flux-coordinate framework (open: #472).  The
     residual is a finite-difference quantity, so near a sharp boundary or on a
     coarse grid its harmonics carry discretization error of the grid scale.
 
@@ -3526,9 +3820,112 @@ def _segment_intersections(first: Contour, second: Contour) -> list[tuple[float,
     return out
 
 
+#: Default half-width of the double-null band, as a fraction of the LCFS minor
+#: radius: ``|dRsep| <= 0.005 a`` is a double null, beyond it the sign of dRsep
+#: picks the single null.  About 1.5 mm on VEST and 3 mm at a = 0.6 m, the
+#: scale of the few-millimetre DN band of the DIII-D and C-Mod balance scans.
+#: A modelling choice, overridable per call; the grid's resolution is reported
+#: against it, never used in its place.
+DOUBLE_NULL_TOLERANCE_FRACTION = 5e-3
+
+
+#: The published definition of :attr:`BoundaryRepresentation.d_r_sep`.
+D_R_SEP_DEFINITION = "R_out(psi_X,lower)-R_out(psi_X,upper) at Z=Z_axis"
+
+
+def _separatrix_balance(
+    eq: EquilibriumData, topology: Topology, selected: Mapping[str, StationaryPoint], missing: Mapping[str, str],
+    active_keys: set, flux_tolerance: float | None, spacing: float | None, resolution: float | None,
+) -> DerivedValue:
+    """Signed dRsep from the selected upper and lower X-points.
+
+    The geometric separation is formed whenever both X-points exist and both
+    flux levels are reached on the outboard ray, whatever the topology.  It is
+    published as *available* only for a diverted topology, the one case in
+    which it is a magnetic-balance sample; a limited or ambiguous boundary
+    keeps the number in ``value`` with a ``reason`` that marks it geometric
+    only.  Missing nulls and unresolved branches are never zero.
+    """
+    from vaft.formula.equilibrium import separatrix_radial_separation, separatrix_separation_from_flux_imbalance
+
+    fields = ("psi", "magnetic_axis")
+    if eq.magnetic_axis is None:
+        return _unavailable(eq, "m", D_R_SEP_DEFINITION,
+                            "the magnetic axis sets the reference height and is unavailable; "
+                            "no geometric-centre fallback is used", fields)
+    if eq.psi_axis is None or eq.psi_boundary is None or resolution is None or spacing is None:
+        return _unavailable(eq, "m", D_R_SEP_DEFINITION, "an R/Z psi grid with psi_axis and psi_boundary is required", fields)
+    if "upper" not in selected or "lower" not in selected:
+        reasons = "; ".join(missing[side] for side in ("upper", "lower") if side in missing)
+        return _unavailable(eq, "m", D_R_SEP_DEFINITION, reasons or "an upper and a lower X-point are required", fields)
+    r_axis, z_ref = eq.magnetic_axis
+    crossings = {side: _outboard_crossing(eq, point.psi, r_axis, z_ref) for side, point in selected.items()}
+    unreached = [side for side, crossing in crossings.items() if crossing is None]
+    if unreached:
+        return _unavailable(eq, "m", D_R_SEP_DEFINITION,
+                            f"the {' and '.join(unreached)} X-point flux level is not reached on the outboard midplane "
+                            "inside the grid", fields)
+    upper, lower = selected["upper"], selected["lower"]
+    r_u, r_l = crossings["upper"]["r"], crossings["lower"]["r"]
+    value = float(separatrix_radial_separation(r_l, r_u))
+    scale = abs(eq.psi_boundary - eq.psi_axis)
+    gradient = 0.5 * (crossings["upper"]["dpsi_dr"] + crossings["lower"]["dpsi_dr"])
+    windows = [_saddle_flux_window(point, flux_tolerance, spacing, scale) for point in (upper, lower)]
+    quality: dict[str, Any] = {
+        "z_reference_m": float(z_ref), "z_reference": "magnetic axis",
+        "r_upper_m": r_u, "r_lower_m": r_l,
+        "upper_x_point": (upper.r, upper.z), "lower_x_point": (lower.r, lower.z),
+        "upper_role": ("primary" if (upper.r, upper.z) in active_keys
+                       else "secondary" if topology.is_diverted else "geometric"),
+        "lower_role": ("primary" if (lower.r, lower.z) in active_keys
+                       else "secondary" if topology.is_diverted else "geometric"),
+        "psi_upper": upper.psi, "psi_lower": lower.psi, "psi_n_upper": upper.psi_n, "psi_n_lower": lower.psi_n,
+        "psi_unit": {True: "Wb/rad", False: "Wb"}.get(eq.convention.psi_per_radian),
+        "cocos": eq.convention.cocos,
+        "flux_imbalance": float(lower.psi - upper.psi),
+        "outboard_crossings": {side: int(crossing["crossings"]) for side, crossing in crossings.items()},
+        # The X-point flux is known only to its window; mapped to the midplane it
+        # is the resolution below which dRsep cannot tell a DN from a near-DN.
+        "resolution_m": float(max(windows) * scale / abs(gradient)) if gradient else float("inf"),
+        "linearized_m": (float(separatrix_separation_from_flux_imbalance(lower.psi, upper.psi, gradient))
+                         if gradient else None),
+    }
+    # The IMAS boundary_secondary_separatrix.distance_inner_outer: unsigned,
+    # inner to outer, at the height of the inner separatrix's largest R --
+    # a different reference plane from dRsep's, so it is computed on its own.
+    outer = selected["upper"] if quality["lower_role"] == "primary" else selected["lower"]
+    # The largest R is sought on the confined part of the inner separatrix --
+    # between the two X-point heights -- because a separatrix contour that
+    # carries its divertor legs reaches its largest R on a leg.
+    confined = (
+        (eq.lcfs.z >= min(upper.z, lower.z)) & (eq.lcfs.z <= max(upper.z, lower.z))
+        if eq.lcfs is not None else np.zeros(0, dtype=bool)
+    )
+    if quality["lower_role"] != quality["upper_role"] and np.any(confined):
+        peak = int(np.argmax(np.where(confined, eq.lcfs.r, -np.inf)))
+        z_peak, r_peak = float(eq.lcfs.z[peak]), float(eq.lcfs.r[peak])
+        crossing = _outboard_crossing(eq, outer.psi, r_axis, z_peak)
+        # The DD quantity is unsigned; the polygon vertex and the spline root
+        # can disagree by a sub-cell amount, so a negative result is that
+        # numerical mismatch, not an inverted geometry.
+        if crossing is not None and crossing["r"] >= r_peak - (spacing or 0.0):
+            quality["imas_distance_inner_outer_m"] = float(max(crossing["r"] - r_peak, 0.0))
+            quality["imas_distance_reference_z_m"] = z_peak
+    if topology.is_diverted:
+        quality["applicability"] = "diverted_balance"
+        return _derived(eq, value, "m", D_R_SEP_DEFINITION, "outboard-midplane flux inversion", fields, quality)
+    quality["applicability"] = "geometric_only"
+    return DerivedValue(
+        value, "m", D_R_SEP_DEFINITION, _provenance(eq, "outboard-midplane flux inversion", fields), quality,
+        reason=(f"the boundary is {topology.value}: the separatrix separation is geometric only and is not a "
+                "diverted magnetic-balance sample"),
+    )
+
+
 def derive_boundary_representation(
     equilibrium: Any, *, gap_angles: Mapping[str, float] | None = None,
     flux_tolerance: float | None = None, fourier_modes: int = 16,
+    double_null_tolerance: float | None = None,
 ) -> BoundaryRepresentation:
     """Classify the plasma boundary and derive its geometric diagnostics.
 
@@ -3551,15 +3948,21 @@ def derive_boundary_representation(
         every saddle [-].
     fourier_modes : int, optional
         How many harmonics to fit to the boundary contour [-].
+    double_null_tolerance : float, optional
+        Half-width of the double-null band as a fraction of the minor radius,
+        ``eps_DN = double_null_tolerance * a``; defaults to
+        :data:`DOUBLE_NULL_TOLERANCE_FRACTION` [-].
 
     Returns
     -------
     BoundaryRepresentation
-        The topology and the reason for it; the X-points with their active flags;
-        the strike points with their flux expansion and incidence; the named gaps;
-        the outer-midplane separation between the first two separatrices; and the
-        Fourier coefficients with their fit error.  Distances in metres, angles in
-        radians, everything else dimensionless [-].
+        The topology, the reason for it and the evidence behind it; the
+        X-points with their active flags and their roles in the separatrix
+        analysis; the strike points with their flux expansion and incidence;
+        the named gaps; the signed outboard-midplane separatrix separation
+        ``d_r_sep``; and the Fourier coefficients with their fit error.
+        Distances in metres, angles in radians, everything else
+        dimensionless [-].
 
     Convention
     ----------
@@ -3567,7 +3970,29 @@ def derive_boundary_representation(
     together with a last closed flux surface in contact with the wall, makes it
     limited.  Anything that cannot be settled -- a grid-clipped confined region, no
     wall to test against, or a surface bounded by neither -- is reported ambiguous
-    with a reason rather than forced into one of the two.
+    with a reason rather than forced into one of the two.  A saddle the source
+    LCFS runs into within :data:`BOUNDARY_FLUX_OFFSET_LIMIT` of the boundary
+    flux is also an X-point unless the LCFS rests on the wall away from it,
+    since reconstructions trace the boundary slightly inside the separatrix.
+
+    A diverted boundary with both an upper and a lower X-point is classified
+    from its signed separation: ``|dRsep| <= eps_DN`` (default ``0.005 a``) is
+    ``DOUBLE_NULL``, ``dRsep < -eps_DN`` ``LOWER_SINGLE_NULL``, ``dRsep >
+    eps_DN`` ``UPPER_SINGLE_NULL``; only the X-points inside the band are
+    active.  The grid's dRsep resolution is an uncertainty on that number:
+    ``topology_evidence["topology_unresolved_on_grid"]`` says when it exceeds
+    ``eps_DN``.  With only one relevant X-point the single null follows its side.
+
+    ``d_r_sep`` is ``R_out(psi_X,lower) - R_out(psi_X,upper)`` at the
+    magnetic-axis height (``vaft.formula.separatrix_radial_separation``):
+    negative for a lower single null, positive for an upper single null, the
+    DIII-D/EFIT ``DRSEP`` sign.  Breaking change (#2324): it was
+    upper-minus-lower before, so earlier signed values are reversed.  The
+    secondary X-point is the vacuum-side saddle in the divertor sector that
+    bounds the plasma's flux basin, nearest in flux; interior saddles are never
+    used.  It is available only for a diverted topology; a limited or
+    ambiguous one keeps the geometric value with a reason and
+    ``quality["applicability"] == "geometric_only"``.
 
     Defaults
     --------
@@ -3579,7 +4004,7 @@ def derive_boundary_representation(
     ``fourier_modes = 16`` is likewise a numerical convenience, enough harmonics
     to represent a tokamak boundary without fitting the contour's own sampling.
     The coefficients are :func:`fit_fourier_surface`'s, one convention for
-    every contour (#945).  Before #945 the phase origin was the sampled point
+    every contour.  Older versions put the phase origin at the sampled point
     of largest R; it is now the phase of R's first harmonic, so individual
     cosine and sine values differ from older results while the per-harmonic
     amplitudes and the reconstruction error do not.
@@ -3601,6 +4026,8 @@ def derive_boundary_representation(
     .. [1] The Hessian classification of stationary points of psi is the standard
        O-point and X-point test; the boundary-relevance condition is what
        distinguishes a physical X-point from a saddle elsewhere in the domain.
+    .. [2] T. W. Petrie et al., GA-A24338 (2003) and J. Nucl. Mater. 290--293
+       (2001) 935: dRsep = R_L - R_U at the outer midplane.
     """
     eq = as_equilibrium(equilibrium)
     unavailable = lambda definition, reason: _unavailable(eq, "m", definition, reason)
@@ -3618,7 +4045,7 @@ def derive_boundary_representation(
         },
     )
     if eq.lcfs is None:
-        return BoundaryRepresentation(None, eq.limiter, (), Topology.AMBIGUOUS, unavailable("outboard upper-minus-lower separatrix offset", "LCFS is unavailable"), (), (), {}, unavailable("Fourier LCFS RMS", "LCFS is unavailable"), provenance, "LCFS is unavailable")
+        return BoundaryRepresentation(None, eq.limiter, (), Topology.AMBIGUOUS, unavailable(D_R_SEP_DEFINITION, "LCFS is unavailable"), (), (), {}, unavailable("Fourier LCFS RMS", "LCFS is unavailable"), provenance, "LCFS is unavailable")
 
     center_geo = _polygon_geometry(eq.lcfs); center = (center_geo["r"], center_geo["z"])
     minor_radius = 0.5 * float(np.max(eq.lcfs.r) - np.min(eq.lcfs.r))
@@ -3626,6 +4053,8 @@ def derive_boundary_representation(
     saddles = [point for point in stationary if point.kind == "x"]
     # Computed once: the classification tests it and the report publishes it.
     contact = _wall_contact_distance(eq)
+    touching = max(3.0 * spacing, 0.02 * minor_radius) if spacing is not None else 0.02 * minor_radius
+    evidence: dict[str, Any] = {"wall_contact_m": contact, "wall_contact_tolerance_m": touching}
 
     reason: str | None = None
     if resolution is None:
@@ -3634,6 +4063,20 @@ def derive_boundary_representation(
                   "saddle against the boundary flux")
     else:
         active, indeterminate = _boundary_relevant_saddles(eq, saddles, flux_tolerance, resolution, minor_radius)
+        evidence["flux_window_active"] = [(point.r, point.z, point.psi_n) for point in active]
+        if indeterminate is None and not active:
+            anchored, notes = _lcfs_anchored_saddles(
+                eq, saddles, flux_tolerance, spacing, abs(eq.psi_boundary - eq.psi_axis), minor_radius, touching,
+            )
+            if notes:
+                evidence["lcfs_anchored"] = notes
+            if anchored:
+                # Numerical, not physical: the boundary flux misses the X-point
+                # flux by more than the grid window, so say so beside the result.
+                evidence["caveat"] = ("psi_boundary is offset from the X-point flux by up to "
+                                      f"{max(abs(point.psi_n - 1.0) for point in anchored):.3g} in psi_n; "
+                                      "the X-point was identified from the LCFS geometry")
+            active = [*active, *anchored]
         if indeterminate is not None:
             topology = Topology.AMBIGUOUS
             reason = f"{indeterminate}; the boundary cannot be classified at this resolution"
@@ -3650,7 +4093,6 @@ def derive_boundary_representation(
                     else Topology.LOWER_SINGLE_NULL
                 )
         else:
-            touching = max(3.0 * spacing, 0.02 * minor_radius) if spacing is not None else 0.02 * minor_radius
             if contact is None:
                 topology = Topology.AMBIGUOUS
                 reason = ("no saddle is relevant to the boundary flux, and no limiter or first-wall "
@@ -3663,9 +4105,64 @@ def derive_boundary_representation(
                           f"clear of the wall (contact needs {touching:.4g} m), so the boundary is set by neither")
 
     active_keys = {(point.r, point.z) for point in active}
+    selected: dict[str, StationaryPoint] = {}
+    missing: dict[str, str] = {}
+    if resolution is not None and eq.magnetic_axis is not None:
+        selected, missing, selection_evidence = _select_separatrix_x_points(
+            eq, saddles, active, flux_tolerance, resolution, spacing, minor_radius,
+        )
+        evidence.update(selection_evidence)
+    # The diverted class comes from the signed separation, not from which
+    # saddles the grid's flux window admits: |dRsep| <= eps_DN is a double null,
+    # beyond it the sign picks the single null.  The grid's own resolution is
+    # an uncertainty on that number, reported beside the class, never a class
+    # boundary -- otherwise one equilibrium is DN on a coarse grid and LSN on a
+    # fine one.
+    fraction = DOUBLE_NULL_TOLERANCE_FRACTION if double_null_tolerance is None else float(double_null_tolerance)
+    eps_dn = fraction * minor_radius
+    evidence["double_null_tolerance_m"] = float(eps_dn)
+    evidence["double_null_tolerance_fraction_of_a"] = float(fraction)
+    if topology.is_diverted and {"upper", "lower"} <= selected.keys() and eq.magnetic_axis is not None:
+        r_axis_ref, z_ref = eq.magnetic_axis
+        upper_x, lower_x = selected["upper"], selected["lower"]
+        r_u = _outboard_midplane_radius(eq, upper_x.psi, r_axis_ref, z_ref)
+        r_l = _outboard_midplane_radius(eq, lower_x.psi, r_axis_ref, z_ref)
+        if r_u is not None and r_l is not None:
+            separation = r_l - r_u
+            flux_rule = topology
+            if abs(separation) <= eps_dn:
+                topology, primaries = Topology.DOUBLE_NULL, (upper_x, lower_x)
+            elif separation < 0:
+                topology, primaries = Topology.LOWER_SINGLE_NULL, (lower_x,)
+            else:
+                topology, primaries = Topology.UPPER_SINGLE_NULL, (upper_x,)
+            if topology is not flux_rule:
+                evidence["flux_window_topology"] = flux_rule.value
+            # Only the separatrices inside eps_DN bound the plasma; the other
+            # selected X-point is secondary however close its flux.
+            secondaries = {(point.r, point.z) for point in (upper_x, lower_x) if point not in primaries}
+            active = [point for point in active if (point.r, point.z) not in secondaries]
+            active = [*active, *(point for point in primaries if (point.r, point.z) not in {(a.r, a.z) for a in active})]
+            active_keys = {(point.r, point.z) for point in active}
+    # "secondary" means the inactive X-point whose separatrix bounds the SOL of
+    # a diverted plasma; with no diverted boundary there is no primary for it to
+    # be secondary to, so the X-points behind a geometric-only separation are
+    # labelled "geometric".
+    diverted = topology.is_diverted
+    roles = {
+        (point.r, point.z): (
+            "primary" if (point.r, point.z) in active_keys else "secondary" if diverted else "geometric",
+            side,
+        )
+        for side, point in selected.items()
+    }
+    z_branch = eq.magnetic_axis[1] if eq.magnetic_axis is not None else None
     xpoints = tuple(sorted(
-        (XPoint(point.r, point.z, point.psi, point.psi_n, (point.r, point.z) in active_keys, point.hessian_determinant)
-         for point in saddles),
+        (XPoint(
+            point.r, point.z, point.psi, point.psi_n, (point.r, point.z) in active_keys, point.hessian_determinant,
+            role=roles.get((point.r, point.z), (None,))[0],
+            branch=None if z_branch is None else ("upper" if point.z >= z_branch else "lower"),
+        ) for point in saddles),
         key=lambda point: (abs(point.psi_n - 1), point.z),
     ))
 
@@ -3675,21 +4172,11 @@ def derive_boundary_representation(
         else unavailable("min distance from the LCFS to the limiter/first wall", "a limiter/first-wall contour is required")
     )
 
-    # dRsep separates two X-point flux surfaces, so it is only meaningful once
-    # the configuration is known to be diverted.
-    d_r_sep = unavailable("R_out(psi_X,upper)-R_out(psi_X,lower)", "a diverted topology with both an upper and a lower X-point is required")
-    if topology.is_diverted and eq.psi_axis is not None and eq.psi_boundary is not None:
-        r_axis, z_mid = eq.magnetic_axis if eq.magnetic_axis else center
-        ordered = sorted(saddles, key=lambda point: abs(point.psi_n - 1))
-        all_upper = [point for point in ordered if point.z >= z_mid]
-        all_lower = [point for point in ordered if point.z < z_mid]
-        if all_upper and all_lower:
-            r_up = _outboard_midplane_radius(eq, all_upper[0].psi, r_axis, z_mid)
-            r_low = _outboard_midplane_radius(eq, all_lower[0].psi, r_axis, z_mid)
-            if r_up is None or r_low is None:
-                d_r_sep = unavailable("R_out(psi_X,upper)-R_out(psi_X,lower)", "an X-point flux level is not reached on the outboard midplane")
-            else:
-                d_r_sep = _derived(eq, float(r_up-r_low), "m", "R_out(psi_X,upper)-R_out(psi_X,lower) at Z=Z_axis", "outboard-midplane flux inversion", ("psi", "magnetic_axis"))
+    d_r_sep = _separatrix_balance(eq, topology, selected, missing, active_keys, flux_tolerance, spacing, resolution)
+    if d_r_sep.value is not None:
+        # One flag, not a class: the grid's dRsep resolution exceeds the DN band,
+        # so LSN/DN/USN is not resolved on this grid.
+        evidence["topology_unresolved_on_grid"] = bool(d_r_sep.quality.get("resolution_m", 0.0) > eps_dn)
     gaps: list[Gap] = []
     angles = dict(gap_angles or {"outboard": 0.0, "top": np.pi/2, "inboard": np.pi, "bottom": 3*np.pi/2})
     for name, angle in angles.items():
@@ -3732,7 +4219,7 @@ def derive_boundary_representation(
             reason = "no separatrix/wall intersections were found for the boundary-relevant X-points"
     return BoundaryRepresentation(
         eq.lcfs, eq.limiter, xpoints, topology, d_r_sep, tuple(gaps), tuple(strikes),
-        coefficients, fourier_error, provenance, reason, stationary, wall_contact,
+        coefficients, fourier_error, provenance, reason, stationary, wall_contact, evidence,
     )
 
 

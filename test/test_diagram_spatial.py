@@ -1,4 +1,4 @@
-"""The spatial vocabulary (#1101): coordinates, geometry, meshes, mappings and topology."""
+"""The spatial vocabulary: coordinates, geometry, meshes, mappings and topology."""
 
 import math
 
@@ -9,6 +9,7 @@ import vaft.diagram
 from vaft.data.cocos import cocos_spec
 from vaft.diagram import _spatial as S
 from vaft.diagram._gs_equilibrium import _encloses, flux_model, lcfs
+from _diagram_docs import guide_text
 
 NEW = ("tokamak_top_view", "cocos_orientation", "machine_and_equilibrium_geometry", "structured_rz_grid",
        "geometry_to_mesh", "logical_to_physical_mapping", "physical_to_flux_mapping")
@@ -224,10 +225,8 @@ def test_size_arguments_accept_numpy_integers_like_cocos_does(name, key):
 def test_the_mapping_states_its_theta_sense_against_cocos():
     # cold review 0.8.0 delta-absorb-14 F2: the COCOS 11 panel draws theta clockwise, the
     # mapping/torus figures counter-clockwise; both the docstring and the docs page must say so
-    from pathlib import Path
-
     assert "counter-clockwise" in vaft.diagram.logical_to_physical_mapping.__doc__
-    page = (Path(__file__).resolve().parents[1] / "docs" / "_guide" / "Diagrams.md").read_text(encoding="utf-8")
+    page = guide_text()
     conventions = page[page.index("Conventions shared by every figure"):]
     conventions = conventions[:conventions.index("## Using the committed assets")]
     assert "counter-clockwise" in conventions and "clockwise in the $(R, Z)$ plane" in conventions

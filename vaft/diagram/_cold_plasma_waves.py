@@ -1,4 +1,4 @@
-"""Cold-plasma waves from their equations: O and X modes, the CMA diagram and a profile's cutoffs (#1113).
+"""Cold-plasma waves from their equations: O and X modes, the CMA diagram and a profile's cutoffs.
 
 ``o_mode_cutoff``
     $n_O^2 = P$ against $\\omega/\\omega_{pe}$: the cutoff $P = 0$ at $\\omega_{pe}$;
@@ -20,6 +20,7 @@ Cold electrons only, ions immobile -- the electron-cyclotron range.
 
 from __future__ import annotations
 
+import math
 from typing import Callable, Dict, List
 
 import numpy as np
@@ -371,7 +372,7 @@ def profile_propagation(*, theta=None, labels: bool = True) -> Diagram:
 
 
 # ---------------------------------------------------------------------------
-# #1113 section A: the omega-k, n^2-X and n^2-Y views, perpendicular or oblique
+# the omega-k, n^2-X and n^2-Y views, perpendicular or oblique
 # ---------------------------------------------------------------------------
 
 
@@ -601,3 +602,24 @@ def refractive_index_vs_Y(*, X: float = 0.5, theta: float = 0.5 * np.pi, labels:
                          y_ticks=[-3.0, -2.0, -1.0, 0.0, 1.0, 2.0, 3.0], note=note if labels else "")
     items = list(scene.items) + (_layer_labels(chart, layers, _LAYER_TEXT) if labels else [])
     return Diagram("refractive_index_vs_Y", Scene(tuple(items)), model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "o_mode_cutoff", "x_mode_dispersion", "cma_diagram", "profile_propagation", "wave_dispersion_omega_k",
+    "refractive_index_vs_X", "refractive_index_vs_Y",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "o_mode_cutoff", "x_mode_dispersion", "cma_diagram", "profile_propagation", "wave_dispersion_omega_k",
+        "refractive_index_vs_X", "refractive_index_vs_Y",
+    )},
+    # the same views at 60 degrees to the field
+    **{f"{name}_oblique.svg": (name, {"theta": math.radians(60.0)})
+       for name in ("wave_dispersion_omega_k", "refractive_index_vs_X", "refractive_index_vs_Y",
+                    "profile_propagation")},
+}

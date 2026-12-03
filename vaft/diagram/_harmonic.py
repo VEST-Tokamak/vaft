@@ -1,4 +1,4 @@
-"""3-D perturbation harmonics: what a complex Fourier coefficient means (#1088).
+"""3-D perturbation harmonics: what a complex Fourier coefficient means.
 
 Five single-concept diagrams, independent of any equilibrium, shot or solver
 output:
@@ -505,3 +505,20 @@ def complex_field_superposition(case: str = "screening", *, labels: bool = True)
     model = HarmonicFigure(values={"external": external, "plasma": plasma, "total": total},
                            parameters={"case": case, "cm_per_unit": unit})
     return Diagram("complex_field_superposition", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "normal_field_component", "complex_harmonic", "toroidal_harmonic_phase", "harmonic_real_space_projection",
+    "complex_field_superposition",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "normal_field_component", "complex_harmonic", "toroidal_harmonic_phase",
+        "harmonic_real_space_projection", "complex_field_superposition",
+    )},
+}

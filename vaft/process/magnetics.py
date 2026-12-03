@@ -81,6 +81,7 @@ from scipy.signal import coherence, csd, find_peaks, savgol_filter
 from vaft.compat import cumtrapz_compat
 from vaft.formula.statistics import rms
 from vaft.process.acquisition import AcquisitionInconsistencyError, check_declared_sample_rate
+from vaft.process.onset import median_smooth
 from .signal_processing import (
     DegenerateBaselineWindowError,
     _filtfilt_min_length,
@@ -93,17 +94,17 @@ from .signal_processing import (
 
 # ``vaft.database`` is imported inside the one function that needs it, not
 # here: vaft.database.raw imports Matplotlib at module scope as an
-# availability probe, and nothing about processing a waveform needs it.  Every
-# consumer of vaft.process used to pay for it (issue #249; the Matplotlib
-# chain is the one described in #268).  The ipywidgets slider closures that
-# also lived here were retired with issue #485 -- reading a processed signal
-# is what vaft.plot is for.
+# availability probe, and nothing about processing a waveform needs it, so no
+# consumer of vaft.process pays for Matplotlib.  This module holds no
+# ipywidgets slider closures either -- reading a processed signal is what
+# vaft.plot is for.
 
 __all__ = [
     "DEFAULT_VEST_MAGNETICS_PROCESSING",
     "DegenerateBaselineWindowError",
     "MAGNETICS_CLUSTER_GAP_FRACTION",
     "MirnovSpectrogramResult",
+    "RogowskiQuenchStepResult",
     "ToroidalModeResult",
     "ToroidalPhaseFitResult",
     "ToroidalPhaseModeFit",
@@ -117,6 +118,8 @@ __all__ = [
     "mirnov_preprocess_signal",
     "mirnov_spectrogram",
     "rogowski_coil_ip",
+    "rogowski_coil_leak_inverse",
+    "rogowski_coil_quench_step_removal",
     "toroidal_mode_analysis",
     "toroidal_phase_fit_at_time",
     "vest_equilibrium_magnetics_detailed",
@@ -300,7 +303,7 @@ class VestMagneticsProcessingConfig:
     flux_baseline_late_loop_numbers: tuple[int, ...] = (9, 10, 11)
     calibration_mode: str = "divide"
     flux_output_per_radian: bool = True
-    # Shot-era policy resolved from `vest.yaml` (issue #195). When
+    # Shot-era policy resolved from `vest.yaml`. When
     # `window_override` is None the legacy hardcoded thresholds below still
     # apply, so directly-constructed configs keep their historical behavior.
     window_override: tuple[int, int, int] | None = None
@@ -310,7 +313,7 @@ class VestMagneticsProcessingConfig:
     allow_zero_fallback: bool = False
 
     def __post_init__(self) -> None:
-        """Refuse a configuration no filter or window can honour (#2159, audit gap G8).
+        """Refuse a configuration no filter or window can honour.
 
         Checked here, at construction (and so at every ``dataclasses.replace``),
         rather than when ``firwin`` or an index fails deep inside a shot: the
@@ -468,8 +471,8 @@ def _linear_baseline(
     window_desc: str | None = None,
 ) -> np.ndarray:
     """The probe/flux-loop linear baseline: the canonical ``"polyfit"`` line of
-    :func:`~vaft.process.signal_processing.subtract_baseline` with the #639
-    guards, called with this module's shot/channel context (#2162)."""
+    :func:`~vaft.process.signal_processing.subtract_baseline` with its
+    degenerate-window guards, called with this module's shot/channel context."""
     context_parts = []
     if shot is not None:
         context_parts.append(f"shot {shot}")
@@ -729,7 +732,7 @@ def vest_flux_loop_flux_from_voltage(
     Limitations
     -----------
     Raises `DegenerateBaselineWindowError` when fewer than two valid baseline samples
-    are available in the configured window (issue #639), unless `allow_zero_fallback=True`
+    are available in the configured window, unless `allow_zero_fallback=True`
     is explicitly specified. The per-loop exception is by loop number, so a rewiring that
     changes which loop is which invalidates it.
 
@@ -850,7 +853,7 @@ def vest_flux_loop_legacy(
     Limitations
     -----------
     Inherits both. Raises `DegenerateBaselineWindowError` on degenerate baseline
-    windows (issue #639) unless `allow_zero_fallback=True`.
+    windows unless `allow_zero_fallback=True`.
 
     Provenance
     ----------
@@ -924,7 +927,7 @@ def vest_equilibrium_magnetics_detailed(
         a degenerate baseline window. Defaults to config.allow_zero_fallback [-].
     acquisition_report : dict, optional
         Filled with ``{probe name: SampleRateCheck}``: each probe record's timebase
-        against ``fast_sample_rate`` and the low-pass cutoff (#2159) [-].
+        against ``fast_sample_rate`` and the low-pass cutoff [-].
 
     Returns
     -------
@@ -960,7 +963,7 @@ def vest_equilibrium_magnetics_detailed(
     Limitations
     -----------
     Inherits every limitation of the per-channel chains. Raises `DegenerateBaselineWindowError`
-    if any channel has a degenerate baseline window (issue #639), unless
+    if any channel has a degenerate baseline window, unless
     `allow_zero_fallback=True` is opted into. With missing channels tolerated, an empty entry
     is indistinguishable from a genuinely zero record without checking its length.
 
@@ -1031,7 +1034,7 @@ def vest_equilibrium_magnetics_detailed(
                 data_probes.append(np.array([], dtype=float))
                 continue
             # The probe low pass is designed at the declared fast_sample_rate;
-            # compare it with this record's own timebase (#2159). Recorded,
+            # compare it with this record's own timebase. Recorded,
             # and fatal only when the cutoff exceeds the observed Nyquist.
             acquisition = check_declared_sample_rate(
                 source_time, cfg.fast_sample_rate, cutoff_hz=cfg.lowpass_cutoff
@@ -1076,7 +1079,7 @@ def vest_equilibrium_magnetics_detailed(
         # attenuates high frequencies as 1/f without removing them, so this
         # np.interp can fold content above the target Nyquist when the loop is
         # acquired faster than magnetics_time (native DAQ, shot >= 46404).
-        # Unverified whether it matters (#2147 audit finding 4, Phase D #2166).
+        # Unverified whether it matters (open: #2166).
         data_flux_loops.append(np.interp(magnetics_time, source_time, processed_full))
         flux_loop_voltage_time.append(source_time)
         flux_loop_voltage.append(voltage)
@@ -1215,7 +1218,7 @@ def mirnov_preprocess_signal(
        delayed by the group delay, on a record too short for ``filtfilt``).
        A band edge outside ``(0, Nyquist)`` skips its stage; that is recorded
        in ``report`` or, with no report, raised as a ``RuntimeWarning`` --
-       never silent (#2159).
+       never silent.
     3. Divide out the amplifier gain.
 
     Convention
@@ -1274,8 +1277,8 @@ def mirnov_preprocess_signal(
             continue
         cutoff = float(cutoff)
         if cutoff <= 0 or cutoff >= nyquist:
-            # Not applied -- the band edge lies outside (0, Nyquist). This used
-            # to be silent; the record now says so (#2159, audit gap G10).
+            # Not applied -- the band edge lies outside (0, Nyquist). The record
+            # says so; it is never silent.
             reason = f"cutoff {cutoff:g} Hz outside (0, {nyquist:g}) Hz at {float(sample_rate):g} Hz"
             if report is not None:
                 report[name] = {"status": "skipped", "cutoff_hz": cutoff, "reason": reason}
@@ -1787,7 +1790,7 @@ def rogowski_coil_ip(
     smoothing width and the two window lengths are numerical conveniences. The
     vessel resistance is **hard-coded and unused**: it is accepted for
     compatibility, the dimensional argument for it being a resistance rather than
-    an inductance is recorded in issue #214, and no code path reads it.
+    an inductance is cited under Provenance, and no code path reads it.
 
     Applicability
     -------------
@@ -1809,8 +1812,7 @@ def rogowski_coil_ip(
     # `define_baseline` takes the onset and offset in seconds and converts
     # them itself; handing it sample indices made it search the time axis for
     # a "time" of several thousand seconds and fit the record's last samples
-    # instead of the window around the discharge (cold review 0.7.0 process
-    # F5, #1888).
+    # instead of the window around the discharge.
     baseline_indices_rogowski = define_baseline(
         time, baseline_onset, baseline_onset_window, baseline_offset, baseline_offset_window
     )
@@ -1828,7 +1830,7 @@ def rogowski_coil_ip(
 
     # Convert flux loop signal to current reference
     # For example: flux_ref = flux_corr * (flux_loop_gain / effective_resistance)
-    # -- the divisor is in ohms, not henries; see issue #214.
+    # -- the divisor is in ohms, not henries.
     # We'll do the simplest version: flux_corr * flux_loop_gain
     flux_ref = flux_corr * flux_loop_gain
 
@@ -1848,6 +1850,248 @@ def rogowski_coil_ip(
         ip = -ip
 
     return time, ip
+
+
+@dataclass(frozen=True)
+class RogowskiQuenchStepResult:
+    """Outcome of :func:`rogowski_coil_quench_step_removal`.
+
+    ``current`` is the input unchanged whenever ``applied`` is false, and
+    ``reason`` then says why; the times are NaN for any stage not reached.
+    """
+
+    current: np.ndarray
+    applied: bool
+    reason: str
+    step: float
+    t_peak: float
+    t_quench: float
+    t_end: float
+
+
+def rogowski_coil_leak_inverse(time, current, tau, t0):
+    """Undo the leak of an analog integrator with a single time constant.
+
+    Parameters
+    ----------
+    time : array_like
+        Time base, increasing [s].
+    current : array_like
+        Integrator output already scaled to a current, with its pre-shot offset
+        removed [A].
+    tau : float
+        Leak time constant of the integrator; ``inf`` or a non-positive value
+        returns the input unchanged [s].
+    t0 : float
+        Start of the leak integral, a time at which the output is known to be
+        zero [s].
+
+    Returns
+    -------
+    np.ndarray
+        The leak-free current, :math:`y + \\tau^{-1}\\int_{t_0}^{t} y\\,dt` from
+        ``t0`` on and the input before ``t0`` [A].
+
+    Convention
+    ----------
+    A leaky integrator obeys :math:`\\dot y = -K u - y/\\tau`, so its ideal
+    integral is exactly the expression returned; :math:`\\tau = RC` for a
+    feedback capacitor shunted by a resistance.  The input must be offset-free:
+    a constant offset would be integrated into a ramp.
+
+    Applicability
+    -------------
+    Machine-independent.  Any integrated coil signal whose integrator leaks
+    through one pole; the time constant is the caller's (a machine fact).
+
+    Limitations
+    -----------
+    One pole only.  On VEST the decay after the quench step gives 1.73 s while a
+    leak fitted during the discharge gives about 0.76 s, which one pole cannot
+    produce; that discrepancy is open and tracked in #2516.
+
+    Provenance
+    ----------
+    .. [1] Issue #2516 and the field-275 study in PR #2525
+       (``workflow/rogowski_integrator/correct_ip_tail.py``), where the inversion
+       was validated on held-out VEST shots.
+    """
+    time = np.asarray(time, dtype=float)
+    out = np.asarray(current, dtype=float).copy()
+    tau = float(tau)
+    if not np.isfinite(tau) or tau <= 0.0:
+        return out
+    after = time >= float(t0)
+    if np.count_nonzero(after) < 2:
+        return out
+    integral = cumtrapz_compat(out[after], time[after], initial=0.0)
+    out[after] = out[after] + integral / tau
+    return out
+
+
+def rogowski_coil_quench_step_removal(
+    time,
+    current,
+    *,
+    end_fraction=0.05,
+    quench_start_fraction=0.8,
+    step_window=(0.030, 0.080),
+    record_end_margin=0.010,
+    min_peak=1.0e4,
+    max_step_fraction=0.3,
+    max_fall_duration=0.030,
+    detection_median_window=1.0e-3,
+    min_window_samples=10,
+):
+    """Remove the negative offset an integrated plasma-current record keeps after the quench.
+
+    Parameters
+    ----------
+    time : array_like
+        Time base, increasing and uniform [s].
+    current : array_like
+        Plasma current, positive for a discharge [A].
+    end_fraction : float, optional
+        The discharge ends at the first sample after the peak below this
+        fraction of it [-].
+    quench_start_fraction : float, optional
+        The final fall starts at the last sample before the end at or above this
+        fraction of the peak [-].
+    step_window : tuple of float, optional
+        Window after the end, as (start, stop) offsets, whose mean is the step [s].
+    record_end_margin : float, optional
+        Samples this close to the end of the record are left out of the window [s].
+    min_peak : float, optional
+        Below this peak the record is treated as carrying no discharge [A].
+    max_step_fraction : float, optional
+        A step larger than this fraction of the peak is refused as not an
+        integrator offset [-].
+    max_fall_duration : float, optional
+        A final fall (quench start to end) longer than this is a slow
+        ramp-down, not a quench, and is refused; ``inf`` disables the check [s].
+    detection_median_window : float, optional
+        Width of the running median the peak, end and fall are found on, so a
+        single glitch sample cannot move them [s].
+    min_window_samples : int, optional
+        Fewest samples the step window must hold [-].
+
+    Returns
+    -------
+    RogowskiQuenchStepResult
+        The corrected current [A], whether it was applied [-], why not [-], the
+        step [A] and the peak, quench-start and end times [s].
+
+    Processing steps
+    ----------------
+    1. Find the peak and the end of the discharge (``end_fraction``) on a
+       running median of the record.
+    2. Take the step ``S`` as the mean of the record over ``step_window`` after
+       the end, where the plasma current is zero.
+    3. Refuse ``S`` unless it is negative and below ``max_step_fraction`` of
+       the peak.
+    4. Find the start of the final fall (``quench_start_fraction``) and
+       refuse a fall longer than ``max_fall_duration``.
+    5. Lay ``S`` down through the fall in proportion to the cumulative
+       :math:`|\\Delta I_p|` of the record, so the correction reaches ``S``
+       exactly at the end.
+    6. Subtract ``S`` from every later sample.
+
+    Convention
+    ----------
+    The trace after the end is assumed to carry zero plasma current, so a
+    negative mean there is artefact.  A positive one is not the integrator's
+    (a slow positive tail, a second discharge), so it is left alone.  The step
+    is spread through the fall rather than applied at the end, which would leave
+    a jump of size ``S`` in the corrected trace; weighting by the current change
+    keeps the trace continuous.
+
+    Defaults
+    --------
+    Validated-workflow defaults from the VEST study in [1]_: the window starts
+    30 ms after the end to clear a few-kA transient about 13 ms after it; the
+    fractions, the minimum peak, the step bound (the largest VEST steps reach
+    about 20 % of the peak) and the 1 ms median are empirical choices.  On
+    VEST the final-fall duration is bimodal (median 4.7 ms; slow ramp-downs
+    take 50-180 ms and carry large post-discharge drifts the correction only
+    worsens), and ``max_fall_duration`` = 30 ms sits in the gap between them.
+
+    Applicability
+    -------------
+    Machine-independent.  Any integrated plasma-current record whose integrator
+    leaves a near-constant negative offset across a fast current quench.
+
+    Limitations
+    -----------
+    The shape of the correction inside the fall cannot be checked: the step
+    forms while the raw dI/dt record is clipped, so no reference exists there.
+    Anything else that is negative after the discharge (an induced structure
+    current, a compensation term's own error) is folded into ``S``.  The
+    physical cause of the step is open and tracked in #2516.
+
+    Provenance
+    ----------
+    .. [1] Issue #2516 and PR #2525 (``workflow/rogowski_integrator``): the step
+       correlates with the clipping of the raw dI/dt record (field 275) during
+       the quench, and its removal was validated on held-out VEST shots.
+    """
+    time = np.asarray(time, dtype=float)
+    values = np.asarray(current, dtype=float)
+    nan = float("nan")
+
+    def skipped(reason, t_peak=nan, t_end=nan, step=nan, t_quench=nan):
+        return RogowskiQuenchStepResult(
+            values.copy(), False, reason, step, t_peak, t_quench, t_end
+        )
+
+    if values.size < 3 or not np.all(np.isfinite(values)):
+        return skipped("non-finite or too short record")
+    dt = float(np.median(np.diff(time)))
+    median = median_smooth(values, max(1, int(round(float(detection_median_window) / dt))))
+    k_peak = int(np.argmax(median))
+    peak = float(median[k_peak])
+    if peak < float(min_peak):
+        return skipped(f"peak {peak:.4g} A below min_peak")
+    t_peak = float(time[k_peak])
+    after_peak = np.flatnonzero(median[k_peak:] < float(end_fraction) * peak)
+    if after_peak.size == 0:
+        return skipped("current never falls below end_fraction", t_peak)
+    k_end = k_peak + int(after_peak[0])
+    t_end = float(time[k_end])
+    lo, hi = (float(bound) for bound in step_window)
+    window = (time >= t_end + lo) & (time < t_end + hi) & (time <= time[-1] - float(record_end_margin))
+    if np.count_nonzero(window) < int(min_window_samples):
+        return skipped("record ends before the step window", t_peak, t_end)
+    step = float(np.mean(values[window]))
+    if step >= 0.0:
+        return skipped("step is not negative", t_peak, t_end, step)
+    if -step > float(max_step_fraction) * peak:
+        return skipped("step exceeds max_step_fraction of the peak", t_peak, t_end, step)
+
+    high = np.flatnonzero(median[k_peak : k_end + 1] >= float(quench_start_fraction) * peak)
+    k_quench = k_peak + int(high[-1])
+    t_quench = float(time[k_quench])
+    if t_end - t_quench > float(max_fall_duration):
+        return skipped(
+            f"final fall lasts {1e3 * (t_end - t_quench):.1f} ms, longer than "
+            "max_fall_duration (a slow ramp-down, not a quench)",
+            t_peak,
+            t_end,
+            step,
+            t_quench,
+        )
+    weights = np.ones(values.size)
+    weights[: k_quench + 1] = 0.0
+    if k_end > k_quench:
+        increments = np.abs(np.diff(values[k_quench : k_end + 1]))
+        cumulative = np.cumsum(increments)
+        if cumulative[-1] > 0.0:
+            weights[k_quench + 1 : k_end + 1] = cumulative / cumulative[-1]
+        else:
+            weights[k_quench + 1 : k_end + 1] = np.linspace(0.0, 1.0, k_end - k_quench + 1)[1:]
+    corrected = values - step * weights
+    return RogowskiQuenchStepResult(
+        corrected, True, "applied", step, t_peak, t_quench, t_end
+    )
 
 
 def b_field_pol_probe_field(
@@ -1927,7 +2171,7 @@ def b_field_pol_probe_field(
     vacuum-model residual of every stored VEST probe until it was removed.
 
     The linear baseline is fitted through the *finite* baseline samples only, and
-    fewer than two raises :class:`DegenerateBaselineWindowError` (issue #639)
+    fewer than two raises :class:`DegenerateBaselineWindowError`
     unless ``allow_zero_fallback`` is set.
 
     Defaults

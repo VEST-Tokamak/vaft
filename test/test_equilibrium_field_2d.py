@@ -1,10 +1,10 @@
-"""Issue #483: one 2-D equilibrium map, any quantity, with chosen overlays.
+"""One 2-D equilibrium map, any quantity, with chosen overlays.
 
 ``field=`` picks what is drawn -- the stored flux, or a quantity derived on
 a private copy from the profiles the slice indexes -- and ``overlay=`` picks
 what is drawn over it.  The derivations are the honest ones: pressure is a
 flux function and is mapped, the current density is evaluated locally
-(issue #316), and the toroidal field is the real ``F(psi)/R``.
+and the toroidal field is the real ``F(psi)/R``.
 """
 
 from __future__ import annotations
@@ -164,7 +164,7 @@ def test_the_psi_alias_draws_exactly_the_same_map(entries):
 # ---------------------------------------------------------------------------
 
 def test_the_default_overlays_are_the_machine_plus_the_fields_own(entries):
-    assert POLOIDAL_OVERLAYS == ("coils", "passive", "wall", "boundary", "axis", "x_points")
+    assert POLOIDAL_OVERLAYS == ("coils", "passive", "wall", "boundary", "axis", "x_points", "d_r_sep")
     assert DEFAULT_POLOIDAL_OVERLAYS == ("coils", "wall")
     assert _labels(_map(entries)) == {"PF coils", "Boundary", "Magnetic axis"}
 

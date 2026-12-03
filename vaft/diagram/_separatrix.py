@@ -439,3 +439,13 @@ def xpoint_refinement_hierarchy(*, labels: bool = True) -> Diagram:
     return Diagram("xpoint_refinement_hierarchy", Scene(tuple(items)),
                    model={"causes": tuple(k for k, *_ in causes), "strategies": tuple(k for k, *_ in strategies),
                           "edges": tuple(edges)})
+
+
+EXPORTS = ("separatrix_q_asymptotics", "xpoint_refinement_hierarchy")
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments).
+CANONICAL_ASSETS = {
+    # separatrix q asymptotics on traced Solov'ev field lines, and the refinement they call for
+    **{f"{name}.svg": (name, {}) for name in EXPORTS},
+}

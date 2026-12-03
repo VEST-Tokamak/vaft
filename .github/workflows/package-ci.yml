@@ -65,7 +65,7 @@ jobs:
           # still parse, because nothing imports Panel before an app is built.
           /tmp/vaft-wheel-test/bin/vaft gui --help
 
-  # The two gates this workflow implements, stated once here (#515):
+  # The two gates this workflow implements, stated once here:
   #
   #   develop  development confidence -- is this change safe to integrate?
   #            required: `package` and `core-test`
@@ -91,7 +91,7 @@ jobs:
       - name: Install vaft with dev dependencies
         run: python -m pip install -e ".[dev]"
 
-      # The torch backend of vaft.process.ml (#669) is in the core selection,
+      # The torch backend of vaft.process.ml is in the core selection,
       # and without torch its tests skip -- which would let a broken training
       # loop or an ONNX export that disagrees with its model pass the gate green,
       # as the onnxruntime note in pyproject.toml warns. The CPU wheel, because
@@ -99,7 +99,7 @@ jobs:
       - name: Install the CPU torch and sklearn-ONNX backends for vaft.process.ml
         run: |
           # Bounded: the ONNX export uses the TorchScript exporter (dynamo=False),
-          # which torch deprecates; lift the bound with the dynamo migration (#669).
+          # which torch deprecates; lift the bound with the dynamo migration.
           python -m pip install "torch>=2.4,<2.12" --index-url https://download.pytorch.org/whl/cpu
           python -m pip install onnx skl2onnx
 
@@ -107,11 +107,28 @@ jobs:
       # signal and its failure mode is unambiguous: a name that does not exist
       # cannot be a flake, an environment difference, or a tolerance. F821 was
       # silently disabled for `vaft/formula/` by a star import for long enough
-      # that a public function raised NameError on every call (#753); running it
+      # that a public function raised NameError on every call; running it
       # here means the next star import fails a gate rather than waiting for
       # someone to call the function it blinded.
       - name: Check for undefined names
         run: python -m ruff check --select F821 --output-format concise vaft/formula/
+
+      # A reference_id names fixed bytes (#2328). On a pull request the lock is
+      # also compared with the base branch's, so an entry cannot be dropped,
+      # rewritten or marked published by hand; anything newly marked published
+      # must exist on the Release with its recorded size.
+      - name: Check the reference-sample release lock
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            python -m vaft.data.sample_release --check --base "origin/$BASE_REF"
+            python workflow/reference_samples/publish_release.py --verify-published --base "origin/$BASE_REF"
+          else
+            python -m vaft.data.sample_release --check
+          fi
 
       - name: Run the development-confidence selection
         # This job is NOT a Linux platform-support claim. Linux is simply the
@@ -136,6 +153,38 @@ jobs:
         # has a budget, and the way a fast gate stops being fast is one test at
         # a time with nobody watching.
         run: python -m pytest -q -m "core and not perf" --durations=25
+
+  # vaft.code.tokamaker against the upstream OpenFUSIONToolkit wheel, the one
+  # supported way to get TokaMaker (install/README.md, "TokaMaker"). Everything
+  # else in CI exercises it through test/tokamaker_fakes.py only, so this is the
+  # job that notices an upstream API change (the settings object of 26.6, the
+  # setup_model of #350) or a wrong-sign F(psi) (OFT #321) before a user does.
+  # Advisory: not in merge-gate's needs, because it depends on PyPI and on an
+  # upstream release vaft does not control.
+  tokamaker-wheel:
+    name: tokamaker (upstream wheel, advisory)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+
+      - name: Install vaft with the tokamaker extra
+        run: python -m pip install -e ".[dev,tokamaker]"
+
+      - name: Report the toolkit version
+        run: python -c "import OpenFUSIONToolkit as o; print(o.__version__, o.__file__)"
+
+      - name: Run the TokaMaker tests on the real solver
+        # The adapter suite (fakes) plus the two real-solver checks: the VEST
+        # inboard-limited state and the reversed-field (F0 < 0) consistency.
+        run: >-
+          python -m pytest -q test/test_tokamaker_*.py
+          test/test_inboard_limited_integration.py
+          test/test_tokamaker_negative_f0_integration.py
 
   # The develop ruleset requires one commit status, `merge-gate`, rather than
   # the two jobs above, so that the lab cluster can satisfy it too:
@@ -162,6 +211,23 @@ jobs:
           -f context=merge-gate -f state=success
           -f description="core-test and package passed on GitHub Actions"
           -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+  # Reports issue/PR references the baseline does not know (CONTRIBUTING.md,
+  # "References and provenance"). Advisory: it never fails the run and is not
+  # part of merge-gate, until its false-positive rate has been reviewed.
+  issue-refs:
+    name: issue-refs (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Report references outside the baseline
+        run: python .github/scripts/audit_issue_refs.py --new
 
   test-matrix:
     name: test (${{ matrix.label }})
@@ -241,7 +307,7 @@ jobs:
       - name: Run test suite
         # Deliberately serial. VAFT is a scientific validation suite, so the
         # required check runs in one process with one deterministic execution
-        # environment. xdist was measured here (see #413) and rejected: it cut
+        # environment. xdist was measured here (record: #413) and rejected: it cut
         # the job from 19m55s to 15m51s, but xdist's loadfile scheduler assigns
         # files to workers dynamically by completion timing, so a test's view of
         # the process-local lru_caches in vaft/machine_mapping varies run to
@@ -249,7 +315,9 @@ jobs:
         # state in the check that gates every merge.
         #
         # pytest-xdist stays in [dev] for local iteration; it is not the
-        # canonical mode. See #413 for what a future optimization must show.
+        # canonical mode. A future optimization must show identical pass/skip
+        # outcomes against the serial run and no dependence on execution order or
+        # worker assignment, not only a wall-clock saving.
         #
         # Running serially is also what makes the `perf` budgets meaningful:
         # they assert wall-clock ratios, and it was four xdist workers on a
@@ -352,7 +420,7 @@ jobs:
       - name: Verify committed tutorial source and artifacts
         run: python test/verify_tutorial.py
 
-      # --- Quarto presentations (issue #322) -------------------------------
+      # --- Quarto presentations -------------------------------
       # Every session's slides are one .qmd rendered to both backends. Nothing
       # is committed, so this job is the only producer of the decks and the only
       # proof that the sources still build. Quarto is pinned for that reason: an

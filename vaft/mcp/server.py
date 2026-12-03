@@ -1,4 +1,4 @@
-"""The stdio MCP server: VAFT's read-only tools registered with the ``mcp`` SDK (#1423).
+"""The stdio MCP server: VAFT's read-only tools registered with the ``mcp`` SDK.
 
 The SDK is imported only inside :func:`build_server` and :func:`main`, so this
 module (and the API reference that imports it) works on an installation
@@ -23,10 +23,12 @@ import traceback
 import typing
 from typing import Any
 
+from vaft._help._registry import NAME, REFERENCE_MACHINE, TAGLINE
+
 __all__ = ["INSTRUCTIONS", "build_server", "main"]
 
 INSTRUCTIONS = (
-    "Read-only access to VAFT, the VEST tokamak analysis toolkit. Start with "
+    f"Read-only access to {NAME}. {TAGLINE} {REFERENCE_MACHINE} Start with "
     "get_capabilities. Formulas, processes, validation checks, plots and boundaries "
     "each have a search/list tool and a describe tool; get_plot_requirements gives "
     "the data paths a plot reads; extract_plot_data returns bounded numbers from a "

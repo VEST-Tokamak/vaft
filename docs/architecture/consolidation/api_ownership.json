@@ -50,7 +50,9 @@
     }
    ],
    "affected_callers": [
+    "vaft.machine_mapping.magnetics._compensate_and_sign",
     "vaft.machine_mapping.magnetics.vfit_plasma_current",
+    "vaft.machine_mapping.pf_active._subtract_pf_baseline",
     "vaft.process.magnetics.b_field_pol_probe_field",
     "vaft.process.magnetics.flux_loop_flux",
     "vaft.process.magnetics.rogowski_coil_ip",
@@ -60,11 +62,13 @@
    "preserved_specializations": [
     "fitting_opt='linear' (curve_fit) is not rerouted: agrees with polyfit only to ~7.5e-13 relative (generic rogowski_coil_ip / flux_loop_flux)",
     "flux-loop era baseline windows (process.magnetics.vest_flux_loop_flux_from_voltage)",
-    "diamagnetic two-point straight-line baseline (machine_mapping.magnetics.vest_diamagnetic_flux_detailed)"
+    "diamagnetic two-point straight-line baseline (machine_mapping.magnetics.vest_diamagnetic_flux_detailed)",
+    "PF currents use fitting_opt='constant' (leading samples or a pre-pulse window) and 'median_pchip' (integrator drift), added by #2467 (#1424); the PF mapper's private baselines were retired there, output bit-identical"
    ],
    "configuration_dependencies": [
     "vest.yaml equilibrium_magnetics.processing.window",
-    "vest.yaml plasma_current.processing.baseline"
+    "vest.yaml plasma_current.processing.baseline",
+    "vest.yaml pf_active.processing.baseline and .drift"
    ],
    "regression_tests": [
     "test/test_baseline_consolidation.py"
@@ -153,6 +157,7 @@
     "vaft.machine_mapping.magnetics.vest_diamagnetic_rogowski_current",
     "vaft.process.magnetics.b_field_pol_probe_field",
     "vaft.process.magnetics.flux_loop_flux",
+    "vaft.process.magnetics.rogowski_coil_leak_inverse",
     "vaft.process.magnetics.vest_flux_loop_flux_from_voltage"
    ],
    "numerical_equivalence": "bit_identical (same SciPy routine, same initial and axis)",

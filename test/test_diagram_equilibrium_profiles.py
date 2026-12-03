@@ -1,4 +1,4 @@
-"""Current-profile and q topology (#1604): every drawn number is the cylinder's, every crossing the processor's."""
+"""Current-profile and q topology: every drawn number is the cylinder's, every crossing the processor's."""
 
 import math
 
@@ -18,6 +18,7 @@ from vaft.formula.geometry import (
     peaked_current_safety_factor,
 )
 from vaft.process.equilibrium import find_rational_surfaces
+from _diagram_docs import GUIDE, guide_text
 
 
 # ---------------------------------------------------------------------------
@@ -196,8 +197,6 @@ def test_the_axis_band_is_described_as_common_to_every_column():
     model half pins the fact, the prose half pins that both texts say so.
     """
     import re
-    from pathlib import Path
-
     d = vaft.diagram.q_profile_topologies()
     runs = d.model["shear_runs"]
     axis_band = {}
@@ -209,9 +208,8 @@ def test_the_axis_band_is_described_as_common_to_every_column():
 
     docstring = vaft.diagram.q_profile_topologies.__doc__
     assert "on axis, so each column carries a narrow" in docstring
-    page = (Path(vaft.__file__).resolve().parents[1] / "docs" / "_guide" / "Diagrams.md")
-    if page.is_file():
-        row = next(line for line in page.read_text(encoding="utf-8").splitlines()
+    if GUIDE.is_file():
+        row = next(line for line in guide_text().splitlines()
                    if line.startswith("| `q_profile_topologies` |"))
         assert re.search(r"on axis, so each column carries a narrow .*band", row), row
 

@@ -1,4 +1,4 @@
-"""MARFE: a localized radiation condensation on an equilibrium, and the condition that makes it (#1209).
+"""MARFE: a localized radiation condensation on an equilibrium, and the condition that makes it.
 
 Left, a prescribed MARFE on the equilibrium's edge. On the high-field side
 (the usual location, Lipschultz 1987) the band straddles the last closed
@@ -12,7 +12,9 @@ constant-density flute limit of ``radiative_thermal_instability_growth_rate``
 on its $k_\\parallel = 0$ axis.
 
 The MARFE is prescribed, not solved: no reaction-diffusion problem, no
-cooling curve, no density-limit formula (those belong to #1068).
+cooling curve, no density-limit formula (the Greenwald and Hugill limits live in
+``vaft.formula.boundaries``; separating global, edge and disruptive density
+limits is open: #1068).
 """
 
 from __future__ import annotations
@@ -217,3 +219,17 @@ def marfe(equilibrium=None, *, localization: str = "hfs", poloidal_width_deg: fl
     model = {k: v for k, v in m.items() if k != "equilibrium"}
     model["chart"] = chart
     return Diagram("marfe", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "marfe",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "marfe.svg": ("marfe", {}),
+    "marfe_xpoint.svg": ("marfe", {"localization": "xpoint"}),
+}

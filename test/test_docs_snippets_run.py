@@ -98,8 +98,24 @@ def _front_matter(path: Path) -> dict:
     return yaml.safe_load(match.group(1)) if match else {}
 
 
+#: The Diagrams guide is a shell that includes one file per section; its
+#: fences run from those files, in page order, in the shell's namespace.
+DIAGRAMS_GUIDE = DOCS / "_guide" / "Diagrams.md"
+
+
+def _diagram_sections() -> list[Path]:
+    from vaft.diagram.docs_catalog import GUIDE_SECTIONS_DIR, guide_sections
+
+    return [ROOT / GUIDE_SECTIONS_DIR / name for name in guide_sections(ROOT)]
+
+
 def _site_pages() -> list[Path]:
-    pages = sorted(DOCS.glob("_guide/*.md")) + sorted(DOCS.glob("_pages/*.md"))
+    pages: list[Path] = []
+    for page in sorted(DOCS.glob("_guide/*.md")):
+        pages.append(page)
+        if page == DIAGRAMS_GUIDE:
+            pages += _diagram_sections()
+    pages += sorted(DOCS.glob("_pages/*.md"))
     return [p for p in pages + [DOCS / "index.markdown"] if p.is_file()]
 
 
@@ -123,12 +139,16 @@ def _stub_body(path: Path) -> str:
 def extract_fences(path: Path, root: Path = ROOT) -> tuple[list[dict], list[str]]:
     """Return (fences, problems) for one page.
 
-    A fence is ``{"page", "line", "source", "skip", "reason"}``; ``line`` is the
-    1-based line of the opening fence.  ``problems`` lists malformed or orphaned
+    A fence is ``{"page", "line", "source", "skip", "reason", "namespace"}``;
+    ``line`` is the 1-based line of the opening fence, and fences with the same
+    ``namespace`` -- the page they are published on -- share one.  ``problems`` lists malformed or orphaned
     markers, which would otherwise silently fail to skip -- or to run.
     """
     lines = path.read_text(encoding="utf-8").splitlines()
     relative = path.relative_to(root).as_posix()
+    # a Diagrams guide section is published inside the guide and runs in its namespace
+    namespace = (DIAGRAMS_GUIDE.relative_to(ROOT).as_posix()
+                 if path.parent == ROOT / "docs" / "_includes" / "diagrams" and root == ROOT else relative)
     orphan = "{}:{}: marker is not directly above a python fence"
     fences: list[dict] = []
     problems: list[str] = []
@@ -167,7 +187,8 @@ def extract_fences(path: Path, root: Path = ROOT) -> tuple[list[dict], list[str]
                 skip, reason = parsed.group(1), parsed.group(2)
             pending = None
         fences.append(
-            {"page": relative, "line": start + 1, "source": source, "skip": skip, "reason": reason}
+            {"page": relative, "line": start + 1, "source": source, "skip": skip, "reason": reason,
+             "namespace": namespace}
         )
     if pending:
         problems.append(orphan.format(relative, pending[0]))
@@ -218,9 +239,9 @@ results = []
 namespaces = {}
 for fence in job["fences"]:
     label = f"{fence['page']}:{fence['line']}"
-    namespace = namespaces.get(fence["page"])
+    namespace = namespaces.get(fence["namespace"])
     if namespace is None:
-        namespace = namespaces[fence["page"]] = {"__name__": "__docs_snippet__"}
+        namespace = namespaces[fence["namespace"]] = {"__name__": "__docs_snippet__"}
         exec(job["prelude"], namespace)
     try:
         exec(compile(fence["source"], label, "exec"), namespace)
@@ -369,10 +390,10 @@ def test_signature_markers_mean_what_they_say():
 #: Fences that run everywhere except on native Windows, where a platform
 #: limitation outside VAFT stops them.  Keyed by (page, a line the fence's
 #: source contains) rather than by line number: prose added above a fence
-#: (the #1090 README diagrams moved this one from 261 to 276) must not turn
+#: (a README diagram once moved this one from 261 to 276) must not turn
 #: a documented limitation back into a red leg.  The entry is the limitation,
 #: so a fix upstream can retire it.
-#: Empty since the README rewrite (#1777) dropped the README.ko.md
+#: Empty since the README rewrite dropped the README.ko.md
 #: ``vaft.imas.save(ods, "./shot")`` fence, the one fence imas_core could not
 #: close on native Windows (al_close_pulse, ALBackendException; the 0.6.2 notes);
 #: the imas.save fences that remain (Database.md, Data_structures.md,
