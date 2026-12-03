@@ -31,7 +31,7 @@ function check(data) {
     }
   }
   if ((data.observables || []).some(o=>o.values.length !== data.states.length || !o.unit)) throw Error('Observable state mismatch');
-  if (data.panel !== undefined && (typeof data.panel !== 'object' || ![...(data.panel.conventions||[]),...(data.panel.parameters||[])].every(c=>typeof c === 'string') || (data.panel.headline !== undefined && typeof data.panel.headline !== 'string') || ![...(data.panel.equations||[])].every(e=>typeof e?.label === 'string' && typeof e?.tex === 'string'))) throw Error('Invalid side panel');
+  if (data.panel !== undefined && (typeof data.panel !== 'object' || ![...(data.panel.conventions||[]),...(data.panel.parameters||[])].every(c=>typeof c === 'string') || (data.panel.headline !== undefined && (typeof data.panel.headline !== 'string' || !data.panel.headline)) || ['conventions','parameters','equations'].some(k=>data.panel[k] !== undefined && !Array.isArray(data.panel[k])) || ![...(data.panel.equations||[])].every(e=>typeof e?.label === 'string' && typeof e?.tex === 'string'))) throw Error('Invalid side panel');
 }
 async function artifact(url, hash, signal) {
   const key = `${url}:${hash}`;

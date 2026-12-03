@@ -261,6 +261,8 @@ def test_drift_directions_in_the_panel_follow_the_integrated_orbit(payloads):
         {"headline": ""},
         {"headline": ["x"]},
         {"parameters": [1]},
+        {"conventions": "text"},
+        {"parameters": {"a": "b"}},
     ],
 )
 def test_malformed_side_panel_is_refused(payloads, panel):
@@ -268,3 +270,21 @@ def test_malformed_side_panel_is_refused(payloads, panel):
     data["panel"] = panel
     with pytest.raises(ValueError, match="side panel"):
         validate_payload(data)
+
+
+@pytest.mark.parametrize(
+    "value, tex",
+    [(0.05, "0.05"), (1e-9, "10^{-9}"), (-2.5e-5, r"-2.5\times10^{-5}"), (9.996e-5, "10^{-4}"),
+     (-0.009996, "-10^{-2}"), (99996.0, "10^{5}"), (1e4, "10^{4}"), (0.0, "0")],
+)
+def test_tex_number_normalises_the_mantissa(value, tex):
+    from vaft.diagram._particle_replay import _tex_number
+
+    assert _tex_number(value) == tex
+
+
+def test_ordering_warning_names_the_ordering_that_raised_it(payloads):
+    text = payloads["curvature_drift"]["panel"]["parameters"][-1]
+    # The curvature reference warns on rho/R_c, not on the vanishing rho/L_B.
+    assert r"\rho/R_c = 0.103" in text and "warning raised" in text
+    assert "warning" not in payloads["grad_b_drift"]["panel"]["parameters"][-1]

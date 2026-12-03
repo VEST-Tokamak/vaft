@@ -371,6 +371,8 @@ def _tex_number(value):
         return f"{value:g}"
     exponent = int(np.floor(np.log10(abs(value))))
     mantissa = float(f"{value / 10.0**exponent:.3g}")
+    if abs(mantissa) >= 10:  # rounding carried into the next decade
+        mantissa, exponent = mantissa / 10, exponent + 1
     head = "" if mantissa == 1 else ("-" if mantissa == -1 else f"{mantissa:g}\\times")
     return f"{head}10^{{{exponent}}}"
 
@@ -388,7 +390,9 @@ def _field_parameters(field):
                     shown = _tex_number(value)
                 if len(name) == 1 and isinstance(value, (list, tuple)):
                     items.append(f"\\(\\mathbf{{{name}}} = {shown}\\,\\mathrm{{{unit}}}\\)")
-                elif " " not in name and len(name) <= 3:
+                elif len(name) == 1:
+                    items.append(f"\\({name} = {shown}\\,\\mathrm{{{unit}}}\\)")
+                elif " " not in name and len(name) <= 3 and name[1:].isdigit():
                     items.append(f"\\({name[0]}_{{{name[1:]}}} = {shown}\\,\\mathrm{{{unit}}}\\)")
                 else:
                     items.append(f"{name} \\(= {shown}\\,\\mathrm{{{unit}}}\\)")
@@ -449,7 +453,14 @@ def _panel(case, comparison, diagnostics, sampled, projection, states):
         if float(np.asarray(drift) @ moved) <= 0:
             raise ValueError(f"{case}: drift formula direction disagrees with the integrated GC")
     rp, fm, gm, cm = comparison.metadata["resolved_parameters"], full.metadata, gc.metadata, comparison.metadata
-    rho_max = cm["rho_over_L_B_max"]
+    # Each evaluated ordering parameter is listed, so a raised warning is
+    # attributable to the one that crossed the threshold.
+    orderings = [
+        (r"\rho/L_B", cm["rho_over_L_B_max"]),
+        (r"\rho/R_c", cm["parallel_curvature_ordering_max"]),
+        (r"|\mathbf{v}_E|/v", cm["exb_over_speed_max"]),
+    ]
+    shown = [f"\\({tex} = {_tex_number(float(f'{value:.3g}'))}\\)" for tex, value in orderings if value is not None]
     parameters = [
         f"Illustrative particle: \\(q = {q:+g}\\,\\mathrm{{C}}\\), \\(m = {m:g}\\,\\mathrm{{kg}}\\).",
         f"Launch: speed \\(v = {rp['speed_m_s']:g}\\,\\mathrm{{m/s}}\\), pitch angle "
@@ -459,9 +470,8 @@ def _panel(case, comparison, diagnostics, sampled, projection, states):
         f"{len(full.time)} stored nodes over \\({rp['duration_s']:g}\\,\\mathrm{{s}}\\).",
         f"Guiding centre: DOP853, max step \\({gm['max_step_s']:g}\\,\\mathrm{{s}}\\), "
         f"rtol \\({_tex_number(gm['rtol'])}\\), atol \\({_tex_number(gm['atol'])}\\); dense output at the stored times.",
-        f"Stored states: {states}. Max \\(\\rho/L_B\\): "
-        + (f"\\({_tex_number(float(f'{rho_max:.3g}'))}\\)" if rho_max is not None else "not evaluated")
-        + ("; ordering warning raised." if cm["ordering_warning"] else "."),
+        f"Stored states: {states}. Ordering maxima: " + (", ".join(shown) or "not evaluated")
+        + ("; warning raised (threshold 0.1)." if cm["ordering_warning"] else "."),
     ]
     return {
         "headline": formula_equation(getattr(formula, _HEADLINES[case])),

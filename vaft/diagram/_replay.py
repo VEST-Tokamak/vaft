@@ -368,6 +368,7 @@ def validate_payload(data):
             not isinstance(panel, dict)
             or set(panel) - {"headline", "conventions", "equations", "parameters"}
             or not isinstance(panel.get("headline", "x"), str) or not panel.get("headline", "x")
+            or not all(isinstance(panel.get(k, []), list) for k in ("conventions", "parameters", "equations"))
             or not all(
                 isinstance(c, str) and c
                 for c in panel.get("conventions", []) + panel.get("parameters", [])
