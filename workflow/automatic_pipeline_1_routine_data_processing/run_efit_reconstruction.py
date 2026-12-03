@@ -13,6 +13,7 @@ from pathlib import Path
 
 from vaft.code.efit import EFITConfig, EFITInputs, run_efit
 from vaft.code.efit.applicability import kfile_manifest_not_applicable_reason, kfile_manifest_paths
+from vaft.code.efit.rampup_ladder import LADDER_DIR, LADDER_RECORD, run_rampup_ladder, write_ladder_record
 
 
 LOGGER = logging.getLogger("vaft.run_efit_reconstruction")
@@ -104,6 +105,32 @@ def _stage_outputs(workdir: Path, paths: tuple[Path, ...], subdir: str) -> tuple
     return tuple(sorted(staged))
 
 
+def _ladder(args, workdir: Path, kfiles: tuple[Path, ...], primary_log: str, config: EFITConfig) -> tuple[Path, ...]:
+    """Run the current-ramp ladder (#2546) on the slices the primary pass lost; returns the installed g-files."""
+    from dataclasses import replace
+
+    from vaft.data import read_aeqdsk
+    from vaft.data.meqdsk import read_meqdsk
+
+    def run_step(step_kfiles, step_dir):
+        result = run_efit(EFITInputs(workdir=step_dir, kfiles=tuple(step_kfiles)), replace(config, workdir=step_dir))
+        return result.stdout + "\n" + result.stderr, result.afiles, result.mfiles, result.gfiles
+
+    record = run_rampup_ladder(
+        efit_dir=workdir,
+        primary_kfiles=kfiles,
+        primary_log=primary_log,
+        run_step=run_step,
+        read_afile=lambda path: read_aeqdsk(path).scalars,
+        read_mfile=lambda path: read_meqdsk(path).variables,
+    )
+    write_ladder_record(record, args.kfile_manifest.parent / LADDER_RECORD)
+    LOGGER.info("Ramp-up ladder: %d eligible slice(s), %d reconstructed", record["eligible"], record["reconstructed"])
+    return tuple(
+        workdir / "gfile" / f"g{name[1:]}" for name, entry in record["slices"].items() if entry["preset"]
+    )
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--shot", required=True, type=int, help="VEST shot number.")
@@ -115,6 +142,8 @@ def main() -> int:
     parser.add_argument("--executable", default="", help="EFIT executable path.")
     parser.add_argument("--args", default="129", help="Whitespace-separated EFIT command arguments.")
     parser.add_argument("--timeout", default="", help="Optional EFIT timeout in seconds.")
+    parser.add_argument("--rampup-ladder", default="false",
+                        help="Run the current-ramp ladder (#2546) when the k-file stage wrote its k-files.")
     args = parser.parse_args()
 
     # force=True: vaft.database.raw installs a root handler at import time, which makes
@@ -125,6 +154,8 @@ def main() -> int:
     if not args.kfile_manifest.exists():
         raise FileNotFoundError(f"Kfile manifest not found: {args.kfile_manifest}")
 
+    # Nothing from an earlier run may describe this one.
+    (args.kfile_manifest.parent / LADDER_RECORD).unlink(missing_ok=True)
     manifest_text = args.kfile_manifest.read_text(encoding="utf-8")
     kfiles = tuple(Path(line) for line in kfile_manifest_paths(manifest_text))
     workdir = args.kfile_manifest.parent.parent
@@ -173,6 +204,9 @@ def main() -> int:
     gfiles = _stage_outputs(workdir, result.gfiles, "gfile")
     _stage_outputs(workdir, result.afiles, "afile")
     _stage_outputs(workdir, result.mfiles, "mfile")
+    if _bool(args.rampup_ladder) and (workdir / LADDER_DIR).is_dir():
+        installed = _ladder(args, workdir, kfiles, output_text, config)
+        gfiles = tuple(sorted(set(gfiles) | set(installed)))
     parse_status = f"; parse_errors={len(result.parse_errors)}" if result.parse_errors else ""
     _write_outputs(
         args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot,
