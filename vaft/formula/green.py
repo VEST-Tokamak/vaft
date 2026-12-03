@@ -119,6 +119,7 @@ __all__ = [
     "greens_integral_3d",
     "mutual_inductance",
     "self_inductance",
+    "straight_filament_core_field",
     "trapz_integral",
 ]
 
@@ -1133,6 +1134,84 @@ def self_inductance(
     np.fill_diagonal(flux, mu_r * MU0 * rp * (np.log(8.0 * rp / sr) - 1.75))
     n_cells = rp.size
     return float(turns**2 * flux.sum() / n_cells**2)
+
+
+def straight_filament_core_field(distance, current, core_radius) -> Tuple[np.ndarray, np.ndarray]:
+    r"""Field and flux of a uniform straight current core: the regularized local filament.
+
+    $$B_\theta = \frac{\mu_0 I}{2\pi}\begin{cases} \rho/a^2, & \rho < a\\ 1/\rho, & \rho \ge a\end{cases}
+      \qquad
+      A = \frac{\mu_0 I}{2\pi}\begin{cases} \tfrac12\,(1 - \rho^2/a^2), & \rho < a\\
+      \ln(a/\rho), & \rho \ge a\end{cases}$$
+
+    the azimuthal field and the flux per unit length (the axial vector
+    potential, zero on the core surface) of a straight cylinder of radius $a$
+    carrying $I$ uniformly.  Outside the core it is the ideal line current;
+    inside, the $1/\rho$ field and $\ln$ flux of the line are replaced by
+    finite, linear and parabolic ones.
+
+    Parameters
+    ----------
+    distance : array-like
+        Distance $\rho$ from the core axis, non-negative [m].
+    current : array-like
+        Core current $I$ [A].
+    core_radius : array-like
+        Core radius $a$, positive [m].
+
+    Returns
+    -------
+    b_theta : np.ndarray
+        Azimuthal field, positive in the right-handed sense about $+I$ [T].
+    flux_per_length : np.ndarray
+        Flux per unit length between $\rho$ and the core surface, positive
+        towards a positive current [Wb/m].
+
+    Raises
+    ------
+    ValueError
+        A negative ``distance`` or a non-positive ``core_radius``.
+
+    Assumptions
+    -----------
+    Straight, infinitely long, uniform current density: the *local*
+    approximation to a toroidal ring at $\rho \ll R$, not the toroidal
+    solution.  Embedded in a ring of major radius $R$ the ring flux is
+    $\psi \approx 2\pi R\,[A + (\mu_0 I/2\pi)(\ln(8R/a) - 2)]$ (full Wb),
+    which for $\rho \ge a$ is the thin-ring limit
+    $\mu_0 I R\,(\ln(8R/\rho) - 2)$ of :func:`green_psi_exact`, and whose
+    current-weighted mean over the core gives the ring self-inductance
+    $\mu_0 R\,(\ln(8R/a) - 7/4)$ of :func:`self_inductance`.  Corrections are
+    $O(\rho/R)$.
+
+    Convention
+    ----------
+    The flux sign follows :func:`green_psi_exact`: it grows towards a positive
+    current.  Its zero is the core surface, a choice of gauge; only
+    differences of ``flux_per_length`` are physical.
+
+    References
+    ----------
+    .. [1] J. D. Jackson, *Classical Electrodynamics*, 3rd ed., Wiley (1999),
+           Sec. 5.3 (field of a straight current, Ampere's law).
+    .. [2] W. R. Smythe, *Static and Dynamic Electricity*, 3rd ed.,
+           McGraw-Hill (1968), Sec. 8.10 (self-inductance of a circular ring).
+    """
+    rho, current, a = np.broadcast_arrays(
+        np.asarray(distance, dtype=float),
+        np.asarray(current, dtype=float),
+        np.asarray(core_radius, dtype=float),
+    )
+    if np.any(rho < 0.0):
+        raise ValueError("straight_filament_core_field: distance must be non-negative")
+    if np.any(~(a > 0.0)):
+        raise ValueError("straight_filament_core_field: core_radius must be positive")
+    scale = MU0 * current / (2.0 * np.pi)
+    inside = rho < a
+    rho_out = np.where(inside, a, rho)
+    b_theta = scale * np.where(inside, rho / a**2, 1.0 / rho_out)
+    flux = scale * np.where(inside, 0.5 * (1.0 - (rho / a) ** 2), np.log(a / rho_out))
+    return b_theta, flux
 
 
 def green_r(r_obs: np.ndarray, z_obs: np.ndarray, r_src: float, z_src: float) -> np.ndarray:
