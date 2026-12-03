@@ -2,17 +2,19 @@
 
 ``toroidal_current_filament``
     a toroidal current filament is a coaxial ring; a continuous $J_\\phi(R, Z)$
-    is lumped into such rings, keeping the total current and the centroid;
+    is lumped into such rings, keeping the total current and the centroid,
+    and one magnified boundary cell shows how;
 ``current_filament_magnetic_response``
     every sensor reads a linear superposition of ring Green functions over the
     plasma filaments, the PF coils and the passive wall: one response matrix,
-    drawn from the computed kernels;
+    drawn from the computed kernels, read by column and by row;
 ``filament_singularity_regularization``
     the ideal ring's field diverges as $1/d$ and its flux logarithmically; a
-    finite uniform core removes both;
+    finite uniform core keeps both finite, as Ampere's law on a loop of radius
+    $d$ shows;
 ``filament_lattice_phase_error``
     a core on a lattice of rings carries a lattice-phase error that
-    fractional cell weights remove.
+    fractional cell weights suppress by keeping the total current.
 
 The distributed truth is the analytic limited Solov'ev equilibrium of
 ``vaft.process.equilibrium.solovev_example``; the rings, coils and sensors
@@ -61,6 +63,8 @@ _S = 9.0
 _S3 = 7.5
 #: lumping lattice of ``toroidal_current_filament``: (columns in R, rows in Z)
 _LUMP = (4, 6)
+#: the boundary cell magnified in panel (d): (column, row) of the lumping lattice
+_ZOOM_CELL = (2, 5)
 #: the toy machine of ``current_filament_magnetic_response`` [m]
 _VESSEL = (0.10, 0.75, -0.62, 0.62)
 _PF_COILS = ((0.86, 0.50), (0.86, 0.18), (0.86, -0.18), (0.86, -0.50))
@@ -68,6 +72,8 @@ _WALL_PER_SIDE = 3
 #: flux loops just inside the vessel, and probes (position, DD poloidal_angle) on a ring inside them
 _FLUX_LOOPS = ((0.13, 0.40), (0.13, 0.0), (0.13, -0.40), (0.72, 0.40), (0.72, 0.0), (0.72, -0.40))
 _N_PROBES = 8
+#: the source column and sensor row the response figure singles out: PF2 and P3 (0-based)
+_HIGHLIGHT_PF, _HIGHLIGHT_PROBE = 1, 2
 
 
 def _check_labels(labels) -> bool:
@@ -243,10 +249,17 @@ def toroidal_current_filament(*, labels: bool = True) -> Diagram:
     current centroid -- which is why rings in cells cut by the boundary sit
     off the cell centre. Dot area is proportional to the ring current; the two
     outboard corner cells hold almost none (0.04 % each) and are drawn at a
-    minimum size. ``discrete_current_moments`` of the rings returns the
-    distributed total current and centroid exactly. The centroid (cross) lies
-    inboard of the magnetic axis (dot): a moment of $J_\phi$ is not the
-    extremum of $\psi$. The red ring is the one drawn in (a).
+    minimum size. (d) One boundary cell magnified (outlined in (c)): the
+    plasma covers only part of it, so the ring carries
+    $I_k = \int_\mathrm{cell} J_\phi\,dA$ and sits at the current-weighted
+    centroid $(R_k, Z_k) = I_k^{-1}\int_\mathrm{cell} (R, Z)\,J_\phi\,dA$,
+    away from the geometric cell centre. Kept: $\sum_k I_k = I_p$ and the
+    centroid (``discrete_current_moments`` of the rings returns the
+    distributed values exactly). Lost: the distribution inside each cell, so
+    the second and higher moments. The magnetic axis (dot) belongs to the
+    reference equilibrium and is not kept by the rings; the centroid (cross)
+    lies inboard of it, because a moment of $J_\phi$ is not the extremum of
+    $\psi$. The red ring is the one drawn in (a).
 
     References
     ----------
@@ -328,6 +341,54 @@ def toroidal_current_filament(*, labels: bool = True) -> Diagram:
     for x0 in (x_b, x_c):
         _r_scale(items, x0, y_scale)
 
+    # (d) one boundary cell magnified: its current becomes one ring at its current centroid
+    col, row = _ZOOM_CELL
+    re0, re1 = float(fil["r_edges"][col]), float(fil["r_edges"][col + 1])
+    ze0, ze1 = float(fil["z_edges"][row]), float(fil["z_edges"][row + 1])
+    in_cell = (fil["r"] >= re0) & (fil["r"] <= re1) & (fil["z"] >= ze0) & (fil["z"] <= ze1)
+    kz = int(np.flatnonzero(in_cell)[0])
+    sz = 4.2 / max(re1 - re0, ze1 - ze0)                                   # cm per m in the zoom
+    x_d0 = x_c + _S * r_hi + 2.6
+    z_mid = 0.5 * (ze0 + ze1)
+
+    def zoom(pts):
+        pts = np.asarray(pts, dtype=float)
+        return np.stack([x_d0 + sz * (pts[..., 0] - re0), sz * (pts[..., 1] - z_mid)], -1)
+
+    box = [(re0, ze0), (re1, ze0), (re1, ze1), (re0, ze1)]
+    items.append(Polyline.of(zoom(box), "fill=white,draw=black!60,line width=0.8pt", role="zoom_cell",
+                             closed=True))
+    plasma_in_cell = _clip_box(lcfs, re0, re1, ze0, ze1)
+    cuts = np.linspace(re0, re1, 9)
+    for lo, hi in zip(cuts[:-1], cuts[1:]):
+        piece = _clip_strip(plasma_in_cell, lo, hi)
+        if len(piece) >= 3:
+            shade = int(round(8 + 62 * float(np.interp(0.5 * (lo + hi), truth["r"], j_all)) / jmax))
+            items.append(Polyline.of(zoom(piece), f"fill=qblue!{shade},draw=none", role="zoom_current",
+                                     closed=True))
+    # the boundary inside the cell: the LCFS points in the box, as one run along the LCFS
+    pad = 0.004
+    near = ((lcfs[:, 0] >= re0 - pad) & (lcfs[:, 0] <= re1 + pad) & (lcfs[:, 1] >= ze0 - pad)
+            & (lcfs[:, 1] <= ze1 + pad))
+    start = int(np.flatnonzero(~near)[0])
+    rolled, mask = np.roll(lcfs, -start, axis=0), np.roll(near, -start)
+    idx = np.flatnonzero(mask)
+    items.append(Polyline.of(zoom(rolled[idx[0]:idx[-1] + 1]), "lcfs", role="zoom_boundary"))
+    centre_z = zoom((0.5 * (re0 + re1), z_mid))
+    ring_z = zoom((fil["r"][kz], fil["z"][kz]))
+    p = 0.24
+    for a, b in (((-p, 0.0), (p, 0.0)), ((0.0, -p), (0.0, p))):
+        items.append(Polyline.of([tuple(centre_z + a), tuple(centre_z + b)], "draw=black!70,line width=1.4pt",
+                                 role="cell_centre"))
+    items.append(Arrow(tuple(centre_z), tuple(ring_z), "leader", role="centroid_shift"))
+    items.append(_disc(ring_z, 0.17, "fill=islanddark,draw=white,line width=0.6pt", "zoom_ring"))
+    # the same cell outlined in (c), and the zoom's connectors
+    items.append(Polyline.of(_cm(box, (x_c, 0.0)), "draw=black,line width=1.4pt", role="zoom_source",
+                             closed=True))
+    for zc in (ze1, ze0):
+        items.append(Polyline.of([tuple(_cm((re1, zc), (x_c, 0.0))), tuple(zoom((re0, zc)))],
+                                 "mesh hidden,dashed", role="zoom_connector"))
+
     if labels:
         offset = 1e3 * math.hypot(moments.centroid_r - truth["axis"][0], moments.centroid_z - truth["axis"][1])
         y_cap = y_scale - 1.0
@@ -350,12 +411,30 @@ def toroidal_current_filament(*, labels: bool = True) -> Diagram:
             Label((x_c + _S * 0.5 * (r_lo + r_hi), y_cap), "same $I_p$, same centroid;\\\\ dot area $\\propto I_k$",
                   _TEXT + ",align=center", anchor="north", role="ring_count"),
         ]
+        x_dm = x_d0 + 0.5 * sz * (re1 - re0)
+        z_top = 0.5 * sz * (ze1 - ze0)
+        items += [
+            Label((x_dm, top + 0.9), "(d) one cell becomes one ring", _TITLE, anchor="south", role="title"),
+            Label((centre_z[0] + 0.3, centre_z[1] + 0.12), "cell centre", _TEXT, anchor="south west",
+                  role="cell_centre"),
+            Label((ring_z[0] + 0.25, ring_z[1] - 0.15), "$(R_k, Z_k)$", _TEXT, anchor="north west", role="zoom_ring"),
+            Label((x_dm, -z_top - 0.35),
+                  "$I_k = \\int_\\mathrm{cell} J_\\phi\\, dA$\\\\[2pt]"
+                  " $(R_k, Z_k) = \\frac{1}{I_k}\\int_\\mathrm{cell} (R, Z)\\, J_\\phi\\, dA$",
+                  _TEXT + ",align=center", anchor="north", role="zoom_definition"),
+            Label((x_dm, -z_top - 2.3),
+                  "kept: $\\sum_k I_k = I_p$ and the centroid\\\\ lost: $J_\\phi$ inside each cell,\\\\"
+                  " so the second and higher moments",
+                  _TEXT + ",align=center", anchor="north", role="kept_lost"),
+        ]
         legend_y = y_cap - 1.75
         x_l = x_b + _S * r_lo - 0.4
         items.append(_axis_dot((x_l, legend_y), role="legend"))
-        items.append(Label((x_l + 0.35, legend_y), "magnetic axis", _TEXT, anchor="west", role="legend"))
-        items += _centroid_cross((x_l + 4.0, legend_y), role="legend")
-        items.append(Label((x_l + 4.35, legend_y), f"current centroid, {offset:.0f}\\,mm inboard of the axis",
+        items.append(Label((x_l + 0.35, legend_y), "magnetic axis of the Solov'ev equilibrium (not kept by the rings)",
+                           _TEXT, anchor="west", role="legend"))
+        items += _centroid_cross((x_l, legend_y - 0.75), role="legend")
+        items.append(Label((x_l + 0.35, legend_y - 0.75),
+                           f"current centroid, {offset:.0f}\\,mm inboard of the axis (kept by the rings)",
                            _TEXT, anchor="west", role="legend"))
         items.append(_disc((0.0 - 2.6, legend_y), 0.11, "fill=driftred,draw=none", "legend"))
         items.append(Label((0.0 - 2.25, legend_y), "the ring of (a)", _TEXT, anchor="west", role="legend"))
@@ -429,8 +508,10 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
     r"""Every sensor sees every source: one linear response matrix $G$ of ring Green functions.
 
     The one message: a flux loop or probe signal is $s_i = \sum_j G_{ij} I_j$
-    over the plasma rings, the PF coils and the passive wall together, so the
-    plasma part is found only after the PF and wall currents are accounted for.
+    over the plasma rings, the PF coils and the passive wall together,
+    $\mathbf{s} = \mathbf{G}_p\mathbf{I}_p + \mathbf{G}_c\mathbf{I}_c + \mathbf{G}_w\mathbf{I}_w$,
+    so the plasma part is found only after the PF and wall currents are
+    accounted for.
 
     Left: the 24 equivalent plasma rings of ``toroidal_current_filament`` and
     their boundary, four PF coils, a passive wall cut into 12 ring elements,
@@ -442,7 +523,18 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
     lumping lattice, PF coils top to bottom, wall elements counter-clockwise
     from the bottom inboard corner). Each row is divided by its largest
     $|G_{ij}|$, so the colour shows the pattern within a row, not the absolute
-    size between rows.
+    size between rows. The plotted value $G_{ij}/\max_j|G_{ij}|$ is
+    dimensionless; Wb/A and T/A are the row units before normalization. The
+    colour is a coefficient, not a contribution: the contribution of source
+    $j$ is $G_{ij} I_j$, so a pale column carrying a
+    large current can still dominate a signal.
+
+    One column (PF2, green) and one row (P3, purple) are outlined in the
+    matrix and on the geometry, and the sketches below read them: a column is
+    one source seen by every sensor, a row is one sensor seeing every source.
+    The forward problem (currents to signals) is a matrix product and unique;
+    the inverse problem (14 signals to 40 currents) is not, without
+    constraints.
 
     References
     ----------
@@ -498,8 +590,25 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
         items.append(Polyline.of([(x, ym + 0.1), (x, ym - n_rows * ch - 0.1)], "lcfs", role="column_group"))
     y_split = ym - m["n_loops"] * ch
     items.append(Polyline.of([(xm - 0.1, y_split), (xm + n_cols * cw + 0.1, y_split)], "lcfs", role="row_group"))
+    # the column and the row the illustrations below follow: one PF coil, one probe
+    j_hi = groups.index("PF") + _HIGHLIGHT_PF
+    i_hi = m["n_loops"] + _HIGHLIGHT_PROBE
+    x_j = xm + j_hi * cw
+    items.append(Polyline.of([(x_j, ym + 0.06), (x_j + cw, ym + 0.06), (x_j + cw, ym - n_rows * ch - 0.06),
+                              (x_j, ym - n_rows * ch - 0.06)], "draw=absfluid,line width=2pt",
+                             role="highlight:column", closed=True))
+    y_i = ym - (i_hi + 1) * ch
+    items.append(Polyline.of([(xm - 0.06, y_i), (xm + n_cols * cw + 0.06, y_i), (xm + n_cols * cw + 0.06, y_i + ch),
+                              (xm - 0.06, y_i + ch)], "draw=absequil,line width=2pt",
+                             role="highlight:row", closed=True))
+    # the same coil and probe on the geometry
+    pf = m["sources"]["PF"][_HIGHLIGHT_PF]
+    items.append(_square(_cm(pf), _S * 0.035 + 0.12, "draw=absfluid,line width=2pt", "highlight:column"))
+    probe = m["probes"][_HIGHLIGHT_PROBE]
+    items.append(_disc(_cm(probe), 0.5, "draw=absequil,line width=2pt", "highlight:row", n=40))
+
     # colour scale: G_ij / max_j |G_ij| from -1 to +1
-    y_bar = ym - n_rows * ch - 0.9
+    y_bar = ym - n_rows * ch - 1.0
     steps = np.linspace(-1.0, 1.0, 9)
     for s, v in enumerate(steps):
         colour = "chartblue" if v >= 0 else "driftred"
@@ -511,19 +620,53 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
         items.append(Label((xm + (s + 0.5) * 0.45, y_bar - 0.08), f"${v:+d}$" if v else "$0$", _TICK,
                            anchor="north", role="ticks"))
 
+    # the two readings of the matrix, drawn as source -> sensor sketches
+    y_s = y_bar - 5.6
+    probe_glyph = lambda p, colour="driftred": Arrow((p[0] - 0.28, p[1] - 0.1), (p[0] + 0.28, p[1] + 0.1),
+                                                     f"vector,{colour},line width=1.8pt", role="sketch")
+    loop_glyph = lambda p: _square(p, 0.17, "fill=abskinetic,draw=none", "sketch")
+    # column j: one source, every sensor
+    src = np.array([xm + 0.6, y_s])
+    items.append(_square(tuple(src), 0.3, "section fill,draw=absfluid,line width=2pt", "sketch:column"))
+    sensors = [np.array([xm + 4.2, y_s + dy]) for dy in (1.35, 0.45, -0.45, -1.35)]
+    for k, p in enumerate(sensors):
+        items.append(loop_glyph(tuple(p)) if k < 2 else probe_glyph(tuple(p)))
+        a = src + 0.45 * (p - src) / np.hypot(*(p - src))
+        b = p - 0.45 * (p - src) / np.hypot(*(p - src))
+        items.append(Arrow(tuple(a), tuple(b), "vector,absfluid,line width=1.2pt", role="sketch:column"))
+    # row i: every source, one sensor
+    dst = np.array([xm + n_cols * cw - 0.5, y_s])
+    srcs = [np.array([xm + 7.6, y_s + dy]) for dy in (1.2, 0.0, -1.2)]
+    items.append(_disc(tuple(srcs[0]), 0.13, "fill=islanddark,draw=none", "sketch"))
+    items.append(_square(tuple(srcs[1]), 0.22, "section fill", "sketch"))
+    items.append(_disc(tuple(srcs[2]), 0.16, "fill=gray!60,draw=none", "sketch"))
+    items.append(probe_glyph(tuple(dst)))
+    items.append(_disc(tuple(dst), 0.5, "draw=absequil,line width=2pt", "sketch:row", n=40))
+    for p in srcs:
+        a = p + 0.4 * (dst - p) / np.hypot(*(dst - p))
+        b = dst - 0.6 * (dst - p) / np.hypot(*(dst - p))
+        items.append(Arrow(tuple(a), tuple(b), "vector,absequil,line width=1.2pt", role="sketch:row"))
+
     if labels:
         top = _S * z1 + 0.35
-        names = {"plasma": "plasma rings", "PF": "PF", "wall": "wall"}
+        names = {"plasma": "plasma rings, $\\mathbf{G}_p$", "PF": "PF, $\\mathbf{G}_c$",
+                 "wall": "wall, $\\mathbf{G}_w$"}
         items += [
-            Label((_S * 0.5 * (r0 + r1) + 0.6, top + 0.7), "sources and sensors", _TITLE, anchor="south",
+            Label((_S * 0.5 * (r0 + r1) + 0.6, top + 1.2), "sources and sensors", _TITLE, anchor="south",
                   role="title"),
-            Label((xm + 0.5 * n_cols * cw, top + 0.7), "each sensor sees every source", _TITLE,
+            Label((xm + 0.5 * n_cols * cw, top + 1.2), "each sensor sees every source", _TITLE,
                   anchor="south", role="title"),
         ]
         for g, a, b in bounds:
-            items.append(Label((xm + 0.5 * (a + b) * cw, ym + 0.18), names[g], _TEXT, anchor="south",
+            items.append(Label((xm + 0.5 * (a + b) * cw, ym + 0.65), names[g], _TEXT, anchor="south",
                                role=f"group:{g}"))
         items += [
+            Label((x_j + 0.5 * cw, ym + 0.1), "$j$", _TEXT + ",text=absfluid", anchor="south",
+                  role="highlight:column"),
+            Label((xm + n_cols * cw + 0.15, y_i + 0.5 * ch), "$i$", _TEXT + ",text=absequil", anchor="west",
+                  role="highlight:row"),
+            Label(tuple(_cm(pf) + np.array([_S * 0.035 + 0.2, 0.0])), "$j$", _TEXT + ",text=absfluid",
+                  anchor="west", role="highlight:column"),
             Label((xm - 0.75, ym - 0.5 * m["n_loops"] * ch), "flux loops\\\\ $\\psi$ [Wb/A]",
                   _TEXT + ",align=right", anchor="east", role="rows:flux_loops"),
             Label((xm - 0.75, y_split - 0.5 * m["n_probes"] * ch), "probes\\\\ $B_\\mathrm{probe}$ [T/A]",
@@ -542,15 +685,32 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
         for i, (rp, zp) in enumerate(m["probes"]):
             out = np.array([rp - rc_e, zp])
             out /= np.hypot(*out)
-            items.append(Label(tuple(_cm((rp, zp)) + 0.6 * out), f"P{i + 1}", _TEXT, anchor="center",
+            gap = 0.95 if i == _HIGHLIGHT_PROBE else 0.75
+            items.append(Label(tuple(_cm((rp, zp)) + gap * out), f"P{i + 1}", _TEXT, anchor="center",
                                role="sensor_index"))
         items.append(Label((_S * _PF_COILS[0][0], _S * (_PF_COILS[0][1] + 0.035) + 0.12), "PF", _TEXT,
                            anchor="south", role="pf_coil"))
+        n_src, n_sen = n_cols, n_rows
         items += [
-            Label((xm + 9 * 0.45 + 0.3, y_bar + 0.175), "$G_{ij}/\\max_j |G_{ij}|$, per unit source current",
-                  _TEXT, anchor="west", role="caption"),
-            Label((xm, y_bar - 0.8), "signal of sensor $i$: $s_i = \\sum_j G_{ij}\\, I_j$", _TEXT,
-                  anchor="north west", role="caption"),
+            Label((xm + 9 * 0.45 + 0.3, y_bar + 0.45),
+                  "colour: $G_{ij}/\\max_j|G_{ij}|$, dimensionless;\\\\"
+                  "before normalization $G_{ij}$ is in the row's units,\\\\Wb/A for flux loops, T/A for probes;\\\\"
+                  "sensor $i$ receives $G_{ij}\\,I_j$, so a pale column\\\\with a large current can still dominate",
+                  _TEXT + ",align=left", anchor="north west", role="caption"),
+            Label((0.5 * (src[0] + sensors[0][0]), y_s + 1.9),
+                  "column $j$:\\\\ one source $\\to$ every sensor", _TEXT + ",align=center", anchor="south",
+                  role="caption"),
+            Label((0.5 * (srcs[0][0] + dst[0]), y_s + 1.9),
+                  "row $i$:\\\\ every source $\\to$ one sensor", _TEXT + ",align=center", anchor="south",
+                  role="caption"),
+            Label((xm + 0.5 * n_cols * cw, y_s - 2.0),
+                  "$\\mathbf{s} = \\mathbf{G}_p\\mathbf{I}_p + \\mathbf{G}_c\\mathbf{I}_c"
+                  " + \\mathbf{G}_w\\mathbf{I}_w$",
+                  _TITLE, anchor="north", role="equation"),
+            Label((xm + 0.5 * n_cols * cw, y_s - 3.0),
+                  f"forward: given the {n_src} currents, the {n_sen} signals follow uniquely\\\\"
+                  f"inverse: {n_sen} signals cannot fix {n_src} currents without constraints",
+                  _TEXT + ",align=center", anchor="north", role="caption"),
         ]
         # legend of the geometry
         rows = [
@@ -584,8 +744,11 @@ _RING_R, _CORE_A, _RING_I = 0.4, 0.005, 1.0e5
 #: the lattice phase study: spacings (in core radii), the diagonal z offset (in spacings), the observation point
 _H_COARSE, _H_FINE, _Z_SHIFT = 1.0 / 3.0, 1.0 / 8.0, 0.37
 _OBS_D, _OBS_ANGLE = 1.5, 0.3
-#: the lattice phase drawn in the two sketches
-_SKETCH_PHASE = 0.3
+#: sub-samples per cell axis for the fractional weights: 32 keeps the total current within 0.04 %
+#: (the kernel's default of 5 leaves 0.4 %, which would blur current error with position error)
+_FRACTION_SAMPLES = 32
+#: the two lattice shifts drawn over the same core, in spacings
+_SKETCH_PHASES = (0.0, 0.5)
 
 
 def _polar_core(nr: int = 40, nt: int = 64) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
@@ -599,8 +762,9 @@ def _lattice_weights(h: float, phase: float, fractional: bool) -> Tuple[np.ndarr
     """Cell centres (R, Z) of a square lattice of spacing ``h`` shifted by ``phase * h``, and each cell's weight.
 
     Binary: 1 if the cell centre is inside the core, else 0. Fractional: the
-    cell's area fraction inside the core
-    (``fractional_cell_weights_from_boundary``).
+    cell's area fraction inside the core, $A_{k,\\mathrm{inside}}/h^2$
+    (``fractional_cell_weights_from_boundary`` with :data:`_FRACTION_SAMPLES`
+    sub-samples per axis).
     """
     from vaft.process.equilibrium import fractional_cell_weights_from_boundary
 
@@ -610,17 +774,19 @@ def _lattice_weights(h: float, phase: float, fractional: bool) -> Tuple[np.ndarr
     rm, zm = np.meshgrid(r, z, indexing="ij")
     if fractional:
         t = np.linspace(0.0, 2 * math.pi, 1441)
-        w = fractional_cell_weights_from_boundary(r, z, _RING_R + _CORE_A * np.cos(t), _CORE_A * np.sin(t))
+        w = fractional_cell_weights_from_boundary(r, z, _RING_R + _CORE_A * np.cos(t), _CORE_A * np.sin(t),
+                                                  samples_per_axis=_FRACTION_SAMPLES)
     else:
         w = (np.hypot(rm - _RING_R, zm) < _CORE_A).astype(float)
     return rm, zm, w
 
 
 def _lattice_core(h: float, phase: float, fractional: bool) -> Tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """A uniform core on a square lattice of spacing ``h`` shifted by ``phase * h``, one ring per cell.
+    """A uniform core on a square lattice of spacing ``h`` shifted by ``phase * h``, one ring per cell centre.
 
-    Each ring carries $J h^2 w$ with $J = I/(\\pi a^2)$; the total is not
-    renormalized, so a binary lattice's total current changes with its phase.
+    Each ring carries $I_k = J_\\phi h^2 w_k$ with $J_\\phi = I/(\\pi a^2)$; the
+    total is not renormalized, so a binary lattice's total current changes
+    with its phase.
     """
     rm, zm, w = _lattice_weights(h, phase, fractional)
     keep = w > 0
@@ -630,12 +796,13 @@ def _lattice_core(h: float, phase: float, fractional: bool) -> Tuple[np.ndarray,
 
 @lru_cache(maxsize=None)
 def singularity_model() -> dict:
-    """The charts' data: field and flux against distance, and the lattice phase error.
+    """The charts' data: field and flux against distance, and the lattice phase errors.
 
     Distances run straight up from the ring ($R = R_k$, $Z = Z_k + d$), the
     same line for the exact ring, the core and the core sampled as rings;
     the samples sit between the polar lattice's rings and rays. The phase
-    error is the flux at $d = 1.5a$ against a polar reference of 23,040 rings.
+    errors are the total current against $I$ and the flux at $d = 1.5a$
+    against a polar reference of 23,040 rings.
     """
     from vaft.process.equilibrium import filament_flux_and_field
 
@@ -655,34 +822,132 @@ def singularity_model() -> dict:
     obs = (_RING_R + _OBS_D * _CORE_A * math.cos(_OBS_ANGLE), _OBS_D * _CORE_A * math.sin(_OBS_ANGLE))
     ref = filament_flux_and_field(*_polar_core(120, 192), *obs, psi_per_radian=False)[0]
     phases = np.linspace(0.0, 1.0, 81)
-    errors = {}
+    errors, current_errors = {}, {}
     for name, h, fractional in (("binary_coarse", _H_COARSE * _CORE_A, False),
                                 ("fractional_coarse", _H_COARSE * _CORE_A, True),
                                 ("binary_fine", _H_FINE * _CORE_A, False)):
-        errors[name] = np.array([
-            100.0 * (filament_flux_and_field(*_lattice_core(h, ph, fractional), *obs, psi_per_radian=False)[0]
-                     / ref - 1.0) for ph in phases])
+        flux, total = [], []
+        for ph in phases:
+            lr, lz, li = _lattice_core(h, ph, fractional)
+            flux.append(100.0 * (filament_flux_and_field(lr, lz, li, *obs, psi_per_radian=False)[0] / ref - 1.0))
+            total.append(100.0 * (li.sum() / _RING_I - 1.0))
+        errors[name], current_errors[name] = np.array(flux), np.array(total)
     return {"x": x, "ring_b": ring_b, "core_b": core_b / b_a, "ring_psi": ring_psi, "core_psi": core_psi,
             "xs": np.log10(ds / _CORE_A), "samples_b": np.hypot(br_s, bz_s) / b_a,
-            "samples_psi": psi_s / (MU0 * _RING_I * _RING_R), "phases": phases, "errors": errors, "b_a": b_a,
-            "obs": obs}
+            "samples_psi": psi_s / (MU0 * _RING_I * _RING_R), "phases": phases, "errors": errors,
+            "current_errors": current_errors, "b_a": b_a, "obs": obs}
+
+
+def _circle(centre, radius: float, n: int = 97) -> np.ndarray:
+    t = np.linspace(0.0, 2.0 * math.pi, n)
+    return np.column_stack([centre[0] + radius * np.cos(t), centre[1] + radius * np.sin(t)])
+
+
+def _into_page(items: List, at, radius: float = 0.2, role: str = "current_into_page") -> None:
+    """The +phi current seen in the (R, Z) plane: R right, Z up, so +phi points into the page (a crossed circle)."""
+    x, y = float(at[0]), float(at[1])
+    items.append(Polyline.of(_circle((x, y), radius, 41), "fill=white,draw=black,line width=0.9pt", role=role,
+                             closed=True))
+    s = radius * 0.62
+    for sx in (1.0, -1.0):
+        items.append(Polyline.of([(x - s, y - sx * s), (x + s, y + sx * s)], "draw=black,line width=0.9pt",
+                                 role=role))
+
+
+def _clockwise_b(items: List, centre, radius: float, role: str) -> None:
+    """Field arrows on an Amperian loop: clockwise in the (R, Z) plane, around a +phi (into-page) current."""
+    for theta in (math.radians(a) for a in (20.0, 110.0, 290.0)):
+        p = np.array([centre[0] + radius * math.cos(theta), centre[1] + radius * math.sin(theta)])
+        t = np.array([math.sin(theta), -math.cos(theta)])                 # clockwise tangent
+        items.append(Arrow(tuple(p - 0.32 * t), tuple(p + 0.32 * t), "field vector", role=role))
+
+
+def _ampere_sketches(items: List, y_c: float, labels: bool) -> None:
+    """Three mechanism sketches above the charts: the ring as a straight wire, the ideal filament, the core."""
+    # the ring, and the patch near it that is locally a straight wire
+    cx, rx, ry = 2.6, 2.3, 0.8
+    t = np.linspace(0.0, 2.0 * math.pi, 181)
+    ring = np.column_stack([cx + rx * np.cos(t), y_c + ry * np.sin(t)])
+    front = ring[:, 1] <= y_c
+    items += split(ring, front, "current ring,line width=1.6pt", "current ring back", "sketch:ring")
+    items.append(Arrow((cx + 0.15, y_c - ry), (cx + 0.6, y_c - ry + 0.012), "vector,driftred!80!black",
+                       role="sketch:ring"))
+    items.append(Arrow((cx, y_c), (cx - rx, y_c), "width arrow", role="sketch:ring", both=True))
+    t_zoom = -0.55                                                        # a front-right patch of the ring
+    zoom = (cx + rx * math.cos(t_zoom), y_c + ry * math.sin(t_zoom))
+    items.append(Polyline.of(_circle(zoom, 0.42), "draw=black,line width=0.9pt", role="sketch:zoom", closed=True))
+    items.append(Arrow((zoom[0] + 0.5, zoom[1]), (9.4 - 1.65, y_c - 0.2), "connector", role="sketch:zoom"))
+    # the ideal filament and the uniform core, both with an Amperian loop of radius d
+    ideal, core = (9.4, y_c), (16.6, y_c)
+    a_cm, d_ideal, d_core = 1.75, 1.25, 1.1
+    items.append(Polyline.of(_circle(core, a_cm), "fill=qblue!22,draw=qblue!70!black,line width=0.9pt",
+                             role="sketch:core", closed=True))
+    items.append(Polyline.of(_circle(core, d_core), "fill=qblue!55,draw=none", role="sketch:enclosed",
+                             closed=True))
+    for c, d in ((ideal, d_ideal), (core, d_core)):
+        items.append(Polyline.of(_circle(c, d), "approx,line width=1.0pt", role="sketch:loop", closed=True))
+        _clockwise_b(items, c, d, "sketch:field")
+        _into_page(items, c, 0.17 if c == ideal else 0.22)
+        ang_d = math.radians(225.0)
+        items.append(Arrow((c[0] + 0.25 * math.cos(ang_d), c[1] + 0.25 * math.sin(ang_d)),
+                           (c[0] + d * math.cos(ang_d), c[1] + d * math.sin(ang_d)), "leader",
+                           role="sketch:d"))
+    ang = math.radians(160.0)
+    items.append(Arrow((core[0] + 0.25 * math.cos(ang), core[1] + 0.25 * math.sin(ang)),
+                       (core[0] + a_cm * math.cos(ang), core[1] + a_cm * math.sin(ang)), "leader",
+                       role="sketch:a"))
+    if not labels:
+        return
+    items += [
+        Label((cx - 0.5 * rx, y_c + 0.12), "$R$", _TEXT, anchor="south", role="sketch:ring"),
+        Label((zoom[0], zoom[1] - 0.5), "near the ring, $d \\ll R$:\\\\ a straight wire",
+              _TEXT + ",align=center", anchor="north", role="sketch:zoom"),
+        Label((ideal[0], y_c + 2.2), "ideal filament (radius 0)", _TITLE, anchor="south", role="sketch:title"),
+        Label((core[0], y_c + 2.2), "uniform core, radius $a$", _TITLE, anchor="south", role="sketch:title"),
+        Label((ideal[0] - 0.32, y_c - 0.62), "$d$", _TEXT, anchor="north west", role="sketch:d"),
+        Label((core[0] - 0.3, y_c - 0.55), "$d$", _TEXT, anchor="north west", role="sketch:d"),
+        Label((core[0] - 0.95, y_c + 0.5), "$a$", _TEXT, anchor="south", role="sketch:a"),
+        Label((0.5 * (zoom[0] + 0.5 + ideal[0] - 1.65), 0.5 * (zoom[1] + y_c - 0.2) + 0.08), "its cross-section",
+              "small label,text=black!70", anchor="south", role="sketch:zoom"),
+        Label((ideal[0], y_c - 1.65), "$I_\\mathrm{enc} = I$ for every $d$\\\\ $\\Rightarrow B \\propto 1/d$",
+              _TEXT + ",align=center", anchor="north", role="sketch:ideal"),
+        Label((core[0], y_c - 2.05), "$I_\\mathrm{enc} = I\\,(d/a)^2$ for $d < a$\\\\ $\\Rightarrow B \\propto d$",
+              _TEXT + ",align=center", anchor="north", role="sketch:core"),
+        Label((0.5 * (ideal[0] + core[0]), y_c + 3.05),
+              "Amp\\`ere's law on a loop of radius $d$: $B(d) = \\mu_0 I_\\mathrm{enc}(d)/(2\\pi d)$", _TITLE,
+              anchor="south", role="sketch:ampere"),
+        Label((core[0] + a_cm + 0.25, y_c + 0.9), "current $+\\phi$\\\\ into the page,\\\\ $B$ clockwise",
+              "small label,align=left,text=black!70", anchor="west", role="sketch:direction"),
+    ]
 
 
 def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
-    r"""An ideal ring is singular on itself; a finite core of radius $a$ is not.
+    r"""An ideal ring is singular on itself; a finite core of radius $a$ is not -- Ampere's law shows why.
 
-    The one message: near the ring the thin filament's field grows as $1/d$
-    and its flux as $\ln(1/d)$ without bound, while a uniform core of radius
-    $a$ stays finite inside and equals the ring outside.
+    The one message: on a loop of radius $d$ around a zero-radius filament the
+    enclosed current is always $I$, so $B = \mu_0 I/(2\pi d)$ grows without
+    bound as $d \to 0$; inside a uniform core only $I(d/a)^2$ is enclosed, so
+    $B$ falls linearly to zero and the flux stays finite.
 
-    The ring has radius $R = 0.4$ m and the core $a = 5$ mm ($R/a = 80$);
-    every distance $d$ is measured straight up from the ring. (a) $|B|$ in
-    units of $B_a = \mu_0 I/(2\pi a)$: the exact ring (solid) grows as $1/d$;
-    the uniform core (``straight_filament_core_field``, dashed) is linear
-    inside and joins it at $d = a$; the same core as 2,560 rings (red dots)
-    follows the core, not the ring. (b) The flux $\psi$ in Wb (the total
-    through the circle at height $d$, not per radian), scaled by $\mu_0IR$:
-    logarithmic for the ring, finite for the core embedded in the ring.
+    Top, the mechanism. Near a ring of radius $R$ ($d \ll R$) the ring is
+    locally a straight wire. In its cross-section (R right, Z up) a $+\phi$
+    current points into the page and $B$ circles it clockwise. Ampere's law on
+    a loop of radius $d$ gives $B(d) = \mu_0 I_\mathrm{enc}(d)/(2\pi d)$, with
+    $I_\mathrm{enc} = I$ for the ideal filament and $I(d/a)^2$ inside a uniform
+    core of radius $a$.
+
+    Bottom, the consequence, for $R = 0.4$ m and $a = 5$ mm ($R/a = 80$),
+    every $d$ measured straight up from the ring. Solid: the exact toroidal
+    ring (``green_br_bz_exact``, ``green_psi_exact``). Dashed: the straight
+    uniform core (``straight_filament_core_field``), a local approximation for
+    $d \ll R$, embedded in the ring for the flux. Red dots: the same core as
+    2,560 exact rings, which follow the core. (a) $|B|$ in units of
+    $B_a = \mu_0 I/(2\pi a)$: $1/d$ for the ring, $\propto d$ inside the core.
+    (b) The flux $\psi$ in Wb (total through the circle at height $d$, not per
+    radian), scaled by $\mu_0IR$: $\ln(1/d)$ for the ring, finite for the core.
+    This is why a ring Green function cannot be evaluated at its own source,
+    and why a self-inductance needs a finite core:
+    $L = \mu_0R(\ln(8R/a) - 7/4)$.
 
     References
     ----------
@@ -698,6 +963,7 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
     gap = 3.6
     x_ticks, x_text = [-1.0, 0.0, 1.0], ["$0.1$", "$1$", "$10$"]
     styles = {"surface": "mesh hidden", "ring": "boundary", "core": "approx"}
+    _ampere_sketches(items, CHART_HEIGHT + 5.9, labels)
     # (a) field, linear in |B|
     ca = Chart(x_range=(-1.5, 1.0), y_range=(0.0, 2.5))
     ca.curves["ring"] = np.stack([m["x"], m["ring_b"]], -1)
@@ -725,28 +991,31 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
     if labels:
         title_y = CHART_HEIGHT + 1.0
         items += [
-            Label((0.5 * CHART_WIDTH, title_y), "(a) field: $1/d$ for the ring, finite for the core", _TITLE,
-                  anchor="south", role="title"),
-            Label((xb + 0.5 * CHART_WIDTH, title_y), "(b) flux: $\\ln(1/d)$ for the ring, finite for the core",
-                  _TITLE, anchor="south", role="title"),
+            Label((0.5 * CHART_WIDTH, title_y), "(a) field", _TITLE, anchor="south", role="title"),
+            Label((xb + 0.5 * CHART_WIDTH, title_y), "(b) flux", _TITLE, anchor="south", role="title"),
         ]
-        items += [Label(tuple(ca.to_cm((-0.52, 2.2))), "ideal ring", _TEXT, anchor="east", role="curve:ring"),
-                  Label(tuple(ca.to_cm((-1.45, 0.42))), "uniform core", _TEXT, anchor="west", role="curve:core"),
+        items += [Label(tuple(ca.to_cm((-0.52, 2.2))), "ideal ring:\\\\ $B \\propto 1/d$", _TEXT + ",align=right",
+                        anchor="east", role="curve:ring"),
+                  Label(tuple(ca.to_cm((-1.45, 0.42))), "uniform core:\\\\ $B \\propto d$ inside",
+                        _TEXT + ",align=left", anchor="south west", role="curve:core"),
                   Label(tuple(ca.to_cm((0.05, 2.35))), "$d = a$", _TEXT, anchor="west", role="core_surface"),
-                  Label(tuple(ca.to_cm((-0.55, 0.95))), "red dots: the core\\\\ as 2,560 rings",
-                        _TEXT + ",align=right", anchor="south east", role="lattice_samples")]
+                  Label(tuple(ca.to_cm((0.35, 1.45))), "red dots: the core\\\\ as 2,560 rings",
+                        _TEXT + ",align=left", anchor="west", role="lattice_samples")]
         pr = cb.to_cm((-1.0, float(np.interp(-1.0, m["x"], m["ring_psi"]))))
         pc = cb.to_cm((-1.45, float(m["core_psi"][0])))
         ps = cb.to_cm((0.05, float(top_b) * 0.93))
-        items += [Label((float(pr[0]) + xb + 0.15, float(pr[1]) + 0.1), "ideal ring", _TEXT,
-                        anchor="south west", role="curve:ring"),
-                  Label((float(pc[0]) + xb, float(pc[1]) - 0.25), "uniform core", _TEXT,
+        items += [Label((float(pr[0]) + xb + 0.15, float(pr[1]) + 0.1), "ideal ring: $\\propto \\ln(1/d)$, unbounded",
+                        _TEXT, anchor="south west", role="curve:ring"),
+                  Label((float(pc[0]) + xb, float(pc[1]) - 0.25), "uniform core: finite", _TEXT,
                         anchor="north west", role="curve:core"),
                   Label((float(ps[0]) + xb, float(ps[1])), "$d = a$", _TEXT, anchor="west", role="core_surface")]
-        y_cap = -1.75
-        items.append(Label((0.5 * (xb + CHART_WIDTH), y_cap),
-                           "ring radius $R = 0.4$ m, core radius $a = 5$ mm; $d$ measured straight up from the ring;"
-                           "\\\\ $B_a = \\mu_0 I/(2\\pi a)$; $\\psi$ in Wb (total, not per radian)",
+        items.append(Label((0.5 * (xb + CHART_WIDTH), -1.75),
+                           "solid: the exact toroidal ring; dashed: a straight core, a local approximation"
+                           " for $d \\ll R$ ($R = 0.4$ m, $a = 5$ mm)"
+                           "\\\\ $B_a = \\mu_0 I/(2\\pi a)$; $\\psi$ in Wb (total, not per radian); $d$ straight up"
+                           " from the ring"
+                           "\\\\ so a Green function cannot be evaluated at its own source, and a self-inductance"
+                           " needs the core: $L = \\mu_0 R(\\ln(8R/a) - 7/4)$",
                            _TEXT + ",align=center", anchor="north", role="caption"))
     return Diagram("filament_singularity_regularization", Scene(tuple(items)),
                    model={"x": m["x"], "ring_b": m["ring_b"], "core_b": m["core_b"], "ring_psi": m["ring_psi"],
@@ -754,44 +1023,65 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
                           "samples_psi": m["samples_psi"], "xs": m["xs"]})
 
 
-def _lattice_sketch(items: List, x0: float, y0: float, fractional: bool, size: float) -> None:
-    """The core (a circle) on the coarse lattice at the sketch phase, cells shaded by weight; centred at (x0, y0)."""
+def _lattice_sketch(items: List, x0: float, y0: float, phase: float, size: float) -> None:
+    """The fixed core (a circle) under a binary lattice at ``phase``, centred at (x0, y0); cells shaded by weight."""
     h = _H_COARSE * _CORE_A
-    rm, zm, w = _lattice_weights(h, _SKETCH_PHASE, fractional)
+    rm, zm, w = _lattice_weights(h, phase, False)
     scale = size / (2.0 * _CORE_A)                                      # cm per m: the core spans ``size``
+    half = 0.5 * scale * h
+    lim = 0.5 * size + scale * h
     for rc, zc, wc in zip(rm.ravel(), zm.ravel(), w.ravel()):
         x, y = x0 + scale * (rc - _RING_R), y0 + scale * zc
-        if abs(x - x0) > 0.5 * size + scale * h or abs(y - y0) > 0.5 * size + scale * h:
+        if abs(x - x0) > lim or abs(y - y0) > lim:
             continue
-        half = 0.5 * scale * h
         style = (f"fill=qblue!{int(round(70 * wc))},draw=black!25,line width=0.3pt" if wc > 0
                  else "fill=white,draw=black!25,line width=0.3pt")
         items.append(Polyline.of([(x - half, y - half), (x + half, y - half), (x + half, y + half),
                                   (x - half, y + half)], style, role="lattice_cell", closed=True))
-        if not fractional:
-            items.append(_disc((x, y), 0.05, "fill=black!55,draw=none", "cell_centre"))
-    t = np.linspace(0.0, 2.0 * math.pi, 121)
-    items.append(Polyline.of(np.column_stack([x0 + 0.5 * size * np.cos(t), y0 + 0.5 * size * np.sin(t)]),
-                             "lcfs,line width=1.2pt", role="core", closed=True))
+        items.append(_disc((x, y), 0.045, "fill=black!55,draw=none", "cell_centre"))
+    items.append(Polyline.of(_circle((x0, y0), 0.5 * size, 121), "lcfs,line width=1.3pt", role="core", closed=True))
+
+
+def _boundary_cell() -> dict:
+    """A real boundary cell of the coarse lattice at shift 0: centre inside, about half its area inside."""
+    h = _H_COARSE * _CORE_A
+    rm, zm, wf = _lattice_weights(h, _SKETCH_PHASES[0], True)
+    _, _, wb = _lattice_weights(h, _SKETCH_PHASES[0], False)
+    candidates = np.flatnonzero((wb.ravel() == 1.0) & (wf.ravel() > 0.5) & (wf.ravel() < 0.85))
+    k = int(candidates[np.argmin(np.abs(wf.ravel()[candidates] - 0.7))])
+    return {"r": float(rm.ravel()[k]), "z": float(zm.ravel()[k]), "fraction": float(wf.ravel()[k]), "h": h}
+
+
+def _clip_box(polygon: np.ndarray, r_lo: float, r_hi: float, z_lo: float, z_hi: float) -> np.ndarray:
+    """``polygon`` clipped to the box, by clipping R, then Z through swapped coordinates."""
+    piece = _clip_strip(polygon, r_lo, r_hi)
+    if len(piece) < 3:
+        return np.zeros((0, 2))
+    return _clip_strip(piece[:, ::-1], z_lo, z_hi)[:, ::-1]
 
 
 def filament_lattice_phase_error(*, labels: bool = True) -> Diagram:
-    r"""Counting lattice cells by their area inside the core removes most of the lattice-phase error.
+    r"""Fractional cell weights suppress, but do not remove, the lattice-phase error.
 
-    The one message: a core represented by rings on a square lattice gives a
-    flux that depends on where the lattice happens to fall (its phase);
-    fractional cell weights remove most of that dependence, more than a finer
-    whole-cell lattice does.
+    The one message: when a fixed current boundary is represented on a lattice
+    of rings, the result depends on where the lattice happens to fall (its
+    phase). Counting each cell by its area inside the boundary keeps the total
+    current, which suppresses most of the error; what remains comes from the
+    rings sitting at cell centres, so positions and higher moments still change
+    with the shift.
 
-    Left: the core of radius $a$ on a lattice of spacing $h = a/3$, shifted
-    by 0.3 $h$. Binary weights count a cell whole if its centre (grey dot) is
-    inside the core; fractional weights count each cell by its area inside
-    (``fractional_cell_weights_from_boundary``); the shade is the weight. Each
-    ring carries $J h^2 w$ with $J = I/(\pi a^2)$, and the total is not
-    renormalized, so a binary lattice's total current itself changes with the
-    phase. Right: the error of the total flux $\psi$ (Wb) at $d = 1.5a$
-    outside the core, against a polar reference of 23,040 rings, as the
-    lattice slides diagonally by one spacing. The ring and core are those of
+    Left, the mechanism: the same core of radius $a$ (fixed) under a lattice of
+    spacing $h = a/3$ at two shifts -- only the grid moves, and binary weights
+    (a cell counts whole if its centre is inside) take in different cells.
+    Below, one real boundary cell magnified: binary gives $w_k = 1$, fractional
+    gives $w_k = A_{k,\mathrm{inside}}/h^2$; every ring carries
+    $I_k = J_\phi h^2 w_k$ with $J_\phi = I/(\pi a^2)$, not renormalized.
+    Fractional weights come from ``fractional_cell_weights_from_boundary``
+    with 32 x 32 sub-samples per cell. Right, the consequence, against the
+    lattice shift $s$ (diagonal: the lattice moves by $s$ along both $+R$ and
+    $+Z$, in spacings): the total-current error and the
+    error of the total flux $\psi$ (Wb) at $d = 1.5a$ outside the core
+    against a polar reference of 23,040 rings. The ring and core are those of
     ``filament_singularity_regularization`` ($R = 0.4$ m, $a = 5$ mm).
 
     References
@@ -803,47 +1093,87 @@ def filament_lattice_phase_error(*, labels: bool = True) -> Diagram:
     labels = _check_labels(labels)
     m = singularity_model()
     items: List = []
-    size = 3.6
-    y_s = 0.5 * CHART_HEIGHT + 0.4
-    x_bin, x_frac = 0.5 * size + 0.2, 1.5 * size + 2.4
-    _lattice_sketch(items, x_bin, y_s, False, size)
-    _lattice_sketch(items, x_frac, y_s, True, size)
-    xc = x_frac + 0.5 * size + 3.4
-    span = max(float(np.max(np.abs(v))) for v in m["errors"].values())
-    top_c = 5.0 * math.ceil(span * 1.1 / 5.0)
-    cc = Chart(x_range=(0.0, 1.0), y_range=(-top_c, top_c))
+    # left: two lattice shifts over the same core
+    size = 3.2
+    k_s = 0.72                                                            # chart scale
+    ch_h = k_s * CHART_HEIGHT
+    y_top = 2 * ch_h + 1.6                                                # top of the upper chart
+    y_s = y_top - 0.5 * size - 0.4
+    xs = (0.5 * size + 0.9, 1.5 * size + 3.0)
+    for x0, ph in zip(xs, _SKETCH_PHASES):
+        _lattice_sketch(items, x0, y_s, ph, size)
+    # the magnified boundary cell
+    cell = _boundary_cell()
+    zs = 2.3                                                              # cm per cell
+    sc = zs / cell["h"]
+    x_z, y_z = xs[0] - 0.6, y_s - 0.5 * size - 3.5                        # centre of the magnified cell
+    half = 0.5 * zs
+    t = np.linspace(0.0, 2.0 * math.pi, 721)
+    disc = np.column_stack([x_z + sc * (_RING_R + _CORE_A * np.cos(t) - cell["r"]),
+                            y_z + sc * (_CORE_A * np.sin(t) - cell["z"])])
+    inside = _clip_box(disc, x_z - half, x_z + half, y_z - half, y_z + half)
+    items.append(Polyline.of([(x_z - half, y_z - half), (x_z + half, y_z - half), (x_z + half, y_z + half),
+                              (x_z - half, y_z + half)], "fill=white,draw=black!60,line width=0.8pt",
+                             role="boundary_cell", closed=True))
+    if len(inside) >= 3:
+        items.append(Polyline.of(inside, "fill=qblue!55,draw=none", role="boundary_cell_inside", closed=True))
+    arc = disc[(np.abs(disc[:, 0] - x_z) <= half + 0.35) & (np.abs(disc[:, 1] - y_z) <= half + 0.35)]
+    items.append(Polyline.of(arc, "lcfs,line width=1.3pt", role="boundary_cell_edge"))
+    items.append(_disc((x_z, y_z), 0.09, "fill=black!70,draw=none", "boundary_cell_centre"))
+    # right: total-current error and flux error against the shift
     styles = {"binary_coarse": "boundary", "fractional_coarse": "orbit electron,driftred,line width=1.6pt",
               "binary_fine": "approx"}
-    for name in styles:
-        cc.curves[name] = np.stack([m["phases"], m["errors"][name]], -1)
-    cc.curves["zero"] = np.array([[0.0, 0.0], [1.0, 0.0]])
-    items += _chart_items(render_chart(cc, x_label="lattice shift$/h$", y_label="flux error [\\%]",
-                                       curve_styles={"zero": "mesh hidden", **styles}, region_text={},
-                                       x_ticks=[0.0, 0.5, 1.0], y_ticks=[-top_c, 0.0, top_c]), (xc, 0.0))
+    xc = xs[1] + 0.5 * size + 3.4
+    charts = []
+    for key, y_off, y_label in (("current_errors", ch_h + 1.6, "$I$ error [\\%]"),
+                                ("errors", 0.0, "$\\psi$ error [\\%]")):
+        span = max(float(np.max(np.abs(v))) for v in m[key].values())
+        top = 5.0 * math.ceil(span * 1.1 / 5.0)
+        c = Chart(x_range=(0.0, 1.0), y_range=(-top, top))
+        for name in styles:
+            c.curves[name] = np.stack([m["phases"], m[key][name]], -1)
+        c.curves["zero"] = np.array([[0.0, 0.0], [1.0, 0.0]])
+        scene = render_chart(c, x_label="lattice shift $s/h$" if key == "errors" else "", y_label=y_label,
+                             curve_styles={"zero": "mesh hidden", **styles}, region_text={},
+                             x_ticks=[0.0, 0.5, 1.0], y_ticks=[-top, 0.0, top])
+        items += _chart_items(scene.transformed(scale=k_s), (xc, y_off))
+        charts.append((c, y_off))
     if labels:
-        title_y = CHART_HEIGHT + 1.0
         items += [
-            Label((0.5 * (x_bin + x_frac), title_y), "the core on a lattice, $h = a/3$", _TITLE, anchor="south",
-                  role="title"),
-            Label((xc + 0.5 * CHART_WIDTH, title_y), "fractional weights remove the phase error", _TITLE,
-                  anchor="south", role="title"),
-            Label((x_bin, y_s - 0.5 * size - 0.5), "binary:\\\\ centre inside $\\to$ whole cell",
-                  _TEXT + ",align=center", anchor="north", role="caption:binary"),
-            Label((x_frac, y_s - 0.5 * size - 0.5), "fractional:\\\\ weight = area inside",
-                  _TEXT + ",align=center", anchor="north", role="caption:fractional"),
+            Label((0.5 * (xs[0] + xs[1]), y_top + 0.5),
+                  "the same core; only the grid moves,\\\\by $s$ along both $+R$ and $+Z$",
+                  _TITLE + ",align=center", anchor="south", role="title"),
+            Label((xs[0], y_s - 0.5 * size - 0.7), "shift $s = 0$", _TEXT, anchor="north", role="caption:shift"),
+            Label((xs[1], y_s - 0.5 * size - 0.7), "shift $s = h/2$", _TEXT, anchor="north",
+                  role="caption:shift"),
+            Label((x_z + half + 0.4, y_z + 0.2),
+                  f"binary: centre inside, $w_k = 1$\\\\ fractional: $w_k = A_{{k,\\mathrm{{inside}}}}/h^2"
+                  f" = {cell['fraction']:.2f}$\\\\ ring current $I_k = J_\\phi h^2 w_k$",
+                  _TEXT + ",align=left", anchor="west", role="caption:weights"),
+            Label((x_z, y_z + half + 0.15), "one boundary cell", _TEXT, anchor="south", role="caption:cell"),
+            Label((xc + 0.5 * k_s * CHART_WIDTH, y_top + 0.5), "fractional weights suppress the phase error",
+                  _TITLE, anchor="south", role="title"),
         ]
         leg = [("binary_coarse", "binary, $h = a/3$"), ("fractional_coarse", "fractional, $h = a/3$"),
                ("binary_fine", "binary, $h = a/8$")]
         for i, (name, text) in enumerate(leg):
-            y = CHART_HEIGHT - 0.35 - 0.65 * i
-            items += [Polyline.of([(xc + CHART_WIDTH + 0.5, y), (xc + CHART_WIDTH + 1.3, y)], styles[name],
-                                  role=f"legend:{name}"),
-                      Label((xc + CHART_WIDTH + 1.45, y), text, _TEXT, anchor="west", role=f"legend:{name}")]
-        items.append(Label((xc + 0.5 * CHART_WIDTH, -1.75),
-                           "$\\psi$ at $d = 1.5a$ against 23,040 rings;\\\\ cell current $J h^2 w$, total not renormalized",
-                           _TEXT + ",align=center", anchor="north", role="caption"))
+            y = y_top - 0.4 - 0.65 * i
+            x_l = xc + k_s * CHART_WIDTH + 0.6
+            items += [Polyline.of([(x_l, y), (x_l + 0.8, y)], styles[name], role=f"legend:{name}"),
+                      Label((x_l + 0.95, y), text, _TEXT, anchor="west", role=f"legend:{name}")]
+        residual = {name: float(np.max(np.abs(m["errors"][name] - m["current_errors"][name])))
+                    for name in ("binary_coarse", "fractional_coarse")}
+        items.append(Label((xc + k_s * CHART_WIDTH + 0.6, 0.5 * ch_h),
+                           "most of the $\\psi$ error\\\\ is the $I$ error; the rest\\\\ comes from ring positions\\\\"
+                           f" and higher moments:\\\\ binary $\\le {residual['binary_coarse']:.1f}$\\,\\%,"
+                           f"\\\\ fractional $\\le {residual['fractional_coarse']:.2f}$\\,\\%",
+                           _TEXT + ",align=left", anchor="west", role="caption:residual"))
+        items.append(Label((xc + 0.5 * k_s * CHART_WIDTH, -1.6),
+                           "$\\psi$ at $d = 1.5a$ against 23,040 rings; $I_k$ not renormalized",
+                           _TEXT, anchor="north", role="caption"))
     return Diagram("filament_lattice_phase_error", Scene(tuple(items)),
-                   model={"errors": m["errors"], "phases": m["phases"]})
+                   model={"errors": m["errors"], "current_errors": m["current_errors"], "phases": m["phases"],
+                          "boundary_cell": cell})
 
 
 #: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``

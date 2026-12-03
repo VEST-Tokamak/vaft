@@ -9,7 +9,6 @@ from _diagram_layout import assert_clean, check_layout
 import vaft.diagram
 from vaft.diagram import _current_filaments as cf
 from vaft.diagram._scene import Label
-from vaft.formula.constants import MU0
 from vaft.formula.green import green_br_bz_exact, green_psi_exact
 from vaft.formula.magnetics import project_poloidal_field
 from vaft.process.equilibrium import filament_flux_and_field, solovev_example
@@ -166,8 +165,8 @@ def test_binary_lattice_total_current_changes_with_phase_fractional_does_not():
     totals = {frac: [cf._lattice_core(cf._H_COARSE * cf._CORE_A, ph, frac)[2].sum() for ph in (0.0, 0.3, 0.6)]
               for frac in (False, True)}
     assert np.ptp(totals[False]) > 0.01 * cf._RING_I                     # not renormalized
-    # fractional_cell_weights_from_boundary approximates each area fraction, so its total is close, not exact
-    np.testing.assert_allclose(totals[True], cf._RING_I, rtol=1e-2)
+    # 32 x 32 sub-samples per cell approximate each area fraction to well within 0.1 % in total
+    np.testing.assert_allclose(totals[True], cf._RING_I, rtol=1e-3)
     assert np.ptp(totals[True]) < 0.25 * np.ptp(totals[False])
 
 
@@ -179,3 +178,39 @@ def test_fractional_weights_and_finer_lattices_reduce_the_phase_error():
     # one full lattice shift is the identity
     for v in errors.values():
         assert v[0] == pytest.approx(v[-1], abs=0.05 * max(worst.values()))
+
+
+def test_binary_flux_error_is_mostly_the_current_error_and_fractional_suppresses_both():
+    m = vaft.diagram.filament_lattice_phase_error().model
+    psi, cur = m["errors"], m["current_errors"]
+    residual = {k: float(np.max(np.abs(np.asarray(psi[k]) - np.asarray(cur[k])))) for k in psi}
+    # binary: the total-current swing carries most of the flux error
+    assert residual["binary_coarse"] < 0.25 * float(np.max(np.abs(psi["binary_coarse"])))
+    # fractional: the total current is kept, and what is left is small but not zero
+    assert float(np.max(np.abs(cur["fractional_coarse"]))) < 0.1
+    assert 0.0 < residual["fractional_coarse"] < 0.1 * residual["binary_coarse"]
+    assert 0.0 < m["boundary_cell"]["fraction"] < 1.0
+
+
+def test_the_zoomed_cell_is_cut_by_the_boundary_and_its_ring_is_off_the_cell_centre():
+    fil = cf.equivalent_filaments()
+    col, row = cf._ZOOM_CELL
+    re0, re1 = fil["r_edges"][col], fil["r_edges"][col + 1]
+    ze0, ze1 = fil["z_edges"][row], fil["z_edges"][row + 1]
+    inside = (fil["r"] >= re0) & (fil["r"] <= re1) & (fil["z"] >= ze0) & (fil["z"] <= ze1)
+    assert inside.sum() == 1
+    k = int(np.flatnonzero(inside)[0])
+    centre = (0.5 * (re0 + re1), 0.5 * (ze0 + ze1))
+    assert math.dist((fil["r"][k], fil["z"][k]), centre) > 0.05 * min(re1 - re0, ze1 - ze0)
+    assert 0 < fil["current"][k] < np.max(fil["current"])
+
+
+def test_response_figure_outlines_one_column_and_one_row_and_sketches_them():
+    d = vaft.diagram.current_filament_magnetic_response()
+    assert d.scene.role("highlight:column") and d.scene.role("highlight:row")
+    m = cf.response_model()
+    assert m["groups"][m["groups"].index("PF") + cf._HIGHLIGHT_PF] == "PF"
+    assert cf._HIGHLIGHT_PROBE < m["n_probes"]
+    column_arrows = [x for x in d.scene.role("sketch:column") if type(x).__name__ == "Arrow"]
+    row_arrows = [x for x in d.scene.role("sketch:row") if type(x).__name__ == "Arrow"]
+    assert len(column_arrows) == 4 and len(row_arrows) == 3
