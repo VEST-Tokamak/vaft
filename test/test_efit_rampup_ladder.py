@@ -298,3 +298,68 @@ def test_mfile_fit_variables_unwraps_the_parsed_mfile():
     assert set(out) == {"saimpi", "fwtmp2"}
     judged = slice_acceptance(verdict={"converged": True}, afile_scalars=GOOD_A, mfile_variables=out)
     assert judged["metrics"]["probe_reduced_chi2"] == 3.0
+
+
+def test_restore_primary_removes_installs_where_the_primary_wrote_nothing(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    for kind in "gam":  # the default converged nowhere: no g-, a- or m-files
+        for path in (efit / f"{kind}file").iterdir():
+            path.unlink()
+    record = _run(efit, primary, _always_converging_step())
+    assert record["reconstructed"] == 3
+    assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "rampup_free_edge"
+    _run(efit, primary, _always_converging_step())  # a second install keeps the markers
+    assert restore_primary(efit) == 3  # only the primary's k-files come back
+    assert sorted(p.name for p in (efit / "gfile").iterdir()) == []
+    assert sorted(p.name for p in (efit / "afile").iterdir()) == []
+    assert "PLASMA" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+    assert not (efit / "ladder/primary").exists()
+
+
+def _run_script(monkeypatch, tmp_path, primary_gfiles, installed):
+    spec = importlib.util.spec_from_file_location(
+        "run_efit_reconstruction_ladder_test",
+        REPOSITORY / "workflow/automatic_pipeline_1_routine_data_processing/run_efit_reconstruction.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    efit = tmp_path / "efit"
+    kfile = _kfile(efit / "kfile", 328, 150e3)
+    (efit / "ladder" / "rampup_free_edge").mkdir(parents=True)
+    manifest = efit / "input" / "kfiles.txt"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(f"{kfile}\n", encoding="utf-8")
+    executable = tmp_path / "efit.exe"
+    executable.write_text("")
+
+    class Result:
+        returncode, stdout, stderr, parse_errors = 0, _exhausted(328), "", ()
+        gfiles = tuple(primary_gfiles)
+        afiles = mfiles = ()
+
+    calls = []
+    monkeypatch.setattr(module, "run_efit", lambda inputs, config: Result())
+    monkeypatch.setattr(module, "_ladder", lambda *a, **k: calls.append(a) or tuple(installed))
+    out = tmp_path / "out"
+    monkeypatch.setattr("sys.argv", [
+        "run_efit_reconstruction.py", "--shot", str(SHOT), "--kfile-manifest", str(manifest),
+        "--gfile-manifest", str(out / "gfiles.txt"), "--status", str(out / "status.txt"),
+        "--artifact-manifest", str(out / "artifacts.json"), "--run", "true",
+        "--executable", str(executable), "--rampup-ladder", "true"])
+    out.mkdir()
+    assert module.main() == 0
+    return calls, (out / "status.txt").read_text(), (out / "gfiles.txt").read_text()
+
+
+def test_the_run_stage_runs_the_ladder_when_the_default_converged_nowhere(monkeypatch, tmp_path):
+    installed = tmp_path / "efit" / "gfile" / f"g0{SHOT}.00328"
+    calls, status, gfiles = _run_script(monkeypatch, tmp_path, [], [installed])
+    assert len(calls) == 1
+    assert status.startswith("completed: returncode=0; gfiles=1")
+    assert gfiles.strip() == str(installed)
+
+
+def test_the_run_stage_reports_no_gfiles_when_the_ladder_recovers_nothing(monkeypatch, tmp_path):
+    calls, status, gfiles = _run_script(monkeypatch, tmp_path, [], [])
+    assert len(calls) == 1
+    assert status.startswith("completed_no_gfiles")
+    assert gfiles == ""

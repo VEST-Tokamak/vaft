@@ -212,15 +212,17 @@ def main() -> int:
         )
         return int(result.returncode or 1)
 
-    if not result.gfiles:
-        _write_outputs(args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot, "completed_no_gfiles: returncode=0; gfiles=0", seconds=seconds)
-        return 0
     gfiles = _stage_outputs(workdir, result.gfiles, "gfile")
     _stage_outputs(workdir, result.afiles, "afile")
     _stage_outputs(workdir, result.mfiles, "mfile")
+    # The ladder runs even when the default converged nowhere: those are the shots
+    # whose current ramp it exists for (its eligibility falls back to the Ip peak + 4 ms).
     if _bool(args.rampup_ladder) and (workdir / LADDER_DIR).is_dir():
         installed = _ladder(args, workdir, kfiles, output_text, config)
         gfiles = tuple(sorted(set(gfiles) | set(installed)))
+    if not gfiles:
+        _write_outputs(args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot, "completed_no_gfiles: returncode=0; gfiles=0", seconds=seconds)
+        return 0
     parse_status = f"; parse_errors={len(result.parse_errors)}" if result.parse_errors else ""
     _write_outputs(
         args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot,

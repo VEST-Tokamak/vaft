@@ -54,6 +54,8 @@ __all__ = [
 #: The record the run stage writes beside the k-file manifest; the collection
 #: stage reads it into each slice's provenance.
 LADDER_RECORD = "efit_rampup_ladder.json"
+#: Marker under ``ladder/primary/`` for a file the primary pass did not write.
+ABSENT_SUFFIX = ".absent"
 
 #: The ladder's own working tree under the shot's EFIT directory.
 LADDER_DIR = "ladder"
@@ -403,6 +405,10 @@ def restore_primary(efit_dir: str | Path) -> int:
     moved = 0
     if keep.is_dir():
         for source in sorted(keep.glob("?file/*")):
+            if source.suffix == ABSENT_SUFFIX:
+                # The primary had no such file: drop what the ladder installed there.
+                (efit_dir / source.parent.name / source.stem).unlink(missing_ok=True)
+                continue
             target = efit_dir / source.parent.name / source.name
             target.parent.mkdir(parents=True, exist_ok=True)
             source.replace(target)
@@ -420,10 +426,15 @@ def _install(efit_dir: Path, kfile: Path, gfile: Path | None, afile: Path | None
         name = f"{kind}{kfile.name[1:]}"
         target = directory / name
         kept = keep / f"{kind}file" / name
-        if target.exists() and not kept.exists():
-            # Never let a second install overwrite the primary's copy.
+        absent = kept.with_name(kept.name + ABSENT_SUFFIX)
+        if not kept.exists() and not absent.exists():
+            # Never let a second install overwrite the primary's copy; remember a
+            # file the primary did not write so restore_primary removes the install.
             kept.parent.mkdir(parents=True, exist_ok=True)
-            target.replace(kept)
+            if target.exists():
+                target.replace(kept)
+            else:
+                absent.touch()
         if source is not None and Path(source).is_file():
             shutil.copy2(source, target)
 
