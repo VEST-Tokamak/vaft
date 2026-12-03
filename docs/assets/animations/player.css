@@ -29,3 +29,4 @@
 .va-toggle summary{cursor:pointer;font-weight:600}
 .va-toggle ul{margin:.3rem 0 .4rem;padding-left:1.1rem}.va-toggle li{margin:.15rem 0}
 .va-equation{margin:.3rem 0 .5rem}.va-equation span{display:block;color:#475569;font-size:12px}.va-equation div{overflow-x:auto}
+.va-toggles:empty{display:none}

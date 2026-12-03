@@ -122,8 +122,8 @@ export async function mount(root, {signal, onPlay}) {
   });enlarge.setAttribute('aria-pressed','false');
   dialog.addEventListener('close',()=>{if(!signal.aborted){panel.classList.remove('va-enlarged');root.append(panel);dialog.remove();enlarge.setAttribute('aria-pressed','false');enlarge.focus();}},{signal});
   const readout=document.createElement('output');readout.className='va-readout';
-  // The representative equation sits inside the figure; equations, conventions
-  // and parameters are collapsed toggles below the controls. TeX is typeset by
+  // The representative equation sits inside the figure; diagnostics, equations,
+  // conventions and parameters are collapsed toggles below the controls. TeX is typeset by
   // the page's MathJax.
   const figure=document.createElement('div');figure.className='va-figure';figure.append(stage);
   const toggles=document.createElement('div');toggles.className='va-toggles';
@@ -135,10 +135,13 @@ export async function mount(root, {signal, onPlay}) {
     if(data.panel.conventions?.length)toggle('Conventions',list(data.panel.conventions));
     if(data.panel.parameters?.length)toggle('Parameters',list(data.panel.parameters));
   }
-  panel.append(figure,readout,controls);
-  if(toggles.childElementCount)panel.append(toggles);
+  panel.append(figure,readout,controls,toggles);
   function typeset(el,done=()=>{}){const run=()=>{if(!window.MathJax?.typesetPromise)return false;window.MathJax.typesetPromise([el]).then(done,()=>{});return true;};if(!run())window.addEventListener('load',run,{once:true,signal});}
   const traces=[];
+  // Diagnostics: the observable traces, a named toggle placed before the panel toggles.
+  const diagnostics=document.createElement('details');diagnostics.className='va-toggle va-diagnostics';
+  const diagnosticsSummary=document.createElement('summary');diagnosticsSummary.textContent='Diagnostics';diagnostics.append(diagnosticsSummary);
+  if((data.observables||[]).length)toggles.prepend(diagnostics);
   const unitText=u=>u==='1'?'':` ${u}`;
   for(const observable of data.observables || []){
     const title=document.createElement('p');title.className='va-trace-label';
@@ -150,7 +153,7 @@ export async function mount(root, {signal, onPlay}) {
     }
     const value=document.createElement('span');value.className='va-trace-value';title.append(' = ',value);
     const plot=svg('svg');plot.classList.add('va-trace');plot.setAttribute('role','img');plot.setAttribute('aria-label',`${observable.name} (${observable.unit}) versus ${data.driver.name}`);
-    panel.append(title,plot);traces.push({observable,value,plot});
+    diagnostics.append(title,plot);traces.push({observable,value,plot});
   }
   // Pixel-unit axes, redrawn on resize so tick text keeps its size at any width.
   function drawTrace(t){
