@@ -86,6 +86,7 @@ LOCATIONS = {
     "field_line_action_angle": "._sfl_coordinates",
     "field_line_geometry": "._geometry",
     "field_line_pitch": "._tokamak_geometry",
+    "filament_lattice_phase_error": "._current_filaments",
     "filament_singularity_regularization": "._current_filaments",
     "fixed_vs_free_boundary_equilibrium": "._gs_equilibrium",
     "flare_field_line_topology": "._workflow_specs",

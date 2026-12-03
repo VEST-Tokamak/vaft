@@ -56,6 +56,18 @@ def test_lumped_rings_keep_the_distributed_current_and_centroid_but_not_the_axis
     assert math.dist(model["lumped_centroid"], model["axis"]) > 0.01
 
 
+def test_every_lumped_ring_is_drawn_and_dot_area_follows_the_current():
+    d = vaft.diagram.toroidal_current_filament()
+    dots = d.scene.role("filament")
+    assert len(dots) == d.model["n_filaments"] == 24
+    fil = cf.equivalent_filaments()
+    radii = np.array([np.ptp(np.asarray(p.points)[:, 0]) / 2 for p in dots])
+    big = radii > 0.061                                                   # above the visibility floor
+    ratio = radii[big] ** 2 / np.abs(fil["current"][big])
+    np.testing.assert_allclose(ratio, ratio[0], rtol=1e-2)               # area proportional to I_k
+    assert np.all(radii >= 0.06 - 1e-9)
+
+
 def test_the_drawn_ring_is_one_of_the_lumped_filaments():
     d = vaft.diagram.toroidal_current_filament()
     rk, zk, ik = d.model["filament"]
@@ -150,8 +162,17 @@ def test_flux_is_logarithmic_for_the_ring_and_finite_for_the_core():
     assert m["core_psi"][0] == pytest.approx(np.log(8 * r / a) - 1.5, rel=1e-3)
 
 
+def test_binary_lattice_total_current_changes_with_phase_fractional_does_not():
+    totals = {frac: [cf._lattice_core(cf._H_COARSE * cf._CORE_A, ph, frac)[2].sum() for ph in (0.0, 0.3, 0.6)]
+              for frac in (False, True)}
+    assert np.ptp(totals[False]) > 0.01 * cf._RING_I                     # not renormalized
+    # fractional_cell_weights_from_boundary approximates each area fraction, so its total is close, not exact
+    np.testing.assert_allclose(totals[True], cf._RING_I, rtol=1e-2)
+    assert np.ptp(totals[True]) < 0.25 * np.ptp(totals[False])
+
+
 def test_fractional_weights_and_finer_lattices_reduce_the_phase_error():
-    errors = vaft.diagram.filament_singularity_regularization().model["errors"]
+    errors = vaft.diagram.filament_lattice_phase_error().model["errors"]
     worst = {k: float(np.max(np.abs(v))) for k, v in errors.items()}
     assert worst["fractional_coarse"] < 0.25 * worst["binary_coarse"]
     assert worst["binary_fine"] < 0.5 * worst["binary_coarse"]
