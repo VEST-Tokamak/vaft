@@ -62,11 +62,12 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     PCURBD 0) -- the pressure rows need a p' basis -- and the same free-edge
     two-term FF' and inboard seed.  On 8 Thomson slices with electron pressure
     rows it converged 7 on the inboard branch, beta_p matching the Thomson
-    kinetic beta_p,e (0.05-0.12), li 0.00-0.20 above the p' = 0 value and Ip
+    kinetic beta_p,e (EFIT beta_p 0.06-0.14 against Thomson 0.05-0.12), li 0.00-0.20 above the p' = 0 value and Ip
     closer to the Rogowski; without pressure rows the same basis converges 1.
     A warm start from the force-free solution gave the same equilibria.
-    Thomson is not always available, so this is used by the corrective
-    (kinetic) pipeline, not as a ladder step: ``KINETIC_BASE_PRESET``.
+    Thomson is not always available, so it is meant for the corrective
+    (kinetic) pipeline, not as a ladder step: ``KINETIC_BASE_PRESET`` maps
+    to it, and no pipeline applies that mapping yet (#2546).
 
 ``routine``
     The legacy production configuration, the defaults before 2026-10-01:
