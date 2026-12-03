@@ -19,6 +19,7 @@ from vaft.diagram import _divertor_topology as dt
 from vaft.diagram._scene import Label, Marker, Polyline
 from vaft.formula.equilibrium import separatrix_radial_separation
 from vaft.formula.sol import secondary_separatrix_exponential_factor, separatrix_imbalance_to_heat_flux_width
+from _diagram_docs import guide_text
 
 ROOT = Path(__file__).resolve().parents[1]
 BUILDERS = ("divertor_topology_classification", "secondary_separatrix_balance", "sol_magnetic_connectivity",
@@ -502,7 +503,7 @@ def test_inputs_are_checked():
 def test_builders_are_registered_and_documented():
     from vaft.diagram import build
 
-    text = (ROOT / "docs" / "_guide" / "Diagrams.md").read_text(encoding="utf-8")
+    text = guide_text()
     for name in BUILDERS:
         assert name in vaft.diagram.__all__
         assert build.CANONICAL[f"{name}.svg"] == (name, {})
