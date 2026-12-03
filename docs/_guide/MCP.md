@@ -6,7 +6,7 @@ category: guide
 layout: post
 permalink: /reference/mcp/
 guide:
-  architecture: A thin, local, read-only Model Context Protocol adapter (vaft.mcp) over VAFT's existing discovery and extraction APIs (issue 1423).
+  architecture: A thin, local Model Context Protocol adapter (vaft.mcp) over VAFT's existing discovery, extraction and, on opt-in, workflow-execution APIs (issue 1423; execution tier issue 2568).
   prerequisites: pip install 'vaft[mcp]' and an MCP client such as Claude Code or Codex.
   expected: An agent that can discover VAFT's formulas, processes, checks, plots and samples, read bounded numbers and equilibrium summaries from a shot or a local artifact, and query the campaign atlas tables with each lane's rules attached.
 related:
@@ -73,11 +73,55 @@ Tools run one at a time in a worker thread, so a slow extraction does not stall 
 server keeps the JSON-RPC stream on a private copy of standard output and points file descriptor 1
 at stderr, so output printed by Python, C or Fortran code VAFT calls cannot corrupt the stream.
 
-## Read-only by construction
+## Read tools and execution tools
 
-Every tool is annotated `readOnlyHint`. None of them writes a file, publishes to the database,
-reaches HSDS or the network, runs EFIT, CHEASE or any other solver or pipeline, or executes
-caller-supplied code or shell commands. Results never carry credentials: help pages say whether
+**Read tools** (always registered) are annotated `readOnlyHint`. None of them writes a file,
+publishes to the database, runs EFIT, CHEASE or any other solver or pipeline, or executes
+caller-supplied code or shell commands; only `VAFT_MCP_DATABASE=1` lets the dataset tools read
+HSDS.
+
+**Execution tools** are registered only when the server runs with `VAFT_MCP_EXECUTION=1` and
+`VAFT_EXECUTION_DIR` (where plans, run logs and `executions.sqlite` are kept). They run
+*registered* workflows (`list_workflows`; today Pipeline 1) as one Snakemake invocation through a
+VAFT execution backend (`local`, `slurm` or `remote`), never an arbitrary command:
+
+| Tool | Effect | Annotations |
+| --- | --- | --- |
+| `list_workflows`, `describe_workflow`, `inspect_execution_capabilities`, `validate_workflow_config` | read | read-only |
+| `plan_workflow` | writes a plan record; optional Snakemake dry run; returns `plan_id`, `digest`, the exact command, resources, the approval id and the execution policy's preview verdict | not read-only, closed world |
+| `submit_workflow(plan_id, confirm_digest)`, `resume_workflow(execution_id, confirm_digest)` | launches the plan, once (refused unless the digest matches); a resume re-runs an ended execution's plan, once | not read-only, open world |
+| `cancel_execution(execution_id, confirm)` | cancels a run this server process submitted | destructive |
+| `list_executions`, `get_execution_status`, `get_resource_usage`, `get_execution_logs`, `inspect_failures`, `get_execution_provenance` | read the record, the log and the backend's measured usage (CPU s, utilization, peak memory) | read-only |
+| `compare_execution_results`, `get_benchmark_report` | product equivalence of two runs; cost of lanes (`vaft.database.campaign`) | read-only |
+
+The boundary of the execution tier:
+
+- **Registered keys only.** A run configuration may set only the workflow's run keys
+  (`describe_workflow`; for Pipeline 1 `base_dir`, `shots`, `stages`, `validation_plots`,
+  `resource_profile`, `equilibrium_family`, `refinement`). Executables, data sources and table
+  directories stay the server's. No string may contain `$`, because the workflow expands
+  environment references in its configuration; `resource_profile` keys must be rules of the
+  workflow, since each becomes a Snakemake argument; the lineage keys must name a known family
+  and refinement.
+- **Paths inside the roots.** `base_dir` and every path a result tool reads must resolve, after
+  `..` and symlinks, inside `VAFT_EXECUTION_DIR` or a directory listed in `VAFT_EXECUTION_ROOTS`;
+  the run is given the resolved path. The workflow puts paths into shell commands unquoted, so a
+  path may hold only letters, digits and `_ . / + = , @ -`.
+- **Plan, then submit by digest.** The digest confirms that the caller saw what will run; it is not
+  a secret. At submit the stored plan, its configuration file and the workflow's code version are
+  checked again (a change to the checkout's tracked files refuses the plan; an installation outside
+  git is identified only by its version), and each plan launches once.
+- **Approval belongs to the plan.** Submissions to a scheduler pass the backend's execution policy
+  (`VAFT_EXECUTION_POLICY`, `vaft.code.policy`): per-cluster limits, a recorded approval where the
+  cluster requires one, and an audit log of every refusal and submission with the requester and
+  job id. The approval id is chosen at plan time (`approval=` or the server's
+  `VAFT_EXECUTION_APPROVAL`) and is covered by the digest. The MCP layer cannot lift the policy:
+  the backend checks it, as it does for a script.
+- **Cancel only your own.** `cancel_execution` acts on the in-process handle of a submission this
+  server process made; it never takes a scheduler job id, so it cannot stop another user's job or
+  one submitted before a restart.
+
+Results never carry credentials: help pages say whether
 HSDS is configured, not with what, and the server also scrubs the values of `HS_PASSWORD` and
 `HS_API_KEY` and replaces the home directory with `~` in every result and error message.
 Tool inputs name scientific things: a plot, a formula or

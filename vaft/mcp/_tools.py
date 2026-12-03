@@ -1172,7 +1172,7 @@ def query_atlas_table(
     return _finish(data, converter=converter, notes=notes, converted=True)
 
 
-#: Every tool the server exposes, in listing order.  Each is read-only.
+#: The read tools, in listing order; each is read-only (the opt-in execution tools are vaft.mcp._execution.EXECUTION_TOOLS).
 TOOLS = (
     get_capabilities,
     get_capability,

@@ -1,4 +1,4 @@
-"""A local, read-only Model Context Protocol server over VAFT discovery.
+"""A local Model Context Protocol server over VAFT discovery and, on opt-in, workflow execution.
 
 MCP clients (Claude Code, Codex and others) can ask this server what VAFT can
 do -- help topics, the formula and process catalogs, validation checks, the
@@ -10,8 +10,12 @@ packaged reference data through VAFT's own extraction layer.
     python -m vaft.mcp            # or: vaft mcp   (stdio transport)
 
 It is an adapter, not a second API: every answer comes from an existing VAFT
-function.  It writes nothing, contacts no server, runs no solver or pipeline
-and executes no caller-supplied code.  Importing :mod:`vaft.mcp` does not
+function.  The read tools write nothing, contact no server, run no solver or
+pipeline and execute no caller-supplied code.  The execution tools
+(:mod:`vaft.mcp._execution`, registered only with ``VAFT_MCP_EXECUTION=1``)
+plan, submit, follow and compare runs of registered workflows through
+:mod:`vaft.code` backends and their execution policy -- never an arbitrary
+command.  Importing :mod:`vaft.mcp` does not
 import the ``mcp`` SDK; :func:`build_server` does.
 """
 

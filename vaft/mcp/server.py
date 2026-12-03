@@ -1,4 +1,10 @@
-"""The stdio MCP server: VAFT's read-only tools registered with the ``mcp`` SDK.
+"""The stdio MCP server: VAFT's tools registered with the ``mcp`` SDK.
+
+The read tools are always there. The execution tools (plan, submit, follow,
+cancel and compare workflow runs; :mod:`vaft.mcp._execution`) are registered
+only when the server's user opts in with ``VAFT_MCP_EXECUTION=1`` and
+``VAFT_EXECUTION_DIR``; each tool carries the MCP annotations of what it
+actually does.
 
 The SDK is imported only inside :func:`build_server` and :func:`main`, so this
 module (and the API reference that imports it) works on an installation
@@ -25,10 +31,10 @@ from typing import Any
 
 from vaft._help._registry import NAME, REFERENCE_MACHINE, TAGLINE
 
-__all__ = ["INSTRUCTIONS", "build_server", "main"]
+__all__ = ["INSTRUCTIONS", "build_server", "instructions", "main", "registered_tools"]
 
-INSTRUCTIONS = (
-    f"Read-only access to {NAME}. {TAGLINE} {REFERENCE_MACHINE} Start with "
+_DISCOVERY = (
+    f"{TAGLINE} {REFERENCE_MACHINE} Start with "
     "get_capabilities. Formulas, processes, validation checks, plots and boundaries "
     "each have a search/list tool and a describe tool; get_plot_requirements gives "
     "the data paths a plot reads; extract_plot_data returns bounded numbers from a "
@@ -38,9 +44,35 @@ INSTRUCTIONS = (
     "results (equilibrium states, kinetic profiles, transport, stability, Z_eff, "
     "confinement, operating space) are atlas tables: list_atlas_tables, then "
     "describe_atlas_table for units, rules and caveats before query_atlas_table. "
-    "Every result reports what it shortened under 'truncated'. Nothing here writes "
-    "data, runs a solver or executes code."
+    "Every result reports what it shortened under 'truncated'."
 )
+
+READ_ONLY_NOTE = " Nothing here writes data, runs a solver or executes code."
+
+#: The instructions of the default, read-only server.
+INSTRUCTIONS = f"Read-only access to {NAME}. " + _DISCOVERY + READ_ONLY_NOTE
+
+EXECUTION_NOTE = (
+    " Execution tools are enabled: list_workflows and describe_workflow name what can run; "
+    "validate_workflow_config and plan_workflow check a run and return a plan id and digest; "
+    "submit_workflow launches a plan only with its digest, through a VAFT execution backend whose "
+    "policy (limits, approvals, audit) may refuse it; get_execution_status, get_resource_usage, "
+    "get_execution_logs and inspect_failures follow it; cancel_execution stops one this server "
+    "submitted; compare_execution_results and get_benchmark_report judge results. Registered "
+    "workflows and their run keys only -- no arbitrary commands. The discovery tools above are "
+    "read-only; plan_workflow writes a plan record, submit_workflow and resume_workflow start "
+    "solvers, cancel_execution stops work."
+)
+
+
+def instructions(execution: bool) -> str:
+    """The server's instructions for the tool set it registers."""
+    if not execution:
+        return INSTRUCTIONS
+    return f"Access to {NAME}: read tools, and workflow execution tools the server's user enabled. " + (
+        _DISCOVERY + EXECUTION_NOTE
+    )
+
 
 _INSTALL_HINT = "the VAFT MCP server needs the MCP SDK: pip install 'vaft[mcp]'"
 
@@ -97,8 +129,22 @@ def _threaded(function, tool_error):
     return call
 
 
+_READ_ONLY = {"readOnlyHint": True, "destructiveHint": False, "idempotentHint": True, "openWorldHint": False}
+
+
+def registered_tools(environ=None) -> list[tuple[Any, dict[str, bool]]]:
+    """``(function, annotations)`` for every tool the server registers in this environment."""
+    from ._execution import EXECUTION_TOOLS, execution_enabled
+    from ._tools import TOOLS
+
+    tools = [(function, dict(_READ_ONLY)) for function in TOOLS]
+    if execution_enabled(environ):
+        tools += [(function, dict(annotations)) for function, annotations in EXECUTION_TOOLS]
+    return tools
+
+
 def build_server():
-    """A ``FastMCP`` server named ``vaft`` exposing :data:`vaft.mcp._tools.TOOLS`, all read-only."""
+    """A ``FastMCP`` server named ``vaft``: the read tools, and the execution tools when enabled."""
     try:
         from mcp.server.fastmcp import FastMCP
         from mcp.server.fastmcp.exceptions import ToolError
@@ -106,21 +152,16 @@ def build_server():
     except ImportError as error:
         raise ImportError(f"{_INSTALL_HINT} ({error})") from error
 
-    from ._tools import TOOLS
+    from ._execution import execution_enabled
 
-    server = FastMCP("vaft", instructions=INSTRUCTIONS, log_level="WARNING")
-    for function in TOOLS:
+    server = FastMCP("vaft", instructions=instructions(execution_enabled()), log_level="WARNING")
+    for function, hints in registered_tools():
         server.add_tool(
             _threaded(function, ToolError),
             name=function.__name__,
             title=function.__name__.replace("_", " ").capitalize(),
             description=_description(function),
-            annotations=ToolAnnotations(
-                readOnlyHint=True,
-                destructiveHint=False,
-                idempotentHint=True,
-                openWorldHint=False,
-            ),
+            annotations=ToolAnnotations(**hints),
         )
     return server
 

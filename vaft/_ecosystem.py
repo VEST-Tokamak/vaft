@@ -133,7 +133,7 @@ EXTRA_ROLES = {
     "vtk": ("visualization3d", "3-D scenes as PyVista multiblocks and ParaView files"),
     "jupyter3d": ("visualization3d", "interactive 3-D scenes in Jupyter"),
     "video": ("visualization3d", "encoding animations to .mp4/.webm"),
-    "mcp": ("interfaces", "the local, read-only MCP server for agent clients"),
+    "mcp": ("interfaces", "the local MCP server for agent clients (read tools; workflow execution on opt-in)"),
     "gui": ("interfaces", "nothing: Panel is core now; the empty extra keeps vaft[gui] working"),
     "public": ("public_data", "the DIII-D parquet record and FAIR-MAST zstd Zarr chunks of vaft.data.public.equilibria"),
     "accel": ("acceleration", "nothing yet: no VAFT module imports numba"),
@@ -168,6 +168,73 @@ class Standardized:
 
     ids: Tuple[str, ...]
     via: str
+
+
+#: How a canonical diagram relates to a code (#2508). A small controlled
+#: vocabulary: the gallery groups by it, the ontology carries it on the edge.
+DIAGRAM_ROLES = {
+    "physical_principle": "the physics the code's model rests on",
+    "model_assumption": "an approximation or ordering the code's model assumes",
+    "mathematical_formulation": "the problem the code solves, stated mathematically",
+    "numerical_method": "how the code discretizes or solves that problem",
+    "computational_workflow": "how VAFT prepares, runs and maps the code, end to end",
+    "input_representation": "how the code's inputs are represented",
+    "output_interpretation": "how to read what the code returns",
+    "applicability": "where the code's model applies, and where it does not",
+}
+
+#: How a canonical plot relates to a code (#2508). A plot reference is
+#: compatibility -- the plot can draw what VAFT maps this code into -- never a
+#: claim that a particular run was rendered or validated.
+PLOT_ROLES = {
+    "input_inspection": "draws what the code is given, as VAFT submits it",
+    "output_visualization": "draws the code's mapped result",
+    "derived_analysis": "draws a quantity VAFT derives from the code's mapped result",
+    "numerical_diagnostics": "draws the code's convergence, residuals or goodness of fit",
+    # reserved: generation rejects it until a qualified evidence record can be named (#2508)
+    "validation_evidence": "draws a qualified validation record about the code",
+    "sensitivity_study": "draws how the result moves with one of the code's inputs or settings",
+    "cross_code_comparison": "draws the code's result beside another code's",
+}
+
+RESOURCE_KINDS = {"diagram": DIAGRAM_ROLES, "plot": PLOT_ROLES}
+
+
+@dataclass(frozen=True)
+class ResourceRef:
+    """A reviewed link from a code (or one of its capabilities) to a canonical diagram or plot.
+
+    ``id`` is the canonical identity the owning catalog publishes -- a public
+    :mod:`vaft.diagram` builder name or a :mod:`vaft.plot` PlotSpec name --
+    never a title, an SVG variant or a preview.  ``scope`` narrows the link to
+    one capability of the code: ``module:qualname`` naming the adapter's own
+    declaration of it (an options class, a flag on one, or a function), so a
+    capability is never invented here.  ``evidence`` is the repository file a
+    reviewer read to establish the relation, and ``reviewed`` the date.
+    The ontology generator rejects an ``id`` no catalog defines.
+    """
+
+    kind: str  # "diagram" or "plot"
+    id: str
+    role: str  # a key of DIAGRAM_ROLES or PLOT_ROLES, by kind
+    evidence: str
+    reviewed: str
+    scope: str = ""
+
+
+@dataclass(frozen=True)
+class ResourceGap:
+    """A reviewed resource a code should link to that no catalog has yet (#2508).
+
+    Recorded so the coverage report shows the gap instead of a fabricated id.
+    """
+
+    kind: str
+    role: str
+    wanted: str  # what is missing, in words
+    evidence: str
+    reviewed: str
+    scope: str = ""
 
 
 @dataclass(frozen=True)
@@ -205,6 +272,11 @@ class ExternalCode:
     #: (canonical spelling, every index as ``(:)``); for EFIT the k-file inputs of
     #: :mod:`vaft.code.efit.kfile`, its REQUIRED_CONSTRAINT_INPUTS included
     constrained_by: Tuple[str, ...] = ()
+    #: reviewed links to canonical diagrams and plots (#2508); an empty tuple
+    #: means not yet reviewed, which the coverage report lists
+    resource_refs: Tuple[ResourceRef, ...] = ()
+    #: reviewed resources the catalogs do not have yet
+    resource_gaps: Tuple[ResourceGap, ...] = ()
 
     @property
     def scheduler_backed(self) -> bool:
@@ -214,6 +286,32 @@ class ExternalCode:
 
 def _doi(title: str, doi: str, role: str = "primary_reference") -> Reference:
     return Reference(role, title, f"https://doi.org/{doi}", doi)
+
+
+#: The date the #2508 pilot references below were reviewed against the catalogs and adapters.
+_REVIEWED_2508 = "2026-12-03"
+
+
+def _diagram(builder: str, role: str, evidence: str, scope: str = "") -> ResourceRef:
+    return ResourceRef("diagram", builder, role, evidence, _REVIEWED_2508, scope)
+
+
+def _plot(spec: str, role: str, evidence: str, scope: str = "") -> ResourceRef:
+    return ResourceRef("plot", spec, role, evidence, _REVIEWED_2508, scope)
+
+
+# Capability scopes of the GPEC suite: the adapter's own option classes, and
+# SLAYER, which is a flag of ideal GPEC and not a code of its own.
+_DCON = "vaft.code.gpec._types:DCONOptions"
+_RDCON = "vaft.code.gpec._types:RDCONOptions"
+_STRIDE = "vaft.code.gpec._types:STRIDEOptions"
+_IDEAL_GPEC = "vaft.code.gpec._types:IdealGPECOptions"
+_SLAYER = "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag"
+_KINETIC_EFIT = "vaft.code.efit:kinetic_pressure_points"
+
+_PANELS = "vaft/plot/renderers/panels.py"
+_PROFILES = "vaft/plot/renderers/profiles.py"
+_LINES = "vaft/plot/renderers/lines.py"
 
 
 #: Every external code the repository integrates today, verified 2026-10-06
@@ -237,6 +335,34 @@ EXTERNAL_CODES: Tuple[ExternalCode, ...] = (
             "magnetics/flux_loop(:)/flux/data",
             "magnetics/diamagnetic_flux(:)/data",      # optional (#993)
             "pf_active/coil(:)/current/data",
+        ),
+        resource_refs=(
+            _diagram("grad_shafranov_domain_decomposition", "physical_principle", "vaft/diagram/_gs_equilibrium.py"),
+            _diagram("equilibrium_problem_taxonomy", "mathematical_formulation", "vaft/diagram/_gs_equilibrium.py"),
+            _diagram("fixed_vs_free_boundary_equilibrium", "mathematical_formulation",
+                     "vaft/diagram/_gs_equilibrium.py"),
+            _diagram("poloidal_flux_source_decomposition", "physical_principle", "vaft/diagram/_gs_equilibrium.py"),
+            _diagram("magnetic_efit", "computational_workflow", "vaft/diagram/_workflow_specs.py"),
+            _diagram("kinetic_efit", "computational_workflow", "vaft/diagram/_workflow_specs.py", _KINETIC_EFIT),
+            _plot("equilibrium_overview_constraints", "input_inspection", _PANELS),
+            _plot("equilibrium_overview_constraint_coverage", "input_inspection", _PANELS),
+            _plot("equilibrium_overview_constraint_weights", "input_inspection", _PANELS),
+            _plot("equilibrium_overview", "output_visualization", _PANELS),
+            _plot("equilibrium_profile_q", "output_visualization", "vaft/database/sources.py"),
+            _plot("equilibrium_field_psi", "output_visualization", "vaft/database/sources.py"),
+            _plot("equilibrium_overview_convergence", "numerical_diagnostics", _PANELS),
+            _plot("equilibrium_overview_fit_quality", "numerical_diagnostics", _PANELS),
+            _plot("equilibrium_table_fit_quality", "numerical_diagnostics", "vaft/plot/renderers/tables.py"),
+            _plot("equilibrium_overview_residuals", "numerical_diagnostics", _PANELS),
+            _plot("equilibrium_overview_verification", "numerical_diagnostics", _PANELS),
+            _plot("equilibrium_overview_pressure_weight_scan", "sensitivity_study", _PANELS, _KINETIC_EFIT),
+            _plot("chease_overview_refinement_summary", "cross_code_comparison", _PANELS),
+        ),
+        resource_gaps=(
+            ResourceGap("plot", "numerical_diagnostics",
+                        "the per-iteration convergence trajectory: vaft.code.efit.iteration_history."
+                        "plot_iteration_convergence draws it, but as an adapter helper, not a PlotSpec",
+                        "vaft/code/efit/iteration_history.py", _REVIEWED_2508),
         ),
         note="Distributed by the EFIT-AI collaboration under the EFIT users agreement; "
              "VAFT never fetches, mirrors or bundles it.",
@@ -268,6 +394,63 @@ EXTERNAL_CODES: Tuple[ExternalCode, ...] = (
                _doi("A. H. Glasser, Phys. Plasmas 23, 072505 (2016) (DCON)", "10.1063/1.4958328", "method_reference"),
                _doi("J.-K. Park, A. H. Boozer and A. H. Glasser, Phys. Plasmas 14, 052110 (2007) (GPEC)",
                     "10.1063/1.2732170")),
+        resource_refs=(
+            _diagram("dcon_rdcon_stability", "computational_workflow", "vaft/diagram/_workflow_specs.py", _DCON),
+            _diagram("dcon_rdcon_stability", "computational_workflow", "vaft/diagram/_workflow_specs.py", _RDCON),
+            _diagram("gpec_plasma_response", "computational_workflow", "vaft/diagram/_workflow_specs.py",
+                     _IDEAL_GPEC),
+            _diagram("resonant_layer_matching", "mathematical_formulation", "vaft/diagram/_slab_parity.py", _RDCON),
+            _diagram("resonant_layer_matching", "mathematical_formulation", "vaft/diagram/_slab_parity.py",
+                     _STRIDE),
+            _diagram("resonant_layer_matching", "physical_principle", "vaft/diagram/_slab_parity.py", _SLAYER),
+            _diagram("delta_prime", "output_interpretation", "vaft/code/gpec/_matching_output.py", _RDCON),
+            _diagram("delta_prime", "output_interpretation", "vaft/code/gpec/_matching_output.py", _STRIDE),
+            _diagram("complex_harmonic", "output_interpretation", "vaft/diagram/_harmonic.py", _IDEAL_GPEC),
+            _diagram("complex_field_superposition", "output_interpretation", "vaft/diagram/_harmonic.py",
+                     _IDEAL_GPEC),
+            _plot("coil_3d_geometry3d", "input_inspection", "vaft/code/gpec/_coil_input.py", _IDEAL_GPEC),
+            _plot("coil_3d_geometry_topview", "input_inspection", "vaft/code/gpec/_coil_input.py", _IDEAL_GPEC),
+            _plot("coil_3d_profile_current", "input_inspection", "vaft/code/gpec/_coil_input.py", _IDEAL_GPEC),
+            _plot("coil_3d_spectrum_current", "input_inspection", "vaft/code/gpec/_coil_input.py", _IDEAL_GPEC),
+            _plot("mhd_linear_time_energy_perturbed", "output_visualization", _LINES, _DCON),
+            _plot("mhd_linear_overview_eigenfunction", "output_visualization", _PANELS, _DCON),
+            _plot("mhd_linear_profile_displacement", "output_visualization", _PROFILES, _DCON),
+            _plot("mhd_linear_profile_b_field_perturbed", "derived_analysis", _PROFILES, _DCON),
+            _plot("mhd_linear_profile_b_field_perturbed", "output_visualization",
+                  "vaft/machine_mapping/gpec_ideal.py", _IDEAL_GPEC),
+            _plot("ntms_overview_delta_prime", "output_visualization", _PANELS, _RDCON),
+            _plot("ntms_overview_delta_prime", "output_visualization", _PANELS, _STRIDE),
+            _plot("ntms_time_delta_prime", "output_visualization", _LINES, _RDCON),
+            _plot("ntms_time_delta_prime", "output_visualization", _LINES, _STRIDE),
+            _plot("mhd_linear_field_spectrum", "output_visualization", "vaft/machine_mapping/gpec_ideal.py",
+                  _IDEAL_GPEC),
+            _plot("mhd_linear_spectrum_b_field_perturbed", "output_visualization",
+                  "vaft/machine_mapping/gpec_ideal.py", _IDEAL_GPEC),
+            _plot("mhd_linear_field_spectrum", "derived_analysis", "vaft/machine_mapping/mhd_linear.py", _DCON),
+            _plot("mhd_linear_spectrum_b_field_perturbed", "derived_analysis", "vaft/machine_mapping/mhd_linear.py",
+                  _DCON),
+            _plot("mhd_linear_profile_resonant_flux", "derived_analysis", _PROFILES, _IDEAL_GPEC),
+            _plot("mhd_linear_profile_island_width", "derived_analysis", _PROFILES, _IDEAL_GPEC),
+            _plot("mhd_linear_profile_chirikov", "derived_analysis", _PROFILES, _IDEAL_GPEC),
+            _plot("mhd_linear_geometry_island", "derived_analysis", "vaft/plot/renderers/geometry.py", _IDEAL_GPEC),
+        ),
+        resource_gaps=(
+            ResourceGap("plot", "output_visualization",
+                        "SLAYER's critical resonant field Phi_res_crit per rational surface: "
+                        "vaft.code.gpec reads the column, no PlotSpec draws it",
+                        "vaft/code/gpec/_profile_output.py", _REVIEWED_2508, _SLAYER),
+            ResourceGap("plot", "output_visualization",
+                        "Callen's critical island width w_isl_v_crit per rational surface: "
+                        "vaft.code.gpec reads the column, no PlotSpec draws it",
+                        "vaft/code/gpec/_profile_output.py", _REVIEWED_2508,
+                        "vaft.code.gpec._types:IdealGPECOptions.singthresh_callen_flag"),
+            ResourceGap("plot", "sensitivity_study",
+                        "SLAYER penetration threshold against its Prandtl-number input (singthresh_slayer_inpr)",
+                        "vaft/code/gpec/_types.py", _REVIEWED_2508, _SLAYER),
+            ResourceGap("diagram", "mathematical_formulation",
+                        "SLAYER's inner-layer equations and orderings, and its complex layer response",
+                        "vaft/code/gpec/_types.py", _REVIEWED_2508, _SLAYER),
+        ),
     ),
     ExternalCode(
         "gacode", "GACODE: NEO, TGLF and CGYRO", ("neoclassical transport", "turbulent transport", "gyrokinetics"),
@@ -415,15 +598,20 @@ INTEGRATION_LIFECYCLE: Tuple[Tuple[str, str], ...] = (
 
 __all__ = [
     "CAPABILITIES",
-    "Capability",
+    "DIAGRAM_ROLES",
     "EXTERNAL_CODES",
     "EXTRA_ROLES",
-    "ExternalCode",
     "INSTALLATION_LABELS",
     "INTEGRATION_LIFECYCLE",
     "MODE_LABELS",
+    "PLOT_ROLES",
+    "RESOURCE_KINDS",
     "RUNTIME_ROLES",
+    "Capability",
+    "ExternalCode",
     "Reference",
+    "ResourceGap",
+    "ResourceRef",
     "Standardized",
 ]
 

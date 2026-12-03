@@ -53,6 +53,7 @@ CORE_MODULES: tuple[str, ...] = (
     # Import and namespace shape. If these break, nothing downstream is
     # trustworthy -- and they are the cheapest tests in the repository.
     "test_coil_geometry_3d_shim.py",
+    "test_compat_libnsl.py",
     "test_compat_runtime.py",
     "test_data_atomic.py",
     "test_data_code_namespace.py",
@@ -68,6 +69,7 @@ CORE_MODULES: tuple[str, ...] = (
     "test_formula_catalog.py",
     "test_help.py",
     "test_hsds_configure.py",
+    "test_mcp_execution.py",
     "test_mcp_phase2.py",
     "test_mcp_server.py",
     "test_mcp_tools.py",
@@ -415,6 +417,9 @@ CORE_MODULES: tuple[str, ...] = (
     # Ballooning normalisations: the volume shear and alpha reduce exactly
     # to s-hat and the CHT alpha for circular large-aspect-ratio surfaces.
     "test_formula_ballooning_normalisation.py",
+    # Separatrix q asymptotics and X-point geometry: the formulas called, and the
+    # q traced on analytic Solov'ev field lines against the X-point coefficient. Under 30 s.
+    "test_formula_separatrix.py",
     # DCON local-criterion and edge-scan post-processing (lane N) on the
     # real DCON fixtures mapped through mhd_linear. Under 10 s.
     "test_process_mhd_stability.py",
