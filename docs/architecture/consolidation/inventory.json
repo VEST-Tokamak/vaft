@@ -8878,7 +8878,8 @@
     }
    ],
    "callers": [
-    "vaft.process._equilibrium_moments.derive_current_moments"
+    "vaft.process._equilibrium_moments.derive_current_moments",
+    "vaft.process._equilibrium_toroidal_moments.derive_toroidal_current_moments"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -8916,7 +8917,9 @@
    ],
    "callers": [
     "vaft.process._equilibrium_moments.current_centroid",
-    "vaft.process._equilibrium_moments.current_moment"
+    "vaft.process._equilibrium_moments.current_moment",
+    "vaft.process._equilibrium_toroidal_moments.derive_toroidal_current_moments",
+    "vaft.process._equilibrium_toroidal_moments.toroidal_current_moments"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -10710,6 +10713,7 @@
     "vaft.process._equilibrium_coil_fit._plasma_filaments",
     "vaft.process._equilibrium_compact.fit_solovev",
     "vaft.process._equilibrium_moments.derive_current_moments",
+    "vaft.process._equilibrium_toroidal_moments.derive_toroidal_current_moments",
     "vaft.process.equilibrium.grad_shafranov_residual",
     "vaft.process.equilibrium.plasma_cell_weights",
     "vaft.process.equilibrium.virial_alpha_conformal_annulus"

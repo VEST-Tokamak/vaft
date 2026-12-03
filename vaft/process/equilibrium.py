@@ -118,6 +118,18 @@ _MOMENT_EXPORTS = (
     "derive_current_moments",
 )
 
+#: The toroidal magnetic current-moment API (#943 Part B), in ``._equilibrium_toroidal_moments``.
+_TOROIDAL_MOMENT_EXPORTS = (
+    "closed_contour_outward_normals",
+    "derive_toroidal_current_moments",
+    "filament_toroidal_current_moments",
+    "geometric_vertical_current_centroid_from_contour",
+    "magnetic_current_centre",
+    "toroidal_current_moments",
+    "toroidal_current_moments_from_contour",
+    "translate_toroidal_current_moments",
+)
+
 _COIL_FIT_EXPORTS = ("CoilFitResult", "fit_free_boundary_coils")
 
 #: The divertor-balance history, implemented in ``._separatrix_balance``.
@@ -187,6 +199,7 @@ __all__ = [
     *_COMPACT_EXPORTS,
     *_GF_EXPORTS,
     *_MOMENT_EXPORTS,
+    *_TOROIDAL_MOMENT_EXPORTS,
     *_COIL_FIT_EXPORTS,
     *_SEPARATRIX_BALANCE_EXPORTS,
 ]
@@ -3996,6 +4009,10 @@ try:  # pragma: no branch - normal package import takes this path
     from ._equilibrium_moments import *  # noqa: E402,F401,F403
 except ImportError:  # direct ``spec_from_file_location`` loading
     from vaft.process._equilibrium_moments import *  # noqa: E402,F401,F403
+try:  # pragma: no branch - normal package import takes this path
+    from ._equilibrium_toroidal_moments import *  # noqa: E402,F401,F403
+except ImportError:  # direct ``spec_from_file_location`` loading
+    from vaft.process._equilibrium_toroidal_moments import *  # noqa: E402,F401,F403
 
 
 def make_vacuum_field_interpolator(
