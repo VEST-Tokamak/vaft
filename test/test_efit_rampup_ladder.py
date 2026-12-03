@@ -478,3 +478,79 @@ def test_a_negative_beta_p_slice_keeps_the_window_it_ends_and_rounding_is_not_ne
     # 329 (beta_p -2e-4, force-free rounding) is not negative and stays converged.
     assert calls[0] == ("rampup_free_edge", [328, 330, 340])
     assert record["negative_beta_p"] == [340]
+
+
+def test_virial_mismatch_flags_beta_p_or_li_beyond_the_tolerances():
+    from vaft.code.efit.rampup_ladder import virial_mismatch
+
+    assert virial_mismatch({"betap": 0.2, "li": 0.4}, {"beta_p": 0.21, "li": 0.39})["reasons"] == []
+    reasons = virial_mismatch({"betap": -1.2, "li": 7.0}, {"beta_p": 0.15, "li": 0.4})["reasons"]
+    assert len(reasons) == 2 and reasons[0].startswith("beta_p") and reasons[1].startswith("li")
+    # A missing or non-finite value is not judged.
+    assert virial_mismatch({"betap": 0.2}, {"beta_p": float("nan"), "li": 0.4})["reasons"] == []
+
+
+def test_gfile_virial_reads_a_packaged_equilibrium():
+    from vaft.code.efit.rampup_ladder import gfile_virial
+
+    virial = gfile_virial(REPOSITORY / "vaft/data/efit/g039915.00319")
+    assert 0.2 < virial["beta_p"] < 0.35 and 0.6 < virial["li"] < 0.8
+
+
+def test_a_rise_slice_failing_the_virial_check_goes_to_the_ladder_or_is_withdrawn(tmp_path):
+    """2026-12-04: before the Ip peak, a converged default slice that disagrees with its own virial is unphysical."""
+    efit, primary = _ladder_tree(tmp_path)  # Ip peak at 330
+    for t in (328, 329, 330, 340):
+        (efit / "afile" / f"a0{SHOT}.00{t}").write_text(json.dumps({"betap": 0.2, "li": 0.4}))
+    # The primary g-files' virial: 328 and 329 inconsistent, 340 too (but after the peak).
+    virial_of = {"primary": {328: (0.2, 5.0), 329: (1.5, 0.4), 330: (0.2, 0.4), 340: (0.2, 5.0)}}
+    primary_log = _converged(328) + _converged(329) + _exhausted(330) + _converged(340)
+    calls = []
+
+    def run_step(kfiles, step_dir):
+        times = sorted(int(k.name.split(".")[-1]) for k in kfiles)
+        calls.append((step_dir.name, times))
+        log, afiles, mfiles, gfiles = "", [], [], []
+        for t in times:
+            log += _converged(t)
+            for kind, bucket in (("a", afiles), ("m", mfiles), ("g", gfiles)):
+                path = step_dir / f"{kind}0{SHOT}.00{t}"
+                path.write_text(json.dumps({"betap": 0.0, "li": 0.3}) if kind == "a" else step_dir.name)
+                bucket.append(path)
+        return log, afiles, mfiles, gfiles
+
+    def read_virial(gfile):
+        t = int(gfile.name.split(".")[-1])
+        source = gfile.read_text()
+        if source == "primary":
+            bp, li = virial_of["primary"][t]
+        elif source == "rampup_free_edge":
+            bp, li = (0.0, 0.3) if t in (328, 330) else (0.0, 2.0)  # 329's free-edge solution is itself inconsistent
+        else:
+            bp, li = (0.0, 2.0)
+        return {"beta_p": bp, "li": li}
+
+    record = run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary, primary_log=primary_log, run_step=run_step,
+        read_afile=lambda p: {**GOOD_A, **json.loads(p.read_text())}, read_mfile=lambda p: GOOD_M,
+        read_virial=read_virial,
+    )
+    assert record["virial_check"] and record["virial_inconsistent"] == [328, 329]
+    assert calls == [("rampup_free_edge", [328, 329, 330]), ("rampup_force_free", [329])]
+    slices = {int(name.split(".")[-1]): entry for name, entry in record["slices"].items()}
+    assert slices[328]["primary"]["virial_inconsistent"] and slices[328]["preset"] == "rampup_free_edge"
+    assert any(r.startswith("li") for r in slices[328]["primary"]["virial_reasons"])
+    assert any("virial" in r for r in slices[329]["steps"][0]["reasons"])
+    assert slices[329]["status"] == "withdrawn_virial_inconsistent"
+    assert not (efit / "gfile" / f"g0{SHOT}.00329").exists()
+    # 330 was unconverged, not judged by the virial: undetermined, kept as before.
+    assert slices[330]["preset"] == "rampup_free_edge"
+    # 340 is after the peak: not judged, not touched.
+    assert f"k0{SHOT}.00340" not in record["slices"]
+    assert (efit / "gfile" / f"g0{SHOT}.00340").read_text() == "primary"
+
+
+def test_without_a_virial_reader_the_ladder_does_not_judge_the_virial(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    record = _run(efit, primary, _always_converging_step())
+    assert record["virial_check"] is False and record["virial_inconsistent"] == []

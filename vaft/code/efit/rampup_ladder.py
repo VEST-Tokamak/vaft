@@ -21,7 +21,11 @@ error.
 A primary slice that converged to beta_p < 0 is a failure too (2026-12-04,
 seen on 49302): it is eligible wherever it lies in the shot, and if no step
 replaces it, its g-, a- and m-file are withdrawn to ``ladder/primary/`` so the
-collection reports the slice failed (``withdrawn_negative_beta_p``).
+collection reports the slice failed (``withdrawn_negative_beta_p``).  So is a
+slice of the current rise (before the Ip peak) the default converged on whose
+beta_p or li disagrees with the virial value of its own g-file by more than
+0.1 (``withdrawn_virial_inconsistent``); ladder solutions are held to the same
+virial check.
 
 What this module decides is pure and EFIT-free (eligibility, acceptance, the
 record); :func:`run_rampup_ladder` runs EFIT through a caller-supplied
@@ -56,6 +60,9 @@ __all__ = [
     "ladder_eligible",
     "run_rampup_ladder",
     "negative_beta_p_slices",
+    "virial_inconsistent_slices",
+    "virial_mismatch",
+    "gfile_virial",
     "slice_acceptance",
 ]
 
@@ -95,6 +102,14 @@ class LadderAcceptance:
     #: A negative beta_p is not a solution (2026-12-04); the tolerance admits the
     #: rounding a p' = 0 (force-free) solution reaches.
     beta_p_min: float = -1.0e-3
+    #: Virial consistency (2026-12-04): |beta_p - beta_p_virial| and |li - li_virial|,
+    #: the virial values from the solution's own g-file (Shafranov integrals,
+    #: :func:`gfile_virial`).  On the 2026-12 Tier A and week runs every ladder
+    #: solution and every post-peak default solution that fits the probes agrees
+    #: to about 0.01; 53 of 55 default solutions before the Ip peak miss by more
+    #: than 0.1, li by up to 60.
+    virial_beta_p_tol: float = 0.1
+    virial_li_tol: float = 0.1
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -219,8 +234,14 @@ def slice_acceptance(
     afile_scalars: Mapping[str, Any] | None,
     mfile_variables: Mapping[str, Any] | None,
     criteria: LadderAcceptance = LadderAcceptance(),
+    virial: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
-    """Judge one ladder solution; returns ``accepted``, ``reasons`` and the metrics read."""
+    """Judge one ladder solution; returns ``accepted``, ``reasons`` and the metrics read.
+
+    ``virial`` is the solution's g-file virial (``beta_p``, ``li``); when given,
+    a solution that disagrees with it beyond the tolerances is refused.  An
+    unavailable virial refuses nothing.
+    """
     reasons: list[str] = []
     metrics: dict[str, Any] = {}
     if not (verdict or {}).get("converged"):
@@ -254,6 +275,10 @@ def slice_acceptance(
     metrics["beta_p"] = beta_p
     if beta_p is not None and beta_p < criteria.beta_p_min:
         reasons.append(f"beta_p {beta_p} below {criteria.beta_p_min}")
+    if virial:
+        mismatch = virial_mismatch(scalars, virial, criteria)
+        metrics.update({k: v for k, v in mismatch.items() if k != "reasons"})
+        reasons.extend(mismatch["reasons"])
 
     variables = mfile_variables or {}
     probe = _reduced_chi2(variables, "saimpi", "fwtmp2")
@@ -280,6 +305,88 @@ def _outputs_by_time(paths: Iterable[str | Path]) -> dict[int, Path]:
         if time_ms is not None:
             out[int(round(time_ms))] = Path(path)
     return out
+
+
+def virial_mismatch(
+    afile_scalars: Mapping[str, Any],
+    virial: Mapping[str, Any],
+    criteria: LadderAcceptance = LadderAcceptance(),
+) -> dict[str, Any]:
+    """|beta_p - beta_p_virial| and |li - li_virial| and the reasons they exceed the tolerances."""
+    out: dict[str, Any] = {"reasons": []}
+    for name, key, tol in (("beta_p", "betap", criteria.virial_beta_p_tol), ("li", "li", criteria.virial_li_tol)):
+        try:
+            efit, vir = float(afile_scalars[key]), float(virial[name])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if not (np.isfinite(efit) and np.isfinite(vir)):
+            continue
+        delta = abs(efit - vir)
+        out[f"virial_{name}"], out[f"virial_{name}_delta"] = vir, delta
+        if delta > tol:
+            out["reasons"].append(f"{name} {efit:.4g} vs virial {vir:.4g}: |delta| {delta:.3g} above {tol}")
+    return out
+
+
+def gfile_virial(path: str | Path) -> dict[str, float]:
+    """The virial beta_p and li of one g-file's equilibrium (Shafranov integrals, no measurement).
+
+    The same quantity the review report and equilibrium monitoring compare
+    against (:func:`vaft.omas.process_wrapper.compute_virial_equilibrium_quantities_ods`);
+    on the 2026-12 runs it reproduces their values to the printed digit.
+    """
+    from omas import ODS
+
+    from vaft.data.eqdsk import read_geqdsk, to_omas
+    from vaft.omas.process_wrapper import compute_virial_equilibrium_quantities_ods
+
+    ods = to_omas(read_geqdsk(path), ods=ODS(consistency_check=False))
+    result = compute_virial_equilibrium_quantities_ods(ods)[0]
+    return {"beta_p": float(result["beta_p"]), "li": float(result["li"])}
+
+
+def virial_inconsistent_slices(
+    efit_dir: str | Path,
+    primary_kfiles: Sequence[str | Path],
+    verdicts: Mapping[int, Mapping[str, Any]],
+    read_afile: Callable[[Path], Mapping[str, Any]],
+    read_virial: Callable[[Path], Mapping[str, Any]],
+    criteria: LadderAcceptance = LadderAcceptance(),
+) -> dict[int, list[str]]:
+    """Converged primary slices of the current rise (before the Ip peak) whose solution fails the virial check.
+
+    Keyed by whole millisecond, with the reasons.  Only the rise is checked
+    (2026-12-04): there the default converges to unphysical solutions; after
+    the peak an inconsistency has other causes and is left to the monitoring.
+    A slice whose a-file, g-file or virial cannot be read is not flagged.
+    """
+    rows = [(Path(p), _time_ms(p), kfile_plasma_current(p)) for p in primary_kfiles]
+    rows = [(p, t, abs(ip)) for p, t, ip in rows if t is not None and ip is not None]
+    if not rows:
+        return {}
+    peak_time = max(rows, key=lambda row: row[2])[1]
+    found: dict[int, list[str]] = {}
+    for path, time_ms, _ip in rows:
+        key = int(round(time_ms))
+        if time_ms >= peak_time or not (verdicts.get(key) or {}).get("converged"):
+            continue
+        afile = _case_file(efit_dir, "a", path)
+        gfile = _case_file(efit_dir, "g", path)
+        if afile is None or gfile is None:
+            continue
+        try:
+            mismatch = virial_mismatch(read_afile(afile), read_virial(gfile), criteria)
+        except Exception:  # noqa: BLE001 - an unreadable slice is not judged here
+            continue
+        if mismatch["reasons"]:
+            found[key] = mismatch["reasons"]
+    return found
+
+
+def _case_file(efit_dir: str | Path, kind: str, kfile: str | Path) -> Path | None:
+    name = f"{kind}{Path(kfile).name[1:]}"
+    directory = Path(efit_dir) / f"{kind}file"
+    return next((c for c in (directory / name, directory / (name + ".nc")) if c.is_file()), None)
 
 
 def negative_beta_p_slices(
@@ -332,6 +439,7 @@ def run_rampup_ladder(
     read_mfile: Callable[[Path], Mapping[str, Any]],
     criteria: LadderAcceptance = LadderAcceptance(),
     ladder: Sequence[str] = RAMPUP_LADDER,
+    read_virial: Callable[[Path], Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     """Run the ladder on the slices the primary pass lost and install what it reconstructs.
 
@@ -368,16 +476,27 @@ def run_rampup_ladder(
     eligible = ladder_eligible(primary_kfiles, verdicts)
     negative = negative_beta_p_slices(efit_dir, primary_kfiles, verdicts, read_afile,
                                       beta_p_min=criteria.beta_p_min)
-    for key in negative:
-        verdicts[key] = {**verdicts[key], "converged": False, "negative_beta_p": True}
+    # A rise slice the default converged on that fails the virial check is
+    # unphysical (2026-12-04): handled like a negative beta_p.
+    inconsistent = (virial_inconsistent_slices(efit_dir, primary_kfiles, verdicts, read_afile,
+                                               read_virial, criteria)
+                    if read_virial is not None else {})
+    failed = {key: "negative_beta_p" for key in negative}
+    for key in inconsistent:
+        failed.setdefault(key, "virial_inconsistent")
+    for key, why in failed.items():
+        extra = {"virial_reasons": inconsistent[key]} if key in inconsistent else {}
+        verdicts[key] = {**verdicts[key], "converged": False, why: True, **extra}
     listed = {int(round(_time_ms(p))) for p in eligible}
     eligible = sorted(
         list(eligible) + [Path(p) for p in primary_kfiles
-                          if _time_ms(p) is not None and int(round(_time_ms(p))) in negative
+                          if _time_ms(p) is not None and int(round(_time_ms(p))) in failed
                           and int(round(_time_ms(p))) not in listed],
         key=lambda p: _time_ms(p),
     )
     record["negative_beta_p"] = sorted(negative)
+    record["virial_inconsistent"] = sorted(inconsistent)
+    record["virial_check"] = read_virial is not None
     record["eligible"] = len(eligible)
     pending = {int(round(_time_ms(p))): p for p in eligible}
     for path in eligible:
@@ -424,11 +543,18 @@ def run_rampup_ladder(
                 mfile_variables = read_mfile(mfile) if mfile else None
             except Exception as error:  # noqa: BLE001
                 unreadable.append(f"m-file unreadable: {error!r}")
+            step_virial = None
+            if read_virial is not None and gfile is not None:
+                try:
+                    step_virial = read_virial(gfile)
+                except Exception:  # noqa: BLE001 - an unavailable virial refuses nothing
+                    step_virial = None
             judged = slice_acceptance(
                 verdict=step_verdicts.get(key),
                 afile_scalars=afile_scalars,
                 mfile_variables=mfile_variables,
                 criteria=criteria,
+                virial=step_virial,
             )
             if unreadable:
                 judged["accepted"] = False
@@ -444,15 +570,15 @@ def run_rampup_ladder(
                 entry["preset"], entry["status"] = preset, "reconstructed"
                 pending.pop(key, None)
     for key, primary in sorted(pending.items()):
-        if key in negative:
-            # No step replaced a beta_p < 0 primary: it is withdrawn, so the
-            # collection reports the slice failed (missing g-file) instead of
-            # publishing it.  restore_primary puts it back on a re-run.
+        if key in failed:
+            # No step replaced a primary judged unphysical (beta_p < 0, or a rise
+            # slice failing the virial check): it is withdrawn, so the collection
+            # reports the slice failed (missing g-file) instead of publishing it.
+            # restore_primary puts it back on a re-run.
             _withdraw(efit_dir, primary)
-            entry = record["slices"][primary.name]
-            entry["status"] = "withdrawn_negative_beta_p"
+            record["slices"][primary.name]["status"] = f"withdrawn_{failed[key]}"
     record["withdrawn"] = sorted(n for n, e in record["slices"].items()
-                                 if e["status"] == "withdrawn_negative_beta_p")
+                                 if e["status"].startswith("withdrawn_"))
     record["reconstructed"] = sum(1 for s in record["slices"].values() if s["preset"])
     return record
 

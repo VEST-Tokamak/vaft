@@ -16,6 +16,7 @@ from vaft.code.efit.applicability import kfile_manifest_not_applicable_reason, k
 from vaft.code.efit.rampup_ladder import (
     LADDER_DIR,
     LADDER_RECORD,
+    gfile_virial,
     restore_primary,
     mfile_fit_variables,
     run_rampup_ladder,
@@ -130,6 +131,7 @@ def _ladder(args, workdir: Path, kfiles: tuple[Path, ...], primary_log: str, con
         run_step=run_step,
         read_afile=lambda path: read_aeqdsk(path).scalars,
         read_mfile=lambda path: mfile_fit_variables(read_meqdsk(path)),
+        read_virial=gfile_virial,
     )
     write_ladder_record(record, args.kfile_manifest.parent / LADDER_RECORD)
     if record.get("skipped"):
