@@ -1,4 +1,4 @@
-"""Canonical turbulence concepts: drift waves, cross-phase, saturation, shear, zonal flows, scales (#1112).
+"""Canonical turbulence concepts: drift waves, cross-phase, saturation, shear, zonal flows, scales.
 
 ``drift_wave_transport_cycle``
     a gradient's free energy, the drift frequency, the instability drive and
@@ -496,3 +496,20 @@ def turbulence_scale_hierarchy(*, labels: bool = True) -> Diagram:
     return Diagram("turbulence_scale_hierarchy", Scene(tuple(items)),
                    model={"lengths": values, "bands": bands,
                           "band_conventions": {k: (v[0], v[1]) for k, v in TURBULENCE_BANDS.items()}})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "drift_wave_transport_cycle", "cross_phase_transport", "mixing_length_saturation",
+    "exb_shear_decorrelation", "zonal_flow_feedback", "turbulence_scale_hierarchy",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "drift_wave_transport_cycle", "cross_phase_transport", "mixing_length_saturation",
+        "exb_shear_decorrelation", "zonal_flow_feedback", "turbulence_scale_hierarchy",
+    )},
+}

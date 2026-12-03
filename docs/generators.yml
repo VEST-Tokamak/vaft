@@ -26,3 +26,5 @@ generators:
     output: _data/ecosystem.yml
   - module: vaft._ontology_graph
     output: _data/ontology_graph.yml
+  - module: vaft.data.sample_catalog
+    output: _data/reference_samples.yml

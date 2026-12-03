@@ -1,4 +1,4 @@
-"""Vertical displacement events: hot and cold VDE, halo currents and timescales (#1042).
+"""Vertical displacement events: hot and cold VDE, halo currents and timescales.
 
 ``hot_vde_sequence``
     a still-hot plasma drifting into the wall: the limiting surface shrinks
@@ -20,7 +20,7 @@ Hot-VDE geometry is the default Solov'ev equilibrium of
 ``_equilibrium_geometry`` and its own limiter; the edge $q$ is the cylindrical
 estimate of ``vaft.formula.geometry``. Nothing here is a VDE model: the named
 reduced models (edge-current loss, filament-plus-wall, analytic halo) are left
-to be selected, as #1042 asks.
+to be selected (open: #1042).
 """
 
 from __future__ import annotations
@@ -429,3 +429,18 @@ def vde_timescales(*, labels: bool = True) -> Diagram:
                            "The VDE growth and halo-contact times need a selected model (deferred)", CHART_WIDTH / 2 + 1.0,
                            -1.4))
     return Diagram("vde_timescales", Scene(tuple(items)), model=t)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "hot_vde_sequence", "cold_vde_bifurcation", "plasma_wall_halo_current", "vde_timescales",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "hot_vde_sequence", "cold_vde_bifurcation", "plasma_wall_halo_current", "vde_timescales",
+    )},
+}

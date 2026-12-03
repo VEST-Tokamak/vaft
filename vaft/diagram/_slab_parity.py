@@ -1,4 +1,4 @@
-"""Slab resonant layers: tearing and twisting parity, harmonic coupling (#1071).
+"""Slab resonant layers: tearing and twisting parity, harmonic coupling.
 
 ``slab_parity``
     constant-$\\Psi$ contours of ``slab_perturbed_flux``: tearing parity opens an
@@ -286,3 +286,20 @@ def resonant_layer_matching(*, labels: bool = True) -> Diagram:
                            "all (RDCON/STRIDE); layer models give T (e.g. SLAYER) and W responses", "note",
                            anchor="north", role="note"))
     return Diagram("resonant_layer_matching", Scene(tuple(items)), model={"surfaces": tuple(surfaces)})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "slab_parity", "slab_parity_comparison", "poloidal_harmonic_coupling", "resonant_layer_matching",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "slab_parity_tearing.svg": ("slab_parity", {"parity": "tearing"}),
+    "slab_parity_twisting.svg": ("slab_parity", {"parity": "twisting"}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "slab_parity_comparison", "poloidal_harmonic_coupling", "resonant_layer_matching",
+    )},
+}

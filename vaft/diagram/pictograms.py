@@ -1,4 +1,4 @@
-"""Semantic vector pictograms (#2101).
+"""Semantic vector pictograms.
 
 A pictogram is a small stroke drawing that names a *kind of thing* -- a database, a solver, a
 researcher -- so a concept diagram reads at a glance. It is a presentation component, not a
@@ -544,7 +544,7 @@ def corner(box, size: float = 0.62, *, dip: float = 0.15) -> Point:
 
 
 def pictogram_catalog(*, labels: bool = True):
-    """Every registered pictogram with its display name and identifier: the symbol gallery (#2101).
+    """Every registered pictogram with its display name and identifier: the symbol gallery.
 
     ``labels=False`` draws the symbols alone.
     """
@@ -567,3 +567,16 @@ def pictogram_catalog(*, labels: bool = True):
         items.append(Label((0.5 * (columns - 1) * cell, 1.0), r"\textbf{Semantic pictograms}", "concept group title",
                            anchor="south", role="title"))
     return Diagram("pictogram_catalog", Scene(tuple(items)), model={"symbols": dict(SYMBOLS)})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "pictogram_catalog",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "pictogram_catalog.svg": ("pictogram_catalog", {}),
+}

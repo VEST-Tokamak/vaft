@@ -562,6 +562,15 @@
       "shot": 48224,
       "status": "rendered"
     },
+    "equilibrium_time_d_r_sep": {
+      "call": "vaft.omas.plot_equilibrium_time_d_r_sep(vaft.omas.load(vaft.data.sample(39915)))",
+      "model_sha256": "bc77e1fe9e738fba94db3f943ddec2b8908c7d6d8b9cacb53b1a963a5a8cb9c9",
+      "png_sha256": "be6884c7da009d12966c59cc83fa846f12bda65e6d85a9c2335b7b51353317b8",
+      "renderer_sha256": "c0cb695a59b13bc886c5c1306c4e566e7d42b7b8fe593ea52f91687fa1483465",
+      "sample_sha256": "70920441fd942ef10df841a06c392e7a2f016702f01af41ad4ad0d3362c9f5cb",
+      "shot": 39915,
+      "status": "rendered"
+    },
     "equilibrium_time_diamagnetic_flux": {
       "call": "vaft.omas.plot_equilibrium_time_diamagnetic_flux(vaft.omas.load(vaft.data.sample(39915)))",
       "model_sha256": "b71bf5c0f7861de4933aac14be25a01f5d5e73047d785cb5ef5d40b9e88bd2ca",
@@ -987,6 +996,10 @@
       "reason": "shot 48224: ValueError: core_profiles slice 0 carries no zeff and no z_eff was supplied; the coefficients depend on it and this layer does not hold a machine default (CONTRIBUTING.md sends that to vest.yaml with a status)",
       "status": "failed"
     },
+    "ntms_overview_delta_prime": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
     "ntms_time_delta_prime": {
       "reason": "no packaged sample carries the data this plot needs",
       "status": "no_sample"
@@ -1321,6 +1334,18 @@
       "sample_sha256": "2fa450061498cc6b40db3d648b5bc3bc829b39ef87bd717a2710d5237b1b75b7",
       "shot": 48224,
       "status": "rendered"
+    },
+    "transport_hierarchy_overview": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "transport_hierarchy_profile_electron_energy_flux": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "transport_hierarchy_profile_ion_energy_flux": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
     },
     "turbulent_transport_overview": {
       "reason": "no packaged sample carries the data this plot needs",

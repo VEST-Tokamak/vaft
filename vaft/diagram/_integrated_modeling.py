@@ -1,4 +1,4 @@
-"""Integrated-modeling diagrams: three independent model axes, their space, and model coupling (#1085).
+"""Integrated-modeling diagrams: three independent model axes, their space, and model coupling.
 
 ``knowledge_basis``
     where a model's knowledge comes from: first-principles to data-driven,
@@ -351,3 +351,22 @@ def integrated_modeling_process(*, labels: bool = True) -> Diagram:
     model = {"nodes": tuple(r for r, _ in schema.PROCESS_NODES), "couplings": schema.PROCESS_COUPLINGS,
              "coupling_types": tuple(k for k, _ in schema.COUPLING_TYPES)}
     return Diagram("integrated_modeling_process", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "knowledge_basis", "computational_realization", "physical_abstraction", "integrated_modeling_space",
+    "integrated_modeling_process",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "knowledge_basis", "computational_realization", "physical_abstraction", "integrated_modeling_space",
+    )},
+    "integrated_modeling_space_fusion.svg": ("integrated_modeling_space", {"examples": "fusion"}),
+    "integrated_modeling_space_tearing.svg": ("integrated_modeling_space", {"examples": "tearing"}),
+    "integrated_modeling_process.svg": ("integrated_modeling_process", {}),
+}

@@ -1,4 +1,4 @@
-"""Field-aligned coordinates, flux tubes, shear and the ballooning eigenfunction (#1075, part 2).
+"""Field-aligned coordinates, flux tubes, shear and the ballooning eigenfunction.
 
 ``field_aligned_basis``
     on the unrolled flux surface, the field lines are the lines of constant
@@ -313,7 +313,7 @@ def ballooning_eigenfunction(*, labels: bool = True) -> Diagram:
 
 
 # ---------------------------------------------------------------------------
-# #1075 remainder: transits, boundary conditions, the X-point limit
+# transits, boundary conditions, the X-point limit
 # ---------------------------------------------------------------------------
 
 
@@ -550,3 +550,20 @@ def field_aligned_xpoint_limitation(*, n_theta: int = 24, labels: bool = True) -
     return Diagram("field_aligned_xpoint_limitation", Scene(tuple(items)),
                    model={"psi_n": _XPOINT_SURFACES, "q_relative": tuple(float(v) for v in q_rel),
                           "fraction_near_x_point": near, "n_theta": n_theta})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "field_aligned_basis", "flux_tube_patch", "magnetic_shear_field_aligned", "ballooning_eigenfunction",
+    "ballooning_transit_map", "ballooning_boundary_conditions", "field_aligned_xpoint_limitation",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "field_aligned_basis", "flux_tube_patch", "magnetic_shear_field_aligned", "ballooning_eigenfunction",
+        "ballooning_transit_map", "ballooning_boundary_conditions", "field_aligned_xpoint_limitation",
+    )},
+}

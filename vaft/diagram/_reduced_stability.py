@@ -1,4 +1,4 @@
-"""Equilibrium-derived analytic and reduced MHD stability diagnostics (#1635).
+"""Equilibrium-derived analytic and reduced MHD stability diagnostics.
 
 ``stability_diagnostic_taxonomy``
     the criteria VAFT holds, by physical problem (rows) and logical status
@@ -221,3 +221,18 @@ def interchange_criteria(*, labels: bool = True) -> Diagram:
                   "interchanges, not global stability", "note", anchor="north", role="note"),
         ]
     return Diagram("interchange_criteria", scene + Scene(tuple(items)), model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "stability_diagnostic_taxonomy", "interchange_criteria",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "stability_diagnostic_taxonomy", "interchange_criteria",
+    )},
+}

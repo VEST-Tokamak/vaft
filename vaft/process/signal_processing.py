@@ -1314,8 +1314,8 @@ def _filtfilt_min_length(numtaps: int) -> int:
     than that padding. This once returned ``3 * (numtaps - 1) + 1``, three
     samples short: a 331-tap filter admitted finite runs of 991, 992 and 993
     samples, which ``filtfilt`` then rejected with ``ValueError`` and took the
-    whole diagnostics stage of shots 38525, 39137, 39241 and 39620 down with it
-    (#893). Every caller that decides between ``filtfilt`` and a fallback asks
+    whole diagnostics stage of shots 38525, 39137, 39241 and 39620 down with it.
+    Every caller that decides between ``filtfilt`` and a fallback asks
     this, so the rule is stated once.
     """
     return 3 * int(numtaps) + 1
@@ -1427,7 +1427,7 @@ def anti_alias_filter(
     many runs and samples were left unfiltered, so a caller can tell a single
     stray sample from most of the record; ``return_mask=True`` says which
     samples, so a caller can flag them rather than store them beside filtered
-    values as if they were equivalent (#915).  The filter assumes evenly spaced
+    values as if they were equivalent.  The filter assumes evenly spaced
     samples; on an irregular grid the design rate is a fiction, which
     :func:`resample_to_time` refuses for you.
 
@@ -1491,8 +1491,8 @@ def anti_alias_filter(
     covered = np.zeros(moved.shape, dtype=bool)
     flat_covered = covered.reshape(-1, length)
     # One summary rather than a warning for the first short run: that run is
-    # the one correctly left alone, so naming it pointed the reader of #893 at
-    # a one-sample run while a 992-sample run was the one that failed.
+    # the one correctly left alone, so naming it would point the reader at a
+    # one-sample run while a much longer run is the one that failed.
     unfiltered: list[int] = []
     for row, row_finite, row_covered in zip(flat, flat_finite, flat_covered):
         for start, stop in _finite_runs(row_finite):
@@ -1637,8 +1637,8 @@ def resample_to_time(
     primitive without moving a stored value.  When one does, the result is
     band-limited to the target Nyquist and then interpolated, and a target
     sample that would have been interpolated from an unfiltered short run is
-    NaN rather than a possibly aliased number (#2162 B3.12; until then it was
-    stored, with only a ``RuntimeWarning`` and the mask to tell it apart).
+    NaN rather than a possibly aliased number, not a stored value with only a
+    ``RuntimeWarning`` and the mask to tell it apart.
 
     Defaults
     --------
@@ -1828,7 +1828,7 @@ def resample_to_time(
 
     out = _interp_along_last_axis(targets, times, moved, extrapolate=extrapolate)
     if should_filter and unfiltered == "nan" and not covered.all():
-        # The same rule the Langmuir mapper applies to its validity (#915): a
+        # The same rule the Langmuir mapper applies to its validity: a
         # target sample is trusted only if every source sample it is
         # interpolated from was filtered. NaN source samples are uncovered too,
         # but np.interp already returns NaN next to them.
@@ -1897,7 +1897,7 @@ def process_signal(time, data, options=None):
     Limitations
     -----------
     Kept for compatibility; its future is decided by the module-ownership
-    audit tracked in #263.
+    audit (open: #263).
     """
     if options is None:
         options = {}
@@ -2156,6 +2156,36 @@ def _polyfit_linear_baseline(
     return np.polyval(np.polyfit(time[valid], signal[valid], 1), time)
 
 
+def _median_pchip_baseline(time, signal, indices, bin_width, min_bin_samples, context_str):
+    """``subtract_baseline(fitting_opt="median_pchip")``; see there."""
+    from scipy.interpolate import PchipInterpolator
+
+    if bin_width is None or not float(bin_width) > 0:
+        raise ValueError(f"median_pchip needs a positive bin_width; got {bin_width!r}")
+    time = np.asarray(time, dtype=float)
+    selected = np.zeros(time.size, dtype=bool)
+    selected[indices[(indices >= 0) & (indices < time.size)]] = True
+    width = float(bin_width)
+    centres: list[float] = []
+    levels: list[float] = []
+    for start in np.arange(float(time[0]), float(time[-1]), width):
+        end = start + width
+        in_bin = (time >= start) & (time < end)
+        if np.count_nonzero(in_bin) < int(min_bin_samples) or not np.all(selected[in_bin]):
+            continue
+        centres.append(0.5 * (start + end))
+        levels.append(float(np.median(signal[in_bin])))
+    if len(centres) < 2:
+        raise DegenerateBaselineWindowError(
+            f"Degenerate baseline window{context_str}: {len(centres)} complete {width} s bin(s) "
+            "of baseline samples (requires >= 2)"
+        )
+    # anti-alias: not a downsample -- a smooth baseline model built from bin
+    # medians, evaluated back onto the record's own sample times.
+    baseline = PchipInterpolator(centres, levels, extrapolate=True)(time)
+    return signal - baseline, baseline
+
+
 def subtract_baseline(
     time,
     signal,
@@ -2166,6 +2196,8 @@ def subtract_baseline(
     allow_zero_fallback: bool = False,
     context: str | None = None,
     window_desc: str | None = None,
+    bin_width: float | None = None,
+    min_bin_samples: int = 3,
 ):
     """Fit a baseline through the selected samples and subtract it everywhere.
 
@@ -2178,7 +2210,7 @@ def subtract_baseline(
     baseline_indices : np.ndarray
         Indices of the samples the baseline is fitted through, normally from
         :func:`define_baseline` [-].
-    fitting_opt : {"linear", "polyfit", "quadratic", "spline", "exp"}, optional
+    fitting_opt : {"linear", "polyfit", "quadratic", "spline", "exp", "constant", "median_pchip"}, optional
         The baseline model [-].
     nan_policy : {"omit", "propagate"}, optional
         ``"polyfit"`` only: drop non-finite baseline samples (and samples at a
@@ -2192,6 +2224,11 @@ def subtract_baseline(
         'flux_loop_3'"``, quoted in the degenerate-window error or warning [-].
     window_desc : str or None, optional
         ``"polyfit"`` only: how the window was chosen, quoted in the error [-].
+    bin_width : float or None, optional
+        ``"median_pchip"`` only, required there: width of the time bins whose
+        medians carry the baseline [s].
+    min_bin_samples : int, optional
+        ``"median_pchip"`` only: fewest samples a bin needs to count [-].
 
     Returns
     -------
@@ -2206,7 +2243,8 @@ def subtract_baseline(
         Unknown ``fitting_opt`` or ``nan_policy``.
     DegenerateBaselineWindowError
         ``"polyfit"``: fewer than two valid baseline samples and
-        ``allow_zero_fallback`` is false (issue #639).
+        ``allow_zero_fallback`` is false. ``"constant"``: no baseline sample.
+        ``"median_pchip"``: fewer than two complete bins.
 
     Processing steps
     ----------------
@@ -2217,7 +2255,12 @@ def subtract_baseline(
        least-squares solve) for ``"polyfit"``, ``scipy.optimize.curve_fit``
        for the other parametric models,
        ``scipy.interpolate.UnivariateSpline(s=0)`` -- an interpolating spline
-       -- for ``"spline"``.
+       -- for ``"spline"``, the mean of the samples for ``"constant"``.
+       ``"median_pchip"`` cuts the record into ``bin_width`` bins from
+       ``time[0]``, keeps a bin only when every one of its samples is a
+       baseline sample and it holds at least ``min_bin_samples``, takes each
+       kept bin's median at the bin centre, and joins those points with a
+       monotone cubic (``scipy.interpolate.PchipInterpolator``).
     3. Evaluate the model on the full ``time`` axis and subtract.
 
     Output semantics
@@ -2231,7 +2274,7 @@ def subtract_baseline(
     workflow removed a linear drift, which is the right model for an
     integrator's offset.  The exponential fit uses ``maxfev = 10000``, a
     numerical convenience.  ``nan_policy = "omit"`` and
-    ``allow_zero_fallback = False`` are the #639 policy of the magnetics
+    ``allow_zero_fallback = False`` are the baseline policy of the magnetics
     chains: a gap in the window is skipped, an empty window is an error.
 
     Assumptions
@@ -2239,6 +2282,9 @@ def subtract_baseline(
     The samples at ``baseline_indices`` contain no signal.  The parametric
     models assume the drift has that form over the *whole* record, including
     the pulse, where it is extrapolated rather than measured.
+    ``"median_pchip"`` assumes instead that the drift is slow and smooth
+    enough to bridge the gap between baseline regions without a turning point
+    the bins do not show; PCHIP adds no overshoot between them.
 
     Applicability
     -------------
@@ -2260,9 +2306,15 @@ def subtract_baseline(
     relative on a 1e-3-scale integrated signal); the stored products of each
     caller were built with one or the other, and merging them would move
     those values.  ``"polyfit"`` is the canonical line of the probe,
-    flux-loop and plasma-current chains (#2162); ``"linear"`` remains that of
+    flux-loop and plasma-current chains; ``"linear"`` remains that of
     the generic :func:`~vaft.process.magnetics.rogowski_coil_ip` and
     :func:`~vaft.process.magnetics.flux_loop_flux`, which called it before.
+
+    ``"median_pchip"`` removes everything in the baseline regions, so a real
+    slow signal there (a coil current still decaying) is removed with the
+    drift; the regions must be chosen where the signal is known to be zero.
+    Bins are anchored at ``time[0]``, so the same record always yields the
+    same bins.
 
     Provenance
     ----------
@@ -2271,6 +2323,9 @@ def subtract_baseline(
        post-discharge windows.
     .. [2] Issue #639, the degenerate-window guard, and #2162, which made this
        the one implementation of the index-based polyfit line.
+    .. [3] Issue #1424 (bias/drift correction belongs here, not in a mapper)
+       and #2467, where ``"constant"`` and ``"median_pchip"`` replaced the PF
+       mapper's private baselines.
     """
     if nan_policy not in ("omit", "propagate"):
         raise ValueError(f"nan_policy must be 'omit' or 'propagate'; got {nan_policy!r}")
@@ -2286,6 +2341,21 @@ def subtract_baseline(
             stacklevel=2,
         )
         return signal - fitted_baseline, fitted_baseline
+
+    if fitting_opt in ("constant", "median_pchip"):
+        indices = np.asarray(baseline_indices)
+        if indices.dtype == bool:
+            indices = np.flatnonzero(indices)
+        indices = indices.astype(int, copy=False)
+        context_str = f" [{context}]" if context else ""
+        if fitting_opt == "constant":
+            if indices.size == 0:
+                raise DegenerateBaselineWindowError(f"Degenerate baseline window{context_str}: no baseline sample")
+            level = np.mean(signal[indices])
+            return signal - level, np.full(signal.shape, level, dtype=float)
+        return _median_pchip_baseline(
+            time, signal, indices, bin_width, min_bin_samples, context_str
+        )
 
     x_baseline = time[baseline_indices]
     y_baseline = signal[baseline_indices]
@@ -2304,7 +2374,8 @@ def subtract_baseline(
         fitted_baseline = exp_baseline(time, *popt)
     else:
         raise ValueError(
-            "Unsupported fitting option. Choose from 'linear', 'polyfit', 'quadratic', 'spline', 'exp'."
+            "Unsupported fitting option. Choose from 'linear', 'polyfit', 'quadratic', 'spline', 'exp', "
+            "'constant', 'median_pchip'."
         )
 
     corrected_signal = signal - fitted_baseline
@@ -2463,7 +2534,7 @@ def is_signal_active(
     mean_abs_change = np.mean(np.abs(np.diff(data)))
     level = np.mean(np.abs(data))
 
-    # Both ratios are relative to the magnitude of the trace (#463).  An
+    # Both ratios are relative to the magnitude of the trace.  An
     # identically zero trace has no level to be relative to and is inactive.
     var_ratio = variance / level**2 if level > 0.0 else 0.0
     change_ratio = mean_abs_change / (level + 1e-12)
@@ -2479,7 +2550,7 @@ def is_signal_active(
 
 @dataclasses.dataclass(frozen=True)
 class SignalOrientation:
-    """The dominant sign of a signal over its representative region (#307).
+    """The dominant sign of a signal over its representative region.
 
     ``multiplier`` is ``+1`` or ``-1`` when ``resolved``, else ``+1`` with
     ``reason`` saying why nothing could be decided: a caller that wants an
@@ -2543,9 +2614,9 @@ def infer_signal_orientation(
     Defaults
     --------
     ``active_fraction = 0.1``, ``min_samples = 8`` and ``agreement = 0.6`` are
-    empirical estimates fixed when #307 was implemented; #307 sets the rule
-    (median of an active region, never ``abs``, never per-sample) but records
-    no derivation for the three numbers.
+    empirical estimates; the rule (median of an active region, never ``abs``,
+    never per-sample) is the design, but no derivation is recorded for the three
+    numbers.
 
     Convention
     ----------

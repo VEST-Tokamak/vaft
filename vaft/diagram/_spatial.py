@@ -1,4 +1,4 @@
-"""Coordinates, geometry, meshes, mappings and topology: the spatial vocabulary (#1101).
+"""Coordinates, geometry, meshes, mappings and topology: the spatial vocabulary.
 
 Concept-oriented, not code-oriented: a structured grid or a logical mapping is
 drawn as the numerical idea several equilibrium, transport and MHD codes share.
@@ -50,7 +50,7 @@ from ._gs_equilibrium import _lines, _note, _surfaces, flux_model, lcfs
 from ._render import Diagram
 from ._scene import Arrow, Label, Marker, Polyline, Scene
 
-#: The spatial vocabulary by family (#1101): each entry is a ``vaft.diagram`` builder.
+#: The spatial vocabulary by family: each entry is a ``vaft.diagram`` builder.
 SPATIAL_FAMILIES: Dict[str, Tuple[str, ...]] = {
     "coordinate": ("tokamak_torus", "tokamak_top_view", "cocos_orientation", "flux_coordinates",
                    "poloidal_angle_comparison", "coordinates_vs_cocos"),
@@ -729,3 +729,24 @@ def physical_to_flux_mapping(*, n_points: int = 11, labels: bool = True) -> Diag
                   Label((3.3, -2.9), "outboard", "small label", anchor="west", role="legend:outboard")]
     return Diagram("physical_to_flux_mapping", Scene(tuple(items)),
                    model={"R": R, "psi_n": psi_n, "value": value, "inboard": inboard, "z_chord": z_chord})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "tokamak_top_view", "cocos_orientation", "machine_and_equilibrium_geometry", "structured_rz_grid",
+    "geometry_to_mesh", "logical_to_physical_mapping", "physical_to_flux_mapping",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "tokamak_top_view", "cocos_orientation",
+    )},
+    "cocos_orientation_1_to_8.svg": ("cocos_orientation", {"cocos": (1, 2, 3, 4, 5, 6, 7, 8)}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "machine_and_equilibrium_geometry", "structured_rz_grid", "geometry_to_mesh",
+        "logical_to_physical_mapping", "physical_to_flux_mapping",
+    )},
+}

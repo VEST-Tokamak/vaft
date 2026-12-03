@@ -1,4 +1,4 @@
-"""Neutral beam injection: the particle lifecycle and the reduced neutral attenuation (#1136).
+"""Neutral beam injection: the particle lifecycle and the reduced neutral attenuation.
 
 ``nbi_particle_lifecycle``
     neutral injection -> ionisation -> fast-ion birth -> confined slowing down
@@ -155,3 +155,18 @@ def nbi_neutral_attenuation(*, labels: bool = True) -> Diagram:
                            f"$f_\\mathrm{{shine}} = {shine:.2f}$", "small label", anchor="south west",
                            role="shine_through"))
     return Diagram("nbi_neutral_attenuation", Scene(tuple(items)), model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "nbi_particle_lifecycle", "nbi_neutral_attenuation",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "nbi_particle_lifecycle", "nbi_neutral_attenuation",
+    )},
+}

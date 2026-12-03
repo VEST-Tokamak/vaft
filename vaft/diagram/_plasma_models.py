@@ -1,4 +1,4 @@
-"""Plasma-model guide figures, read from the formalism records (#1739 Phase E2).
+"""Plasma-model guide figures, read from the formalism records.
 
 Every node and edge here is derived from :mod:`vaft.code.formalism` (``AXES``
 and the :class:`~vaft.code.formalism.PlasmaFormalism` fields) and from
@@ -607,3 +607,20 @@ def reduced_model_ancestry(*, labels: bool = True) -> Diagram:
                            "any contract (contracts\\_for, unmapped).", "note", anchor="north", role="note"))
     model = {"rows": tuple(m.key for m in order), "parents": {m.key: m.formalism.derived_from for m in order}}
     return Diagram("reduced_model_ancestry", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "plasma_model_reduction_map", "formalism_axes_map", "solver_placement_map", "kinetic_mhd_coupling",
+    "reduced_model_ancestry", "EXTERNAL_CODES",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "plasma_model_reduction_map", "formalism_axes_map", "solver_placement_map", "kinetic_mhd_coupling",
+        "reduced_model_ancestry",
+    )},
+}

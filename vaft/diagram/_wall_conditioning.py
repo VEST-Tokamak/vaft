@@ -1,4 +1,4 @@
-"""Wall conditioning: baking, glow-discharge cleaning and boronization as wall-state transitions (#1051).
+"""Wall conditioning: baking, glow-discharge cleaning and boronization as wall-state transitions.
 
 ``wall_conditioning_baking``
     thermal desorption: external heat drives adsorbed water and gases off the
@@ -20,7 +20,7 @@ Every method is a transition $S^{(0)}_\\mathrm{wall} \\to S^{(1)}_\\mathrm{wall}
 reduced and semantic: species are examples, and no temperature, precursor,
 pressure or thickness is drawn unless the caller supplies it -- a number only
 with its source. What the conditioned wall then does under the plasma is the
-plasma-wall interaction (``plasma_wall_interaction_*``, #1047).
+plasma-wall interaction (``plasma_wall_interaction_*``).
 """
 
 from __future__ import annotations
@@ -304,3 +304,22 @@ def wall_conditioning_sequence(stages: Sequence[str] = ("baking", "D2_gdc", "He_
     return Diagram("wall_conditioning_sequence", Scene(tuple(items)),
                    model={"stages": stages, "state_changes": tuple(WALL_STATE_CHANGE[s] for s in stages),
                           "plasma_operation": plasma_operation})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "wall_conditioning_baking", "wall_conditioning_gdc", "wall_conditioning_boronization",
+    "wall_conditioning_sequence",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "wall_conditioning_baking.svg": ("wall_conditioning_baking", {}),
+    "wall_conditioning_gdc_deuterium.svg": ("wall_conditioning_gdc", {"gas": "D2"}),
+    "wall_conditioning_gdc_helium.svg": ("wall_conditioning_gdc", {"gas": "He"}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "wall_conditioning_boronization", "wall_conditioning_sequence",
+    )},
+}

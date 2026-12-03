@@ -1,4 +1,4 @@
-"""The VEST data platform as a database-centred scientific workflow (#1550).
+"""The VEST data platform as a database-centred scientific workflow.
 
 ``vest_data_platform``
     the reference architecture: the VEST machine outside a server boundary
@@ -85,7 +85,7 @@ _DRUM_RIM = 0.55
 #: the companion figure's five stages
 OVERVIEW_STAGES: Tuple[str, ...] = ("Experiment", "Experimental Data Processing", "Database",
                                     "Reconstruction & Simulation", "Access & Analysis")
-#: the pictogram of each overview stage (#2101): the work done there, or who uses it
+#: the pictogram of each overview stage: the work done there, or who uses it
 OVERVIEW_SYMBOLS = {"processing": "processing", "reconstruction": "reconstruction", "simulation": "computation",
                     "access": "researcher"}
 
@@ -329,7 +329,7 @@ def vest_data_platform_overview(*, labels: bool = True) -> Diagram:
                 style="concept actor")
     for b in (proc, db, reco, sim, acc):
         items += list(b.items)
-    # semantic pictograms (#2101), a badge clipped on each stage's top-left corner; the drum is its own storage glyph
+    # semantic pictograms, a badge clipped on each stage's top-left corner; the drum is its own storage glyph
     for key, b in (("processing", proc), ("reconstruction", reco), ("simulation", sim), ("access", acc)):
         items += badge(OVERVIEW_SYMBOLS[key], corner(b, 0.74), 0.74, role=f"symbol:stage:{key}").items
     items += [Arrow((machine[1] + 0.1, 0.0), (proc.x - 0.5 * proc.width - 0.1, 0.0), "connector strong",
@@ -352,3 +352,18 @@ def vest_data_platform_overview(*, labels: bool = True) -> Diagram:
         items = [it for it in items if not isinstance(it, Label)]
     return Diagram("vest_data_platform_overview", Scene(tuple(items)),
                    model={"edges": edges, "stages": OVERVIEW_STAGES, "machine_extent": machine})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "vest_data_platform", "vest_data_platform_overview",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "vest_data_platform", "vest_data_platform_overview",
+    )},
+}

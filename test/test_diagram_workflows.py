@@ -1,10 +1,11 @@
-"""The physics-workflow spine (#1585): specs that name real APIs, real formulas and real IDS."""
+"""The physics-workflow spine: specs that name real APIs, real formulas and real IDS."""
 
 import inspect
 import re
 from pathlib import Path
 
 import pytest
+from _diagram_layout import assert_clean, boxes, check_layout, crossings, edges
 
 import vaft.diagram
 from vaft.diagram import _workflow as W
@@ -91,23 +92,37 @@ def test_priors_conventions_and_machine_data_enter_from_the_side(spec):
             assert all(row_of[key] >= row_of[m] for m in measured), key
 
 
+#: Straight arrows that clip a foreign box, found when this check moved to the shared exact
+#: (segment--rectangle) layout QA; the builder's own sampled ``_path_hits`` misses them. Each is a
+#: real layout defect, tolerated here only until the builder routes around it -- the stale-entry
+#: test below fails once one is fixed, so the entry is then deleted. Depth = how far inside the box.
+KNOWN_CROSSINGS = {
+    "plasma_parameter_inference": [("edge:te_ne->ti_ratio", "ti_pressure")],  # corner clip, 0.06 cm deep
+    "derived_mhd_parameters": [
+        ("edge:eq->edge_q", "descriptors"),  # 3.1 cm through the box, 0.55 cm deep
+        ("edge:eq->edge_q", "ip"),  # corner clip, 0.08 cm deep
+        ("edge:ip->edge_q", "descriptors"),  # corner clip, 0.09 cm deep
+        ("edge:surfaces->li", "beta_tor"),  # corner clip, 0.03 cm deep
+        ("edge:surfaces->li", "energy"),  # 0.9 cm through the corner, 0.2 cm deep
+    ],
+    "coordinate_cocos_conversions": [("edge:ods11->psi_norm", "grid")],  # corner clip, 0.03 cm deep
+    "power_balance_confinement": [("edge:eq->split", "vloop")],  # corner clip, 0.08 cm deep
+}
+
+
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.key)
-def test_no_two_boxes_overlap(spec):
+def test_no_two_boxes_overlap_and_arrows_avoid_other_boxes(spec):
     d = vaft.diagram.__getattribute__(spec.key)()
-    boxes = {}
-    for it in d.scene.items:
-        if isinstance(it, Label) and it.role.startswith("node:"):
-            continue
-        role = getattr(it, "role", "") or ""
-        if role.startswith("node:") and hasattr(it, "points"):
-            xs, ys = zip(*it.points)
-            boxes[role] = (min(xs), max(xs), min(ys), max(ys))
-    keys = sorted(boxes)
-    for i, a in enumerate(keys):
-        for b in keys[i + 1:]:
-            ax0, ax1, ay0, ay1 = boxes[a]
-            bx0, bx1, by0, by1 = boxes[b]
-            assert ax1 <= bx0 or bx1 <= ax0 or ay1 <= by0 or by1 <= ay0, (a, b)
+    assert set(boxes(d)) == {k for row in spec.rows for k in row if k is not None} | {s for s, _ in spec.side}
+    assert set(edges(d)) == {f"edge:{a}->{b}" for a, b, _ in spec.edges} | {f"edge:{a}->{b}" for a, b in spec.side}
+    assert_clean(check_layout(d, allow_crossings=KNOWN_CROSSINGS.get(spec.key, ())), spec.key)
+
+
+@pytest.mark.parametrize("key", sorted(KNOWN_CROSSINGS))
+def test_every_known_crossing_still_exists(key):
+    d = vaft.diagram.__getattribute__(key)()
+    found = {p.what for p in crossings(boxes(d), edges(d))}
+    assert set(KNOWN_CROSSINGS[key]) <= found, "fixed: delete the entry from KNOWN_CROSSINGS"
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.key)
@@ -228,7 +243,7 @@ def test_inference_figures_draw_only_implemented_closures_and_name_no_code():
         assert all(n.api for n in spec.nodes if n.kind == "inferred")  # nothing future is drawn
         drawn = " ".join(f"{n.label} {n.symbols or ''}" for n in spec.nodes).lower()
         assert not re.search(r"\b(tglf|cgyro|neo|chease|efit)\b", drawn)  # "neoclassical" is physics, not a code
-    assert graph.node("gamma").kind == "prior"  # gamma_E = 0 is an assumption, not an inference (#553)
+    assert graph.node("gamma").kind == "prior"  # gamma_E = 0 is an assumption, not an inference
 
 
 def test_references_are_optional_numbered_by_first_use_and_listed():
@@ -247,10 +262,13 @@ def test_references_are_optional_numbered_by_first_use_and_listed():
 
 
 def test_every_transport_route_starts_from_the_state_and_external_codes_are_optional():
-    """#1901: no route feeds another; NEO, TGLF and CGYRO are optional external codes, each with its own writer."""
+    """No route feeds another; NEO, TGLF and CGYRO are optional external codes, each with its own writer."""
     spec = WORKFLOWS["transport_hierarchy"]
-    routes = ("classical", "neo_fit", "neo_code", "turb_ql", "turb_gk")
-    assert {(src, dst) for src, dst, _ in spec.edges if dst in routes} == {("state", r) for r in routes}
+    resolved = ("classical", "neo_code", "turb_ql", "turb_gk")
+    routes = resolved + ("neo_fit",)
+    # Sauter/Redl reads the ODS (compute_bootstrap_current(ods, ...)), not the resolved state built from it
+    assert {(src, dst) for src, dst, _ in spec.edges if dst in routes + ("state",)} == \
+        {("state", r) for r in resolved} | {("source", "neo_fit"), ("source", "state")}
     for key in ("neo_code", "turb_ql", "turb_gk"):
         assert spec.node(key).kind == "solver" and "optional" in spec.node(key).symbols, key
     for key in ("classical", "neo_fit"):
@@ -262,6 +280,23 @@ def test_every_transport_route_starts_from_the_state_and_external_codes_are_opti
     assert ("window", "ct_cgyro") in spec.side
     for key in ("ct_classical", "ct_neo", "ct_tglf", "ct_cgyro"):
         assert "model[k]" in spec.node(key).ids and "identifier.index" in spec.node(key).ids, key
+
+
+@pytest.mark.parametrize("key", ["transport_hierarchy", "neo_neoclassical"])
+def test_only_the_steps_drawn_from_the_source_read_the_ods(key):
+    """Sauter / Redl and the resolver read the ODS; everything downstream of the resolved state reads its outputs."""
+    spec = WORKFLOWS[key]
+
+    def first_parameter(node_key):
+        return next(iter(inspect.signature(W.resolve(spec.node(node_key).api)).parameters))
+
+    from_source = {dst for src, dst, _ in spec.edges if src == "source"}
+    assert from_source == {"state", "neo_fit" if key == "transport_hierarchy" else "fits"}
+    assert all(first_parameter(k) == "ods" for k in from_source)
+    from_state = {dst for src, dst, _ in spec.edges if src == "state"}
+    assert from_state and all(first_parameter(k) != "ods" for k in from_state if spec.node(k).api)
+    # the fits are returned, not written: nothing leaves them
+    assert not [e for e in spec.edges if e[0] in from_source - {"state"}]
 
 
 def test_the_comparison_separates_the_shared_state_from_two_input_paths():
@@ -281,7 +316,7 @@ def test_the_eddy_model_is_a_forward_solve_checked_against_vacuum_magnetics():
 
 
 def test_vacuum_products_are_returned_and_the_vessel_write_is_drawn():
-    """#1901: the evaluators return dicts; the only IDS write is the vessel currents they solve when absent."""
+    """The evaluators return dicts; the only IDS write is the vessel currents they solve when absent."""
     spec = WORKFLOWS["vacuum_field_proxies"]
     assert spec.node("vessel").kind == "standardized" and spec.node("vessel").ids.startswith("pf_passive.")
     assert ("pf", "vessel", "if absent") in spec.edges and ("vessel", "field", "") in spec.edges
@@ -349,7 +384,7 @@ def test_every_platform_science_box_has_a_diagram_or_a_tracked_gap():
 
 
 # --------------------------------------------------------------------------
-# kind pictograms in the shared legend (#2114)
+# kind pictograms in the shared legend
 # --------------------------------------------------------------------------
 
 
