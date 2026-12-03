@@ -628,8 +628,8 @@ groups:
       vaft: 5
       workflow: 1
     files:
-    - docs/_guide/Diagrams.md
     - docs/_guide/Plasma_models.md
+    - docs/_includes/diagrams/420_one_measured_sample_in_four_representations.md
     - notebooks/confinement_time_scaling.ipynb
     - notebooks/fixed_boundary_parametric_scan_using_chease.ipynb
     - notebooks/kinetic_efit_end_to_end.ipynb

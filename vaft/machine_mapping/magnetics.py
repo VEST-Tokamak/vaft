@@ -21,6 +21,8 @@ from vaft.process.acquisition import AcquisitionInconsistencyError, check_declar
 from vaft.process.magnetics import (
     VestEquilibriumMagneticsResult,
     VestMagneticsProcessingConfig,
+    rogowski_coil_leak_inverse,
+    rogowski_coil_quench_step_removal,
     vest_equilibrium_magnetics_detailed,
 )
 from vaft.process.signal_processing import (
@@ -1074,6 +1076,104 @@ def _plasma_processing_for_shot(shot: int) -> tuple[dict[str, Any], dict[str, An
     return config, nested("reference"), nested("baseline"), nested("sign")
 
 
+#: ``plasma_current.processing.integrator.correction`` values this chain knows.
+_INTEGRATOR_CORRECTIONS = ("none", "leak_and_quench_step")
+
+
+def _plasma_integrator_for_shot(shot: int) -> dict[str, Any] | None:
+    """The shot-era analog-integrator correction from vest.yaml, or ``None`` when off.
+
+    The inner-Rogowski analog integrator (field 109) leaks with one time
+    constant and leaves a near-constant offset across a fast current quench
+    (#2516). Both are removed here only for the shots vest.yaml enables.
+    """
+    config = resolve_vest_diagnostic(shot, "plasma_current")
+    item = config["processing"].get("integrator")
+    if not item:
+        return None
+    resolved = resolve_shot_revisions(
+        {key: value for key, value in item.items() if key != "revisions"},
+        item.get("revisions"),
+        shot,
+        context="VEST plasma_current integrator",
+    )
+    correction = str(resolved.get("correction", "none"))
+    if correction not in _INTEGRATOR_CORRECTIONS:
+        raise ValueError(
+            f"shot {shot}: unknown plasma_current integrator correction {correction!r}; "
+            f"expected one of {_INTEGRATOR_CORRECTIONS}"
+        )
+    return None if correction == "none" else resolved
+
+
+def _integrator_record(
+    integrator: dict | None,
+    *,
+    applied: bool,
+    reason: str,
+    step_a: float | None = None,
+    t_peak_s: float | None = None,
+    t_quench_s: float | None = None,
+    t_end_s: float | None = None,
+) -> dict:
+    """One schema for the per-record integrator-correction report (#2516).
+
+    Every path writes the same keys; quantities that were not measured are
+    ``None``. ``integrator`` is ``None`` when the shot's era has no correction.
+    """
+    return {
+        "correction": "none" if integrator is None else str(integrator["correction"]),
+        "leak_tau_s": None if integrator is None else float(integrator["leak_tau_s"]),
+        "leak_applied": applied,
+        "step_applied": applied,
+        "step_reason": reason,
+        "step_a": step_a,
+        "t_peak_s": t_peak_s,
+        "t_quench_s": t_quench_s,
+        "t_end_s": t_end_s,
+    }
+
+
+def _remove_quench_step(
+    time: np.ndarray,
+    ip: np.ndarray,
+    ip_leak_free: np.ndarray,
+    integrator: dict[str, Any],
+    acquisition_report: dict | None,
+) -> np.ndarray:
+    """Final stage of :func:`vfit_plasma_current`: the post-quench offset, on the plasma current.
+
+    The leak inversion and the step removal are one correction: the leak model
+    is only supported where the record keeps the negative offset it predicts.
+    Applied alone, it turns a non-decaying post-discharge offset into a ramp
+    (#2516: 73 of 439 held-out shots with a non-negative step got worse by more
+    than 1 kA, 3 better), so a declined step returns the uncorrected trace.
+    """
+    result = rogowski_coil_quench_step_removal(
+        time,
+        ip_leak_free,
+        end_fraction=float(integrator["end_fraction"]),
+        quench_start_fraction=float(integrator["quench_start_fraction"]),
+        step_window=tuple(float(bound) for bound in integrator["step_window_s"]),
+        record_end_margin=float(integrator["record_end_margin_s"]),
+        min_peak=float(integrator["min_peak_a"]),
+        max_step_fraction=float(integrator["max_step_fraction"]),
+        max_fall_duration=float(integrator["max_fall_s"]),
+        detection_median_window=float(integrator["detection_median_window_s"]),
+    )
+    if acquisition_report is not None:
+        acquisition_report["plasma_current_integrator_correction"] = _integrator_record(
+            integrator,
+            applied=result.applied,
+            reason=result.reason,
+            step_a=result.step,
+            t_peak_s=result.t_peak,
+            t_quench_s=result.t_quench,
+            t_end_s=result.t_end,
+        )
+    return result.current if result.applied else ip
+
+
 def _plasma_current_baseline_indices(
     time: np.ndarray, baseline_config: dict[str, Any]
 ) -> np.ndarray:
@@ -1174,6 +1274,69 @@ def _apply_fl10_windowed_compensation(
     return compensated
 
 
+def _compensate_and_sign(
+    shot: int,
+    time: np.ndarray,
+    x_base: np.ndarray,
+    reference_config: dict[str, Any],
+    sign_config: dict[str, Any],
+    raw_source: raw_db.RawSource | None,
+    *ip_shots: np.ndarray,
+) -> tuple[np.ndarray, ...]:
+    """The shot-era FL10 compensation and sign, applied to each baseline-subtracted trace.
+
+    The first trace is processed exactly as the single-trace chain always has;
+    the FL10 record is loaded once and its term reused for the rest.
+    """
+    mode = reference_config.get("mode", "subtract")
+    if mode == "disabled":
+        # Shot >= 47117: the inboard limiter is carbon, so FL10 no longer
+        # tracks an induced limiter current (see the `reference` revisions
+        # in vest.yaml) and must not affect the resulting plasma current.
+        return tuple(trace * float(sign_config["multiply"]) for trace in ip_shots)
+
+    if mode == "subtract_fl10_windowed":
+        # Shots 46403-47116: later-era FL10 acquisition path,
+        # subtracted only inside the documented compensation window.
+        compensated = _apply_fl10_windowed_compensation(
+            shot, time, ip_shots[0], reference_config, raw_source
+        )
+        # The windowed compensation is a subtraction, so the same term
+        # applies to every candidate trace without reloading FL10.
+        term = ip_shots[0] - compensated
+        ip_shots = (compensated,) + tuple(trace - term for trace in ip_shots[1:])
+        return tuple(trace * float(sign_config["multiply"]) for trace in ip_shots)
+
+    # Legacy full-trace baseline-matched subtraction (the default mode).
+    x_flux_loop = int(reference_config["field"])
+    effective_resistance = float(reference_config["effective_resistance_ohm"])
+    flux_time, raw_flux = raw_db.require_signal(
+        _safe_vest_load(shot, x_flux_loop, raw_source),
+        shot=shot,
+        field=x_flux_loop,
+        signal_name="plasma-current flux compensation",
+    )
+    if flux_time.size != time.size or not np.allclose(flux_time, time):
+        # anti-alias: cross-channel alignment between two Rogowski/flux-loop
+        # records on the same DAQ; no rate change, and the guard above makes
+        # the matching case a no-op.
+        raw_flux = np.interp(time, flux_time, raw_flux)
+
+    # `raw_flux` is FL10's loop VOLTAGE, deliberately not integrated:
+    # V / R gives the current-equivalent reference subtracted from the
+    # Rogowski measurement.  Dividing by an inductance instead would give
+    # A/s, which is not subtractable from a current.
+    #
+    # The subtracted quantity is a proxy for the induced current in the
+    # tungsten limiter surrounding the CS wall -- not a general vessel
+    # eddy current: the plasma-current channel is the INNER Rogowski coil.
+    # See vest.yaml; the method for computing that effective current is
+    # under revision as of 2026-09-01.
+    ip_ref = raw_flux * float(reference_config["flux_gain"]) / effective_resistance
+    ip_ref = _linear_baseline_subtract(time, ip_ref, x_base)
+    return tuple((trace - ip_ref) * float(sign_config["multiply"]) for trace in ip_shots)
+
+
 def vest_plasma_rogowski_current(
     shot: int,
     *,
@@ -1209,7 +1372,14 @@ def vfit_plasma_current(
     """Return the processed plasma-current waveform.
 
     Composition of :func:`vest_plasma_rogowski_current` with the shot-era
-    baseline, FL10 compensation, and sign convention. With a reference shot
+    baseline, FL10 compensation, and sign convention.  Where vest.yaml enables
+    the analog-integrator correction (#2516), the integrator leak is undone on
+    the baseline-subtracted sensor signal and the post-quench offset is removed
+    from the final plasma current, both or neither: when the step is declined
+    the uncorrected trace is returned. What was done is recorded in
+    ``acquisition_report["plasma_current_integrator_correction"]``.  The
+    reference-shot comparison (``ref``) and records with non-finite samples
+    are left uncorrected, and the report says so. With a reference shot
     (``ref``), the comparison filter's declared rate is checked against the
     record and the result put in ``acquisition_report``.
     """
@@ -1219,54 +1389,44 @@ def vfit_plasma_current(
         time, calibrated_ip = vest_plasma_rogowski_current(shot, raw_source=raw_source)
         x_base = _plasma_current_baseline_indices(time, baseline_config)
         ip_shot = _linear_baseline_subtract(time, calibrated_ip, x_base)
-
-        mode = reference_config.get("mode", "subtract")
-        if mode == "disabled":
-            # Shot >= 47117: the inboard limiter is carbon, so FL10 no longer
-            # tracks an induced limiter current (see the `reference` revisions
-            # in vest.yaml) and must not affect the resulting plasma current.
-            ip = ip_shot * float(sign_config["multiply"])
-            return time, ip
-
-        if mode == "subtract_fl10_windowed":
-            # Shots 46403-47116: later-era FL10 acquisition path,
-            # subtracted only inside the documented compensation window.
-            ip_shot = _apply_fl10_windowed_compensation(
-                shot, time, ip_shot, reference_config, raw_source
+        integrator = _plasma_integrator_for_shot(shot)
+        if integrator is not None and not np.all(np.isfinite(ip_shot)):
+            # The leak integral would carry one bad sample to the end of the
+            # record, so a record with non-finite samples is left uncorrected.
+            if acquisition_report is not None:
+                acquisition_report["plasma_current_integrator_correction"] = (
+                    _integrator_record(
+                        integrator,
+                        applied=False,
+                        reason="non-finite samples in the record; not corrected",
+                    )
+                )
+            integrator = None
+        if integrator is None:
+            (ip,) = _compensate_and_sign(
+                shot, time, x_base, reference_config, sign_config, raw_source, ip_shot
             )
-            ip = ip_shot * float(sign_config["multiply"])
             return time, ip
-
-        # Legacy full-trace baseline-matched subtraction (the default mode).
-        x_flux_loop = int(reference_config["field"])
-        effective_resistance = float(reference_config["effective_resistance_ohm"])
-        flux_time, raw_flux = raw_db.require_signal(
-            _safe_vest_load(shot, x_flux_loop, raw_source),
-            shot=shot,
-            field=x_flux_loop,
-            signal_name="plasma-current flux compensation",
+        # The leak is a property of the analog integrator, so it is undone on
+        # the sensor signal, from the start of the baseline window where the
+        # offset-free output is zero, before any compensation.
+        leak_free = rogowski_coil_leak_inverse(
+            time, ip_shot, float(integrator["leak_tau_s"]), float(time[x_base[0]])
         )
-        if flux_time.size != time.size or not np.allclose(flux_time, time):
-            # anti-alias: cross-channel alignment between two Rogowski/flux-loop
-            # records on the same DAQ; no rate change, and the guard above makes
-            # the matching case a no-op.
-            raw_flux = np.interp(time, flux_time, raw_flux)
+        ip, ip_leak_free = _compensate_and_sign(
+            shot, time, x_base, reference_config, sign_config, raw_source, ip_shot, leak_free
+        )
+        return time, _remove_quench_step(time, ip, ip_leak_free, integrator, acquisition_report)
 
-        # `raw_flux` is FL10's loop VOLTAGE, deliberately not integrated:
-        # V / R gives the current-equivalent reference subtracted from the
-        # Rogowski measurement.  Dividing by an inductance instead would give
-        # A/s, which is not subtractable from a current.
-        #
-        # The subtracted quantity is a proxy for the induced current in the
-        # tungsten limiter surrounding the CS wall -- not a general vessel
-        # eddy current: the plasma-current channel is the INNER Rogowski coil.
-        # See vest.yaml; the method for computing that effective current is
-        # under revision as of 2026-09-01.
-        ip_ref = raw_flux * float(reference_config["flux_gain"]) / effective_resistance
-        ip_ref = _linear_baseline_subtract(time, ip_ref, x_base)
-        ip = (ip_shot - ip_ref) * float(sign_config["multiply"])
-        return time, ip
-
+    if acquisition_report is not None and _plasma_integrator_for_shot(shot) is not None:
+        # The reference-shot comparison subtracts two raw records; the
+        # integrator correction is defined on one processed record and is not
+        # applied here.
+        acquisition_report["plasma_current_integrator_correction"] = _integrator_record(
+            _plasma_integrator_for_shot(shot),
+            applied=False,
+            reason="reference-shot comparison; not corrected",
+        )
     reference_source = resolve_vest_diagnostic(ref, "plasma_current")
     reference_time, reference_values = raw_db.require_signal(
         _safe_vest_load(ref, int(reference_source["source"]["field"]), raw_source),

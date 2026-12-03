@@ -1,6 +1,6 @@
 """The current-ramp preset ladder: re-reconstruct the rise slices the default loses.
 
-Policy #2546.  The default configuration (``statistical_891``) forces the FF'
+Policy #2546.  The default configuration (``vest_standard``) forces the FF'
 edge value to zero and cannot represent the tall, low-li inboard current
 column of the current rise, so it fails there.  For each slice the primary
 pass did not converge, in the rise or the post-peak transition (until the

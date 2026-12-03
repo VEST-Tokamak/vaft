@@ -224,8 +224,8 @@ has the details.
 
 ### Adding a diagram
 
-A new diagram touches its own family module, its own test file and its own
-SVGs -- no shared list:
+A new diagram touches its own family module, its own test file, its own
+SVGs and its own guide section -- no shared list:
 
 1. **Builder and exports.** Write the builder in its family module
    (`vaft/diagram/_<family>.py`, a new one for a new family) and add its name
@@ -249,7 +249,13 @@ SVGs -- no shared list:
 5. **SVGs.** Run `python -m vaft.diagram.build` (needs `latex` and `dvisvgm`)
    and commit the rendered SVGs; `python -m vaft.diagram.build --check` must
    report no problems.
-6. **Styles.** A style only one diagram uses is written inline on its items
+6. **Guide.** Explain the diagram in the Diagrams guide. Its sections are
+   separate files, `docs/_includes/diagrams/NNN_<section>.md`, included in
+   numeric-prefix order by the shell `docs/_guide/Diagrams.md`; extend the
+   family's section, or add a new file with an unused prefix between its
+   neighbours -- the shell and the catalog's `guide_sections` list pick it up
+   with no other edit. A section file has no front matter.
+7. **Styles.** A style only one diagram uses is written inline on its items
    (`Polyline.style` and friends). Never add it to
    `vaft/diagram/templates/standalone.tex`: any change there re-hashes every
    committed SVG and conflicts with every open diagram PR. Shared styles go in

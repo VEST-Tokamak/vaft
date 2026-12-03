@@ -20,7 +20,7 @@ from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, PSI_ONLY_SAICO
 
 #: k-files written on develop before the 2026-10-01 default change, from the
 #: `_constraints_ods` fixture with INPUT_DIR=/GOLDEN_INPUT_DIR: the routine
-#: default and the statistical_891 preset.
+#: default and the vest_standard preset.
 GOLDEN = Path(__file__).resolve().parent / "data" / "efit_kfile_golden"
 
 REPOSITORY = Path(__file__).resolve().parents[1]
@@ -56,12 +56,12 @@ def test_the_package_exports_what_the_profiles_page_names():
 
 
 def test_the_default_is_the_working_setting_byte_for_byte(tmp_path):
-    """2026-10-01: the defaults are statistical_891, whose k-file is unchanged since that preset was introduced."""
-    assert DEFAULT_PRESET == "statistical_891"
+    """2026-10-01: the defaults are vest_standard, whose k-file is unchanged since that preset was introduced."""
+    assert DEFAULT_PRESET == "vest_standard"
     assert efit_preset(DEFAULT_PRESET).scientific == EFITScientificConfig()
-    golden = (GOLDEN / "statistical_891.k").read_text(encoding="utf-8")
+    golden = (GOLDEN / "vest_standard.k").read_text(encoding="utf-8")
     assert _golden_kfile(tmp_path / "default") == golden
-    assert _golden_kfile(tmp_path / "preset", config=efit_preset("statistical_891").scientific) == golden
+    assert _golden_kfile(tmp_path / "preset", config=efit_preset("vest_standard").scientific) == golden
 
 
 def test_the_routine_preset_is_the_old_default_byte_for_byte(tmp_path):
@@ -113,8 +113,8 @@ def test_the_writer_applies_the_configured_sigma_floor(tmp_path):
     assert default != unfloored
 
 
-def test_statistical_891_writes_the_working_setting(tmp_path):
-    preset = efit_preset("statistical_891")
+def test_vest_standard_writes_the_working_setting(tmp_path):
+    preset = efit_preset("vest_standard")
     ods, _ = preset.prepare_constraints(_constraints_ods(tmp_path))
     text = _kfile(tmp_path, ods, config=preset.scientific)
     assert int(_key(text, "KPPCUR")) == 2 and int(_key(text, "KFFCUR")) == 1
@@ -152,14 +152,14 @@ def test_the_sigma_floor_raises_small_sigma_to_two_percent_of_the_family_median(
 def test_preparing_constraints_leaves_the_product_alone(tmp_path):
     ods = _constraints_ods(tmp_path)
     before = float(ods["equilibrium.time_slice.0.constraints.bpol_probe.0.measured_error_upper"])
-    efit_preset("statistical_891").prepare_constraints(ods)
+    efit_preset("vest_standard").prepare_constraints(ods)
     assert float(ods["equilibrium.time_slice.0.constraints.bpol_probe.0.measured_error_upper"]) == before
 
 
 def test_an_unknown_preset_names_the_known_ones():
-    with pytest.raises(ValueError, match="statistical_891"):
+    with pytest.raises(ValueError, match="vest_standard"):
         efit_preset("statistical")
-    assert set(PRESETS) >= {"routine", "statistical_891"}
+    assert set(PRESETS) >= {"routine", "vest_standard"}
 
 
 def _run_generate_kfile(tmp_path, *extra):
@@ -182,11 +182,11 @@ def _run_generate_kfile(tmp_path, *extra):
 
 
 def test_generate_kfile_records_the_preset_beside_its_manifest(tmp_path):
-    manifest, result = _run_generate_kfile(tmp_path, "--preset", "statistical_891")
+    manifest, result = _run_generate_kfile(tmp_path, "--preset", "vest_standard")
     assert result.returncode == 0, result.stderr[-2000:]
     record = json.loads((manifest.parent / PRESET_RECORD).read_text())
-    assert record["name"] == "statistical_891"
-    assert record["scientific_sha256"] == efit_preset("statistical_891").scientific.sha256
+    assert record["name"] == "vest_standard"
+    assert record["scientific_sha256"] == efit_preset("vest_standard").scientific.sha256
     kfile = Path(manifest.read_text().split()[0]).read_text()
     assert int(_key(kfile, "KFFCUR")) == 1
 
@@ -201,12 +201,12 @@ def test_a_config_replay_of_a_preset_record_is_that_preset(tmp_path):
 
 
 def test_generate_kfile_refuses_a_preset_with_a_basis_override(tmp_path):
-    _, result = _run_generate_kfile(tmp_path, "--preset", "statistical_891", "--npprime", "2")
+    _, result = _run_generate_kfile(tmp_path, "--preset", "vest_standard", "--npprime", "2")
     assert result.returncode != 0 and "--preset carries its own" in result.stderr
 
 
 def test_a_legacy_basis_run_removes_a_stale_preset_record(tmp_path):
-    manifest, first = _run_generate_kfile(tmp_path, "--preset", "statistical_891")
+    manifest, first = _run_generate_kfile(tmp_path, "--preset", "vest_standard")
     assert first.returncode == 0, first.stderr[-2000:]
     _, second = _run_generate_kfile(tmp_path, "--npprime", "2", "--nffprime", "2")
     assert second.returncode == 0, second.stderr[-2000:]
@@ -227,7 +227,7 @@ def test_a_rerun_lists_only_its_own_kfiles_and_keeps_the_earlier_ones_aside(tmp_
     in production, from another Green table). Globbing ``kfile/`` listed it
     with the new ones, and EFIT ran both.
     """
-    manifest, first = _run_generate_kfile(tmp_path, "--preset", "statistical_891")
+    manifest, first = _run_generate_kfile(tmp_path, "--preset", "vest_standard")
     assert first.returncode == 0, first.stderr[-2000:]
     first_run = sorted(Path(line).name for line in manifest.read_text().split())
     kfile_dir = manifest.parent.parent / "kfile"
@@ -237,7 +237,7 @@ def test_a_rerun_lists_only_its_own_kfiles_and_keeps_the_earlier_ones_aside(tmp_
     stale_g.parent.mkdir(parents=True, exist_ok=True)
     stale_g.write_text("an earlier configuration's g-file", encoding="utf-8")
 
-    _, second = _run_generate_kfile(tmp_path, "--preset", "statistical_891")
+    _, second = _run_generate_kfile(tmp_path, "--preset", "vest_standard")
     assert second.returncode == 0, second.stderr[-2000:]
     listed = [Path(line) for line in manifest.read_text().split()]
     assert sorted(path.name for path in listed) == first_run  # this run's instants, nothing else
@@ -311,16 +311,16 @@ def test_keep_superseded_bounds_the_generations_kept(tmp_path):
 
 def test_the_script_prunes_older_superseded_generations_and_logs_them(tmp_path):
     """Three runs through the CLI on a FileDB-shaped tree leave one superseded stamp per kind."""
-    manifest, first = _run_generate_kfile(tmp_path, "--preset", "statistical_891")
+    manifest, first = _run_generate_kfile(tmp_path, "--preset", "vest_standard")
     assert first.returncode == 0, first.stderr[-2000:]
     efit_dir = manifest.parent.parent
     (efit_dir / "gfile").mkdir(exist_ok=True)
     (efit_dir / "gfile" / "g039915.00001").write_text("run 1", encoding="utf-8")
-    _, second = _run_generate_kfile(tmp_path, "--preset", "statistical_891")
+    _, second = _run_generate_kfile(tmp_path, "--preset", "vest_standard")
     assert second.returncode == 0, second.stderr[-2000:]
     assert "Pruned" not in second.stderr  # one generation: nothing older to prune
     (efit_dir / "gfile" / "g039915.00001").write_text("run 2", encoding="utf-8")
-    _, third = _run_generate_kfile(tmp_path, "--preset", "statistical_891")
+    _, third = _run_generate_kfile(tmp_path, "--preset", "vest_standard")
     assert third.returncode == 0, third.stderr[-2000:]
 
     kfile_stamps, gfile_stamps = _stamps(efit_dir / "kfile"), _stamps(efit_dir / "gfile")
@@ -338,9 +338,9 @@ def test_the_efit_collection_payload_of_a_pre_record_product_is_unchanged():
                   artifact_manifest={})
     pre_record = json.loads(efit_collection_parameters(**common))["efit_collection"]
     assert "efit_preset" not in pre_record
-    record = efit_preset("statistical_891").record()
+    record = efit_preset("vest_standard").record()
     with_preset = json.loads(efit_collection_parameters(**common, efit_preset=record))["efit_collection"]
-    assert with_preset["efit_preset"]["name"] == "statistical_891"
+    assert with_preset["efit_preset"]["name"] == "vest_standard"
 
 
 def _generate_efit_ods_module():
@@ -368,7 +368,7 @@ def test_a_collection_without_a_record_stamps_unrecorded_not_the_default_sha(tmp
     assert EFITScientificConfig().sha256 not in json.dumps(result.configuration)
 
 
-@pytest.mark.parametrize("name", ["statistical_891", "routine"])
+@pytest.mark.parametrize("name", ["vest_standard", "routine"])
 def test_a_collection_with_a_record_stamps_the_recorded_configuration(tmp_path, name):
     from vaft.code.efit import resolved_efit_configuration
 
@@ -379,7 +379,7 @@ def test_a_collection_with_a_record_stamps_the_recorded_configuration(tmp_path, 
     assert resolved_efit_configuration(config)["scientific_sha256"] == record["scientific_sha256"]
 
 
-@pytest.mark.parametrize("preset, kffcur", [(None, 1), ("statistical_891", 1), ("routine", 2)])
+@pytest.mark.parametrize("preset, kffcur", [(None, 1), ("vest_standard", 1), ("routine", 2)])
 def test_the_kinetic_base_kfile_follows_the_preset(tmp_path, monkeypatch, preset, kffcur):
     from vaft.code.efit import kinetic
 
@@ -462,7 +462,7 @@ def test_routine_study_drivers_pass_the_whole_configuration(driver):
 def test_rampup_free_edge_frees_only_the_edge_values(tmp_path):
     """Ladder step 1: the default (2,1) basis and seed with PCURBD = FCURBD = 0."""
     preset = efit_preset("rampup_free_edge")
-    default = efit_preset("statistical_891").scientific
+    default = efit_preset("vest_standard").scientific
     assert preset.scientific.constraints == default.constraints
     assert preset.scientific.numerics == default.numerics
     assert preset.scientific.initialization == default.initialization
@@ -483,7 +483,7 @@ def test_rampup_ladder_order():
 def test_rampup_force_free_changes_only_the_current_model_and_seed(tmp_path):
     """Ladder step 2: p' off, a free-edge 2-term FF', a tall inboard seed; weights as the default."""
     preset = efit_preset("rampup_force_free")
-    default = efit_preset("statistical_891").scientific
+    default = efit_preset("vest_standard").scientific
     assert preset.scientific.constraints == default.constraints
     assert preset.scientific.numerics == default.numerics
     assert preset_of(preset.scientific) is preset
@@ -554,7 +554,30 @@ def test_generate_kfile_writes_the_rampup_ladder_beside_the_default(tmp_path):
         assert int(_key(kfile, "FCURBD")) == 0
 
 
+def test_the_rampup_ladder_runs_when_the_default_is_named_by_its_old_name(tmp_path):
+    manifest, result = _run_generate_kfile(tmp_path, "--preset", "statistical_891", "--rampup-ladder")
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert (manifest.parent.parent / "ladder" / "rampup_force_free" / "kfile").is_dir()
+
+
 def test_the_rampup_ladder_is_skipped_for_a_non_default_primary(tmp_path):
     manifest, result = _run_generate_kfile(tmp_path, "--preset", "routine", "--rampup-ladder")
     assert result.returncode == 0, result.stderr[-2000:]
     assert not (manifest.parent.parent / "ladder").exists()
+
+
+def test_the_legacy_default_name_resolves_to_the_same_preset():
+    """statistical_891 was renamed vest_standard on 2026-12-03; products keep the old name."""
+    from vaft.code.efit import LEGACY_PRESET_NAMES, canonical_preset_name
+
+    assert LEGACY_PRESET_NAMES == {"statistical_891": "vest_standard"}
+    assert efit_preset("statistical_891") is efit_preset("vest_standard")
+    assert efit_preset("statistical_891").record()["name"] == "vest_standard"
+    assert canonical_preset_name("statistical_891") == "vest_standard"
+    assert canonical_preset_name("routine") == "routine" and canonical_preset_name(None) is None
+    assert "statistical_891" not in PRESETS
+
+
+def test_the_rename_kept_the_scientific_configuration():
+    """The sha every product recorded under the old name is the new name's."""
+    assert efit_preset("vest_standard").scientific.sha256 == EFITScientificConfig().sha256

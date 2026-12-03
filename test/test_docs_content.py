@@ -92,6 +92,18 @@ def test_front_matter_values_are_not_truncated_by_a_hash_comment():
     assert not truncated, "quote these front-matter values; '#' cuts them short:\n" + "\n".join(truncated)
 
 
+def test_diagram_guide_sections_are_plain_fragments():
+    """The Diagrams guide's sections are included into one page, so none may carry its own front matter.
+
+    Jekyll does not strip front matter from an include: a fragment that opened
+    with ``---`` would print its YAML into the middle of the guide.
+    """
+    sections = sorted(DOCS.glob("_includes/diagrams/*.md"))
+    assert sections, "docs/_includes/diagrams/ holds no sections"
+    assert not [p.name for p in sections if p.read_text(encoding="utf-8").startswith("---")]
+    assert not [p.name for p in sections if not re.fullmatch(r"\d{3}_[a-z0-9_]+\.md", p.name)]
+
+
 # --- stale branch-state claims -----------------------------------------------
 
 

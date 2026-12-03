@@ -232,7 +232,7 @@ class KineticEFITConfig:
     timeout: Optional[float] = None
     # Named EFIT configuration (vaft.code.efit.PRESETS) for the base magnetic
     # kfile when it is built from the ODS; None is the default configuration
-    # (statistical_891 since 2026-10-01).
+    # (vest_standard since 2026-10-01).
     efit_preset: Optional[str] = None
     # Impurity dilution of the ion pressure: ``f(psi_N) = n_i,tot / n_e`` with
     # ``n_i,tot`` summed over every charged ion. ``None`` is the legacy
