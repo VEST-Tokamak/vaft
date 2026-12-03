@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "generator": "workflow/particle_motion/run.py",
-  "generated_commit": "95f5c25303670560e39ffafdc570cd9007607673",
+  "generated_commit": "a2703a0928cdf35bdad355221721348a19cfcf62",
   "sources": [
     {
       "path": "vaft/data/particle.py",
@@ -37,7 +37,7 @@
     },
     {
       "path": "vaft/process/particle.py",
-      "sha256": "df7916221e5c49b4b7718db3f219609e8f75700ab6c612beb21ed9a20fc7a28b"
+      "sha256": "6301d2832ac0690005ccc12842a494ed5fe19d60e2a79f4c7782b9f77f1c5c14"
     },
     {
       "path": "vaft/process/particle_fields.py",
