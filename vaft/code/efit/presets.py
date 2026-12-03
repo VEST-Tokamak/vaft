@@ -55,6 +55,19 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     is set by the basis: edge current, hollowness and FF'(1)/FF'(0).  Ip,
     boundary, rcntr, kappa and q95 do not depend on the basis.
 
+``rampup_kinetic`` -- the kinetic base for a ``rampup_force_free`` slice
+    Not a ladder step: the base k-file of a pressure-constrained (Thomson)
+    reconstruction of a slice the magnetics alone could only reconstruct with
+    ``rampup_force_free``.  It is that preset with p' restored (KPPCUR 2,
+    PCURBD 0) -- the pressure rows need a p' basis -- and the same free-edge
+    two-term FF' and inboard seed.  On 8 Thomson slices with electron pressure
+    rows it converged 7 on the inboard branch, beta_p matching the Thomson
+    kinetic beta_p,e (0.05-0.12), li 0.00-0.20 above the p' = 0 value and Ip
+    closer to the Rogowski; without pressure rows the same basis converges 1.
+    A warm start from the force-free solution gave the same equilibria.
+    Thomson is not always available, so this is used by the corrective
+    (kinetic) pipeline, not as a ladder step: ``KINETIC_BASE_PRESET``.
+
 ``routine``
     The legacy production configuration, the defaults before 2026-10-01:
     legacy weights, a (2,2) basis, EFIT's own termination, no floor.  Its
@@ -211,6 +224,18 @@ def rampup_force_free_scientific_config() -> EFITScientificConfig:
     )
 
 
+def rampup_kinetic_scientific_config() -> EFITScientificConfig:
+    """The kinetic base for a ``rampup_force_free`` slice: that preset with p' restored (KPPCUR 2, PCURBD 0)."""
+    force_free = rampup_force_free_scientific_config()
+    return EFITScientificConfig(
+        profile=EFITProfileConfig(kppcur=2, kffcur=force_free.profile.kffcur, pcurbd=0,
+                                  fcurbd=force_free.profile.fcurbd),
+        initialization=force_free.initialization,
+        numerics=force_free.numerics,
+        constraints=force_free.constraints,
+    )
+
+
 PRESETS: dict[str, EFITPreset] = {
     "statistical_891": EFITPreset(
         name="statistical_891",
@@ -227,6 +252,11 @@ PRESETS: dict[str, EFITPreset] = {
         description="current-ramp ladder step 2: p'=0, 2-term free-edge FF', tall inboard seed; beta_p = W = 0 by construction",
         scientific=rampup_force_free_scientific_config(),
     ),
+    "rampup_kinetic": EFITPreset(
+        name="rampup_kinetic",
+        description="kinetic base for a rampup_force_free slice: its basis and seed with p' restored (KPPCUR=2, PCURBD=0)",
+        scientific=rampup_kinetic_scientific_config(),
+    ),
     "routine": EFITPreset(
         name="routine",
         description="legacy routine configuration (before 2026-10-01): legacy weights, (2,2), EFIT termination",
@@ -238,6 +268,19 @@ PRESETS: dict[str, EFITPreset] = {
 #: The current-ramp fallback presets, in the order they are tried on the slices
 #: the default leaves unreconstructed (see the module docstring).
 RAMPUP_LADDER: tuple[str, ...] = ("rampup_free_edge", "rampup_force_free")
+
+#: The base-k-file preset a pressure-constrained (kinetic) reconstruction uses
+#: for a slice whose magnetic reconstruction came from the key preset.  A
+#: preset not listed is its own kinetic base.  ``rampup_force_free`` has no p'
+#: for the pressure rows to act on (the kinetic path refuses it).
+KINETIC_BASE_PRESET: dict[str, str] = {"rampup_force_free": "rampup_kinetic"}
+
+
+def kinetic_base_preset(magnetic_preset: str | None) -> str:
+    """The preset a kinetic reconstruction's base k-file uses after ``magnetic_preset``."""
+    name = magnetic_preset or DEFAULT_PRESET
+    efit_preset(name)  # unknown names fail here, not in the kinetic run
+    return KINETIC_BASE_PRESET.get(name, name)
 
 
 def preset_of(scientific: EFITScientificConfig) -> EFITPreset | None:
@@ -274,7 +317,10 @@ __all__ = [
     "apply_sigma_floor",
     "efit_preset",
     "preset_of",
+    "KINETIC_BASE_PRESET",
     "RAMPUP_LADDER",
+    "kinetic_base_preset",
+    "rampup_kinetic_scientific_config",
     "rampup_force_free_scientific_config",
     "rampup_free_edge_scientific_config",
 ]

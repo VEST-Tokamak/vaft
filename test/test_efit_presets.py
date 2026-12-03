@@ -510,3 +510,31 @@ def test_kppcur_zero_needs_no_pressure_edge_constraint():
         EFITProfileConfig(kffcur=0)
     with pytest.raises(ValueError, match="kppcur must be a non-negative integer"):
         EFITProfileConfig(kppcur=-1)
+
+
+def test_rampup_kinetic_restores_p_prime_on_the_force_free_model(tmp_path):
+    """The kinetic base for a force-free slice: same FF' basis and seed, p' back (KPPCUR 2, PCURBD 0)."""
+    preset = efit_preset("rampup_kinetic")
+    force_free = efit_preset("rampup_force_free").scientific
+    assert preset.scientific.initialization == force_free.initialization
+    assert preset.scientific.constraints == force_free.constraints
+    assert preset.scientific.numerics == force_free.numerics
+    assert preset_of(preset.scientific) is preset
+    ods, _ = preset.prepare_constraints(_constraints_ods(tmp_path))
+    text = _kfile(tmp_path, ods, config=preset.scientific)
+    assert int(_key(text, "KPPCUR")) == 2 and int(_key(text, "PCURBD")) == 0
+    assert int(_key(text, "KFFCUR")) == 2 and int(_key(text, "FCURBD")) == 0
+    assert int(_key(text, "ICINIT")) == 1
+
+
+def test_kinetic_base_preset_maps_only_the_pressure_free_preset():
+    from vaft.code.efit.presets import KINETIC_BASE_PRESET, kinetic_base_preset
+
+    assert kinetic_base_preset("rampup_force_free") == "rampup_kinetic"
+    assert kinetic_base_preset(None) == DEFAULT_PRESET
+    for name in PRESETS:
+        base = kinetic_base_preset(name)
+        assert efit_preset(base).scientific.profile.kppcur > 0, name
+    assert set(KINETIC_BASE_PRESET) <= set(PRESETS)
+    with pytest.raises(ValueError, match="unknown EFIT preset"):
+        kinetic_base_preset("no_such_preset")
