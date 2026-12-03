@@ -21,6 +21,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+import re
+
 import numpy as np
 
 from ._scene import Arrow, Label, Marker, Polyline, Scene
@@ -28,6 +30,10 @@ from ._scene import Arrow, Label, Marker, Polyline, Scene
 SCHEMA_VERSION = 1
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "docs/assets/animations"
+#: Estimated advance of one frame-label character as a fraction of the
+#: scene's larger side; the player sets those labels at FRAME_FONT of the scene width.
+LABEL_CHAR_FRACTION = 0.025
+
 RECIPES = (
     {
         "builder": "magnetic_island",
@@ -168,6 +174,15 @@ def scene_payload(
             points.extend(row.get("points", []))
             points.extend([row[k] for k in ("at", "start", "end") if k in row])
     xy = np.asarray(points, dtype=float)
+    # Frame, axis and direction labels scale with the scene width (player:
+    # FRAME_FONT); their text must stay inside the bounds, not just ``at``.
+    scene_size = float(np.ptp(xy, axis=0).max())
+    for row in rows[0]:
+        if row["type"] == "label" and re.match(r"(frame|axis|direction)\b", row.get("style", "")):
+            width = LABEL_CHAR_FRACTION * scene_size * len(row["text"])
+            left = {"east": width, "west": 0.0}.get(row.get("anchor"), width / 2)
+            x, y = row["at"]
+            xy = np.vstack([xy, [x - left, y], [x + width - left, y]])
     low, high = xy.min(axis=0) - 0.4, xy.max(axis=0) + 0.4
     result = {
         "schema_version": SCHEMA_VERSION,

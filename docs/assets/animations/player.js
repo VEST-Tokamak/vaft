@@ -1,6 +1,8 @@
 // Browser rendering only: every selected coordinate is a stored VAFT state.
 const NS = 'http://www.w3.org/2000/svg';
 const colours = {lcfs:'#172337',surface:'#a6a6a6',rational:'#1c67d2',island:'#1c67d2',separatrix:'#174f9f',passing:'#93bce8',o_point:'#1c67d2',x_point:'#163774',width:'#172337',field_line:'#a6a6a6',b_direction:'#174f9f',grad_b_direction:'#7c3aed',curvature_direction:'#7c3aed',drift_direction:'#c2410c'};
+// Frame-label and headline-equation sizes as fractions of the scene's larger drawn side.
+const FRAME_FONT = .04, EQUATION_FONT = .04;
 const particleColour = style => /\belectron\b/i.test(style) ? '#1c67d2' : /\bion\b/i.test(style) ? '#d63027' : null;
 // Significant figures with true scientific notation (m × 10ⁿ, Unicode minus)
 // outside [1e-2, 1e4); readouts use 4 figures, axis ticks 3.
@@ -71,6 +73,7 @@ export async function mount(root, {signal, onPlay}) {
       el.setAttribute('stroke-width',row.role === 'separatrix' ? '.027' : '.015');
       el.setAttribute('fill',row.type === 'marker' && row.kind !== 'x' ? el.getAttribute('stroke') : 'none');
       if (row.role === 'rational' || row.role === 'gc_trail') el.setAttribute('stroke-dasharray','.09 .06');
+      if (row.style === 'guide') {el.setAttribute('stroke','#94a3b8');el.setAttribute('stroke-dasharray','.04 .08');if(row.type==='marker')el.setAttribute('fill','#94a3b8');}
       if (charge) {
         const ball=svg('circle');ball.setAttribute('r','.11');ball.setAttribute('fill',el.getAttribute('stroke'));
         const sign=svg('text');sign.textContent=charge;sign.setAttribute('transform','scale(1,-1)');sign.setAttribute('text-anchor','middle');sign.setAttribute('dominant-baseline','central');sign.setAttribute('font-family','sans-serif');sign.setAttribute('font-size','.17');sign.setAttribute('font-weight','700');sign.setAttribute('fill','white');sign.setAttribute('stroke','none');
@@ -88,7 +91,9 @@ export async function mount(root, {signal, onPlay}) {
       else {el.setAttribute('cx',x);el.setAttribute('cy',y);el.setAttribute('r',row.kind==='.'?'.02':'.06');}
     } else {
       const axis = /^axis\b/.test(row.style || '');
-      el.setAttribute('transform',`translate(${row.at[0]},${row.at[1]}) scale(1,-1)`); el.setAttribute('font-size',axis?'.2':/^direction\b/.test(row.style||'')?'.28':'.18');
+      el.setAttribute('transform',`translate(${row.at[0]},${row.at[1]}) scale(1,-1)`); const big = axis || /^(frame|direction)\b/.test(row.style||'');
+      // Frame labels are a fixed fraction of the scene's larger side in every replay (FRAME_FONT; _replay.LABEL_CHAR_FRACTION).
+      el.setAttribute('font-size',big ? String(FRAME_FONT*Math.max(x1-x0,y1-y0)-FRAME_FONT*.8) : '.18');
       el.setAttribute('fill',colours[row.role] || (axis ? '#64748b' : '#172337')); if(axis) el.setAttribute('font-style','italic');
       if (row.anchor === 'west') el.setAttribute('text-anchor','start'); else if (row.anchor === 'east') el.setAttribute('text-anchor','end'); else el.setAttribute('text-anchor','middle');
       el.setAttribute('dominant-baseline','central');
@@ -164,8 +169,11 @@ export async function mount(root, {signal, onPlay}) {
     t.cursor=svg('line');t.cursor.setAttribute('y1',T);t.cursor.setAttribute('y2',T+h);t.cursor.setAttribute('stroke','#64748b');t.x=x;t.plot.append(line,t.cursor);
   }
   const placeCursor=t=>{const at=t.x(current);t.cursor.setAttribute('x1',at);t.cursor.setAttribute('x2',at);};
-  const resize=new ResizeObserver(()=>traces.forEach(t=>{drawTrace(t);placeCursor(t);}));
-  traces.forEach(t=>{drawTrace(t);resize.observe(t.plot);});
+  // The headline equation keeps one fraction of the scene's larger drawn side, whatever the letterboxing.
+  const headline=figure.querySelector('.va-figure-equation');
+  const fitHeadline=()=>{if(!headline)return;const r=stage.getBoundingClientRect();if(!r.width)return;const aspect=(x1-x0)/(y1-y0),w=Math.min(r.width,r.height*aspect),drawn=Math.max(w,w/aspect);headline.style.fontSize=`${EQUATION_FONT*drawn}px`;};
+  const resize=new ResizeObserver(()=>{fitHeadline();traces.forEach(t=>{drawTrace(t);placeCursor(t);});});
+  traces.forEach(t=>{drawTrace(t);resize.observe(t.plot);});resize.observe(stage);fitHeadline();
   signal.addEventListener('abort',()=>resize.disconnect(),{once:true});
   function select(index){current=index;slider.value=index;data.states[index].forEach(paint);root.dataset.state=index;readout.textContent=`${data.driver.name} = ${formatNumber(data.driver.values[index])} ${data.driver.unit} · state ${index+1}/${data.states.length} · ${data.fps} presentation fps`;
     for(const t of traces){placeCursor(t);t.value.textContent=`${formatNumber(t.observable.values[index])}${unitText(t.observable.unit)}`;}

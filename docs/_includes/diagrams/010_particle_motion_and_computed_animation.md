@@ -12,10 +12,13 @@ Boris node, and the guiding centre at that time is the solver's dense output,
 never a linear interpolation. Every particle replay records its unit system,
 species, driver selection, solver fidelity and ordering evidence as
 `particle_trajectory.v1` metadata (`vaft.diagram._particle_replay`).
-Each replay draws a small x/y/z triad in the lower-left corner and, in the
-lower right clear of the orbit, the local field, gradient, curvature and drift
-vectors evaluated where the guiding centre ends. One representative canonical
-`vaft.formula` equation is shown above the stage; the remaining equations, the
-sign conventions and the resolved run parameters are collapsible toggles under
-the controls. Every direction is evaluated on the actual field and checked
-against the integrated orbit.
+Each replay shows one representative canonical `vaft.formula` equation above
+the stage and, below it at the upper left clear of the orbit, a single
+coordinate frame at the final guiding-centre position: Cartesian $(x, y, z)$,
+or cylindrical $(R, \phi, Z)$ for the toroidal curvature reference, which also
+marks its origin $O$ ($R = 0$) on the symmetry axis. An axis label also names
+the field, gradient, curvature or drift direction lying along it (for example
+`x ∥ ∇|B|`). The remaining equations, the sign conventions and the resolved run
+parameters are collapsible toggles under the controls. The equation and the
+frame are the same fraction of the scene in every replay. Every direction is
+evaluated on the actual field and checked against the integrated orbit.

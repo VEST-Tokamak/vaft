@@ -227,18 +227,18 @@ def test_side_panel_and_direction_triad(payloads, case, formulas, roles):
     expected = {formula_equation(getattr(formula, name)) for name in formulas}
     assert {e["tex"] for e in data["panel"]["equations"]} == expected
     static_roles = {r["role"] for r in data["static"]}
-    assert {"axis_x", "axis_y", "axis_z"} | roles <= static_roles
+    assert roles <= static_roles
     assert data["panel"]["conventions"][0].startswith("Right-handed Cartesian")
     headline = {"gyration": "gyrofrequency", "grad_b_drift": "grad_b_drift_velocity",
                 "curvature_drift": "curvature_drift_velocity"}[case]
     # One representative canonical equation is drawn inside the figure.
     assert data["panel"]["headline"] == formula_equation(getattr(formula, headline))
     assert any("DOP853" in item for item in data["panel"]["parameters"])
-    # Physical vectors share one origin right of the orbit, clear of the trail.
+    # One frame: every axis/vector shares an origin left of the orbit, clear of the trail.
     trail = np.asarray(rows(data, 0)["particle_trail"]["points"])
-    arrows = [r for r in data["static"] if r["type"] == "arrow" and r["role"] in roles]
-    assert arrows and len({tuple(r["start"]) for r in arrows}) == 1
-    assert arrows[0]["start"][0] > trail[:, 0].max()
+    arrows = [r for r in data["static"] if r["type"] == "arrow" and r["role"] != "field_line"]
+    assert len({tuple(r["start"]) for r in arrows}) == 1
+    assert arrows[0]["start"][0] < trail[:, 0].min()
 
 
 def test_drift_directions_in_the_panel_follow_the_integrated_orbit(payloads):
@@ -288,3 +288,32 @@ def test_ordering_warning_names_the_ordering_that_raised_it(payloads):
     # The curvature reference warns on rho/R_c, not on the vanishing rho/L_B.
     assert r"\rho/R_c = 0.103" in text and "warning raised" in text
     assert "warning" not in payloads["grad_b_drift"]["panel"]["parameters"][-1]
+
+
+@pytest.mark.parametrize(
+    "case, labels",
+    [
+        ("gyration", {"x", "y", "z ∥ B"}),
+        ("grad_b_drift", {"x ∥ ∇|B|", "y ∥ v∇B", "⊙ z ∥ B"}),
+        # The toroidal reference uses cylindrical axes: R_c, B and v_R lie
+        # exactly along R, phi and Z at the final guiding centre.
+        # The origin (R = 0) on the symmetry axis is drawn too.
+        ("curvature_drift", {"R ∥ Rc", "φ ∥ B", "Z ∥ vR", "O (R = 0)"}),
+    ],
+)
+def test_frame_axes_name_the_parallel_physical_directions(payloads, case, labels):
+    data = payloads[case]
+    frame = {r["text"] for r in data["static"] if r["type"] == "label"}
+    assert frame == labels
+
+
+def test_frame_is_the_same_fraction_of_every_scene(payloads):
+    from vaft.diagram._particle_replay import FRAME_LENGTH
+
+    for data in payloads.values():
+        x0, y0, x1, y1 = data["bounds"]
+        size = max(x1 - x0, y1 - y0) - 0.8  # scene_payload pads 0.4 cm per side
+        arrows = [r for r in data["static"] if r["type"] == "arrow"]
+        lengths = [np.hypot(*np.subtract(r["end"], r["start"])) for r in arrows]
+        # The longest projected axis is the full frame length (some fore-shorten).
+        assert max(lengths) / size == pytest.approx(FRAME_LENGTH, rel=0.05)

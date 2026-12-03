@@ -280,6 +280,22 @@ def _toroidal_field_lines(field, gc):
 
 
 _AXES = ("x", "y", "z")
+#: Frame proportions as fractions of the scene's larger side, identical in
+#: every replay: arrow length, and label character advance (player: FRAME_FONT).
+FRAME_LENGTH = 0.13
+FRAME_CHAR = 0.024
+
+
+def _cylindrical_origin(field, gc):
+    """Z axis (R = 0) and the major radius to the last GC point, for toroidal fields."""
+    if field.provenance.get("R0_m") is None:
+        return {}
+    end = gc[-1]
+    z = np.array([gc[:, 2].min() - 0.8, gc[:, 2].max() + 0.8])
+    return {
+        "symmetry_axis": np.column_stack([[0.0, 0.0], [0.0, 0.0], z]),
+        "major_radius": np.array([[0.0, 0.0, end[2]], end]),
+    }
 
 
 def _direction_tex(vector):
@@ -291,31 +307,66 @@ def _direction_tex(vector):
     return "(" + ", ".join(f"{c:.2f}" for c in unit) + ")"
 
 
-def _arrows(directions, projection, origin, length, style):
-    """Direction arrows from ``origin`` [cm]; ``directions``: role -> (3-vector, label).
+def _frame_basis(case, X):
+    """Coordinate axes at ``X``: cylindrical (R, φ, Z) for the toroidal
+    curvature reference, Cartesian (x, y, z) otherwise."""
+    if case == "curvature_drift":
+        phi = float(np.arctan2(X[1], X[0]))
+        return {"R": np.array([np.cos(phi), np.sin(phi), 0.0]),
+                "φ": np.array([-np.sin(phi), np.cos(phi), 0.0]),
+                "Z": np.array([0.0, 0.0, 1.0])}
+    return dict(zip(_AXES, np.eye(3)))
 
-    A direction seen end-on is a single glyph (⊙ towards the viewer, ⊗ away)
-    beside its label, never a zero-length arrow.
+
+def _frame(basis, directions, projection, origin, length, char):
+    """One coordinate frame whose axis labels also name the physical directions.
+
+    ``directions``: role -> (3-vector, label). A physical direction within
+    about 8° of an axis is written on that axis ("z ∥ B", "φ ∥ −B") and takes
+    its colour; any other is drawn as its own arrow from the same origin. An
+    axis seen end-on is one glyph (⊙ towards the viewer, ⊗ away).
+    Returns (items, bbox) with ``bbox`` an estimate of the drawn extent [cm].
     """
     from ._particle_states import _project
     from ._projection import camera
 
     view = np.array([0.0, 0.0, 1.0]) if projection == "perpendicular" else camera()[0]
     origin = np.asarray(origin, float)
-    items = []
+    rows = {f"axis_{name}": [axis, name, None] for name, axis in basis.items()}
     for role, (vector, label) in directions.items():
         unit = np.asarray(vector, float) / np.linalg.norm(vector)
+        for row in rows.values():
+            cosine = float(unit @ row[0])
+            if abs(cosine) > 0.99:
+                row[1] += f" ∥ {'' if cosine > 0 else '−'}{label}"
+                row[2] = row[2] or role
+                break
+        else:
+            rows[role] = [unit, label, role]
+    items, extent = [], [origin]
+    for axis_role, (unit, text, role) in rows.items():
+        style = "frame" if role else "axis"
+        role = role or axis_role
         flat = _project(unit, projection) - _project(np.zeros(3), projection)
         size = float(np.linalg.norm(flat))
+        width = char * len(text)
         if size < 0.25:
             glyph = "⊙" if float(unit @ view) > 0 else "⊗"
-            items.append(Label(tuple(origin + [0.12, -0.3]), f"{glyph} {label}", f"{style} label",
-                               anchor="west", role=role))
+            at = origin + [0.1 * length, -0.35 * length]
+            items.append(Label(tuple(at), f"{glyph} {text}", f"{style} label", anchor="west", role=role))
+            extent += [at + [width + 2 * char, char], at - [0, char]]
             continue
         tip = origin + length * flat / size
+        at = tip + 0.25 * length * flat / size
+        # Labels grow away from the origin, so neighbouring axes never collide.
+        side = flat[0] / size
+        anchor = "east" if side < -0.2 else "west"
+        left = width if anchor == "east" else 0.0
         items.append(Arrow(tuple(origin), tuple(tip), style, role=role))
-        items.append(Label(tuple(tip + 0.3 * flat / size), label, f"{style} label", role=role))
-    return items
+        items.append(Label(tuple(at), text, f"{style} label", anchor=anchor, role=role))
+        extent += [tip, at + [width - left, char], at - [left, char]]
+    extent = np.asarray(extent)
+    return items, (extent.min(axis=0), extent.max(axis=0))
 
 
 _VIEWS = {
@@ -421,8 +472,11 @@ def _panel(case, comparison, diagnostics, sampled, projection, states):
     conventions = [
         "Right-handed Cartesian \\((x, y, z)\\), SI units.",
         _VIEWS[projection] + ".",
-        f"At the start: \\(\\hat{{\\mathbf{{b}}}} = {_direction_tex(b)}\\). Lower left: "
-        "the \\((x, y, z)\\) axes; lower right: the local vectors at the final guiding centre.",
+        f"At the start: \\(\\hat{{\\mathbf{{b}}}} = {_direction_tex(b)}\\).",
+        "Upper-left frame: the "
+        + ("cylindrical \\((R, \\phi, Z)\\)" if case == "curvature_drift" else "\\((x, y, z)\\)")
+        + " axes at the final guiding centre; \\(\\parallel\\) on an axis names the field, gradient, "
+        "curvature or drift direction along it.",
     ]
     names = ["gyrofrequency", "larmor_radius"]
     if case == "grad_b_drift":
@@ -517,7 +571,11 @@ def case_replay(recipe):
     lines = _straight_field_lines(
         full.field, gc.position[0], full.position, projection
     ) + _toroidal_field_lines(full.field, sampled.position)
-    points = np.vstack([_project(full.position, projection), *[_project(l, projection) for l in lines]])
+    # The toroidal reference also shows its origin: the symmetry (Z) axis at
+    # R = 0 and the major radius to the final guiding centre.
+    origin = _cylindrical_origin(full.field, sampled.position)
+    points = np.vstack([_project(full.position, projection),
+                        *[_project(l, projection) for l in lines + list(origin.values())]])
     low, high = points.min(axis=0), points.max(axis=0)
     center = (low + high) / 2
     scale = min(9 / max(float(high[0] - low[0]), 1e-9), 5 / max(float(high[1] - low[1]), 1e-9))
@@ -531,22 +589,40 @@ def case_replay(recipe):
     # negative charge; the unit-SI particle is neither species.
     style = "orbit ion" if full.charge > 0 else "orbit electron"
     static = [Polyline.of(screen(l), "surface", role="field_line") for l in lines]
+    static += [Polyline.of(screen(l), "guide", role=role) for role, l in origin.items()]
+    if origin:
+        centre = screen(origin["major_radius"][0])
+        static.append(Marker(tuple(centre), ".", "guide", role="symmetry_axis"))
+        static.append(Label(tuple(centre + [0.15, -0.25]), "O (R = 0)", "axis label", anchor="west",
+                            role="symmetry_axis"))
+    points_3d = np.vstack([full.position, *lines, *origin.values()])
     static += [
         Polyline.of(screen(full.position), style, role="particle_trail"),
         Polyline.of(screen(sampled.position), "guiding centre", role="gc_trail"),
     ]
     high_screen = screen(full.position).max(axis=0)
-    # A small x/y/z triad in the lower-left corner; the local field, gradient,
-    # curvature and drift vectors in the lower-right, clear of the orbit,
-    # evaluated with the field at the final guiding-centre position.
-    static += _arrows({f"axis_{a}": (e, a) for a, e in zip(_AXES, np.eye(3))}, projection,
-                      (low_screen[0] - 1.4, low_screen[1]), 0.75, "axis")
+    # One frame at the final guiding centre: coordinate axes whose labels also
+    # name the parallel physical directions. It sits top-left, under the
+    # figure's equation and clear of the orbit.
     end = len(indices) - 1
     local, _ = _local_directions(
         case, full.field, full.charge, full.mass, sampled.position[end],
         float(diagnostics["v_perp"][indices[end]]), float(diagnostics["v_parallel"][indices[end]]),
     )
-    static += _arrows(local, projection, (high_screen[0] + 1.8, low_screen[1] + 0.2), 1.4, "direction")
+    basis = _frame_basis(case, sampled.position[end])
+    scene_low = screen(points_3d).min(axis=0)
+    scene_high = screen(points_3d).max(axis=0)
+    # The frame is a fixed fraction of the scene's larger side, which itself
+    # may include the frame: a few fixed-point steps settle it.
+    span = scene_high - scene_low
+    size = float(span.max())
+    for _ in range(8):
+        _, (low, high) = _frame(basis, local, projection, (0.0, 0.0), FRAME_LENGTH * size, FRAME_CHAR * size)
+        size = max(float(span[0]) + 0.04 * size + float(high[0] - low[0]), float(span[1]))
+    length, char = FRAME_LENGTH * size, FRAME_CHAR * size
+    _, (low, high) = _frame(basis, local, projection, (0.0, 0.0), length, char)
+    frame_origin = (scene_low[0] - 0.04 * size - high[0], scene_high[1] - high[1])
+    static += _frame(basis, local, projection, frame_origin, length, char)[0]
     scenes = []
     for i, index in enumerate(indices):
         particle, centre = screen(full.position[index]), screen(sampled.position[i])
