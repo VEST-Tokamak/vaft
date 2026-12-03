@@ -26,19 +26,27 @@ repository="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 # wheels to the minimal container through --find-links. The container itself
 # still has no compiler, so any other source build fails as it should.
 wheelhouse="$(mktemp -d)"
-mapfile -t prebuild < <(python3 - "${repository}/.github/wheel-portability-policy.json" <<'PY'
+# Read first, then split: a failure inside <(...) would escape `set -e`.
+requirements="$(python3 - "${repository}/.github/wheel-portability-policy.json" <<'PY'
 import json, sys
 policy = json.load(open(sys.argv[1], encoding="utf-8"))
 for rule in policy.get("exceptions", {}).values():
     if rule.get("smoke_prebuild"):
         print(rule["smoke_prebuild"])
 PY
-)
+)"
+mapfile -t prebuild <<< "${requirements}"
 tag="cp${python//./}"
 for requirement in "${prebuild[@]}"; do
-    echo "prebuilding ${requirement} for ${tag} (policy exception)"
+    [ -n "${requirement}" ] || continue
     docker run --rm -v "${wheelhouse}:/out" "quay.io/pypa/manylinux_2_28_$(uname -m)" /bin/sh -ec "
-        /opt/python/${tag}-${tag}/bin/python -m pip wheel --no-deps --no-binary :all: '${requirement}' -w /tmp/build
+        py=/opt/python/${tag}-${tag}/bin/python
+        if \$py -m pip download --quiet --no-deps --only-binary :all: -d /tmp/probe '${requirement}'; then
+            echo '${requirement}: PyPI has a ${tag} wheel, nothing to prebuild'
+            exit 0
+        fi
+        echo 'prebuilding ${requirement} for ${tag} (policy exception)'
+        \$py -m pip wheel --no-deps --no-binary '${requirement%%==*}' '${requirement}' -w /tmp/build
         auditwheel repair /tmp/build/*.whl -w /out
     "
 done
