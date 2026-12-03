@@ -133,7 +133,7 @@ EXTRA_ROLES = {
     "vtk": ("visualization3d", "3-D scenes as PyVista multiblocks and ParaView files"),
     "jupyter3d": ("visualization3d", "interactive 3-D scenes in Jupyter"),
     "video": ("visualization3d", "encoding animations to .mp4/.webm"),
-    "mcp": ("interfaces", "the local, read-only MCP server for agent clients"),
+    "mcp": ("interfaces", "the local MCP server for agent clients (read tools; workflow execution on opt-in)"),
     "gui": ("interfaces", "nothing: Panel is core now; the empty extra keeps vaft[gui] working"),
     "public": ("public_data", "the DIII-D parquet record and FAIR-MAST zstd Zarr chunks of vaft.data.public.equilibria"),
     "accel": ("acceleration", "nothing yet: no VAFT module imports numba"),
