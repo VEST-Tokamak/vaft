@@ -353,3 +353,24 @@ def test_an_unknown_magnetic_slice_preset_skips_that_slice_not_the_stage(tmp_pat
     assert [t for t, _ in tried] == [316.0]
     assert manifest["status"] == "success" and manifest["attempts"][0]["status"] == "unavailable"
     assert "no kinetic base" in manifest["attempts"][0]["reason"]
+
+
+def test_a_retry_does_not_carry_the_previous_attempt_s_base(tmp_path, monkeypatch):
+    kwargs, _ = _stage_inputs(tmp_path, monkeypatch, {315.0: "fail", 316.0: "converge", 317.0: "fail"},
+                              slice_presets={315.0: "rampup_force_free", 316.0: "from_a_newer_vaft"})
+    _, manifest = vu.build_kinetic_efit_ods(**kwargs)
+    assert [(a["time_ms"], a.get("efit_preset")) for a in manifest["attempts"]] == [
+        (315.0, "rampup_kinetic"), (316.0, None), (317.0, "statistical_891")]
+    configuration = manifest["configuration"]
+    assert configuration["time_ms"] == 317.0 and configuration["magnetic_efit_preset"] is None
+    assert configuration["efit_preset"]["name"] == "statistical_891"
+    assert configuration["efit_preset_reason"] == "default"
+
+
+def test_a_malformed_slice_provenance_records_no_preset():
+    import json
+
+    ods = ODS(consistency_check=False)
+    ods["equilibrium.code.parameters"] = json.dumps({"efit_collection": {"slice_statuses": [
+        {"time": 0.328, "provenance": {"configuration": "statistical_891"}}]}})
+    assert vu.magnetic_slice_preset(ods, 328.0) is None

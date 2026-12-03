@@ -27,7 +27,9 @@ kinetic:
   # Named EFIT configuration (vaft.code.efit.PRESETS) for the base magnetic
   # kfile the pressure block is added to; empty is the default (statistical_891),
   # `routine` the legacy one. Use the preset the magnetic EFIT product was built
-  # with (efit.preset there).
+  # with (efit.preset there). A slice the current-ramp ladder reconstructed
+  # (its magnetic slice records its preset) ignores this and uses that preset's
+  # kinetic base, e.g. rampup_force_free -> rampup_kinetic (#2546).
   efit_preset: ""
   # species: the ion part of the pressure uses the composition stage's n_i/n_e
   # (the C/O dilution); none: the legacy n_i = n_e. Without a composed slice the

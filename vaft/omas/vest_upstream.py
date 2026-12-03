@@ -3681,8 +3681,10 @@ def magnetic_slice_preset(solution: Any, time_ms: float, tolerance_ms: float = 0
             best, offset = entry, distance
     if best is None or offset > tolerance_ms:
         return None
-    configuration = (best.get("provenance") or {}).get("configuration") or {}
-    name = configuration.get("efit_preset")
+    try:
+        name = ((best.get("provenance") or {}).get("configuration") or {}).get("efit_preset")
+    except AttributeError:  # a provenance that is not a mapping records no preset
+        return None
     return str(name) if isinstance(name, str) and name else None
 
 
@@ -3844,7 +3846,8 @@ def build_kinetic_efit_ods(
     from vaft.code.efit.presets import DEFAULT_PRESET
     from vaft.code.efit.presets import efit_preset as _efit_preset
 
-    manifest["configuration"]["efit_preset"] = _efit_preset(efit_preset or DEFAULT_PRESET).record()
+    stage_preset_record = _efit_preset(efit_preset or DEFAULT_PRESET).record()
+    manifest["configuration"]["efit_preset"] = stage_preset_record
 
     out = ODS(consistency_check=False)
     dataset_description(
@@ -3962,6 +3965,9 @@ def build_kinetic_efit_ods(
             # Nothing from a previous attempt may describe this one.
             for key in ("reconstruction", "traceback", "error"):
                 manifest.pop(key, None)
+            for key in ("magnetic_efit_preset", "efit_preset_reason"):
+                manifest["configuration"].pop(key, None)
+            manifest["configuration"]["efit_preset"] = stage_preset_record
             time_index = int(np.argmin(np.abs(eq_times - float(time_ms))))
             manifest["configuration"]["time_ms"] = float(time_ms)
             manifest["configuration"]["equilibrium_time_ms"] = float(eq_times[time_index])
