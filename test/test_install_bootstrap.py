@@ -563,6 +563,15 @@ def test_environment_does_not_duplicate_project_dependencies():
     )
 
 
+def test_environment_supplies_compiled_dependencies_pypi_lacks_wheels_for():
+    """snakemake needs immutables, and immutables 0.21 has no cp314/cp315 wheel.
+
+    Without the conda-forge build, pip compiles the sdist, which fails without
+    a C compiler. Remove this check and the entry when PyPI ships the wheels.
+    """
+    assert "immutables" in _conda_package_names(_environment_specification())
+
+
 # ---------------------------------------------------------------------------
 # Script syntax
 # ---------------------------------------------------------------------------
