@@ -214,6 +214,7 @@ LOCATIONS = {
     "separatrix_balance_calculation": "._divertor_topology",
     "separatrix_balance_transport_scale": "._divertor_topology",
     "separatrix_lobes": "._magnetic_topology",
+    "separatrix_q_asymptotics": "._separatrix",
     "sfl_coordinate_grids": "._sfl_coordinates",
     "sfl_coordinate_taxonomy": "._sfl_coordinates",
     "sfl_coordinate_validity": "._sfl_coordinates",
@@ -270,6 +271,7 @@ LOCATIONS = {
     "workflow_specification_and_run": "._workflow_execution",
     "x_mode_dispersion": "._cold_plasma_waves",
     "x_point": "._field_configurations",
+    "xpoint_refinement_hierarchy": "._separatrix",
     "zonal_flow_feedback": "._turbulence",
 }
 
