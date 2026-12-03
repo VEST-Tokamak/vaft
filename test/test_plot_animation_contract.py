@@ -111,11 +111,14 @@ def test_camera_frames_share_the_range_of_the_selected_states(camera):
     chosen = [0, 100, 300]
     animation = vomas.plot_camera_visible_image(camera, frame_index=chosen, animation=True)
     entries = normalize_entries(camera)
-    values = [build_model("camera_visible_image", entries, frame_index=i).values for i in chosen]
+    stills = [build_model("camera_visible_image", entries, frame_index=i) for i in chosen]
     scale = animation.normalization()
-    assert scale["vmin"] == pytest.approx(min(float(np.nanmin(v)) for v in values))
-    assert scale["vmax"] == pytest.approx(max(float(np.nanmax(v)) for v in values))
-    assert scale["source"] == "sequence range"
+    # Each still carries its percentile-clipped range (#2533); the movie takes
+    # the widest of those, not the raw extremes of a few hot pixels.
+    assert scale["vmin"] == pytest.approx(min(m.vmin for m in stills))
+    assert scale["vmax"] == pytest.approx(max(m.vmax for m in stills))
+    assert scale["vmax"] <= max(float(np.nanmax(m.values)) for m in stills)
+    assert scale["source"] == "widest of the frames' own ranges"
 
     given = vomas.plot_camera_visible_image(camera, frame_index=chosen, animation=True, vmin=0, vmax=255)
     scale = given.normalization()

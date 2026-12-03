@@ -492,14 +492,26 @@ class Animation:
         source = "caller"
         if vmin is None or vmax is None:
             colormaps: set[str] = set()
+            own: list[tuple[Any, Any]] = []
 
             def models() -> Iterator[Any]:
                 for model in self._models():
                     colormaps.add(str(model.cmap))
+                    own.append((model.vmin, model.vmax))
                     yield model
 
+            # One pass, streamed: a long camera movie does not fit in memory.
             low, high = self._range(models())
-            source = "sequence range" if vmin is None and vmax is None else "caller and sequence range"
+            origin = "sequence range"
+            if all(a is not None and b is not None for a, b in own):
+                # The builder chose each frame's range (a camera frame's
+                # percentile clip, #2533): the widest of those, so the raw
+                # extremes of a few hot pixels do not set the sequence's scale
+                # either, and a movie matches its stills.
+                low = min(a for a, _ in own)
+                high = max(b for _, b in own)
+                origin = "widest of the frames' own ranges"
+            source = origin if vmin is None and vmax is None else f"caller and {origin}"
             if vmin is None and vmax is None and colormaps <= DIVERGING and low < 0 < high:
                 # A diverging map puts zero at its centre colour; an asymmetric
                 # range would move zero off it (a camera fluctuation image).

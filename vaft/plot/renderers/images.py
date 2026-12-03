@@ -8,6 +8,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
+import numpy as np
 from matplotlib.axes import Axes
 from matplotlib.figure import Figure
 
@@ -33,6 +34,22 @@ __all__ = [
 _DEFAULT_FIGSIZE = (5.0, 6.0)
 
 
+def _colorbar_extend(values: Any, vmin: float | None, vmax: float | None) -> str:
+    """Which ends of the colour bar get an arrow: where values lie beyond the limits.
+
+    ``values`` is one frame or a sequence of same-shape frames.
+    """
+    if vmin is None and vmax is None:
+        return "neither"
+    array = np.asarray(values, dtype=float)
+    finite = array[np.isfinite(array)]
+    if not finite.size:
+        return "neither"
+    below = vmin is not None and float(finite.min()) < vmin
+    above = vmax is not None and float(finite.max()) > vmax
+    return "both" if below and above else "min" if below else "max" if above else "neither"
+
+
 @presented(default_figsize=_DEFAULT_FIGSIZE)
 def render_image_2d(
     model: Image2D,
@@ -56,15 +73,21 @@ def render_image_2d(
     # figure) hands it over.
     colorbar_axes = style.pop("colorbar_ax", None)
 
+    # The builder reads cmap= too and stores it on the model; the same
+    # keyword reaching here as a style must not be passed to imshow twice.
+    cmap = style.pop("cmap", None) or model.cmap
+
     image = axes.imshow(
-        model.values, cmap=model.cmap, origin=model.origin,
+        model.values, cmap=cmap, origin=model.origin,
         vmin=model.vmin, vmax=model.vmax, **style,
     )
     if colorbar:
+        # Arrows on the colour bar say the range is clipped (#2533).
+        extend = _colorbar_extend(model.values, model.vmin, model.vmax)
         if colorbar_axes is not None:
-            figure.colorbar(image, cax=colorbar_axes, label=model.value_label)
+            figure.colorbar(image, cax=colorbar_axes, label=model.value_label, extend=extend)
         else:
-            figure.colorbar(image, ax=axes, label=model.value_label)
+            figure.colorbar(image, ax=axes, label=model.value_label, extend=extend)
 
     labelled = False
     for layer in model.overlays:
@@ -126,12 +149,14 @@ def render_image_sequence(
         )
     figure, axes = resolve_axes(ax, figsize=figsize or _DEFAULT_FIGSIZE)
 
+    cmap = style.pop("cmap", None) or model.cmap
     image = axes.imshow(
-        model.frames[0], cmap=model.cmap, origin=model.origin,
+        model.frames[0], cmap=cmap, origin=model.origin,
         vmin=model.vmin, vmax=model.vmax, **style,
     )
     if colorbar:
-        figure.colorbar(image, ax=axes, label=model.value_label)
+        extend = _colorbar_extend(model.frames, model.vmin, model.vmax)
+        figure.colorbar(image, ax=axes, label=model.value_label, extend=extend)
     axes.set_xlabel(model.x_label)
     axes.set_ylabel(model.y_label)
     title_text = axes.set_title(model.title)

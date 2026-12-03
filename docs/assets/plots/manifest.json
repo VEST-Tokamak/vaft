@@ -31,18 +31,18 @@
     },
     "camera_visible_animation_frames": {
       "call": "vaft.omas.plot_camera_visible_animation_frames(vaft.omas.load(vaft.data.sample(40600)))",
-      "model_sha256": "27094e71baed8a53f5575abeaa83782b380549e0713875744bebd83f386ffb9b",
-      "png_sha256": "984d5ca5759bce94c534fe1b98b3ce905b4a67aac09f67d501066223332319e0",
-      "renderer_sha256": "066f3e32f1660bb561f26db9ac30290b1f33ee8d742fed6956d302d229d66fa9",
+      "model_sha256": "34c33f09ab5590e7a3dc7e3b029b293cc424d0577b0d622620a37d636396cc36",
+      "png_sha256": "ab6cb3fc1fe1c7d959850decb026ae5539e2d638fd2ad37110b07d91fedb223e",
+      "renderer_sha256": "a4e2f8e9a863cba8a5daab4154735a0abd33a8434f25ffc44974cdfa289ec9a5",
       "sample_sha256": "7c8c863e39839bb99333a0fad66dad3bc4518c8f7ab70582111eb53f7c292418",
       "shot": 40600,
       "status": "rendered"
     },
     "camera_visible_image": {
       "call": "vaft.omas.plot_camera_visible_image(vaft.omas.load(vaft.data.sample(40600)))",
-      "model_sha256": "75bcaa9e5fb3ddb8e573168ce8eddd6119349b9c9587f8f597f633d901ed5fed",
-      "png_sha256": "a988ae331505d3c68dabe38457f278df99dc1bf9ea342bc71ee3f258b442fd3f",
-      "renderer_sha256": "066f3e32f1660bb561f26db9ac30290b1f33ee8d742fed6956d302d229d66fa9",
+      "model_sha256": "2d18e43dfdc486115c580036fc967aca87c1a6b2aa33b782de9cf52a9f303e92",
+      "png_sha256": "f29b2e0255eec070ac3c214ddca5c940d54d1bc173b36a0ccaa4fba9efe658b6",
+      "renderer_sha256": "a4e2f8e9a863cba8a5daab4154735a0abd33a8434f25ffc44974cdfa289ec9a5",
       "sample_sha256": "7c8c863e39839bb99333a0fad66dad3bc4518c8f7ab70582111eb53f7c292418",
       "shot": 40600,
       "status": "rendered"
@@ -57,18 +57,18 @@
     },
     "camera_visible_image_fluctuation": {
       "call": "vaft.omas.plot_camera_visible_image_fluctuation(vaft.omas.load(vaft.data.sample(40600)))",
-      "model_sha256": "e07ba9ac42229063838c68a27deff991c1be3b32be16ffb9e58dc8a2df25cdb7",
-      "png_sha256": "a36944934ffb452904b02bf84f2d0ef4655b74e87d26988480e605de39b1b657",
-      "renderer_sha256": "066f3e32f1660bb561f26db9ac30290b1f33ee8d742fed6956d302d229d66fa9",
+      "model_sha256": "fa579430f78c16956d4efdd2cf5e7bc08162bc6e8c9256efb985f571e9651651",
+      "png_sha256": "40595b3d93b4fdee6f30a4ecac87bd815ef53f32c4d31fb5575308c0f8d59d1a",
+      "renderer_sha256": "a4e2f8e9a863cba8a5daab4154735a0abd33a8434f25ffc44974cdfa289ec9a5",
       "sample_sha256": "7c8c863e39839bb99333a0fad66dad3bc4518c8f7ab70582111eb53f7c292418",
       "shot": 40600,
       "status": "rendered"
     },
     "camera_visible_image_frame": {
       "call": "vaft.omas.plot_camera_visible_image_frame(vaft.omas.load(vaft.data.sample(40600)))",
-      "model_sha256": "75bcaa9e5fb3ddb8e573168ce8eddd6119349b9c9587f8f597f633d901ed5fed",
-      "png_sha256": "a988ae331505d3c68dabe38457f278df99dc1bf9ea342bc71ee3f258b442fd3f",
-      "renderer_sha256": "066f3e32f1660bb561f26db9ac30290b1f33ee8d742fed6956d302d229d66fa9",
+      "model_sha256": "2d18e43dfdc486115c580036fc967aca87c1a6b2aa33b782de9cf52a9f303e92",
+      "png_sha256": "f29b2e0255eec070ac3c214ddca5c940d54d1bc173b36a0ccaa4fba9efe658b6",
+      "renderer_sha256": "a4e2f8e9a863cba8a5daab4154735a0abd33a8434f25ffc44974cdfa289ec9a5",
       "sample_sha256": "7c8c863e39839bb99333a0fad66dad3bc4518c8f7ab70582111eb53f7c292418",
       "shot": 40600,
       "status": "rendered"
@@ -1388,8 +1388,8 @@
     }
   },
   "toolchain": {
-    "matplotlib": "3.10.8",
-    "numpy": "2.4.3",
-    "pillow": "12.1.1"
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.3",
+    "pillow": "12.3.0"
   }
 }
