@@ -46,10 +46,10 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     Ip within 0.80-1.03 of the Rogowski).  With step 1 the ladder recovers
     17 of the 44, and none of the first 3-8 ms after current onset.
 
-    beta_p is zero by construction, so W and pressure are not to be
-    published; the reconstruction still carries them (zero), and excluding
-    them downstream is the pipeline's job, not yet implemented.  The magnetics fix beta_p + li/2, so li is an upper bound
-    (Thomson gives beta_p ~ 0.05-0.2).  The current-profile shape beyond li
+    beta_p, W and the pressure are zero by construction and are published
+    as zero; the slice's preset record says so, and a consumer that needs a
+    measured beta_p filters on it.  The magnetics fix beta_p + li/2, so li
+    is an upper bound (Thomson gives beta_p ~ 0.05-0.2).  The current-profile shape beyond li
     is set by the basis: edge current, hollowness and FF'(1)/FF'(0).  Ip,
     boundary, rcntr, kappa and q95 do not depend on the basis.
 
@@ -222,7 +222,7 @@ PRESETS: dict[str, EFITPreset] = {
     ),
     "rampup_force_free": EFITPreset(
         name="rampup_force_free",
-        description="current-ramp ladder step 2: p'=0, 2-term free-edge FF', tall inboard seed; beta_p/W not published",
+        description="current-ramp ladder step 2: p'=0, 2-term free-edge FF', tall inboard seed; beta_p = W = 0 by construction",
         scientific=rampup_force_free_scientific_config(),
     ),
     "routine": EFITPreset(
