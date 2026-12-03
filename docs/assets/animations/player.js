@@ -1,7 +1,17 @@
 // Browser rendering only: every selected coordinate is a stored VAFT state.
 const NS = 'http://www.w3.org/2000/svg';
-const colours = {lcfs:'#172337',surface:'#a6a6a6',rational:'#1c67d2',island:'#1c67d2',separatrix:'#174f9f',passing:'#93bce8',o_point:'#1c67d2',x_point:'#163774',width:'#172337',field_line:'#a6a6a6'};
+const colours = {lcfs:'#172337',surface:'#a6a6a6',rational:'#1c67d2',island:'#1c67d2',separatrix:'#174f9f',passing:'#93bce8',o_point:'#1c67d2',x_point:'#163774',width:'#172337',field_line:'#a6a6a6',b_direction:'#174f9f',grad_b_direction:'#7c3aed',curvature_direction:'#7c3aed',drift_direction:'#c2410c'};
 const particleColour = style => /\belectron\b/i.test(style) ? '#1c67d2' : /\bion\b/i.test(style) ? '#d63027' : null;
+// Significant figures with true scientific notation (m × 10ⁿ, Unicode minus)
+// outside [1e-2, 1e4); readouts use 4 figures, axis ticks 3.
+const SUPERSCRIPT = {'-':'⁻','0':'⁰','1':'¹','2':'²','3':'³','4':'⁴','5':'⁵','6':'⁶','7':'⁷','8':'⁸','9':'⁹'};
+export function formatNumber(v, digits = 4) {
+  if (v === 0) return '0';
+  const sign = v < 0 ? '−' : '', a = Math.abs(v), plain = a.toPrecision(digits);
+  if (a >= 1e-2 && a < 1e4 && !plain.includes('e')) return sign + plain;
+  const [m, e] = a.toExponential(digits - 1).split('e');
+  return `${sign}${m} × 10${String(Number(e)).replace(/./g, c => SUPERSCRIPT[c])}`;
+}
 const cache = new Map();
 const svg = (name) => document.createElementNS(NS, name);
 function check(data) {
@@ -21,6 +31,7 @@ function check(data) {
     }
   }
   if ((data.observables || []).some(o=>o.values.length !== data.states.length || !o.unit)) throw Error('Observable state mismatch');
+  if (data.panel !== undefined && (typeof data.panel !== 'object' || ![...(data.panel.conventions||[])].every(c=>typeof c === 'string') || ![...(data.panel.equations||[])].every(e=>typeof e?.label === 'string' && typeof e?.tex === 'string'))) throw Error('Invalid side panel');
 }
 async function artifact(url, hash, signal) {
   const key = `${url}:${hash}`;
@@ -56,7 +67,7 @@ export async function mount(root, {signal, onPlay}) {
     if (!el) {
       el = svg(charge ? 'g' : row.type === 'marker' ? (row.kind === 'x' ? 'path' : 'circle') : row.type === 'label' ? 'text' : 'path');
       el.dataset.element = row.id; el.dataset.role = row.role; nodes.set(row.id,el); group.append(el);
-      el.setAttribute('stroke',particleColour(row.style) || colours[row.role] || '#334155');
+      el.setAttribute('stroke',particleColour(row.style) || colours[row.role] || (row.style === 'axis' ? '#64748b' : '#334155'));
       el.setAttribute('stroke-width',row.role === 'separatrix' ? '.027' : '.015');
       el.setAttribute('fill',row.type === 'marker' && row.kind !== 'x' ? el.getAttribute('stroke') : 'none');
       if (row.role === 'rational' || row.role === 'gc_trail') el.setAttribute('stroke-dasharray','.09 .06');
@@ -76,7 +87,7 @@ export async function mount(root, {signal, onPlay}) {
       else if (row.kind === 'x') el.setAttribute('d',`M${x-.07},${y-.07} L${x+.07},${y+.07} M${x-.07},${y+.07} L${x+.07},${y-.07}`);
       else {el.setAttribute('cx',x);el.setAttribute('cy',y);el.setAttribute('r',row.kind==='.'?'.02':'.06');}
     } else {
-      el.setAttribute('transform',`translate(${row.at[0]},${row.at[1]}) scale(1,-1)`); el.setAttribute('font-size','.18'); el.setAttribute('fill','#172337'); el.setAttribute('stroke','none');
+      el.setAttribute('transform',`translate(${row.at[0]},${row.at[1]}) scale(1,-1)`); el.setAttribute('font-size','.18'); el.setAttribute('fill',colours[row.role] || '#172337'); el.setAttribute('stroke','none');
       el.textContent = row.text.replace(/\$/g,'');
     }
   }
@@ -100,17 +111,53 @@ export async function mount(root, {signal, onPlay}) {
   });enlarge.setAttribute('aria-pressed','false');
   dialog.addEventListener('close',()=>{if(!signal.aborted){panel.classList.remove('va-enlarged');root.append(panel);dialog.remove();enlarge.setAttribute('aria-pressed','false');enlarge.focus();}},{signal});
   const readout=document.createElement('output');readout.className='va-readout';
-  panel.append(stage,readout,controls);
+  // Beside the stage: conventions and canonical equations, typeset by the page's MathJax.
+  const figure=document.createElement('div');figure.className='va-figure';figure.append(stage);
+  if(data.panel){
+    const notes=document.createElement('aside');notes.className='va-notes';notes.setAttribute('aria-label','Conventions and equations');
+    const heading=t=>{const e=document.createElement('h4');e.textContent=t;notes.append(e);};
+    if(data.panel.conventions?.length){heading('Conventions');const list=document.createElement('ul');for(const c of data.panel.conventions){const item=document.createElement('li');item.textContent=c;list.append(item);}notes.append(list);}
+    if(data.panel.equations?.length){heading('Equations');for(const e of data.panel.equations){const box=document.createElement('div');box.className='va-equation';const name=document.createElement('span');name.textContent=e.label;const math=document.createElement('div');math.textContent=`\\[${e.tex}\\]`;box.append(name,math);notes.append(box);}}
+    figure.classList.add('va-with-notes');figure.append(notes);typeset(notes);
+  }
+  panel.append(figure,readout,controls);
+  function typeset(el,done=()=>{}){const run=()=>{if(!window.MathJax?.typesetPromise)return false;window.MathJax.typesetPromise([el]).then(done,()=>{});return true;};if(!run())window.addEventListener('load',run,{once:true,signal});}
   const traces=[];
+  const unitText=u=>u==='1'?'':` ${u}`;
   for(const observable of data.observables || []){
     const title=document.createElement('p');title.className='va-trace-label';
-    const plot=svg('svg');plot.classList.add('va-trace');plot.setAttribute('viewBox','0 0 600 100');plot.setAttribute('role','img');plot.setAttribute('aria-label',`${observable.name} (${observable.unit}) versus ${data.driver.name}`);
-    const low=Math.min(...observable.values),high=Math.max(...observable.values),span=high-low||1;
-    const line=svg('polyline');line.setAttribute('points',observable.values.map((v,i)=>`${10+580*i/(data.states.length-1)},${90-80*(v-low)/span}`).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke',particleColour(observable.name)||'#1c67d2');line.setAttribute('stroke-width','1.5');
-    const cursor=svg('line');cursor.setAttribute('y1',5);cursor.setAttribute('y2',95);cursor.setAttribute('stroke','#64748b');plot.append(line,cursor);panel.append(title,plot);traces.push({observable,title,cursor});
+    const name=document.createElement('span');name.textContent=observable.name;title.append(name);
+    if(observable.symbol){
+      // TeX typeset once by the page's MathJax; without it only the name shows.
+      const symbol=document.createElement('span');symbol.className='va-trace-symbol';symbol.hidden=true;symbol.textContent=`\\(${observable.symbol}\\)`;title.append(' ',symbol);
+      typeset(symbol,()=>{symbol.hidden=false;});
+    }
+    const value=document.createElement('span');value.className='va-trace-value';title.append(' = ',value);
+    const plot=svg('svg');plot.classList.add('va-trace');plot.setAttribute('role','img');plot.setAttribute('aria-label',`${observable.name} (${observable.unit}) versus ${data.driver.name}`);
+    panel.append(title,plot);traces.push({observable,value,plot});
   }
-  function select(index){current=index;slider.value=index;data.states[index].forEach(paint);root.dataset.state=index;readout.textContent=`${data.driver.name} = ${data.driver.values[index].toPrecision(7)} ${data.driver.unit} · state ${index+1}/${data.states.length} · ${data.fps} presentation fps`;
-    for(const t of traces){const x=10+580*index/(data.states.length-1);t.cursor.setAttribute('x1',x);t.cursor.setAttribute('x2',x);t.title.textContent=`${t.observable.name} = ${t.observable.values[index].toPrecision(7)} ${t.observable.unit}`;}
+  // Pixel-unit axes, redrawn on resize so tick text keeps its size at any width.
+  function drawTrace(t){
+    const n=data.states.length,vals=t.observable.values,W=Math.max(260,Math.round(t.plot.clientWidth||600)),H=140,L=92,R=14,T=10,B=40,w=W-L-R,h=H-T-B;
+    const low=Math.min(...vals),high=Math.max(...vals),scale=Math.max(Math.abs(low),Math.abs(high)),span=high-low>1e-9*scale?high-low:0;
+    const x=i=>L+w*i/(n-1),y=v=>span?T+h-h*(v-low)/span:T+h/2;
+    t.plot.setAttribute('viewBox',`0 0 ${W} ${H}`);t.plot.setAttribute('height',H);t.plot.replaceChildren();
+    const text=(at,s,anchor,extra)=>{const e=svg('text');e.setAttribute('x',at[0]);e.setAttribute('y',at[1]);e.setAttribute('text-anchor',anchor);e.setAttribute('font-size','11');e.setAttribute('font-family','system-ui,sans-serif');e.setAttribute('fill','#475569');if(extra)e.setAttribute('transform',extra);e.textContent=s;t.plot.append(e);};
+    const axes=svg('path');axes.setAttribute('d',`M${L},${T} V${T+h} H${L+w}`);axes.setAttribute('stroke','#94a3b8');axes.setAttribute('fill','none');t.plot.append(axes);
+    if(low<0&&high>0){const zero=svg('path');zero.setAttribute('d',`M${L},${y(0)} H${L+w}`);zero.setAttribute('stroke','#cbd5e1');zero.setAttribute('stroke-dasharray','3 3');t.plot.append(zero);text([L-7,y(0)+4],'0','end');}
+    for(const v of span?[low,high]:[low]){const tick=svg('path');tick.setAttribute('d',`M${L-4},${y(v)} H${L}`);tick.setAttribute('stroke','#94a3b8');t.plot.append(tick);text([L-7,y(v)+4],formatNumber(v,3),'end');}
+    for(const i of [0,Math.floor((n-1)/2),n-1]){const tick=svg('path');tick.setAttribute('d',`M${x(i)},${T+h} V${T+h+4}`);tick.setAttribute('stroke','#94a3b8');t.plot.append(tick);text([x(i),T+h+16],formatNumber(data.driver.values[i],3),'middle');}
+    text([L+w/2,H-4],`${data.driver.name} [${data.driver.unit}]`,'middle');
+    if(t.observable.unit!=='1')text([12,T+h/2],`[${t.observable.unit}]`,'middle',`rotate(-90 12 ${T+h/2})`);
+    const line=svg('polyline');line.setAttribute('points',vals.map((v,i)=>`${x(i)},${y(v)}`).join(' '));line.setAttribute('fill','none');line.setAttribute('stroke',particleColour(t.observable.name)||'#1c67d2');line.setAttribute('stroke-width','1.5');
+    t.cursor=svg('line');t.cursor.setAttribute('y1',T);t.cursor.setAttribute('y2',T+h);t.cursor.setAttribute('stroke','#64748b');t.x=x;t.plot.append(line,t.cursor);
+  }
+  const placeCursor=t=>{const at=t.x(current);t.cursor.setAttribute('x1',at);t.cursor.setAttribute('x2',at);};
+  const resize=new ResizeObserver(()=>traces.forEach(t=>{drawTrace(t);placeCursor(t);}));
+  traces.forEach(t=>{drawTrace(t);resize.observe(t.plot);});
+  signal.addEventListener('abort',()=>resize.disconnect(),{once:true});
+  function select(index){current=index;slider.value=index;data.states[index].forEach(paint);root.dataset.state=index;readout.textContent=`${data.driver.name} = ${formatNumber(data.driver.values[index])} ${data.driver.unit} · state ${index+1}/${data.states.length} · ${data.fps} presentation fps`;
+    for(const t of traces){placeCursor(t);t.value.textContent=`${formatNumber(t.observable.values[index])}${unitText(t.observable.unit)}`;}
   }
   function pause(){clearInterval(timer);timer=null;play.textContent='Play';root.dataset.playing='false';}
   function start(){onPlay();if(current===data.states.length-1)select(0);timer=setInterval(()=>{if(current===data.states.length-1)pause();else select(current+1);},1000/(data.fps*speed));play.textContent='Pause';root.dataset.playing='true';}

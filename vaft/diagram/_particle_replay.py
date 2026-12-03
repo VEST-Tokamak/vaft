@@ -53,7 +53,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ._scene import Arrow, Marker, Polyline, Scene
+from ._scene import Arrow, Label, Marker, Polyline, Scene
 
 SCHEMA = "particle_trajectory.v1"
 UNIT_SYSTEMS = {
@@ -279,6 +279,129 @@ def _toroidal_field_lines(field, gc):
     return lines
 
 
+_AXES = ("x", "y", "z")
+
+
+def _direction_tex(vector):
+    """``+\\hat{\\mathbf{z}}`` for an axis-aligned direction, else rounded components."""
+    unit = np.asarray(vector, float) / np.linalg.norm(vector)
+    axis = int(np.argmax(np.abs(unit)))
+    if abs(unit[axis]) > 1 - 1e-9:
+        return f"{'+' if unit[axis] > 0 else '-'}\\hat{{\\mathbf{{{_AXES[axis]}}}}}"
+    return "(" + ", ".join(f"{c:.2f}" for c in unit) + ")"
+
+
+def _compass(directions, projection, anchor):
+    """Named direction arrows from one origin at ``anchor`` [cm].
+
+    ``directions`` maps role -> (unit 3-vector, label). A direction seen end-on
+    is drawn as a dot (towards the viewer) or a cross (away).
+    """
+    from ._particle_states import _project
+    from ._projection import camera
+
+    view = np.array([0.0, 0.0, 1.0]) if projection == "perpendicular" else camera()[0]
+    origin = np.asarray(anchor, float)
+    items = []
+    entries = [
+        (role, np.asarray(vector, float) / np.linalg.norm(vector), label)
+        for role, (vector, label) in directions.items()
+    ]
+    for role, unit, label in entries:
+        flat = _project(unit, projection) - _project(np.zeros(3), projection)
+        length = float(np.linalg.norm(flat))
+        if length < 0.25:
+            towards = float(unit @ view) > 0
+            items.append(Marker(tuple(origin), "o" if towards else "x", "axis", role=role))
+            items.append(Label(tuple(origin + [0.18, -0.22]), f"{label} {'⊙' if towards else '⊗'}",
+                               "small label", anchor="west", role=role))
+            continue
+        tip = origin + 0.9 * flat / length
+        style = "axis" if role.startswith("axis_") else "vector"
+        items.append(Arrow(tuple(origin), tuple(tip), style, role=role))
+        items.append(Label(tuple(tip + 0.28 * flat / length), label, "small label", role=role))
+    return items
+
+
+_VIEWS = {
+    "3d": "3-D view: fixed oblique camera (azimuth -62°, elevation 26°)",
+    "perpendicular": "projection on the \\((x, y)\\) plane: \\(\\hat{\\mathbf{z}}\\) points out of the page",
+}
+
+
+def _directions_and_panel(case, comparison, diagnostics, sampled, projection):
+    """Field and drift directions at the GC start, and the side-panel text.
+
+    Drift directions are the canonical formulas evaluated on the actual field
+    and launch speeds, and must agree with the integrated GC displacement.
+    """
+    from vaft.formula.particle import (
+        curvature_drift_velocity,
+        grad_b_drift_velocity,
+        gyrofrequency,
+        larmor_radius,
+    )
+
+    from ._equations import formula_equation
+
+    full = comparison.full
+    field, q, m = full.field, full.charge, full.mass
+    X = sampled.position[0]
+    B = field.magnetic(X)
+    b = B / np.linalg.norm(B)
+    grad, curl, _, _ = field.derivatives(X)
+    directions = {"b_direction": (b, "B")}
+    sign = "\\(q > 0\\)" if q > 0 else "\\(q < 0\\)"
+    conventions = [
+        "Right-handed Cartesian \\((x, y, z)\\); SI with an illustrative particle "
+        f"\\(q = {q:+g}\\,\\mathrm{{C}}\\), \\(m = {m:g}\\,\\mathrm{{kg}}\\).",
+        _VIEWS[projection] + ".",
+        f"At the start: \\(\\hat{{\\mathbf{{b}}}} = {_direction_tex(b)}\\).",
+    ]
+    equations = [gyrofrequency, larmor_radius]
+    drift = None
+    if case == "grad_b_drift":
+        directions["grad_b_direction"] = (grad, "∇|B|")
+        v_perp = float(diagnostics["v_perp"][0])
+        drift = grad_b_drift_velocity(q, m, v_perp, B, grad)
+        directions["drift_direction"] = (drift, "v∇B")
+        conventions.append(f"\\(\\nabla|\\mathbf{{B}}| \\parallel {_direction_tex(grad)}\\); "
+                           f"{sign}: \\(\\mathbf{{v}}_{{\\nabla B}} \\parallel {_direction_tex(drift)}\\).")
+        equations.append(grad_b_drift_velocity)
+    elif case == "curvature_drift":
+        kappa = -np.cross(b, curl)
+        R_c = -kappa / float(kappa @ kappa)
+        directions["curvature_direction"] = (R_c, "Rc")
+        v_par = float(diagnostics["v_parallel"][0])
+        drift = curvature_drift_velocity(q, m, v_par, B, R_c)
+        directions["drift_direction"] = (drift, "vR")
+        phi = np.arctan2(X[1], X[0])
+        along_phi = float(b @ [-np.sin(phi), np.cos(phi), 0.0])
+        conventions += [
+            "Toroidal angle \\(\\phi = \\operatorname{atan2}(y, x)\\), counter-clockwise seen "
+            "from \\(+z\\) (the IMAS direction); here \\(\\mathbf{B} \\parallel "
+            + ("+" if along_phi > 0 else "-") + "\\hat{\\phi}\\).",
+            f"\\(\\mathbf{{R}}_c \\parallel {_direction_tex(R_c)}\\) (outward from the centre of curvature); "
+            f"{sign}: \\(\\mathbf{{v}}_R \\parallel {_direction_tex(drift)}\\).",
+        ]
+        equations.append(curvature_drift_velocity)
+    else:
+        # Sense measured from the integrated orbit: angular momentum about b.
+        spin = float(np.cross(full.position[0] - sampled.position[0], full.velocity[0]) @ b)
+        conventions.append(f"{sign}: gyration is "
+                           + ("clockwise" if spin < 0 else "counter-clockwise")
+                           + " seen with \\(\\mathbf{B}\\) pointing towards the viewer.")
+    if drift is not None:
+        moved = sampled.position[-1] - sampled.position[0]
+        if float(np.asarray(drift) @ moved) <= 0:
+            raise ValueError(f"{case}: drift formula direction disagrees with the integrated GC")
+    panel = {
+        "conventions": conventions,
+        "equations": [{"label": f.__name__.replace("_", " "), "tex": formula_equation(f)} for f in equations],
+    }
+    return directions, panel
+
+
 def case_replay(recipe):
     """Replay v1 payload of a matched Lorentz/GC reference case in unit-SI.
 
@@ -323,6 +446,8 @@ def case_replay(recipe):
     def screen(x):
         return (_project(np.asarray(x), projection) - center) * scale
 
+    directions, panel = _directions_and_panel(case, comparison, diagnostics, sampled, projection)
+    low_screen = screen(full.position).min(axis=0)
     # The player colours by sign: "ion" red for positive, "electron" blue for
     # negative charge; the unit-SI particle is neither species.
     style = "orbit ion" if full.charge > 0 else "orbit electron"
@@ -331,6 +456,11 @@ def case_replay(recipe):
         Polyline.of(screen(full.position), style, role="particle_trail"),
         Polyline.of(screen(sampled.position), "guiding centre", role="gc_trail"),
     ]
+    # Two groups so a direction along an axis never hides that axis's label:
+    # the x/y/z triad below, the local field and drift directions above it.
+    anchor = np.array([low_screen[0] - 1.6, low_screen[1] + 0.3])
+    static += _compass({f"axis_{a}": (e, a) for a, e in zip(_AXES, np.eye(3))}, projection, anchor)
+    static += _compass(directions, projection, anchor + [0.0, 2.4])
     scenes = []
     for i, index in enumerate(indices):
         particle, centre = screen(full.position[index]), screen(sampled.position[i])
@@ -342,11 +472,19 @@ def case_replay(recipe):
     separation = np.linalg.norm(
         diagnostics["guiding_center_estimate"][indices] - sampled.position, axis=1
     )
+    if full.field.E is not None:
+        # The energy symbol below takes the reference scale as max K (no potential).
+        raise ValueError(f"{case}: energy residual symbol assumes an electrostatic-free field")
+    # ``symbol`` is display TeX for the player (MathJax); names stay plain text.
     observables = [
-        {"name": "|B| at the particle", "unit": "T", "values": diagnostics["B_magnitude"][indices].tolist()},
-        {"name": "Energy residual (Lorentz orbit)", "unit": "1", "values": diagnostics["energy_residual"][indices].tolist()},
-        {"name": "μ residual (Lorentz orbit)", "unit": "1", "values": diagnostics["mu_residual"][indices].tolist()},
-        {"name": "Local centre to GC separation", "unit": "m", "values": separation.tolist()},
+        {"name": "Field magnitude at the particle", "symbol": r"|\mathbf{B}(\mathbf{x})|", "unit": "T",
+         "values": diagnostics["B_magnitude"][indices].tolist()},
+        {"name": "Energy residual, Lorentz orbit", "symbol": r"(E-E_0)/K_{\max}", "unit": "1",
+         "values": diagnostics["energy_residual"][indices].tolist()},
+        {"name": "Magnetic-moment residual, Lorentz orbit", "symbol": r"(\mu-\mu_0)/\mu_{\max}", "unit": "1",
+         "values": diagnostics["mu_residual"][indices].tolist()},
+        {"name": "Local centre to GC separation", "symbol": r"|\mathbf{X}_\mathrm{c}-\mathbf{X}_\mathrm{GC}|",
+         "unit": "m", "values": separation.tolist()},
     ]
     fm, cm = full.metadata, comparison.metadata
     meta = {
@@ -393,7 +531,7 @@ def case_replay(recipe):
     return scene_payload(
         recipe["builder"], recipe["variant"], recipe["driver"], times, scenes,
         parameters={**recipe["parameters"], "trajectory_meta": meta},
-        fps=recipe["fps"], observables=observables,
+        fps=recipe["fps"], observables=observables, panel=panel,
         extra_sources=("vaft/process/particle.py", "vaft/process/particle_fields.py",
                        "vaft/data/particle.py", "vaft/diagram/_particle_replay.py",
                        "vaft/diagram/_particle_states.py"),
@@ -450,4 +588,27 @@ def exb_trajectory_meta(model, times, driver):
         ],
         "reproduce": {"callable": "vaft.diagram.exb_drift",
                       "kwargs": {"mass_ratio": float(p["mass_ratio"]), "projection": "perpendicular"}},
+    }
+
+
+def exb_panel(model):
+    """Side panel of the normalized two-species E x B replay."""
+    from vaft.formula.particle import exb_drift_velocity, larmor_radius
+
+    from ._equations import formula_equation
+
+    p = model.parameters
+    drift = exb_drift_velocity(np.array([p["E"], 0.0, 0.0]), np.array([0.0, 0.0, p["B"]]))
+    return {
+        "conventions": [
+            "Right-handed \\((x, y, z)\\), normalized units: \\(|q| = 1\\), \\(m_e = 1\\), "
+            f"\\(m_i/m_e = {p['mass_ratio']:g}\\) for visibility.",
+            "View along \\(\\mathbf{B}\\): \\(\\mathbf{B} \\parallel +\\hat{\\mathbf{z}}\\) out of the page, "
+            "\\(\\mathbf{E} \\parallel +\\hat{\\mathbf{x}}\\).",
+            f"Both species: \\(\\mathbf{{v}}_E \\parallel {_direction_tex(drift)}\\), independent of charge.",
+        ],
+        "equations": [
+            {"label": f.__name__.replace("_", " "), "tex": formula_equation(f)}
+            for f in (exb_drift_velocity, larmor_radius)
+        ],
     }

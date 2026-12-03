@@ -3,6 +3,9 @@
 No solver runs while generating the catalog or building the site. Recipes here
 are the single declaration of animation capabilities, not a second science API.
 The browser selects stored float64 states, never interpolates or integrates.
+An optional ``panel`` ({conventions: [text with inline TeX], equations:
+[{label, tex}]}) is shown beside the stage; its equations are the canonical
+``vaft.formula`` definitions (``formula_equation``), never restated physics.
 """
 
 from __future__ import annotations
@@ -144,7 +147,7 @@ def element_rows(scene):
 
 def scene_payload(
     builder, variant, driver, values, scenes, *, parameters, fps=8, observables=None,
-    extra_sources=(),
+    extra_sources=(), panel=None,
 ):
     rows = [element_rows(s) for s in scenes]
     if len(rows) != len(values) or not rows:
@@ -181,6 +184,8 @@ def scene_payload(
         "observables": observables or [],
         "sources": scientific_sources(builder, extra_sources),
     }
+    if panel is not None:
+        result["panel"] = panel
     validate_payload(result)
     return result
 
@@ -242,16 +247,18 @@ def make_payload(recipe):
     observables = [
         {
             "name": "Ion x",
+            "symbol": r"x_\mathrm{i}",
             "unit": "normalized length",
             "values": model.orbits["ion"][:, 0].tolist(),
         },
         {
             "name": "Electron x",
+            "symbol": r"x_\mathrm{e}",
             "unit": "normalized length",
             "values": model.orbits["electron"][electron_indices, 0].tolist(),
         },
     ]
-    from ._particle_replay import exb_trajectory_meta
+    from ._particle_replay import exb_panel, exb_trajectory_meta
 
     return scene_payload(
         recipe["builder"],
@@ -264,6 +271,7 @@ def make_payload(recipe):
             "model": model.parameters,
             "trajectory_meta": exb_trajectory_meta(model, times, recipe["driver"]),
         },
+        panel=exb_panel(model),
         extra_sources=("vaft/diagram/_particle_replay.py",),
         fps=30,
         observables=observables,
@@ -351,6 +359,21 @@ def validate_payload(data):
     for observable in data.get("observables", []):
         if len(observable["values"]) != len(values) or not observable.get("unit"):
             raise ValueError("Observable/driver shape mismatch")
+    panel = data.get("panel")
+    if panel is not None:
+        # Optional side panel: conventions (text with inline TeX) and the
+        # canonical formula equations the scene illustrates.
+        if (
+            not isinstance(panel, dict)
+            or set(panel) - {"conventions", "equations"}
+            or not all(isinstance(c, str) and c for c in panel.get("conventions", []))
+            or not all(
+                isinstance(e, dict) and set(e) == {"label", "tex"}
+                and all(isinstance(v, str) and v for v in e.values())
+                for e in panel.get("equations", [])
+            )
+        ):
+            raise ValueError("Invalid replay side panel")
     parameters = data.get("parameters", {})
     if "trajectory_meta" in (parameters.get("model") or {}):
         # #2488 would project it as a model.trajectory_meta fixed parameter.

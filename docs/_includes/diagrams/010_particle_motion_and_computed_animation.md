@@ -12,3 +12,7 @@ Boris node, and the guiding centre at that time is the solver's dense output,
 never a linear interpolation. Every particle replay records its unit system,
 species, driver selection, solver fidelity and ordering evidence as
 `particle_trajectory.v1` metadata (`vaft.diagram._particle_replay`).
+Each replay draws an x/y/z triad and the local field, gradient, curvature and
+drift directions beside the orbit, and lists its sign conventions and the
+canonical `vaft.formula` equations next to the stage. Every direction is
+evaluated on the actual field and checked against the integrated orbit.

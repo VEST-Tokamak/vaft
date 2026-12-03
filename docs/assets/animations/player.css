@@ -21,3 +21,9 @@
 .va-dialog{box-sizing:border-box;overflow:auto;width:min(1200px,96vw);max-width:96vw;max-height:94vh;padding:1rem;border:2px solid #1c67d2;border-radius:8px;background:white;color:#172337}
 .va-dialog::backdrop{background:#10253d88}
 .va-dialog .va-player.va-enlarged{position:static;inset:auto;padding:0;border:0;box-shadow:none;overflow:visible}
+.va-figure{display:grid;gap:.75rem 1.25rem;align-items:start}
+@container(min-width:720px){.va-figure.va-with-notes{grid-template-columns:minmax(0,1fr) minmax(14rem,21rem)}}
+.va-notes{font-size:14px;line-height:1.45;color:#172337;overflow-wrap:anywhere;min-width:0}
+.va-notes h4{margin:.1rem 0 .35rem;font-size:14px}
+.va-notes ul{margin:0 0 .7rem;padding-left:1.1rem}.va-notes li{margin:.15rem 0}
+.va-equation{margin:.3rem 0 .5rem}.va-equation span{display:block;color:#475569;font-size:12px}.va-equation div{overflow-x:auto}

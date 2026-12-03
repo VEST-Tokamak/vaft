@@ -206,3 +206,52 @@ def test_controls_domain_corners_complete_and_charge_reverses_drift(case):
             drift[charge] = gc[-1, axis] - gc[0, axis]
         if case != "gyration":
             assert drift[1.0] * drift[-1.0] < 0
+
+
+@pytest.mark.parametrize(
+    "case, formulas, roles",
+    [
+        ("gyration", {"gyrofrequency", "larmor_radius"}, {"b_direction"}),
+        ("grad_b_drift", {"gyrofrequency", "larmor_radius", "grad_b_drift_velocity"},
+         {"b_direction", "grad_b_direction", "drift_direction"}),
+        ("curvature_drift", {"gyrofrequency", "larmor_radius", "curvature_drift_velocity"},
+         {"b_direction", "curvature_direction", "drift_direction"}),
+    ],
+)
+def test_side_panel_and_direction_triad(payloads, case, formulas, roles):
+    import vaft.formula.particle as formula
+    from vaft.diagram._equations import formula_equation
+
+    data = payloads[case]
+    # Equations are the canonical formula definitions, not restated physics.
+    expected = {formula_equation(getattr(formula, name)) for name in formulas}
+    assert {e["tex"] for e in data["panel"]["equations"]} == expected
+    static_roles = {r["role"] for r in data["static"]}
+    assert {"axis_x", "axis_y", "axis_z"} | roles <= static_roles
+    assert data["panel"]["conventions"][0].startswith("Right-handed Cartesian")
+
+
+def test_drift_directions_in_the_panel_follow_the_integrated_orbit(payloads):
+    conventions = " ".join(payloads["grad_b_drift"]["panel"]["conventions"])
+    # Slab: B along +z, grad|B| along +x, so a positive charge drifts along +y.
+    assert r"\nabla|\mathbf{B}| \parallel +\hat{\mathbf{x}}" in conventions
+    assert r"\mathbf{v}_{\nabla B} \parallel +\hat{\mathbf{y}}" in conventions
+    curvature = " ".join(payloads["curvature_drift"]["panel"]["conventions"])
+    assert r"\mathbf{v}_R \parallel +\hat{\mathbf{z}}" in curvature
+    assert r"\mathbf{B} \parallel +\hat{\phi}" in curvature
+
+
+@pytest.mark.parametrize(
+    "panel",
+    [
+        "text",
+        {"conventions": [""]},
+        {"equations": [{"label": "x"}]},
+        {"conventions": ["a"], "extra": []},
+    ],
+)
+def test_malformed_side_panel_is_refused(payloads, panel):
+    data = copy.deepcopy(payloads["gyration"])
+    data["panel"] = panel
+    with pytest.raises(ValueError, match="side panel"):
+        validate_payload(data)
