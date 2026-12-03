@@ -414,8 +414,7 @@ The cap is taken from the first of:
 2. the `VAFT_HSDS_CACHE_MAX` environment variable;
 3. `cache_max` in the `[hsds]` table of `~/.config/vaft/config.toml` (or under
    `$XDG_CONFIG_HOME`), which `vaft cache set-limit` writes (it refuses a file layout it cannot
-   edit safely; on Python 3.10 without `tomli` that is anything beyond plain tables and
-   `key = value` lines);
+   edit safely);
 4. the 1 GiB default.
 
 Sizes are bytes or binary multiples (`500M`, `20G`; `1G` is 1024³ bytes). `0` disables caching,

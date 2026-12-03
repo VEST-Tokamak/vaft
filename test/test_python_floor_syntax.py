@@ -2,7 +2,7 @@
 
 Routine CI runs on the canonical interpreter (3.14) only, so nothing else
 notices a newer-only construct in a file that ``pyproject.toml`` says works on
-3.10 (cold review efit-workflows F1).
+3.11 (cold review efit-workflows F1).
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 
 REPOSITORY = Path(__file__).resolve().parents[1]
-FLOOR = (3, 10)  # pyproject.toml: requires-python = ">=3.10"
+FLOOR = (3, 11)  # pyproject.toml: requires-python = ">=3.11"
 needs_fstring_tokens = pytest.mark.skipif(
     sys.version_info < (3, 12), reason="f-strings are only tokenized from Python 3.12"
 )
@@ -36,8 +36,8 @@ def _quote(token_string: str) -> str:
 def _pep701_lines(text: str) -> list[int]:
     """Lines where a string inside an f-string reuses the enclosing quote.
 
-    ``ast.parse(feature_version=(3, 10))`` accepts that (the 3.12 tokenizer has
-    already digested it), while 3.10 and 3.11 stop with "f-string: unterminated
+    ``ast.parse(feature_version=(3, 11))`` accepts that (the 3.12 tokenizer has
+    already digested it), while 3.11 stops with "f-string: unterminated
     string"; a backslash or comment inside a replacement field is the same
     story but has not reached this tree.
     """
@@ -87,7 +87,7 @@ def test_every_source_parses_with_the_floor_grammar():
             ast.parse(path.read_text(encoding="utf-8"), filename=str(path), feature_version=FLOOR)
         except SyntaxError as exc:
             failures.append(f"{path.relative_to(REPOSITORY)}:{exc.lineno}: {exc.msg}")
-    assert not failures, "not valid Python 3.10: " + "; ".join(failures)
+    assert not failures, "not valid Python 3.11: " + "; ".join(failures)
 
 
 def test_no_source_compiles_with_a_syntax_warning():

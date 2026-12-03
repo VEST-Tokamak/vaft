@@ -102,7 +102,7 @@ jobs:
           python .github/scripts/audit_binary_wheels.py \
             --platform "${{ matrix.platform }}" --arch "${{ matrix.arch }}" \
             ${MACOS_TARGET:+--macos-target "$MACOS_TARGET"} \
-            --python 3.10 --python 3.11 --python 3.12 --python 3.13 --python 3.14 \
+            --python 3.11 --python 3.12 --python 3.13 --python 3.14 \
             --cache "${RUNNER_TEMP}/wheel-cache" \
             --report "audit-${CELL}.json" \
             --summary "$GITHUB_STEP_SUMMARY"
@@ -124,7 +124,6 @@ jobs:
       matrix:
         include:
           # RHEL-family 10, where imas_core's libnsl.so.1 gap was reported: every Python.
-          - {image: "almalinux:10", python: "3.10"}
           - {image: "almalinux:10", python: "3.11"}
           - {image: "almalinux:10", python: "3.12"}
           - {image: "almalinux:10", python: "3.13"}
@@ -133,7 +132,7 @@ jobs:
           - {image: "debian:stable-slim", python: "3.12"}
           - {image: "debian:stable-slim", python: "3.14"}
           - {image: "fedora:latest", python: "3.14"}
-          - {image: "ubuntu:22.04", python: "3.10"}
+          - {image: "ubuntu:22.04", python: "3.11"}
           - {image: "ubuntu:22.04", python: "3.14"}
           - {image: "ubuntu:24.04", python: "3.14", runner: ubuntu-24.04-arm}
     steps:

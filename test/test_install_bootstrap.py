@@ -233,7 +233,7 @@ def test_python_version_bounds_are_parsed():
 
 
 def test_requires_python_is_read_from_the_checkout():
-    assert checker.read_requires_python() == ">=3.10,<3.15"
+    assert checker.read_requires_python() == ">=3.11,<3.15"
 
 
 @pytest.mark.parametrize("version", [(3, 9), (3, 15)])
