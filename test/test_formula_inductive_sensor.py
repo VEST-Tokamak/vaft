@@ -6,7 +6,9 @@ import pytest
 from vaft.formula.constants import MU0
 from vaft.formula.inductive_sensor import (
     coil_flux_linkage,
+    coil_rlc_peak,
     coil_rlc_resonance,
+    coil_rlc_step_response,
     coil_rlc_transfer,
     faraday_emf,
     helmholtz_axial_field,
@@ -133,3 +135,44 @@ def test_helmholtz_field_matches_biot_savart_and_is_flat_at_the_centre():
     h = 1e-3
     curvature = (helmholtz_axial_field(current, turns, a, h) - 2 * centre + helmholtz_axial_field(current, turns, a, -h))
     assert abs(curvature) < 1e-6 * centre
+
+
+# a coil with a strong and a weak resonance, open and loaded: R, L, C, R_L
+_PEAK_CASES = [(10.0, 1e-4, 1e-9, np.inf), (100.0, 1e-4, 1e-9, np.inf), (10.0, 1e-4, 1e-9, 2e3), (5.0, 1e-4, 1e-9, 600.0)]
+
+
+@pytest.mark.parametrize("r, ell, c, r_load", _PEAK_CASES)
+def test_coil_rlc_peak_is_the_maximum_of_the_loaded_transfer(r, ell, c, r_load):
+    f0, zeta, _ = coil_rlc_resonance(r, ell, c, r_load)
+    f = np.linspace(1e-3, 2.0, 400001) * f0
+    gain = np.abs(coil_rlc_transfer(2j * np.pi * f, r, ell, c, r_load))
+    f_peak, peak = coil_rlc_peak(r, ell, c, r_load)
+    if zeta < 2**-0.5:
+        assert f_peak == pytest.approx(f[np.argmax(gain)], rel=1e-4)
+        assert peak == pytest.approx(gain.max(), rel=1e-8)
+        assert f_peak < f0
+    else:
+        assert f_peak == 0.0 and np.all(np.diff(gain) < 0)
+
+
+def _rlc_ode(r, ell, c, r_load, t):
+    """Integrate L di/dt = 1 - R i - v, C dv/dt = i - v/R_L from rest for a unit EMF step."""
+    from scipy.integrate import solve_ivp
+
+    g = 0.0 if np.isinf(r_load) else 1.0 / r_load
+    rhs = lambda _, y: [(1.0 - r * y[0] - y[1]) / ell, (y[0] - g * y[1]) / c]
+    sol = solve_ivp(rhs, (0.0, t[-1]), [0.0, 0.0], t_eval=t, rtol=1e-10, atol=1e-13, method="DOP853")
+    return sol.y[1]
+
+
+@pytest.mark.parametrize("r, ell, c, r_load", _PEAK_CASES + [(632.4555320336759, 1e-4, 1e-9, np.inf),
+                                                              (2000.0, 1e-4, 1e-9, np.inf)])
+def test_coil_rlc_step_response_solves_the_circuit_ode(r, ell, c, r_load):
+    f0, zeta, dc = coil_rlc_resonance(r, ell, c, r_load)
+    t = np.linspace(0.0, 30.0 / f0, 3001)
+    y = coil_rlc_step_response(t, r, ell, c, r_load)
+    assert np.allclose(y, _rlc_ode(r, ell, c, r_load, t), atol=1e-7)
+    w0 = 2 * np.pi * f0
+    slowest = w0 * (zeta - np.sqrt(zeta**2 - 1)) if zeta > 1 else zeta * w0   # the slowest decay rate
+    assert coil_rlc_step_response(50.0 / slowest, r, ell, c, r_load) == pytest.approx(dc, rel=1e-12, abs=1e-12)
+    assert coil_rlc_step_response(-1.0, r, ell, c, r_load) == 0.0

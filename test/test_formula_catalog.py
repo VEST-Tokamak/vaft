@@ -122,7 +122,7 @@ def test_the_catalog_counts_the_known_public_surface():
         "kinetic": 7,
         "turbulence": 16,  # predator-prey (5) + fluctuation fluxes, drift, shear, Reynolds stress (11)
         "transport": 9,  # random-walk/TGK diffusivity, constitutive fluxes, classical/Bohm/gyro-Bohm scales
-        "inductive_sensor": 8,  # Faraday pick-up, coil RLC transfer and resonance, integrators, drift, trapezoid, Helmholtz
+        "inductive_sensor": 10,  # Faraday pick-up, coil RLC transfer, resonance, peak and step response, integrators, drift, trapezoid, Helmholtz
         "regularized_profiles": 3,  # explicit opt-in module, outside the star namespace
         "units": 3,  # explicit opt-in unit scale factors, outside the star namespace
     }

@@ -7,8 +7,8 @@ from _diagram_layout import HAS_TEX, assert_clean, boxes, check_layout, edges
 import vaft.diagram
 from vaft.diagram import _circuit as cc
 from vaft.diagram._scene import Label, Marker, Polyline
-from vaft.diagram._inductive_sensor import BODE_DAMPING, INTEGRATOR_PARAMETERS
-from vaft.formula.inductive_sensor import trapezoid_integrator_gain_ratio
+from vaft.diagram._inductive_sensor import BODE_DAMPING, BODE_REGIMES, INTEGRATOR_PARAMETERS
+from vaft.formula.inductive_sensor import coil_rlc_peak, coil_rlc_step_response, trapezoid_integrator_gain_ratio
 
 BUILDERS = ("inductive_sensor_chain", "inductive_coil_rlc_bode", "integrator_response_and_drift")
 
@@ -28,8 +28,9 @@ def test_chain_runs_field_to_observable_and_separates_measured_from_inferred(cha
     assert {f"edge:{a}->{b}" for a, b in m["edges"]} == set(edges(chain))
 
 
-def test_chain_layout_is_clean(chain):
-    assert_clean(check_layout(chain, fit=HAS_TEX))
+@pytest.mark.parametrize("name", BUILDERS)
+def test_layout_is_clean(name):
+    assert_clean(check_layout(getattr(vaft.diagram, name)(), fit=HAS_TEX))
 
 
 def _y_extent(items):
@@ -190,13 +191,19 @@ def test_axis_titles_share_one_size(name):
     from vaft.diagram._inductive_sensor import AXIS_FONT
     d = getattr(vaft.diagram, name)()
     titles = [it for it in d.scene.items if isinstance(it, Label) and it.style.split(",")[0] in ("xlabel", "ylabel")]
-    assert len(titles) == 4 and all(it.style.endswith(f"font={AXIS_FONT}") for it in titles)
+    assert len(titles) >= 4 and all(it.style.endswith(f"font={AXIS_FONT}") for it in titles)
 
 
-def test_bode_legend_is_one_shared_row_and_the_lag_label_sits_at_the_asymptote():
+def test_bode_legend_names_each_regime_and_the_lag_label_sits_at_the_asymptote():
     d = vaft.diagram.inductive_coil_rlc_bode()
-    rows = {round(it.at[1], 9) for it in d.scene.items if isinstance(it, Label) and it.role == "legend"}
-    assert len(rows) == 1
+    legend = [it.text for it in d.scene.items if isinstance(it, Label) and it.role == "legend"]
+    assert len(legend) == len(BODE_DAMPING)
+    for regime, text in zip(BODE_REGIMES, legend):
+        assert text.startswith(regime) and "\\zeta" in text
+    # the names are true of the ratios drawn: resonant below 1/sqrt2, Butterworth at it, overdamped above 1
+    weak, moderate, flat, over = BODE_DAMPING
+    assert weak < moderate < 2 ** -0.5 and flat == pytest.approx(2 ** -0.5) and over > 1
+    assert "Butterworth" in BODE_REGIMES[2] and "overdamped" in BODE_REGIMES[3]
     x, y = d.model["lag"].labels["lag_high"]
     assert x > 0 and y > 180
 
@@ -218,3 +225,97 @@ def test_bode_region_labels_clear_every_curve():
         if key.startswith("zeta"):
             near = np.abs(curve[:, 0] - x) < 0.25      # the label's half-width in log10(f/f0)
             assert np.all(np.abs(curve[near, 1] - y) > 4.0), key   # and half-height in dB, with margin
+
+
+def test_chain_coil_impedance_box_holds_l_and_r_but_not_the_emf(chain):
+    box_ = [it for it in chain.scene.items if isinstance(it, Polyline) and it.role == "circuit:impedance"][0]
+    (x0, y0), (x1, y1) = np.min(box_.points, axis=0), np.max(box_.points, axis=0)
+    inside = lambda p: x0 < p[0] < x1 and y0 < p[1] < y1
+    for role in ("circuit:L", "circuit:R"):
+        assert all(inside(it.at) for it in chain.scene.items if isinstance(it, Label) and it.role == role)
+    emf = [it for it in chain.scene.items if isinstance(it, Polyline) and it.role == "circuit:body"]
+    assert emf and not any(inside(p) for it in emf for p in it.points)
+    texts = " ".join(it.text for it in chain.scene.items if isinstance(it, Label) and it.role.startswith("circuit"))
+    for words in ("Coil impedance", "Z_\\mathrm{coil} = R + i\\omega L", "Z_C = 1/i\\omega C", "self-",
+                  "ohmic", "R_\\mathrm{load}", "input loading", "Z_\\mathrm{coil} + Z_\\mathrm{sh}"):
+        assert words in texts, words
+    sections = [it.text for it in chain.scene.items if isinstance(it, Label) and it.role == "circuit:section"]
+    assert [s.split(":")[0] for s in sections] == ["coil", "cable", "integrator", "acquisition"]
+
+
+def test_bode_peaks_sit_below_f0_where_the_kernel_puts_them(bode):
+    gain = bode.model["gain"]
+    for zeta in BODE_DAMPING:
+        key = f"zeta={zeta:.3g}"
+        x, g = gain.curves[key].T
+        from vaft.diagram._inductive_sensor import _normalized_coil_parameters
+        if coil_rlc_peak(*_normalized_coil_parameters(zeta))[0] > 0:     # Butterworth sits on the boundary
+            assert zeta < 0.5
+            xp, gp = gain.points[key]
+            assert xp < 0 and 10 ** xp == pytest.approx(np.sqrt(1 - 2 * zeta**2), rel=1e-9)
+            assert gp == pytest.approx(g.max(), abs=0.05) and x[np.argmax(g)] == pytest.approx(xp, abs=0.01)
+        else:
+            assert key not in gain.points and g.max() <= 1e-6                  # no resonant peak: flat or falling
+
+
+def test_bode_step_panel_drives_the_circuit_with_an_emf_step(bode):
+    from vaft.diagram._inductive_sensor import _normalized_coil_parameters
+    step = bode.model["step"]
+    for zeta in BODE_DAMPING:
+        t, y = step.curves[f"zeta={zeta:.3g}"].T
+        assert np.allclose(y, coil_rlc_step_response(t, *_normalized_coil_parameters(zeta)), atol=1e-8)
+        overshoot = y.max() - 1.0
+        if zeta < 1:   # Ogata's overshoot exp(-pi zeta / sqrt(1 - zeta^2))
+            assert overshoot == pytest.approx(np.exp(-np.pi * zeta / np.sqrt(1 - zeta**2)), abs=2e-3)
+        else:
+            assert overshoot <= 1e-9
+
+
+def test_bode_energy_swaps_between_l_and_c_and_only_resistance_removes_it(bode):
+    from vaft.diagram._inductive_sensor import _normalized_coil_parameters
+    energy = bode.model["energy"]
+    t, w_c = energy.curves["W_C"].T
+    _, w_l = energy.curves["W_L"].T
+    _, total = energy.curves["total"].T
+    assert np.allclose(total, w_c + w_l, atol=1e-8) and total[0] == pytest.approx(1.0)
+    # dW/dt = -I^2 R, in units of C/2: d(total)/dt = -2 R C (dy/dt)^2 = -2 R (I^2 / C)... with I^2 = W_L C / L
+    r, ell, c = _normalized_coil_parameters(BODE_DAMPING[0])
+    rate = np.gradient(total, t)
+    assert np.allclose(rate[5:-5], -2 * r * w_l[5:-5] / ell, atol=2e-3)
+    assert np.all(np.diff(total) <= 1e-9)
+    # weak damping swaps many times; overdamped energy is gone before the first swap would finish
+    swaps = np.sum((w_l[1:-1] > w_l[:-2]) & (w_l[1:-1] > w_l[2:]))
+    assert swaps >= 5
+    _, heavy = energy.curves["total_overdamped"].T
+    assert heavy[np.searchsorted(t, 1.0)] < 0.05
+
+
+@pytest.fixture(scope="module")
+def integrators():
+    return vaft.diagram.integrator_response_and_drift()
+
+
+def test_integrator_panel_a_adds_only_the_leak_resistor(integrators):
+    roles = [it.role for it in integrators.scene.items]
+    assert roles.count("circuit:Rleak") == 1
+    texts = " ".join(it.text for it in integrators.scene.items if isinstance(it, Label) and it.role == "circuit:H")
+    assert "H_\\mathrm{ideal}(s) = -\\dfrac{1}{R_iC_i\\,s}" in texts
+    assert "(s + 1/\\tau)" in texts and "\\tau = R_\\mathrm{leak}C_i" in texts
+    assert set(integrators.model["circuits"]) == {"ideal", "leaky"}
+
+
+def test_integrator_panel_b_rebuild_drifts_under_a_constant_field(integrators):
+    origin = integrators.model["origin"]
+    t, b = origin["B"].T
+    _, v = origin["V"].T
+    _, rec = origin["rec"].T
+    assert np.ptp(b) == 0 and np.ptp(v) == 0 and v[0] > 0          # constant field, only an offset
+    # B_rec = B(0) - (1/NA) int V dt with NA = 1 in display units, by the trapezoid rule on the curve
+    integral = np.concatenate([[0.0], np.cumsum(0.5 * (v[1:] + v[:-1]) * np.diff(t))])
+    assert np.allclose(rec, b[0] - integral, atol=1e-9) and rec[0] == b[0]
+
+
+def test_integrator_panel_c_leaky_ratio_is_the_high_pass(integrators):
+    lx, leaky = integrators.model["response"].curves["leaky"].T
+    omega_tau = 2 * np.pi * 10 ** lx * INTEGRATOR_PARAMETERS["tau_leak"]
+    assert np.allclose(leaky, np.abs(1j * omega_tau / (1 + 1j * omega_tau)), atol=1e-8)

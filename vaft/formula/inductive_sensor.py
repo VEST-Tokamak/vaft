@@ -39,7 +39,9 @@ from vaft.formula.constants import MU0
 
 __all__ = [
     "coil_flux_linkage",
+    "coil_rlc_peak",
     "coil_rlc_resonance",
+    "coil_rlc_step_response",
     "coil_rlc_transfer",
     "faraday_emf",
     "helmholtz_axial_field",
@@ -229,6 +231,112 @@ def coil_rlc_resonance(resistance, inductance, capacitance, load_resistance=np.i
     omega0 = np.sqrt((r + r_load) / (ell * c * r_load))
     zeta = (ell + r * r_load * c) / (ell * c * r_load) / (2.0 * omega0)
     return omega0 / (2 * np.pi), zeta, r_load / (r + r_load)
+
+
+def coil_rlc_peak(resistance, inductance, capacitance, load_resistance=np.inf):
+    r"""Frequency and height of the gain peak of the coil circuit of :func:`coil_rlc_transfer`.
+
+    Definition: with $f_0$, $\zeta$ and the DC gain $K$ of
+    :func:`coil_rlc_resonance`, $H(s) = K\omega_0^2/(s^2 + 2\zeta\omega_0 s
+    + \omega_0^2)$ for any load, and $|H(i\omega)|$ peaks at
+    $f_\mathrm{peak} = f_0\sqrt{1 - 2\zeta^2}$ with height
+    $K/(2\zeta\sqrt{1 - \zeta^2})$ when $\zeta < 1/\sqrt2$.  For
+    $\zeta \ge 1/\sqrt2$ the gain falls monotonically from $K$ at $f = 0$.
+
+    Parameters
+    ----------
+    resistance : float
+        Series resistance $R$ of coil and leads [ohm].
+    inductance : float
+        Self-inductance $L$ of the coil [H].
+    capacitance : float
+        Shunt capacitance $C$ of winding and cable [F].
+    load_resistance : float
+        Load resistance $R_L$; ``inf`` for an open input [ohm].
+
+    Returns
+    -------
+    f_peak : float
+        Frequency of the largest gain; 0 when there is no resonant peak [Hz].
+    peak_gain : float
+        The largest gain $|H|$ [-].
+
+    Physical interpretation
+    -----------------------
+    The peak sits *below* the undamped natural frequency $f_0$, and only
+    approaches it as $\zeta \to 0$; at $f_0$ itself the gain is
+    $K/2\zeta$.  Finite loading changes $f_0$, $\zeta$ and $K$ but not the
+    form of these expressions, because the loaded circuit is still a
+    second-order low-pass with a constant numerator.
+
+    References
+    ----------
+    .. [1] K. Ogata, *Modern Control Engineering*, 5th ed., Prentice Hall
+       (2010), sec. 7-2: resonant peak and resonant frequency of a
+       second-order system.
+    """
+    f0, zeta, gain = coil_rlc_resonance(resistance, inductance, capacitance, load_resistance)
+    if zeta >= 1.0 / np.sqrt(2.0):
+        return 0.0, gain
+    return f0 * np.sqrt(1.0 - 2.0 * zeta**2), gain / (2.0 * zeta * np.sqrt(1.0 - zeta**2))
+
+
+def coil_rlc_step_response(time, resistance, inductance, capacitance, load_resistance=np.inf):
+    r"""Output of the coil circuit of :func:`coil_rlc_transfer` after a unit step of the coil EMF.
+
+    Definition: the inverse Laplace transform of $H(s)/s$ with
+    $H = K\omega_0^2/(s^2 + 2\zeta\omega_0 s + \omega_0^2)$, starting from rest:
+    $y = K[1 - e^{-\zeta\omega_0 t}(\cos\omega_d t + \zeta\omega_0/\omega_d
+    \sin\omega_d t)]$ with $\omega_d = \omega_0\sqrt{1 - \zeta^2}$ for
+    $\zeta < 1$, $y = K[1 - (1 + \omega_0 t)e^{-\omega_0 t}]$ for
+    $\zeta = 1$, and $y = K[1 - (p_2 e^{p_1 t} - p_1 e^{p_2 t})/(p_2 - p_1)]$
+    with $p_{1,2} = -\omega_0(\zeta \mp \sqrt{\zeta^2 - 1})$ for $\zeta > 1$.
+
+    Parameters
+    ----------
+    time : array_like
+        Time since the step; zero output before it [s].
+    resistance : float
+        Series resistance $R$ of coil and leads [ohm].
+    inductance : float
+        Self-inductance $L$ of the coil [H].
+    capacitance : float
+        Shunt capacitance $C$ of winding and cable [F].
+    load_resistance : float
+        Load resistance $R_L$; ``inf`` for an open input [ohm].
+
+    Returns
+    -------
+    ndarray
+        Output voltage per volt of EMF step [-].
+
+    Physical interpretation
+    -----------------------
+    The input is the coil's EMF, not the field: an EMF step is a field
+    *ramp*.  An underdamped circuit overshoots and rings at $\omega_d$ --
+    the time-domain face of the Bode peak -- inside an envelope
+    $e^{-\zeta\omega_0 t}$; an overdamped one creeps to $K$ without
+    overshoot.
+
+    References
+    ----------
+    .. [1] K. Ogata, *Modern Control Engineering*, 5th ed., Prentice Hall
+       (2010), sec. 5-3: unit-step response of second-order systems.
+    """
+    f0, zeta, gain = coil_rlc_resonance(resistance, inductance, capacitance, load_resistance)
+    w0 = 2.0 * np.pi * f0
+    t = np.asarray(time, dtype=float)
+    tp = np.maximum(t, 0.0)
+    if np.isclose(zeta, 1.0, rtol=0.0, atol=1e-12):
+        y = 1.0 - (1.0 + w0 * tp) * np.exp(-w0 * tp)
+    elif zeta < 1.0:
+        wd = w0 * np.sqrt(1.0 - zeta**2)
+        y = 1.0 - np.exp(-zeta * w0 * tp) * (np.cos(wd * tp) + zeta * w0 / wd * np.sin(wd * tp))
+    else:
+        root = np.sqrt(zeta**2 - 1.0)
+        p1, p2 = -w0 * (zeta - root), -w0 * (zeta + root)
+        y = 1.0 - (p2 * np.exp(p1 * tp) - p1 * np.exp(p2 * tp)) / (p2 - p1)
+    return np.where(t < 0.0, 0.0, gain * y)
 
 
 def integrator_transfer(s, tau_int, tau_leak=np.inf):
