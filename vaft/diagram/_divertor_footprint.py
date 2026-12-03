@@ -257,3 +257,16 @@ def divertor_heat_footprint(equilibrium=None, *, lambda_q: float = 0.004, spread
 
 
 __all__ = ["divertor_heat_footprint", "footprint_model"]
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "divertor_heat_footprint",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "divertor_heat_footprint.svg": ("divertor_heat_footprint", {}),
+}

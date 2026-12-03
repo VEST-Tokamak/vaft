@@ -351,3 +351,18 @@ def toroidal_symmetry_breaking(*, labels: bool = True, trajectory=None, time=Non
                         -2.6),
         ]
     return Diagram("toroidal_symmetry_breaking", scene + Scene(tuple(items)), model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "guiding_center_invariants", "canonical_toroidal_momentum", "toroidal_symmetry_breaking",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "guiding_center_invariants", "canonical_toroidal_momentum", "toroidal_symmetry_breaking",
+    )},
+}
