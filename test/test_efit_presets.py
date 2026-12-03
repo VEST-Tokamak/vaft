@@ -16,7 +16,7 @@ from omas import save_omas_json
 from test_efit_config import _constraints_ods
 from vaft.code.efit import PRESETS, EFITScientificConfig, apply_sigma_floor, efit_preset, generate_kfile
 from vaft.code.efit.config import routine_profile_config, routine_scientific_config
-from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, PSI_ONLY_SAICON
+from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, PSI_ONLY_SAICON, preset_of
 
 #: k-files written on develop before the 2026-10-01 default change, from the
 #: `_constraints_ods` fixture with INPUT_DIR=/GOLDEN_INPUT_DIR: the routine
@@ -189,6 +189,15 @@ def test_generate_kfile_records_the_preset_beside_its_manifest(tmp_path):
     assert record["scientific_sha256"] == efit_preset("vest_standard").scientific.sha256
     kfile = Path(manifest.read_text().split()[0]).read_text()
     assert int(_key(kfile, "KFFCUR")) == 1
+
+
+def test_a_config_replay_of_a_preset_record_is_that_preset(tmp_path):
+    """--config with a preset's own efit_preset.json records the preset (it used to raise TypeError)."""
+    payload = tmp_path / "replay.json"
+    payload.write_text(json.dumps(efit_preset("rampup_force_free").record()), encoding="utf-8")
+    manifest, result = _run_generate_kfile(tmp_path, "--config", str(payload))
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert json.loads((manifest.parent / PRESET_RECORD).read_text())["name"] == "rampup_force_free"
 
 
 def test_generate_kfile_refuses_a_preset_with_a_basis_override(tmp_path):
@@ -448,6 +457,87 @@ def test_routine_study_drivers_pass_the_whole_configuration(driver):
     source = (REPOSITORY / driver).read_text(encoding="utf-8")
     assert "npprime=scientific" not in source
     assert "numerics=scientific.numerics" in source and "constraints=scientific.constraints" in source
+
+
+def test_rampup_free_edge_frees_only_the_edge_values(tmp_path):
+    """Ladder step 1: the default (2,1) basis and seed with PCURBD = FCURBD = 0."""
+    preset = efit_preset("rampup_free_edge")
+    default = efit_preset("vest_standard").scientific
+    assert preset.scientific.constraints == default.constraints
+    assert preset.scientific.numerics == default.numerics
+    assert preset.scientific.initialization == default.initialization
+    assert preset_of(preset.scientific) is preset
+    ods, _ = preset.prepare_constraints(_constraints_ods(tmp_path))
+    text = _kfile(tmp_path, ods, config=preset.scientific)
+    assert int(_key(text, "KPPCUR")) == default.profile.kppcur and int(_key(text, "PCURBD")) == 0
+    assert int(_key(text, "KFFCUR")) == default.profile.kffcur and int(_key(text, "FCURBD")) == 0
+
+
+def test_rampup_ladder_order():
+    from vaft.code.efit.presets import RAMPUP_LADDER
+
+    assert RAMPUP_LADDER == ("rampup_free_edge", "rampup_force_free")
+    assert all(name in PRESETS for name in RAMPUP_LADDER)
+
+
+def test_rampup_force_free_changes_only_the_current_model_and_seed(tmp_path):
+    """Ladder step 2: p' off, a free-edge 2-term FF', a tall inboard seed; weights as the default."""
+    preset = efit_preset("rampup_force_free")
+    default = efit_preset("vest_standard").scientific
+    assert preset.scientific.constraints == default.constraints
+    assert preset.scientific.numerics == default.numerics
+    assert preset_of(preset.scientific) is preset
+    ods, _ = preset.prepare_constraints(_constraints_ods(tmp_path))
+    text = _kfile(tmp_path, ods, config=preset.scientific)
+    assert int(_key(text, "KPPCUR")) == 0 and int(_key(text, "PCURBD")) == 0
+    assert int(_key(text, "KFFCUR")) == 2 and int(_key(text, "FCURBD")) == 0
+    assert float(_key(text, "RELIP")) == pytest.approx(0.33)
+    assert float(_key(text, "AELIP")) == pytest.approx(0.18)
+    assert float(_key(text, "EELIP")) == pytest.approx(2.5)
+    assert int(_key(text, "ICINIT")) == 1
+    # RZERO/RCENTR stay at the reference radius: only the seed moves.
+    assert float(_key(text, "RZERO")) == pytest.approx(default.initialization.rzero)
+    assert float(_key(text, "SAICON")) == pytest.approx(PSI_ONLY_SAICON)
+
+
+def test_kppcur_zero_needs_no_pressure_edge_constraint():
+    from vaft.code.efit.config import EFITProfileConfig
+
+    assert EFITProfileConfig(kppcur=0, pcurbd=0).kppcur == 0
+    with pytest.raises(ValueError, match="kppcur = 0"):
+        EFITProfileConfig(kppcur=0, pcurbd=1)
+    with pytest.raises(ValueError, match="kffcur must be a positive integer"):
+        EFITProfileConfig(kffcur=0)
+    with pytest.raises(ValueError, match="kppcur must be a non-negative integer"):
+        EFITProfileConfig(kppcur=-1)
+
+
+def test_rampup_kinetic_restores_p_prime_on_the_force_free_model(tmp_path):
+    """The kinetic base for a force-free slice: same FF' basis and seed, p' back (KPPCUR 2, PCURBD 0)."""
+    preset = efit_preset("rampup_kinetic")
+    force_free = efit_preset("rampup_force_free").scientific
+    assert preset.scientific.initialization == force_free.initialization
+    assert preset.scientific.constraints == force_free.constraints
+    assert preset.scientific.numerics == force_free.numerics
+    assert preset_of(preset.scientific) is preset
+    ods, _ = preset.prepare_constraints(_constraints_ods(tmp_path))
+    text = _kfile(tmp_path, ods, config=preset.scientific)
+    assert int(_key(text, "KPPCUR")) == 2 and int(_key(text, "PCURBD")) == 0
+    assert int(_key(text, "KFFCUR")) == 2 and int(_key(text, "FCURBD")) == 0
+    assert int(_key(text, "ICINIT")) == 1
+
+
+def test_kinetic_base_preset_maps_only_the_pressure_free_preset():
+    from vaft.code.efit.presets import KINETIC_BASE_PRESET, kinetic_base_preset
+
+    assert kinetic_base_preset("rampup_force_free") == "rampup_kinetic"
+    assert kinetic_base_preset(None) == DEFAULT_PRESET
+    for name in PRESETS:
+        base = kinetic_base_preset(name)
+        assert efit_preset(base).scientific.profile.kppcur > 0, name
+    assert set(KINETIC_BASE_PRESET) <= set(PRESETS)
+    with pytest.raises(ValueError, match="unknown EFIT preset"):
+        kinetic_base_preset("no_such_preset")
 
 
 def test_the_legacy_default_name_resolves_to_the_same_preset():

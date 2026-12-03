@@ -105,10 +105,16 @@ class EFITProfileConfig:
     alphafp: float | None = None
 
     def __post_init__(self) -> None:
-        for name in ("kppcur", "kffcur"):
+        # KPPCUR = 0 fits no pressure term at all (p' = 0): the ramp-up
+        # basis of the ``rampup_force_free`` preset.  FF' must keep at least one
+        # coefficient, or there is no plasma current to fit.
+        for name, least in (("kppcur", 0), ("kffcur", 1)):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, Integral) or value <= 0:
-                raise ValueError(f"{name} must be a positive integer")
+            if isinstance(value, bool) or not isinstance(value, Integral) or value < least:
+                raise ValueError(
+                    f"{name} must be a non-negative integer" if least == 0
+                    else f"{name} must be a positive integer"
+                )
             object.__setattr__(self, name, int(value))
         for name in ("kppfnc", "kfffnc"):
             value = getattr(self, name)
@@ -128,6 +134,8 @@ class EFITProfileConfig:
         # coefficient from 2..KFFCUR and indexes the matching P' coefficient.
         # A shorter P' basis would therefore address a different parameter,
         # while KFFCUR=1 would add no row at all.
+        if self.kppcur == 0 and self.pcurbd:
+            raise ValueError("pcurbd = 1 constrains a p' coefficient; with kppcur = 0 there is none")
         if self.fwtbp and self.kffcur < 2:
             raise ValueError("fwtbp requires kffcur >= 2")
         if self.fwtbp and self.kppcur < self.kffcur:

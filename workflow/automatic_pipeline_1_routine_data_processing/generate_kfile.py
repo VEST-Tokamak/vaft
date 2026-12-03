@@ -178,7 +178,8 @@ def main() -> int:
         # A --config payload that resolves (by sha) to a named preset is that
         # preset: record it, so the product does not read `unrecorded` and a
         # replay carries the same floor and provenance as a --preset run.
-        preset_name = preset_of(scientific_config)
+        matched = preset_of(scientific_config)
+        preset_name = matched.name if matched is not None else None
     if preset_name:
         preset = efit_preset(preset_name)
         ods, floor_changes = preset.prepare_constraints(ods)
