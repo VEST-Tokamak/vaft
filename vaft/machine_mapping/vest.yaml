@@ -264,7 +264,11 @@
         #     current change, so the corrected trace stays continuous. A
         #     positive mean (a slow positive tail, a second discharge) is not
         #     this artefact and is left alone, as is one above
-        #     `max_step_fraction` of the peak (largest seen: ~20 %). Removed
+        #     `max_step_fraction` of the peak (largest seen: ~20 %), and so is a
+        #     final fall longer than `max_fall_s`: the fall duration is bimodal
+        #     (median 4.7 ms vs 50-180 ms slow ramp-downs), and on the slow
+        #     ones the tail is a large drift the correction only worsened (54
+        #     worse, 0 better on 776 corrected shots, all eras). Removed
         #     from the final plasma current, after FL10 and the sign. On 1,239
         #     held-out shots the >= 150 kA post-discharge mean goes from
         #     -5..-8 kA to about -1 kA.
@@ -277,18 +281,28 @@
         # the whole record stays uncorrected (leak inversion alone made those
         # records worse, 73 vs 3 shots).
         #
-        # Enabled from 44795, the first shot where field 275 is consistent
-        # with field 109 and where tau and the validation come from. Earlier
-        # eras were checked (1,240 shots < 44795, correction forced on) and
-        # stay off: shots before ~30000 have no field 109; where the step is
-        # removed the post-discharge mean improves (42747-44794, 16 shots
-        # >= 100 kA: -5.1 -> -0.7 kA), but the post-quench decay does not fit
-        # tau = 1.73 s (median 3.9 s there, no decay at all in 30000-39999),
-        # so the integrator is not the one tau describes. Extending earlier
-        # needs a per-era tau (#2516 follow-up). The uncorrected sensor current
-        # stays available as magnetics.rogowski_coil[0].current.
+        # Enabled for every shot with field 109 (from ~29361; earlier shots
+        # have no such record). The correction reads field 109 alone, so the
+        # field-275 era is not a precondition, and the calibration of field
+        # 109 has no revision across that range. Validation with the guards
+        # above, post-discharge mean on corrected shots (worse/better by
+        # > 1 kA; median for >= 100 kA peaks):
+        #   29361-34999   2/38    -3.9 -> -0.9 kA (28 shots >= 100 kA)
+        #   35000-39999   3/8     -1.9 -> -0.9 kA (3; mostly low current)
+        #   40000-42674   4/12    -2.9 -> +0.0 kA (18)
+        #   42675-44794   0/14    -4.8 -> -0.6 kA (16)
+        #   44795-47116   0/66    -4.4..-6.2 -> -0.5 kA (85)
+        #   47117-        4/283   -8.6 -> -0.0 kA (259)
+        # Before 44795 the sample is every 10th-20th shot. The decay time of
+        # the uncorrected tail (shots with |S| >= 5 kA) is 1.1-3.3 s by era
+        # against 1.3-1.9 s after 44795, with few shots per era; the
+        # in-discharge effect of tau stays below ~1.3 kA (p95), so a per-era
+        # tau is not resolved by these data (bench measurement: #2516 WP5).
+        # An era can be switched off with a `revisions` entry
+        # (`correction: none`). The uncorrected sensor current stays
+        # available as magnetics.rogowski_coil[0].current.
         integrator:
-          correction: none
+          correction: leak_and_quench_step
           leak_tau_s: 1.73
           end_fraction: 0.05
           quench_start_fraction: 0.8
@@ -296,10 +310,8 @@
           record_end_margin_s: 0.010
           min_peak_a: 10000.0
           max_step_fraction: 0.3
+          max_fall_s: 0.030
           detection_median_window_s: 0.001
-          revisions:
-            - from_shot: 44795
-              correction: leak_and_quench_step
         reference_comparison:
           sample_rate: 25000.0
           cutoff_frequency: 2500.0

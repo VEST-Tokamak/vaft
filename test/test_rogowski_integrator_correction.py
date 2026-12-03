@@ -166,6 +166,21 @@ def test_a_single_glitch_sample_does_not_move_the_detection(glitch_time):
     assert result.step == pytest.approx(clean.step, abs=1.0)
 
 
+def test_a_slow_ramp_down_is_not_taken_for_a_quench():
+    """A 120 ms ramp-down with a negative tail is refused; a fast fall is kept."""
+    rise = np.clip((TIME - 0.27) / 0.02, 0.0, 1.0)
+    slow = 2.0e5 * np.sin(0.5 * np.pi * rise) ** 2 * np.clip(1.0 - (TIME - 0.30) / 0.12, 0.0, 1.0)
+    trace = slow + STEP * (TIME > 0.42)
+    result = rogowski_coil_quench_step_removal(TIME, trace)
+    assert not result.applied and "slow ramp-down" in result.reason
+    assert result.t_end - result.t_quench > 0.030
+    np.testing.assert_array_equal(result.current, trace)
+    fast = rogowski_coil_quench_step_removal(TIME, _true_current(TIME) + STEP * (TIME > 0.311))
+    assert fast.applied
+    # the guard is the only thing refusing this trace
+    assert rogowski_coil_quench_step_removal(TIME, trace, max_fall_duration=np.inf).applied
+
+
 def test_step_removal_declines_when_the_record_ends_too_early():
     keep = TIME < 0.33
     result = rogowski_coil_quench_step_removal(TIME[keep], _true_current(TIME[keep]))
@@ -191,11 +206,34 @@ def _write_shot(path, shot, ip_desired, *, calibration=1.0e-5, sign=-1.0, fl10=F
         json.dump(payload, handle)
 
 
-def test_era_boundary_is_44795():
-    assert magnetics_mapping._plasma_integrator_for_shot(44794) is None
-    config = magnetics_mapping._plasma_integrator_for_shot(44795)
+@pytest.mark.parametrize("shot", [29361, 39915, 44794, 44795, 48000])
+def test_every_field_109_shot_is_corrected(shot):
+    """One policy for the whole field-109 record (first shot with it: ~29361)."""
+    config = magnetics_mapping._plasma_integrator_for_shot(shot)
     assert config["correction"] == "leak_and_quench_step"
     assert config["leak_tau_s"] == pytest.approx(1.73)
+
+
+def _patched_integrator(monkeypatch, edit):
+    original = magnetics_mapping.resolve_vest_diagnostic
+
+    def patched(shot, name, *args, **kwargs):
+        config = original(shot, name, *args, **kwargs)
+        if name == "plasma_current":
+            config = json.loads(json.dumps(config))
+            edit(config["processing"]["integrator"])
+        return config
+
+    monkeypatch.setattr(magnetics_mapping, "resolve_vest_diagnostic", patched)
+
+
+def test_an_era_can_still_be_switched_off_by_a_revision(monkeypatch):
+    _patched_integrator(
+        monkeypatch,
+        lambda item: item.update(revisions=[{"from_shot": 40000, "to_shot": 40999, "correction": "none"}]),
+    )
+    assert magnetics_mapping._plasma_integrator_for_shot(40500) is None
+    assert magnetics_mapping._plasma_integrator_for_shot(41000) is not None
 
 
 def test_vfit_plasma_current_removes_leak_and_step(tmp_path):
@@ -246,7 +284,7 @@ def test_a_declined_step_leaves_the_whole_record_uncorrected(tmp_path, monkeypat
 
 @pytest.mark.parametrize("shot", [45000, 46500])
 def test_the_fl10_subtract_eras_are_corrected_too(tmp_path, shot):
-    """44795-46402 (legacy subtract) and 46403-47116 (windowed) get both stages."""
+    """The legacy-subtract (< 46403) and windowed (46403-47116) FL10 eras get both stages."""
     truth = _true_current(TIME)
     source = tmp_path / "raw.json.gz"
     _write_shot(source, shot, _recorded(TIME, truth, STEP, TAU), fl10=True)
@@ -301,15 +339,6 @@ def test_a_record_with_a_nan_is_left_uncorrected_and_says_so(tmp_path):
 
 
 def test_an_unknown_correction_is_refused(monkeypatch):
-    original = magnetics_mapping.resolve_vest_diagnostic
-
-    def patched(shot, name, *args, **kwargs):
-        config = original(shot, name, *args, **kwargs)
-        if name == "plasma_current":
-            config = json.loads(json.dumps(config))
-            config["processing"]["integrator"]["revisions"][0]["correction"] = "bogus"
-        return config
-
-    monkeypatch.setattr(magnetics_mapping, "resolve_vest_diagnostic", patched)
+    _patched_integrator(monkeypatch, lambda item: item.update(correction="bogus"))
     with pytest.raises(ValueError, match="bogus"):
         magnetics_mapping._plasma_integrator_for_shot(48000)

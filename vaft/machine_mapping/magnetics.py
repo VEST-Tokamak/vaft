@@ -1158,6 +1158,7 @@ def _remove_quench_step(
         record_end_margin=float(integrator["record_end_margin_s"]),
         min_peak=float(integrator["min_peak_a"]),
         max_step_fraction=float(integrator["max_step_fraction"]),
+        max_fall_duration=float(integrator["max_fall_s"]),
         detection_median_window=float(integrator["detection_median_window_s"]),
     )
     if acquisition_report is not None:

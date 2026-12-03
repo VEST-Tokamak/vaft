@@ -1939,6 +1939,7 @@ def rogowski_coil_quench_step_removal(
     record_end_margin=0.010,
     min_peak=1.0e4,
     max_step_fraction=0.3,
+    max_fall_duration=0.030,
     detection_median_window=1.0e-3,
     min_window_samples=10,
 ):
@@ -1965,6 +1966,9 @@ def rogowski_coil_quench_step_removal(
     max_step_fraction : float, optional
         A step larger than this fraction of the peak is refused as not an
         integrator offset [-].
+    max_fall_duration : float, optional
+        A final fall (quench start to end) longer than this is a slow
+        ramp-down, not a quench, and is refused; ``inf`` disables the check [s].
     detection_median_window : float, optional
         Width of the running median the peak, end and fall are found on, so a
         single glitch sample cannot move them [s].
@@ -1985,7 +1989,8 @@ def rogowski_coil_quench_step_removal(
        the end, where the plasma current is zero.
     3. Refuse ``S`` unless it is negative and below ``max_step_fraction`` of
        the peak.
-    4. Find the start of the final fall (``quench_start_fraction``).
+    4. Find the start of the final fall (``quench_start_fraction``) and
+       refuse a fall longer than ``max_fall_duration``.
     5. Lay ``S`` down through the fall in proportion to the cumulative
        :math:`|\\Delta I_p|` of the record, so the correction reaches ``S``
        exactly at the end.
@@ -2005,7 +2010,10 @@ def rogowski_coil_quench_step_removal(
     Validated-workflow defaults from the VEST study in [1]_: the window starts
     30 ms after the end to clear a few-kA transient about 13 ms after it; the
     fractions, the minimum peak, the step bound (the largest VEST steps reach
-    about 20 % of the peak) and the 1 ms median are empirical choices.
+    about 20 % of the peak) and the 1 ms median are empirical choices.  On
+    VEST the final-fall duration is bimodal (median 4.7 ms; slow ramp-downs
+    take 50-180 ms and carry large post-discharge drifts the correction only
+    worsens), and ``max_fall_duration`` = 30 ms sits in the gap between them.
 
     Applicability
     -------------
@@ -2030,8 +2038,10 @@ def rogowski_coil_quench_step_removal(
     values = np.asarray(current, dtype=float)
     nan = float("nan")
 
-    def skipped(reason, t_peak=nan, t_end=nan, step=nan):
-        return RogowskiQuenchStepResult(values.copy(), False, reason, step, t_peak, nan, t_end)
+    def skipped(reason, t_peak=nan, t_end=nan, step=nan, t_quench=nan):
+        return RogowskiQuenchStepResult(
+            values.copy(), False, reason, step, t_peak, t_quench, t_end
+        )
 
     if values.size < 3 or not np.all(np.isfinite(values)):
         return skipped("non-finite or too short record")
@@ -2059,6 +2069,16 @@ def rogowski_coil_quench_step_removal(
 
     high = np.flatnonzero(median[k_peak : k_end + 1] >= float(quench_start_fraction) * peak)
     k_quench = k_peak + int(high[-1])
+    t_quench = float(time[k_quench])
+    if t_end - t_quench > float(max_fall_duration):
+        return skipped(
+            f"final fall lasts {1e3 * (t_end - t_quench):.1f} ms, longer than "
+            "max_fall_duration (a slow ramp-down, not a quench)",
+            t_peak,
+            t_end,
+            step,
+            t_quench,
+        )
     weights = np.ones(values.size)
     weights[: k_quench + 1] = 0.0
     if k_end > k_quench:
@@ -2070,7 +2090,7 @@ def rogowski_coil_quench_step_removal(
             weights[k_quench + 1 : k_end + 1] = np.linspace(0.0, 1.0, k_end - k_quench + 1)[1:]
     corrected = values - step * weights
     return RogowskiQuenchStepResult(
-        corrected, True, "applied", step, t_peak, float(time[k_quench]), t_end
+        corrected, True, "applied", step, t_peak, t_quench, t_end
     )
 
 
