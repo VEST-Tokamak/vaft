@@ -514,10 +514,10 @@ def test_the_preset_in_a_gacode_profile_is_quasi_neutral_at_zeff_two(transport_p
     np.testing.assert_array_equal(v.ti[1], np.atleast_2d(p.ti)[0])
 
 
-# The two tests below pass explicit ADF11 tables: with ``tables=None`` the resolver downloads
+# This test and the next pass explicit ADF11 tables: with ``tables=None`` the resolver downloads
 # from OPEN-ADAS, which made the develop core gate fail on 2026-12-03 when the OPEN-ADAS TLS
-# certificate expired.  Synthetic tables keep the lumping/refusal contract in core with no
-# network; the real tables run only when they are already in the local cache (never downloaded).
+# certificate expired.  Synthetic tables keep both contracts in core with no network; this test
+# also runs on the real tables when they are already in the local cache (never downloaded).
 @pytest.mark.parametrize("which", ["synthetic", "real_adf11"])
 def test_a_radial_composition_is_lumped_at_the_surface(transport_profile, which):
     from vaft.process.impurity import resolve_radial_composition, surface_composition_profile
@@ -534,7 +534,10 @@ def test_a_radial_composition_is_lumped_at_the_surface(transport_profile, which)
         # ... and the Z^2 moment, i.e. the composition's Z_eff, at the surface
         assert np.interp(rho_s, rho, v.z_eff) == pytest.approx(np.interp(rho_s, rho, radial.zeff), rel=2e-3)
         assert v.provenance["ni"]["surface_r_over_a"] == r
-    assert surface_composition_profile(p, radial, 0.8).z[1] < surface_composition_profile(p, radial, 0.3).z[1]
+    # the lumped charge falls with T_e towards the edge; carbon is nearly stripped on the synthetic
+    # tables (a 6e-4 relative margin), so oxygen carries that case
+    z_edge, z_core = surface_composition_profile(p, radial, 0.8).z, surface_composition_profile(p, radial, 0.3).z
+    assert z_edge[1] < z_core[1] and z_edge[2] < z_core[2]
 
 
 def test_surface_profiles_refuse_a_foreign_grid_or_surface(transport_profile):
@@ -563,7 +566,9 @@ def _synthetic_tables():
 
 def _real_adf11_tables():
     """The OPEN-ADAS C/O 96 tables from the local cache; skipped when absent (nothing is downloaded)."""
-    cache = __import__("pathlib").Path.home() / "Library/Caches/vaft/open_adas/adf11"
+    from vaft.data.open_adas import _user_cache_dir
+
+    cache = _user_cache_dir()
     tables = {s: (cache / f"acd96_{s.lower()}.dat", cache / f"scd96_{s.lower()}.dat") for s in ("C", "O")}
     if not all(p.is_file() for pair in tables.values() for p in pair):
         pytest.skip("the real ADF11 tables are not in the local OPEN-ADAS cache")
