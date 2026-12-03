@@ -75,6 +75,10 @@ def test_all_is_the_legacy_order_then_new_names_sorted():
     assert vaft.diagram.__all__[len(legacy):] == sorted(set(_index.LOCATIONS) - set(legacy))
     assert set(vaft.diagram.__all__) == set(_index.LOCATIONS)
     assert len(set(legacy)) == len(legacy)
+    # LEGACY_ORDER only shrinks, when a pre-registry name is removed: lower this count in the same
+    # PR. It never grows -- new names are appended sorted -- and an emptied file would otherwise
+    # pass the prefix checks above while reordering all of __all__.
+    assert len(legacy) == 247
     # a layout helper, reachable but deliberately not exported
     assert "side_by_side" not in vaft.diagram.__all__
     assert vaft.diagram._LOCATIONS["side_by_side"] == "._render"
@@ -154,3 +158,22 @@ def test_exports_must_be_a_literal_tuple(tmp_path):
     package = _package(tmp_path, {"_a": 'EXPORTS = ["x"]\n'})
     with pytest.raises(ValueError, match="literal tuple"):
         build.declared_exports(package)
+
+
+def test_a_conflicted_index_is_repaired_by_running_build_as_a_file(tmp_path):
+    """Conflict markers break ``import vaft.diagram``; ``python vaft/diagram/build.py --index`` must not need it."""
+    package = _package(tmp_path, {"_a": 'EXPORTS = ("old", "x", "y")\n'}, legacy=("old",))
+    build.write_index(package)
+    text = (package / "_index.py").read_text(encoding="utf-8")
+    conflicted = text.replace('    "x": "._a",\n', '<<<<<<< ours\n    "x": "._a",\n=======\n    "y": "._a",\n>>>>>>> theirs\n')
+    (package / "_index.py").write_text(conflicted, encoding="utf-8")
+    with pytest.raises(SyntaxError):
+        ast.parse(conflicted)
+    assert build.index_problems(package)
+    build.write_index(package)
+    assert (package / "_index.py").read_text(encoding="utf-8") == text  # LEGACY_ORDER survived
+
+    # and the CLI itself runs as a plain file, without the package (and its index) importing
+    completed = subprocess.run([sys.executable, "-P", str(Path(build.__file__)), "--help"],
+                               capture_output=True, text=True)
+    assert completed.returncode == 0 and "--index" in completed.stdout, completed.stderr

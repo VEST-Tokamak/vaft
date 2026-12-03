@@ -33,16 +33,17 @@ The committed reference SVGs are regenerated and checked with::
 
 from importlib import import_module
 
-from ._index import LEGACY_ORDER, LOCATIONS
+from ._index import LEGACY_ORDER as _LEGACY_ORDER
+from ._index import LOCATIONS as _INDEX
 
 # The pre-registry order first, so existing star-imports and listings keep their
 # order; every newer name after it, sorted, so two new diagrams never append to
 # the same line.
-__all__ = [*LEGACY_ORDER, *sorted(set(LOCATIONS) - set(LEGACY_ORDER))]
+__all__ = [*_LEGACY_ORDER, *sorted(set(_INDEX) - set(_LEGACY_ORDER))]
 
 # ``side_by_side`` is reachable as ``vaft.diagram.side_by_side`` but deliberately
 # not part of ``__all__``: a layout helper, not a diagram.
-_LOCATIONS = {**LOCATIONS, "side_by_side": "._render"}
+_LOCATIONS = {**_INDEX, "side_by_side": "._render"}
 
 
 def __getattr__(name: str):

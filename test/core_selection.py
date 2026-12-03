@@ -474,7 +474,8 @@ CORE_MODULES: tuple[str, ...] = (
 #:
 #: Diagram tests: every drawn O-point, drift and field is the formula's, every
 #: registry entry resolves, and the committed SVGs match their TikZ source. A new
-#: ``test_diagram_*.py`` too slow for this gate is marked ``slow`` or listed below.
+#: ``test_diagram_*.py`` too slow for this gate is listed in ``CORE_EXCLUDED`` below
+#: (a ``slow`` marker alone fails ``test_core_excludes_slow_modules``).
 CORE_GLOBS: tuple[str, ...] = ("test_diagram_*.py",)
 
 #: Glob matches kept out of the gate, each with the reason that fits on one line.

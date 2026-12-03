@@ -25,6 +25,7 @@ import argparse
 import ast
 import hashlib
 import json
+import re
 import sys
 from importlib import import_module
 from pathlib import Path
@@ -42,7 +43,9 @@ Regenerate with ``python -m vaft.diagram.build --index`` after changing a
 module's ``EXPORTS``; ``python -m vaft.diagram.build --check`` fails while this
 file is stale. ``LOCATIONS`` is sorted by name, so two branches that each add a
 diagram touch different lines, and a conflict is resolved by rerunning the
-generator. ``LEGACY_ORDER`` is the ``__all__`` order from before the registry was
+generator: ``python vaft/diagram/build.py --index`` (run as a file, so it works
+while this one holds conflict markers and ``vaft.diagram`` cannot import).
+``LEGACY_ORDER`` is the ``__all__`` order from before the registry was
 generated: it only ever loses names, never gains them; ``vaft.diagram`` appends
 every newer name after it in sorted order.
 """
@@ -74,9 +77,21 @@ def declared_exports(package: Optional[Path] = None) -> Dict[str, Tuple[str, ...
 
 
 def _legacy_order(index: Path) -> Tuple[str, ...]:
+    """``LEGACY_ORDER`` of the committed index.
+
+    Read from the text when the file does not parse -- it holds merge-conflict
+    markers -- so that ``python vaft/diagram/build.py --index`` can repair it:
+    LEGACY_ORDER never gains names, so a conflict never falls inside it.
+    """
     if not index.is_file():
         return ()
-    for node in ast.parse(index.read_text(encoding="utf-8")).body:
+    text = index.read_text(encoding="utf-8")
+    try:
+        tree = ast.parse(text)
+    except SyntaxError:
+        block = text.partition("\nLEGACY_ORDER = (\n")[2].partition("\n)")[0]
+        return tuple(re.findall(r'^    "([^"]+)",$', block, flags=re.MULTILINE))
+    for node in tree.body:
         if isinstance(node, ast.Assign) and any(isinstance(t, ast.Name) and t.id == "LEGACY_ORDER" for t in node.targets):
             return tuple(ast.literal_eval(node.value))
     return ()
@@ -203,6 +218,10 @@ def check(out_dir: Optional[Path] = None) -> List[str]:
     """Every way the committed assets disagree with the current source."""
     out_dir = Path(out_dir or default_output())
     problems = index_problems()
+    if problems:
+        # the index decides which modules are collected; checking assets against a stale one
+        # reports orphans that are not, or fails to import a module that moved
+        return problems
     canonical = _canonical()
     for name, (builder, kwargs) in canonical.items():
         svg = out_dir / name

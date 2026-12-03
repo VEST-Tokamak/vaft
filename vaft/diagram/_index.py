@@ -4,7 +4,9 @@ Regenerate with ``python -m vaft.diagram.build --index`` after changing a
 module's ``EXPORTS``; ``python -m vaft.diagram.build --check`` fails while this
 file is stale. ``LOCATIONS`` is sorted by name, so two branches that each add a
 diagram touch different lines, and a conflict is resolved by rerunning the
-generator. ``LEGACY_ORDER`` is the ``__all__`` order from before the registry was
+generator: ``python vaft/diagram/build.py --index`` (run as a file, so it works
+while this one holds conflict markers and ``vaft.diagram`` cannot import).
+``LEGACY_ORDER`` is the ``__all__`` order from before the registry was
 generated: it only ever loses names, never gains them; ``vaft.diagram`` appends
 every newer name after it in sorted order.
 """

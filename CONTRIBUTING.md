@@ -235,14 +235,17 @@ SVGs -- no shared list:
    `vaft.diagram.build.CANONICAL` collects them; a builder may only draw assets
    declared by the module that exports it.
 3. **Index.** Run `python -m vaft.diagram.build --index`. It rewrites the
-   generated `vaft/diagram/_index.py` (names sorted, so parallel branches touch
-   different lines; on a conflict, rerun it). `vaft.diagram.__all__` keeps the
-   frozen legacy order and appends new names sorted. `--check` fails while the
-   index is stale.
+   generated `vaft/diagram/_index.py` (names sorted, so parallel branches
+   rarely touch the same lines). If a merge does leave conflict markers in it,
+   run `python vaft/diagram/build.py --index` -- as a file, since
+   `vaft.diagram` cannot import a broken index -- and commit the result.
+   `vaft.diagram.__all__` keeps the frozen legacy order and appends new names
+   sorted. `--check` fails while the index is stale.
 4. **Test.** Add `test/test_diagram_<family>.py`. Every `test_diagram_*.py`
    joins the develop gate through `CORE_GLOBS` in `test/core_selection.py`;
-   a test too slow for that gate is marked `slow` or listed in
-   `CORE_EXCLUDED` with its reason.
+   one too slow for that gate is listed in `CORE_EXCLUDED` there with its
+   reason (a `slow` marker alone is not enough: the gate refuses `slow`
+   modules rather than skipping them).
 5. **SVGs.** Run `python -m vaft.diagram.build` (needs `latex` and `dvisvgm`)
    and commit the rendered SVGs; `python -m vaft.diagram.build --check` must
    report no problems.
