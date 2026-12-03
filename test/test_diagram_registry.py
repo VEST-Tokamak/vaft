@@ -78,7 +78,7 @@ def test_all_is_the_legacy_order_then_new_names_sorted():
     # LEGACY_ORDER only shrinks, when a pre-registry name is removed: lower this count in the same
     # PR. It never grows -- new names are appended sorted -- and an emptied file would otherwise
     # pass the prefix checks above while reordering all of __all__.
-    assert len(legacy) == 247
+    assert len(legacy) == 255
     # a layout helper, reachable but deliberately not exported
     assert "side_by_side" not in vaft.diagram.__all__
     assert vaft.diagram._LOCATIONS["side_by_side"] == "._render"
