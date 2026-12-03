@@ -191,6 +191,15 @@ def test_generate_kfile_records_the_preset_beside_its_manifest(tmp_path):
     assert int(_key(kfile, "KFFCUR")) == 1
 
 
+def test_a_config_replay_of_a_preset_record_is_that_preset(tmp_path):
+    """--config with a preset's own efit_preset.json records the preset (it used to raise TypeError)."""
+    payload = tmp_path / "replay.json"
+    payload.write_text(json.dumps(efit_preset("rampup_force_free").record()), encoding="utf-8")
+    manifest, result = _run_generate_kfile(tmp_path, "--config", str(payload))
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert json.loads((manifest.parent / PRESET_RECORD).read_text())["name"] == "rampup_force_free"
+
+
 def test_generate_kfile_refuses_a_preset_with_a_basis_override(tmp_path):
     _, result = _run_generate_kfile(tmp_path, "--preset", "statistical_891", "--npprime", "2")
     assert result.returncode != 0 and "--preset carries its own" in result.stderr

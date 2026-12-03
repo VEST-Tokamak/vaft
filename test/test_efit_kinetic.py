@@ -364,3 +364,19 @@ def test_a_pressure_free_base_kfile_is_refused(tmp_path):
     config = KineticEFITConfig(workdir=tmp_path, shot=39916, time_ms=312.0, base_kfile=str(base))
     with pytest.raises(ValueError, match="KPPCUR = 0"):
         prepare_kinetic_efit_inputs(None, None, config)
+
+
+@pytest.mark.parametrize("text, refused", [
+    (" &IN1\n KFFCUR=2, KPPCUR=0, PCURBD=0\n /\n", True),
+    (" &IN1\n KPPCUR = 2\n KPPCUR = 0\n /\n", True),   # Fortran keeps the last assignment
+    (" &IN1\n KPPCUR = 0\n KPPCUR = 2\n /\n", False),
+    (" &IN1\n kppcur=2\n /\n", False),
+])
+def test_the_pressure_free_guard_reads_kppcur_as_fortran_does(text, refused):
+    from vaft.code.efit.kinetic import _refuse_pressure_free_base
+
+    if refused:
+        with pytest.raises(ValueError, match="KPPCUR = 0"):
+            _refuse_pressure_free_base(text, "k")
+    else:
+        _refuse_pressure_free_base(text, "k")

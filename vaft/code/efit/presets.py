@@ -24,8 +24,9 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     that one change does the work: freeing the FF' edge value (FCURBD = 0).
     The default converges 3 of the 44.  Removing p' or adding FF' terms with
     the edge held at zero does not help (1 of 44 each).
-    The two presets below are tried in order, each on the slices the one
-    before did not reconstruct.  Weights, the sigma floor and termination are
+    The policy (#1027) is to try the two presets below in order, each on the
+    slices the one before did not reconstruct; ``RAMPUP_LADDER`` records the
+    order, and no pipeline applies it yet.  Weights, the sigma floor and termination are
     the default's in both, so the reconstructions of one slice differ only in
     the current model and the seed.
 
@@ -45,8 +46,9 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     Ip within 0.80-1.03 of the Rogowski).  With step 1 the ladder recovers
     17 of the 44, and none of the first 3-8 ms after current onset.
 
-    beta_p is zero by construction.  W and pressure are therefore not
-    published.  The magnetics fix beta_p + li/2, so li is an upper bound
+    beta_p is zero by construction, so W and pressure are not to be
+    published; the reconstruction still carries them (zero), and excluding
+    them downstream is the pipeline's job, not yet implemented.  The magnetics fix beta_p + li/2, so li is an upper bound
     (Thomson gives beta_p ~ 0.05-0.2).  The current-profile shape beyond li
     is set by the basis: edge current, hollowness and FF'(1)/FF'(0).  Ip,
     boundary, rcntr, kappa and q95 do not depend on the basis.
@@ -188,7 +190,7 @@ def rampup_free_edge_scientific_config() -> EFITScientificConfig:
 def rampup_force_free_scientific_config() -> EFITScientificConfig:
     """Ladder step 2: no p' term, a free-edge two-term FF' and a tall inboard seed.
 
-    Only the profile basis and the seed ellipse differ from ``statistical_891``.
+    Only the profile basis and the seed (ellipse and ICINIT 1) differ from ``statistical_891``.
     """
     default = EFITScientificConfig()
     return EFITScientificConfig(

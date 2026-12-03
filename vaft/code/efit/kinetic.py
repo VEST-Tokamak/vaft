@@ -965,7 +965,8 @@ def build_kinetic_core_profiles(
 # prepare / run
 # --------------------------------------------------------------------------- #
 
-_KPPCUR_LINE = re.compile(r"(?mi)^\s*KPPCUR\s*=\s*([-+]?\d+)")
+#: Every KPPCUR assignment, wherever it sits on a namelist line; Fortran keeps the last.
+_KPPCUR_ASSIGN = re.compile(r"(?i)(?<![A-Z0-9_])KPPCUR\s*=\s*([-+]?\d+)")
 
 
 def _refuse_pressure_free_base(base_text: str, base_kfile: Any) -> None:
@@ -975,8 +976,8 @@ def _refuse_pressure_free_base(base_text: str, base_kfile: Any) -> None:
     nothing to fit them with, ignores them silently and returns a
     magnetics-only, beta_p = 0 reconstruction labelled kinetic.
     """
-    match = _KPPCUR_LINE.search(base_text or "")
-    if match and int(match.group(1)) == 0:
+    values = _KPPCUR_ASSIGN.findall(base_text or "")
+    if values and int(values[-1]) == 0:
         raise ValueError(
             f"base k-file {base_kfile} has KPPCUR = 0 (no p' term): a kinetic pressure "
             "constraint cannot act on it; build the base with a preset that fits p'"
@@ -1036,7 +1037,11 @@ def prepare_kinetic_efit_inputs(
         if config.efit_preset:
             from .presets import efit_preset
 
-            generate_kfile(ods, shot, save_dir=str(workdir), config=efit_preset(config.efit_preset).scientific)
+            scientific = efit_preset(config.efit_preset).scientific
+            if scientific.profile.kppcur == 0:
+                # Refuse before building every slice's base k-file.
+                _refuse_pressure_free_base(" KPPCUR = 0", f"preset {config.efit_preset!r}")
+            generate_kfile(ods, shot, save_dir=str(workdir), config=scientific)
         else:
             generate_kfile(ods, shot, save_dir=str(workdir))
         kfiles = _find_outputs(workdir, "k", shot)
