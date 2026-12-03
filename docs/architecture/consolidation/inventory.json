@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 393
+  "unverified": 394
  },
  "entry_modules": {
   "pipeline1": [
@@ -3793,6 +3793,39 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/diagram/_sawtooth.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.polyfit (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.polyfit",
+     "snippet": "np.polyfit(np.log(1.0 / delta[-6:]), q_close[-6:], 1)"
+    }
+   ],
+   "callers": [
+    "vaft.diagram._separatrix.separatrix_q_asymptotics"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.diagram._separatrix.separatrix_model",
+   "operation": [
+    "polynomial_fit"
+   ],
+   "owning_layer": "diagram",
+   "primitives": [
+    "numpy.polyfit"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/diagram/_separatrix.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp (not curated)",
