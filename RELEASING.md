@@ -81,7 +81,10 @@ or updates the issue "Wheel portability: scheduled run failed".
 A finding that is understood and mitigated becomes an entry under
 `exceptions` in the policy file. Each entry names the wheel, binary and
 dependency patterns, the tracking issue and the mitigation. Delete the entry
-when the upstream wheel is fixed. To reproduce one cell locally (needs `uv`):
+when the upstream wheel is fixed. A source-build exception may also set
+`smoke_prebuild`. The smoke job then builds that requirement in a manylinux
+image and offers the wheel to the compiler-less containers, so one excepted
+package does not fail every cell, while any other source build still does. To reproduce one cell locally (needs `uv`):
 
 ```bash
 python .github/scripts/audit_binary_wheels.py --platform linux --arch x86_64 --python 3.12

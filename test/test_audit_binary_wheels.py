@@ -361,6 +361,15 @@ def test_every_exception_names_an_issue_and_a_mitigation():
         assert rule.get("issue", "").startswith("#"), name
         assert rule.get("mitigation"), name
         assert {"wheel", "binary", "dependency"} <= set(rule), name
+        if "smoke_prebuild" in rule:  # only a source-build exception can be prebuilt
+            assert rule["binary"] == rule["dependency"] == "-", name
+            assert rule["smoke_prebuild"] == rule["wheel"], name
+
+
+def test_smoke_prebuilds_exactly_the_excepted_requirements():
+    script = (ROOT / ".github" / "scripts" / "run_container_smoke.sh").read_text(encoding="utf-8")
+    assert "smoke_prebuild" in script and "--find-links /wheels" in script
+    assert "manylinux_2_28" in script  # wheels must install on every smoke image's glibc
 
 
 def test_workflow_runs_on_main_weekly_and_always_reports():

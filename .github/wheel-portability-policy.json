@@ -5,7 +5,8 @@
     "linux.system is auditwheel's manylinux_2_28 allowlist (identical up to manylinux_2_41, auditwheel 6.8.2) MINUS linux.dropped.",
     "Every key under 'exceptions' needs an issue and the mitigation that makes it safe; delete the entry when the upstream wheel is fixed.",
     "An exception matches a binary finding by fnmatch patterns on the wheel filename, the binary's installed path and the needed library.",
-    "For a source-build finding (no usable wheel), 'wheel' matches 'name==version' (e.g. 'immutables==0.21') and 'binary' and 'dependency' are '-'."
+    "For a source-build finding (no usable wheel), 'wheel' matches 'name==version' (e.g. 'immutables==0.21') and 'binary' and 'dependency' are '-'.",
+    "'smoke_prebuild' (source-build exceptions only): the smoke matrix builds that requirement in a manylinux image and offers the wheel to the compiler-less container, so the excepted package alone does not fail every cell."
   ],
   "linux": {
     "uv_platform": {"x86_64": "x86_64-manylinux_2_39", "aarch64": "aarch64-manylinux_2_39"},
@@ -59,6 +60,14 @@
       "dependency": "libnsl.so.1",
       "issue": "#2463",
       "mitigation": "vaft.compat.ensure_imas_core_libnsl (PR #2485) satisfies it at import; upstream iterorganization/IMAS-Core#122."
+    },
+    "immutables 0.21 has no cp314/cp315 wheels": {
+      "wheel": "immutables==0.21",
+      "binary": "-",
+      "dependency": "-",
+      "issue": "#2571",
+      "mitigation": "environment.yml takes immutables from conda-forge, so the conda bootstrap needs no compiler; plain pip on 3.14+ still does. Upstream MagicStack/immutables#124.",
+      "smoke_prebuild": "immutables==0.21"
     }
   }
 }

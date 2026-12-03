@@ -20,8 +20,32 @@ python="$2"
 uv_binary="$(command -v uv)"
 repository="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
+# Source-build exceptions in the policy may name a `smoke_prebuild`
+# requirement (a package with no wheel for some Pythons, tracked upstream).
+# Build exactly those in a manylinux image, which has a compiler, and offer the
+# wheels to the minimal container through --find-links. The container itself
+# still has no compiler, so any other source build fails as it should.
+wheelhouse="$(mktemp -d)"
+mapfile -t prebuild < <(python3 - "${repository}/.github/wheel-portability-policy.json" <<'PY'
+import json, sys
+policy = json.load(open(sys.argv[1], encoding="utf-8"))
+for rule in policy.get("exceptions", {}).values():
+    if rule.get("smoke_prebuild"):
+        print(rule["smoke_prebuild"])
+PY
+)
+tag="cp${python//./}"
+for requirement in "${prebuild[@]}"; do
+    echo "prebuilding ${requirement} for ${tag} (policy exception)"
+    docker run --rm -v "${wheelhouse}:/out" "quay.io/pypa/manylinux_2_28_$(uname -m)" /bin/sh -ec "
+        /opt/python/${tag}-${tag}/bin/python -m pip wheel --no-deps --no-binary :all: '${requirement}' -w /tmp/build
+        auditwheel repair /tmp/build/*.whl -w /out
+    "
+done
+
 docker run --rm \
     -v "${repository}:/src:ro" \
+    -v "${wheelhouse}:/wheels:ro" \
     -v "${uv_binary}:/usr/local/bin/uv:ro" \
     -e UV_PYTHON_INSTALL_DIR=/tmp/uv-python \
     -e UV_CACHE_DIR=/tmp/uv-cache \
@@ -31,6 +55,7 @@ docker run --rm \
         cat /etc/os-release | head -n 2
         cp -r /src /tmp/vaft
         uv venv --managed-python --python '${python}' /tmp/venv
-        uv pip install --python /tmp/venv/bin/python --no-sources /tmp/vaft
+        ls /wheels
+        uv pip install --python /tmp/venv/bin/python --no-sources --find-links /wheels /tmp/vaft
         /tmp/venv/bin/python /tmp/vaft/.github/scripts/portability_smoke.py
     "
