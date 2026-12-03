@@ -336,16 +336,35 @@ def ensure_namespace(name: str, override: str | os.PathLike[str] | None = None) 
             f"refusing to claim it for {name!r} (use an empty directory)"
         )
     directory.mkdir(parents=True, exist_ok=True)
-    # Written through a temporary and renamed, so a concurrent reader never
-    # sees a half-written marker and mistakes the namespace for foreign.
-    handle, temporary = tempfile.mkstemp(dir=directory, prefix=f"{NAMESPACE_MARKER}.", suffix=".part")
-    try:
-        with os.fdopen(handle, "w", encoding="utf-8") as stream:
-            stream.write(json.dumps({"namespace": ns.name, "owner": ns.owner}, indent=2) + "\n")
-        os.replace(temporary, marker)
-    except BaseException:
-        Path(temporary).unlink(missing_ok=True)
-        raise
+    # The claim is decided and written under the exclusive namespace lock, so
+    # the marker is written exactly once.  Without it, concurrent first users
+    # each wrote their own temporary and replaced the marker in turn; on
+    # Windows `os.replace` onto a marker another process is reading or
+    # replacing fails with "Access is denied", and that reader then took the
+    # unreadable marker for a foreign namespace.
+    with file_lock(directory, exclusive=True):
+        if marker.is_file():
+            if not _owned(directory, name):
+                raise ValueError(f"{directory} is marked for another namespace; not using it for {name!r}")
+            return directory
+        if any(
+            child.name not in (LOCK_NAME, NAMESPACE_MARKER) and not _PART.fullmatch(child.name)
+            for child in directory.iterdir()
+        ):
+            raise ValueError(
+                f"{directory} already holds files and no {NAMESPACE_MARKER}; "
+                f"refusing to claim it for {name!r} (use an empty directory)"
+            )
+        # Still written through a temporary and renamed, so a reader outside
+        # the lock never sees a half-written marker.
+        handle, temporary = tempfile.mkstemp(dir=directory, prefix=f"{NAMESPACE_MARKER}.", suffix=".part")
+        try:
+            with os.fdopen(handle, "w", encoding="utf-8") as stream:
+                stream.write(json.dumps({"namespace": ns.name, "owner": ns.owner}, indent=2) + "\n")
+            os.replace(temporary, marker)
+        except BaseException:
+            Path(temporary).unlink(missing_ok=True)
+            raise
     return directory
 
 
