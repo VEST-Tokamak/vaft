@@ -20,9 +20,9 @@ def chain():
 
 def test_chain_runs_field_to_observable_and_separates_measured_from_inferred(chain):
     m = chain.model
-    assert m["nodes"] == ["field", "coil", "circuit", "integrator", "observable"]
+    assert m["nodes"] == ["field", "coil", "circuit", "integrator", "digitizer", "observable"]
     assert m["edges"] == list(zip(m["nodes"], m["nodes"][1:]))
-    assert [k for k in m["nodes"] if m["band"][k] == "measured"] == ["coil", "circuit", "integrator"]
+    assert [k for k in m["nodes"] if m["band"][k] == "measured"] == ["coil", "circuit", "integrator", "digitizer"]
     assert m["band"]["field"] == "physics" and m["band"]["observable"] == "inferred"
     assert set(boxes(chain)) == set(m["nodes"])
     assert {f"edge:{a}->{b}" for a, b in m["edges"]} == set(edges(chain))
@@ -32,15 +32,38 @@ def test_chain_layout_is_clean(chain):
     assert_clean(check_layout(chain, fit=HAS_TEX))
 
 
-def test_schematic_parts_sit_left_to_right_under_their_stages(chain):
+def _top(items):
+    ys = []
+    for it in items:
+        if hasattr(it, "points"):
+            ys += [p[1] for p in it.points]
+        elif hasattr(it, "start"):
+            ys += [it.start[1], it.end[1]]
+        else:
+            ys.append(it.at[1])
+    return min(ys), max(ys)
+
+
+def test_sensor_and_circuit_sit_above_the_procedure(chain):
     parts = chain.model["parts"]
-    xs = [parts[k][0] for k in ("coil", "shunt", "load", "integrator", "adc")]
+    xs = [parts[k][0] for k in ("coil", "shunt", "integrator", "adc")]
     assert xs == sorted(xs)
-    # every schematic piece lies below the stage boxes and their caveats
-    circuit = [it for it in chain.scene.items if it.role.startswith("circuit")]
-    top = max(max(p[1] for p in it.points) if hasattr(it, "points") else
-              (it.at[1] if hasattr(it, "at") else max(it.start[1], it.end[1])) for it in circuit)
-    assert top < min(r.y0 for r in boxes(chain).values()) - 1.5
+    above = [it for it in chain.scene.items if it.role.startswith(("circuit", "sensor"))]
+    lowest, _ = _top(above)
+    assert lowest > max(r.y1 for r in boxes(chain).values()) + 1.5
+
+
+def test_the_sensor_illustration_names_what_it_measures(chain):
+    roles = {it.role for it in chain.scene.items}
+    assert {"sensor:coil", "sensor:area", "sensor:field", "sensor:flux", "sensor:emf", "sensor:terminal"} <= roles
+    text = " ".join(getattr(it, "text", "") for it in chain.scene.items if it.role.startswith("sensor"))
+    for symbol in ("B_n", "N", "area $A$", "\\Phi = N A B_n", "\\mathrm{d}\\Phi/\\mathrm{d}t", "$+$", "$-$"):
+        assert symbol in text, symbol
+    # the field lines thread the coil: they span it along its axis
+    coil = [it for it in chain.scene.items if it.role == "sensor:coil" and hasattr(it, "points")][0]
+    x_coil = [p[0] for p in coil.points]
+    for arrow in [it for it in chain.scene.items if it.role == "sensor:field" and hasattr(it, "start")]:
+        assert arrow.start[0] < min(x_coil) and arrow.end[0] > max(x_coil)
 
 
 @pytest.mark.parametrize("name", BUILDERS)
@@ -158,13 +181,28 @@ def test_schematic_wires_never_cross_and_every_t_join_has_a_junction(chain):
 
 
 @pytest.mark.parametrize("name", ("inductive_coil_rlc_bode", "integrator_response_and_drift"))
-def test_axis_titles_share_one_size_and_the_legend_is_one_row(name):
+def test_axis_titles_share_one_size(name):
     from vaft.diagram._inductive_sensor import AXIS_FONT
     d = getattr(vaft.diagram, name)()
     titles = [it for it in d.scene.items if isinstance(it, Label) and it.style.split(",")[0] in ("xlabel", "ylabel")]
     assert len(titles) == 4 and all(it.style.endswith(f"font={AXIS_FONT}") for it in titles)
+
+
+def test_bode_legend_is_one_shared_row_and_the_lag_label_sits_at_the_asymptote():
+    d = vaft.diagram.inductive_coil_rlc_bode()
     rows = {round(it.at[1], 9) for it in d.scene.items if isinstance(it, Label) and it.role == "legend"}
     assert len(rows) == 1
+    x, y = d.model["lag"].labels["lag_high"]
+    assert x > 0 and y > 180
+
+
+def test_only_the_sampled_integrator_stops_at_nyquist():
+    d = vaft.diagram.integrator_response_and_drift()
+    curves = d.model["response"].curves
+    nyquist = np.log10(0.5 * INTEGRATOR_PARAMETERS["sample_rate"])
+    assert curves["digital"][-1, 0] < nyquist
+    for key in ("ideal", "leaky", "passive"):
+        assert curves[key][-1, 0] > nyquist
 
 
 def test_bode_region_labels_clear_every_curve():

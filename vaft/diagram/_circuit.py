@@ -1,7 +1,7 @@
 """Circuit and coil symbols as plain scene polylines, for the magnetic-sensor diagrams.
 
-Resistor, inductor, capacitor, ground, operational amplifier and a
-pick-up coil drawn as a wound spring -- every one a short list of
+Resistor, inductor, capacitor, voltage source, ground, operational
+amplifier and a pick-up coil drawn as a wound spring -- every one a short list of
 :class:`~vaft.diagram._scene.Polyline` items in centimetres with inline
 TikZ options, so no package (``circuitikz``) and no template style is
 needed and the shared ``standalone.tex`` stays untouched.  The inductive
@@ -152,3 +152,23 @@ def pickup_coil(centre: Point, *, length: float = 1.6, radius: float = 0.4, turn
     x = x0 - 0.5 * length + tilt + pitch * t + tilt * np.sin(t)
     y = y0 + radius * np.cos(t)
     return [Polyline.of(np.c_[x, y], style, role=role)]
+
+
+def emf_source(a: Point, b: Point, *, radius: float = 0.3, style: str = WIRE, role: str = "circuit") -> List[Polyline]:
+    """An ideal voltage source between ``a`` (its ``+`` terminal) and ``b``: a circle with signs, and its leads.
+
+    The circle and the signs carry ``role + ":body"`` and ``":sign"``; the
+    leads end on the circle by construction.
+    """
+    pa, pb, u, n, s0, s1 = _frame(a, b, 2 * radius)
+    centre = 0.5 * (s0 + s1)
+    theta = np.linspace(0.0, 2 * np.pi, 65)       # 64 steps: the lead ends are vertices of the circle
+    ring = centre[None, :] + radius * (np.cos(theta)[:, None] * u[None, :] + np.sin(theta)[:, None] * n[None, :])
+    m = 0.08
+    plus_at, minus_at = centre - 0.5 * radius * u, centre + 0.5 * radius * u
+    sign = f"{role}:sign"
+    return [Polyline.of([pa, s0], style, role=role), Polyline.of(ring, style, role=f"{role}:body", closed=True),
+            Polyline.of([plus_at - m * u, plus_at + m * u], style, role=sign),
+            Polyline.of([plus_at - m * n, plus_at + m * n], style, role=sign),
+            Polyline.of([minus_at - m * n, minus_at + m * n], style, role=sign),
+            Polyline.of([s1, pb], style, role=role)]
