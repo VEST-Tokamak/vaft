@@ -235,9 +235,13 @@ def test_wheel_selection_prefers_the_most_specific_tag_and_never_another_platfor
     best, compiled, sdist = audit.select_wheel("p", "1", linux)
     assert best["filename"] == "p-1-cp312-cp312-manylinux_2_28_x86_64.whl" and compiled
     assert sdist["filename"] == "p-1.tar.gz"
-    mac14 = audit.supported_tags("3.12", audit.platform_tags("macos", "arm64", POLICY))
+    old_mac = copy.deepcopy(POLICY)
+    old_mac["macos"]["deployment_target"] = "14.0"
+    mac14 = audit.supported_tags("3.12", audit.platform_tags("macos", "arm64", old_mac))
     best, compiled, _ = audit.select_wheel("p", "1", mac14)
     assert best is None and compiled  # -> a source build on macOS 14
+    mac15 = audit.supported_tags("3.12", audit.platform_tags("macos", "arm64", POLICY))
+    assert audit.select_wheel("p", "1", mac15)[0]["filename"].endswith("macosx_15_0_arm64.whl")
     aarch64 = audit.supported_tags("3.12", audit.platform_tags("linux", "aarch64", POLICY))
     assert audit.select_wheel("p", "1", aarch64)[0] is None  # the cp313 aarch64 wheel is not for 3.12
 

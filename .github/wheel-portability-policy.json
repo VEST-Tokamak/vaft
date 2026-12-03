@@ -49,7 +49,7 @@
   },
   "macos": {
     "uv_platform": {"arm64": "aarch64-apple-darwin"},
-    "deployment_target": "14.0",
+    "deployment_target": "15.0",
     "system_prefixes": ["/usr/lib/", "/System/Library/"]
   },
   "exceptions": {

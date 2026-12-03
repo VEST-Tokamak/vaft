@@ -81,10 +81,9 @@ jobs:
         include:
           - {platform: linux, arch: x86_64, runner: ubuntu-latest}
           - {platform: linux, arch: aarch64, runner: ubuntu-latest}
-          # The policy's floor (oldest macOS VAFT supports), and the newest
-          # floor, to tell "too new for old macOS" apart from "broken anywhere".
+          # At the policy's deployment_target: the oldest macOS VAFT supports.
+          # Add a row with macos_target to audit another floor alongside it.
           - {platform: macos, arch: arm64, runner: ubuntu-latest}
-          - {platform: macos, arch: arm64, runner: ubuntu-latest, macos_target: "15.0"}
           # Windows components are recognised from the runner's own System32.
           - {platform: windows, arch: amd64, runner: windows-latest}
     steps:

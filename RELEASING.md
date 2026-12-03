@@ -68,7 +68,8 @@ read on the next push: add it, then push or close and reopen the pull request.
   sources, are warnings. A package that would be compiled at install time fails:
   compiled wheels exist but none fits the cell, or there is no wheel at all and
   the sdist has C/C++/Cython/Fortran/Rust sources. macOS is audited at the
-  policy's oldest supported release and at 15.0.
+  oldest release VAFT supports on Apple silicon, macOS 15 (opencv and netCDF4
+  publish arm64 wheels only for 15 and later).
 - **smoke** installs this checkout into minimal AlmaLinux/Rocky 10, Debian,
   Fedora and Ubuntu images, with no compiler or X11, and imports the compiled
   stack and round-trips an IDS through imas_core.
