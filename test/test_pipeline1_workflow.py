@@ -116,7 +116,7 @@ def _kfile_command(stdout: str) -> str:
     """The k-file stage's printed shell command, up to its log redirect.
 
     Whitespace is collapsed: Snakemake 7 prints a ``{param}`` substitution
-    with the template's indentation around it (``--preset  statistical_891``),
+    with the template's indentation around it (``--preset  vest_standard``),
     Snakemake 9 does not, and the assertions are about the words.
     """
     start = stdout.index("generate_kfile.py")
@@ -126,12 +126,12 @@ def _kfile_command(stdout: str) -> str:
 def test_an_efit_preset_reaches_the_kfile_stage_in_place_of_the_basis(tmp_path):
     """`efit.preset` selects a named configuration for every shot's k-files."""
     target = [_paths(tmp_path).kfile_manifest(SHOT)]
-    preset = _dry_run(tmp_path, target, extra=["-p", "--config", 'efit={"preset": "statistical_891"}'])
+    preset = _dry_run(tmp_path, target, extra=["-p", "--config", 'efit={"preset": "vest_standard"}'])
     assert preset.returncode == 0, preset.stderr[-3000:]
     command = _kfile_command(preset.stdout)
-    assert "--preset statistical_891" in command
+    assert "--preset vest_standard" in command
     assert "--npprime" not in command
-    # Naming nothing is the library default (statistical_891 since 2026-10-01):
+    # Naming nothing is the library default (vest_standard since 2026-10-01):
     # no basis and no preset flag; generate_kfile.py records the default itself.
     default = _dry_run(tmp_path, target, extra=["-p"])
     assert default.returncode == 0, default.stderr[-3000:]

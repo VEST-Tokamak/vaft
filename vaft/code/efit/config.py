@@ -257,7 +257,7 @@ class EFITNumericsConfig:
     iterations while the ``ERROR`` written beside it asks for 1e-5 and is
     never reached.
 
-    The defaults are the working setting (preset ``statistical_891``,
+    The defaults are the working setting (preset ``vest_standard``,
     default since 2026-10-01): the fit stops on
     psi convergence alone -- ERRMIN 1e-4, SAICON out of reach, one inner
     iteration, MXITER 514 = (515 - 1) // NXITER -- and chi-square is judged
@@ -623,7 +623,7 @@ class EFITConstraintConfig:
 class EFITScientificConfig:
     """Complete scientific configuration a k-file is written from.
 
-    The defaults are the working setting (the ``statistical_891``
+    The defaults are the working setting (the ``vest_standard``
     preset); :func:`routine_scientific_config` is the legacy routine one.
     """
 

@@ -115,7 +115,7 @@ efit:
   # -- a deployment that does not run EFIT sets `efit: {run: false}` itself.
   run: true
   # Named EFIT configuration from vaft.code.efit.PRESETS. Empty is the default,
-  # statistical_891: the working setting of the sigma calibration study
+  # vest_standard: the working setting of the sigma calibration study
   # (workflow/efit_uncertainty_calibration; statistical sigma, diamagnetic
   # flux fitted, (2,1) basis, psi-only exit), the production configuration
   # since 2026-10-01. `routine` is the legacy configuration (legacy weights,
@@ -144,7 +144,7 @@ efit:
   efund: ""
   efund_timeout: 1800
   args: "129"
-  # statistical_891 iterates up to 514 times per slice (routine 100), and a
+  # vest_standard iterates up to 514 times per slice (routine 100), and a
   # shot's slices run in one EFIT call: 600 s timed out 26 of 33 shots (EFIT
   # campaign record #1331).
   timeout: 3600

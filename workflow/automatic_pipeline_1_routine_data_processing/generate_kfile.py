@@ -15,7 +15,7 @@ from omas import load_omas_json
 
 from vaft.code.efit import EFITScientificConfig, efit_preset, generate_kfile, preset_of
 from vaft.code.efit.applicability import constraints_not_applicable_reason, kfile_manifest_text
-from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, RAMPUP_LADDER
+from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, RAMPUP_LADDER, canonical_preset_name
 from vaft.code.efit.rampup_ladder import LADDER_DIR
 
 
@@ -222,7 +222,8 @@ def main() -> int:
     )
     LOGGER.info("Wrote %d kfile paths to %s", len(kfiles), args.output)
     if args.rampup_ladder:
-        if preset_name != DEFAULT_PRESET:
+        # A config that still names the default by its old name is the default.
+        if canonical_preset_name(preset_name) != DEFAULT_PRESET:
             # The ladder is defined against the default's failures (#2546).
             LOGGER.info("Ramp-up ladder skipped: the primary configuration is %s, not %s",
                         preset_name or "unrecorded", DEFAULT_PRESET)

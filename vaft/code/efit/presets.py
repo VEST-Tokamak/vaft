@@ -4,7 +4,7 @@ A preset is a named :class:`EFITScientificConfig`; the relative sigma floor it
 assumes is part of that configuration (``constraints.sigma_floor``), applied by
 :func:`vaft.code.efit.generate_kfile` for every caller.
 
-``statistical_891`` -- the default since 2026-10-01
+``vest_standard`` -- the default since 2026-10-01 (named ``statistical_891`` until 2026-12-03)
     The working setting of the EFIT weight study (#891): statistical sigma
     calibrated self-consistently on the reference shots (probe x3.62, loop
     x2.15 over the stored sigma, a 2 % floor on both), the diamagnetic flux
@@ -110,7 +110,13 @@ PSI_ONLY_MAX_ITERATIONS = 514
 
 
 #: The preset a run uses when it names none.
-DEFAULT_PRESET = "statistical_891"
+DEFAULT_PRESET = "vest_standard"
+
+#: Names a preset was published under before it was renamed.  Products keep
+#: the name they were built under; :func:`efit_preset` and
+#: :func:`canonical_preset_name` resolve the old name to the same preset (the
+#: scientific configuration, and so its sha, did not change).
+LEGACY_PRESET_NAMES: dict[str, str] = {"statistical_891": "vest_standard"}
 
 
 @dataclass(frozen=True)
@@ -157,7 +163,7 @@ def apply_sigma_floor(ods, fraction: float, families: Iterable[str] = FLOOR_FAMI
     Per slice and per family, over the channels with a positive weight.
     Mutates ``ods`` and returns, per slice and family, the floor and how many
     channels it raised; ``fraction == 0`` changes nothing.  The same rule as
-    the weight study's calibration driver, which the ``statistical_891`` sigma assumes.
+    the weight study's calibration driver, which the ``vest_standard`` sigma assumes.
     """
     changes: list[dict[str, Any]] = []
     if not fraction:
@@ -208,7 +214,7 @@ def rampup_free_edge_scientific_config() -> EFITScientificConfig:
 def rampup_force_free_scientific_config() -> EFITScientificConfig:
     """Ladder step 2: no p' term, a free-edge two-term FF' and a tall inboard seed.
 
-    Only the profile basis and the seed (ellipse and ICINIT 1) differ from ``statistical_891``.
+    Only the profile basis and the seed (ellipse and ICINIT 1) differ from ``vest_standard``.
     """
     default = EFITScientificConfig()
     return EFITScientificConfig(
@@ -240,14 +246,15 @@ def rampup_kinetic_scientific_config() -> EFITScientificConfig:
 
 
 PRESETS: dict[str, EFITPreset] = {
-    "statistical_891": EFITPreset(
-        name="statistical_891",
-        description="#891 working setting (default): statistical sigma, diamagnetic fitted, (2,1), psi-only exit",
+    "vest_standard": EFITPreset(
+        name="vest_standard",
+        description="VEST standard magnetic EFIT (default; the #891 working setting, formerly statistical_891): "
+                    "statistical sigma, diamagnetic fitted, (2,1), psi-only exit",
         scientific=EFITScientificConfig(),
     ),
     "rampup_free_edge": EFITPreset(
         name="rampup_free_edge",
-        description="current-ramp ladder step 1: statistical_891 with free p'/FF' edge values (PCURBD=FCURBD=0)",
+        description="current-ramp ladder step 1: vest_standard with free p'/FF' edge values (PCURBD=FCURBD=0)",
         scientific=rampup_free_edge_scientific_config(),
     ),
     "rampup_force_free": EFITPreset(
@@ -301,16 +308,28 @@ def preset_of(scientific: EFITScientificConfig) -> EFITPreset | None:
     return None
 
 
+def canonical_preset_name(name: str | None) -> str | None:
+    """``name`` with a legacy name replaced by the current one (``None`` stays ``None``).
+
+    Compare preset names read from products through this: a product built
+    before a rename records the old name for the same configuration.
+    """
+    if name is None:
+        return None
+    return LEGACY_PRESET_NAMES.get(name, name)
+
+
 def efit_preset(name: str) -> EFITPreset:
-    """The preset called ``name``; a ``ValueError`` names the known ones."""
+    """The preset called ``name`` (or a legacy name of it); a ``ValueError`` names the known ones."""
     try:
-        return PRESETS[name]
+        return PRESETS[canonical_preset_name(name)]
     except KeyError:
         raise ValueError(f"unknown EFIT preset {name!r}; known: {sorted(PRESETS)}") from None
 
 
 __all__ = [
     "DEFAULT_PRESET",
+    "LEGACY_PRESET_NAMES",
     "EFITPreset",
     "FLOOR_FAMILIES",
     "PRESETS",
@@ -318,6 +337,7 @@ __all__ = [
     "PSI_ONLY_MAX_ITERATIONS",
     "PSI_ONLY_SAICON",
     "apply_sigma_floor",
+    "canonical_preset_name",
     "efit_preset",
     "preset_of",
     "KINETIC_BASE_PRESET",

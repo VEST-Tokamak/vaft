@@ -62,6 +62,13 @@ def _plasma_current_provenance(shot: int, info_file: str | None = None) -> dict[
     sign, sign_prov = _nested_provenance(
         processing, "sign", shot, context="plasma_current sign"
     )
+    # Absent block = correction off, as in magnetics._plasma_integrator_for_shot.
+    if processing.get("integrator"):
+        integrator, integrator_prov = _nested_provenance(
+            processing, "integrator", shot, context="plasma_current integrator"
+        )
+    else:
+        integrator, integrator_prov = {}, None
 
     return {
         "source_field": int(config["source"]["field"]),
@@ -89,6 +96,21 @@ def _plasma_current_provenance(shot: int, info_file: str | None = None) -> dict[
             "revision": reference_prov,
         },
         "sign": {"multiply": float(sign["multiply"]), "revision": sign_prov},
+        # The analog-integrator correction (#2516): leak inversion with
+        # `leak_tau_s` and removal of the post-quench offset. This is the
+        # configured POLICY for the shot's era; a record whose step is declined
+        # is left uncorrected, and that per-record outcome is reported only in
+        # acquisition_report["plasma_current_integrator_correction"].
+        "integrator": {
+            "policy": str(integrator.get("correction", "none")),
+            "leak_tau_s": (
+                float(integrator["leak_tau_s"])
+                if "leak_tau_s" in integrator
+                and str(integrator.get("correction", "none")) != "none"
+                else None
+            ),
+            "revision": integrator_prov,
+        },
     }
 
 

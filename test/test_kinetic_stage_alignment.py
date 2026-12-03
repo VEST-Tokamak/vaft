@@ -338,7 +338,7 @@ def test_each_attempt_reconstructs_on_its_own_slice_s_kinetic_base(tmp_path, mon
                                   slice_presets={316.0: "rampup_force_free"})
     out, manifest = vu.build_kinetic_efit_ods(**kwargs)
     assert _stage_inputs.presets == [None, "rampup_kinetic"]
-    assert [a["efit_preset"] for a in manifest["attempts"]] == ["statistical_891", "rampup_kinetic"]
+    assert [a["efit_preset"] for a in manifest["attempts"]] == ["vest_standard", "rampup_kinetic"]
     configuration = manifest["configuration"]
     assert configuration["efit_preset"]["name"] == "rampup_kinetic"
     assert configuration["magnetic_efit_preset"] == "rampup_force_free"
@@ -360,10 +360,10 @@ def test_a_retry_does_not_carry_the_previous_attempt_s_base(tmp_path, monkeypatc
                               slice_presets={315.0: "rampup_force_free", 316.0: "from_a_newer_vaft"})
     _, manifest = vu.build_kinetic_efit_ods(**kwargs)
     assert [(a["time_ms"], a.get("efit_preset")) for a in manifest["attempts"]] == [
-        (315.0, "rampup_kinetic"), (316.0, None), (317.0, "statistical_891")]
+        (315.0, "rampup_kinetic"), (316.0, None), (317.0, "vest_standard")]
     configuration = manifest["configuration"]
     assert configuration["time_ms"] == 317.0 and configuration["magnetic_efit_preset"] is None
-    assert configuration["efit_preset"]["name"] == "statistical_891"
+    assert configuration["efit_preset"]["name"] == "vest_standard"
     assert configuration["efit_preset_reason"] == "default"
 
 
