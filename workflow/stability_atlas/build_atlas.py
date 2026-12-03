@@ -627,7 +627,7 @@ SCHEMA_NOTES = {
     "key": ["shot", "time_efit_s", "efit_lineage", "n_tor"],
     "key_contract": "provisional (shot, time_efit_s, efit_lineage) per lane log #1448, until lane K publishes its State key contract",
     "efit_label": "#1331 criteria label of the magnetics-only EFIT at this time: good | admissible. Unreconstructible slices are never present.",
-    "efit_lineage": "magnetics-only (statistical_891 magnetic EFIT from the campaign FileDB the labels were computed on) | electron-kinetic (electron EFIT; label inherited from the magnetics-only slice at exactly the same time)",
+    "efit_lineage": "magnetics-only (vest_standard magnetic EFIT from the campaign FileDB the labels were computed on) | electron-kinetic (electron EFIT; label inherited from the magnetics-only slice at exactly the same time)",
     "equilibrium_input": "EFIT g-file refined by CHEASE with pipeline 1's run_chease_refinement.py defaults (target_psin 0.993, nw 513)",
     "energies": "DCON least-stable normalized eigenvalues (not Joules). Positive = stable.",
     "edge_treatments": "dcon_full_* = psiedge 1 (full edge, psihigh 0.994); dcon_trunc_* = psiedge 0.95 (truncated at the dW_edge peak). Never combine. Full-edge W_t is psihigh-sensitive (#141, #792).",

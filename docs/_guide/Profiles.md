@@ -784,11 +784,13 @@ flux map it returns.
 ### Named configurations (presets)
 
 `vaft.code.efit.PRESETS` names complete EFIT configurations: the scientific configuration written into the k-file, sigma floor included.
-Since 2026-10-01 the defaults of `EFITScientificConfig` *are* the working setting of the EFIT uncertainty calibration, so a run that names no configuration writes it (`vaft.code.efit.DEFAULT_PRESET == "statistical_891"`).
+Since 2026-10-01 the defaults of `EFITScientificConfig` *are* the working setting of the EFIT uncertainty calibration, so a run that names no configuration writes it (`vaft.code.efit.DEFAULT_PRESET == "vest_standard"`).
+
+The default was named `statistical_891` (after the calibration issue) until 2026-12-03. Products built before then record that name; `efit_preset("statistical_891")` still resolves to the same preset, and `canonical_preset_name` maps a recorded name to the current one for comparisons. The scientific configuration and its sha did not change.
 
 | preset | what it is |
 | --- | --- |
-| `statistical_891` (default) | The working setting of the EFIT uncertainty calibration. Statistical σ with a 2 % probe/loop floor, probes ×3.62 and loops ×2.15 over their stored σ, the diamagnetic flux fitted at ×16, Ip σ 20 %, KPPCUR 2 / KFFCUR 1, and exit on ψ convergence alone (ERRMIN 1e-4, SAICON out of reach, NXITER 1, MXITER 514). |
+| `vest_standard` (default; formerly `statistical_891`) | The working setting of the EFIT uncertainty calibration. Statistical σ with a 2 % probe/loop floor, probes ×3.62 and loops ×2.15 over their stored σ, the diamagnetic flux fitted at ×16, Ip σ 20 %, KPPCUR 2 / KFFCUR 1, and exit on ψ convergence alone (ERRMIN 1e-4, SAICON out of reach, NXITER 1, MXITER 514). |
 | `routine` | The legacy configuration, the default before 2026-10-01: legacy weights, a (2,2) basis, EFIT's own termination, 100 iterations, no floor. It gave βp ≈ 0 on the reference slices; keep it for reproducing old results. |
 
 `generate_kfile` applies the configured floor to a copy of the constraints, so the product itself is
@@ -797,7 +799,7 @@ never changed. `prepare_constraints` shows what the floor does, per slice and fa
 ```python
 from vaft.code.efit import efit_preset
 
-preset = efit_preset("statistical_891")
+preset = efit_preset("vest_standard")
 ods = vaft.omas.sample_ods()   # shot 39915, whose equilibrium carries the EFIT constraints
 constraints, floor_changes = preset.prepare_constraints(ods)   # a floored copy of the constraints ODS
 floor_changes[0]   # {'slice': 0, 'family': 'bpol_probe', 'floor': ..., 'raised': ..., 'fitted': ...}
@@ -809,7 +811,7 @@ Writing the k-files needs no configuration for the default; the legacy one is na
 ```python
 from vaft.code.efit import generate_kfile
 
-generate_kfile(ods, 39915, save_dir="efit-run")                                       # statistical_891
+generate_kfile(ods, 39915, save_dir="efit-run")                                       # vest_standard
 generate_kfile(ods, 39915, save_dir="efit-legacy", config=efit_preset("routine").scientific)
 ```
 
@@ -830,7 +832,7 @@ A `routine` run writes the same product paths as a default one, so give it its o
 
 The default allows up to 514 iterations (routine: 100). A slice that never converges runs to that cap, and pipeline 1 runs all of a shot's slices in one EFIT call, so `efit.timeout` is 3600 s: 600 s timed out 26 of 33 shots in the Tier A EFIT campaign (provenance: #1331).
 
-`statistical_891` was calibrated on 39915's flat-top. The weight-study README (`workflow/efit_uncertainty_calibration`) records how.
+`vest_standard` was calibrated on 39915's flat-top. The weight-study README (`workflow/efit_uncertainty_calibration`) records how.
 
 ### Poloidal field on the boundary and the flux convention
 

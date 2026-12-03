@@ -446,7 +446,7 @@ def test_efit_magnetic_reliability_extracts_all_mapped_families():
     assert np.isnan(flux["normalized_residual"])
 
 
-@pytest.mark.parametrize("name", ["statistical_891", "routine"])
+@pytest.mark.parametrize("name", ["vest_standard", "routine"])
 def test_the_efit_configuration_column_names_the_recorded_preset(name):
     """``name@sha12`` from the k-file stage's record: the one column that keeps
     routine and statistical rows apart (cold review 0.8.0 delta-absorb-11b F3)."""
@@ -457,6 +457,14 @@ def test_the_efit_configuration_column_names_the_recorded_preset(name):
     assert len(rows) == 6
     assert {row["efit_configuration"] for row in rows} == {f"{name}@{record['scientific_sha256'][:12]}"}
     assert rows[0]["efit_configuration"] != f"{name}@"
+
+
+def test_a_product_recorded_under_the_old_default_name_is_labelled_by_the_new_one():
+    from vaft.code.efit import efit_preset
+
+    record = {**efit_preset("vest_standard").record(), "name": "statistical_891", "sigma_floor_changes": []}
+    rows = summary_module.extract_efit_magnetic_reliability(_reliability_ods(efit_preset=record), 42)
+    assert {row["efit_configuration"] for row in rows} == {f"vest_standard@{record['scientific_sha256'][:12]}"}
 
 
 def test_a_kinetic_product_names_its_preset_from_the_kinetic_payload():
