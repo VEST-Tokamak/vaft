@@ -184,10 +184,14 @@ def documentation_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
 
     from . import build
 
+    from ._interaction import declarations
     from ._particle_references import check_references
     from ._replay import catalog_rows
 
     animation_rows = catalog_rows(_ROOT)
+    # v2 interaction declarations (#2488) projected from the same v1 rows;
+    # ``animations`` stays unchanged for existing consumers.
+    interaction_rows = declarations(animation_rows, _ROOT)
     # The particle-motion references publish traced numbers: their manifest
     # must still describe this tree (digests only here; the workflow's
     # ``--check`` also re-traces the rows).
@@ -259,6 +263,7 @@ def documentation_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
                 "assets": assets_by_builder.get(name, []),
                 "source": source_span(function, _ROOT),
                 "animations": [row for row in animation_rows if row["builder"] == name],
+                "interactions": [row for row in interaction_rows if row["builder"] == name],
             }
         )
 
