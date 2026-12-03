@@ -334,7 +334,7 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
     equivalent circuit of :func:`inductive_sensor_chain`).  $H$ is the
     voltage the acquisition sees divided by the coil's EMF, $f_0$ the
     resonance of the coil inductance $L$ with the shunt capacitance $C$,
-    and $\zeta$ the damping ratio set by the resistances.  Below $f_0$ the
+    and $\zeta$ the damping ratio set by the resistances.  Well below $f_0$ the
     gain is 1 (0 dB) and the output is in phase with the EMF: the coil
     reads $-N\,\mathrm{d}\Phi/\mathrm{d}t$ faithfully.  At $f_0$ the gain
     is $1/2\zeta$ and the output lags by $90^\circ$; a lightly damped coil
@@ -383,7 +383,7 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
     for chart in (gain, lag):
         chart.curves["f0"] = np.array([[0.0, chart.y_range[0]], [0.0, chart.y_range[1]]])
     gain.labels.update({"flat": (-1.1, 6.0), "peak": (-0.38, 25.0), "shunt": (0.78, -8.0)})
-    lag.labels.update({"lag_low": (-1.5, 40.0), "lag_high": (0.5, 195.0)})
+    lag.labels.update({"lag_low": (-1.35, 42.0), "lag_high": (0.5, 195.0)})
     x_ticks = [-2.0, -1.0, 0.0, 1.0]
     x_text = ["$10^{-2}$", "$10^{-1}$", "$1$", "$10$"]
     gain_scene = render_chart(
@@ -396,7 +396,7 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
     lag_scene = render_chart(
         lag, x_label="$f / f_0$", y_label="phase lag [deg]",
         curve_styles={"f0": "black!45,densely dotted,line width=0.9pt", **curve_styles_lag},
-        region_text={"lag_low": "in phase below $f_0$", "lag_high": "lag $\\to 180^\\circ$ above $f_0$"} if labels else {},
+        region_text={"lag_low": "in phase well below $f_0$", "lag_high": "lag $\\to 180^\\circ$ above $f_0$"} if labels else {},
         region_styles={key: REGION_STYLE for key in ("lag_low", "lag_high")},
         x_ticks=x_ticks, x_tick_text=x_text, y_ticks=[0.0, 90.0, 180.0])
     gap = CHART_WIDTH + 3.2
@@ -440,7 +440,7 @@ def integrator_response_and_drift(*, labels: bool = True) -> Diagram:
     analog curves continue past it.  In the middle band all four agree.
     The right panel shows why integrators leak at all: a constant input
     offset $V_\mathrm{off}$ -- an amplifier offset or a digitizer bias --
-    ramps without bound through an ideal integrator but saturates at
+    ramps without bound through an ideal integrator but levels off at
     $V_\mathrm{off}\tau_\mathrm{leak}/\tau_\mathrm{int}$ through a leaky
     one.  A passive RC integrator drifts like the leaky one and a
     trapezoidal digital integrator like the ideal one.  The leak bounds the
@@ -457,7 +457,7 @@ def integrator_response_and_drift(*, labels: bool = True) -> Diagram:
     Diagram
         ``Diagram.model`` holds ``"response"`` (gain over the ideal
         integrator's against $\log_{10} f$) and ``"drift"`` (output over the
-        leaky saturation level against $t/\tau_\mathrm{leak}$) charts and the
+        leaky level-off value against $t/\tau_\mathrm{leak}$) charts and the
         parameters.
 
     References
@@ -504,7 +504,7 @@ def integrator_response_and_drift(*, labels: bool = True) -> Diagram:
             leaders.append(Arrow(tuple(map(float, tail)), tuple(map(float, tip)), "->,black!60,line width=0.7pt",
                                  role=f"region_slow:{key}"))
         response_scene = response_scene + Scene(tuple(leaders))
-    # drift of a constant offset, normalized to the leaky integrator's saturation level
+    # drift of a constant offset, normalized to the leaky integrator's level-off value
     t = np.linspace(0.0, 5.0, 501)                    # t / tau_leak
     tau_leak, tau_int = p["tau_leak"], p["tau_int"]
     level = tau_leak / tau_int
@@ -519,7 +519,7 @@ def integrator_response_and_drift(*, labels: bool = True) -> Diagram:
         curve_styles={"level": "black!35,dashed,line width=0.6pt",
                       "ideal": _INTEGRATORS[0][2],
                       "leaky": _INTEGRATORS[1][2]},
-        region_text={"ramp": "ideal: ramps forever", "sat": "leaky: saturates"} if labels else {},
+        region_text={"ramp": "ideal: ramps forever", "sat": "leaky: levels off at 1"} if labels else {},
         region_styles={"ramp": REGION_STYLE, "sat": REGION_STYLE},
         x_ticks=[0.0, 1.0, 2.0, 3.0, 4.0, 5.0], y_ticks=[0.0, 1.0, 2.0, 3.0])
     gap = CHART_WIDTH + 3.4
@@ -529,7 +529,8 @@ def integrator_response_and_drift(*, labels: bool = True) -> Diagram:
         entries = [(style, name) for _, name, style in _INTEGRATORS]
         _legend_row(items, entries[:2], 0.5 * CHART_WIDTH, -1.9, 4.6)
         _legend_row(items, entries[2:], 0.5 * CHART_WIDTH, -2.55, 4.6)
-        _legend_row(items, entries[:2], gap + 0.5 * CHART_WIDTH, -1.9, 4.6)
+        # tau_leak only scales the normalized drift axes, so the right legend does not quote it
+        _legend_row(items, [entries[0], (entries[1][0], "leaky integrator")], gap + 0.5 * CHART_WIDTH, -1.9, 4.6)
         items.append(Label((gap + 0.5 * CHART_WIDTH, -2.55),
                            "passive RC drifts like the leaky one, trapezoid like the ideal one",
                            "small label,text=black!70", anchor="center", role="legend:note"))
