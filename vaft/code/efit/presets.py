@@ -26,7 +26,8 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     the edge held at zero does not help (1 of 44 each).
     The policy (#1027) is to try the two presets below in order, each on the
     slices the one before did not reconstruct; ``RAMPUP_LADDER`` records the
-    order, and no pipeline applies it yet.  Weights, the sigma floor and termination are
+    order, and pipeline 1 applies it with acceptance checks
+    (:mod:`vaft.code.efit.rampup_ladder`, #2546).  Weights, the sigma floor and termination are
     the default's in both, so the reconstructions of one slice differ only in
     the current model and the seed.
 
@@ -67,7 +68,8 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     A warm start from the force-free solution gave the same equilibria.
     Thomson is not always available, so it is meant for the corrective
     (kinetic) pipeline, not as a ladder step: ``KINETIC_BASE_PRESET`` maps
-    to it, and no pipeline applies that mapping yet (#2546).
+    to it, and pipeline 2's kinetic stage uses that mapping per slice
+    (:func:`vaft.omas.vest_upstream.kinetic_base_for_slice`, #2546).
 
 ``routine``
     The legacy production configuration, the defaults before 2026-10-01:

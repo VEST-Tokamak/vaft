@@ -233,7 +233,7 @@ def test_without_an_aligned_usable_slice_the_times_next_to_the_usable_window_com
     assert why == "aligned, nearest the usable window" and times[:3] == [331.0, 330.0, 329.0]
 
 
-def _stage_inputs(tmp_path, monkeypatch, outcomes):
+def _stage_inputs(tmp_path, monkeypatch, outcomes, slice_presets=None):
     """build_kinetic_efit_ods over fake products; `outcomes` maps time_ms to what the fit does."""
     import json
     from types import SimpleNamespace
@@ -254,7 +254,9 @@ def _stage_inputs(tmp_path, monkeypatch, outcomes):
     for i in range(8):
         solution[f"equilibrium.time_slice.{i}.global_quantities.ip"] = 1.0
     solution["equilibrium.code.parameters"] = json.dumps({"efit_collection": {"slice_statuses": [
-        {"time": t / 1e3, "overall_status": "usable"} for t in (315.0, 316.0, 317.0)]}})
+        {"time": t / 1e3, "overall_status": "usable",
+         **({"provenance": {"configuration": {"efit_preset": slice_presets[t]}}} if t in (slice_presets or {}) else {})}
+        for t in (315.0, 316.0, 317.0)]}})
     products = {str(paths["core_profiles"]): profiles, str(paths["constraints"]): constraints,
                 str(paths["efit"]): solution}
     monkeypatch.setattr(vu, "load_ods", lambda path: (products[str(path)], {}))
@@ -262,10 +264,11 @@ def _stage_inputs(tmp_path, monkeypatch, outcomes):
     monkeypatch.setattr(eqdsk, "from_equilibrium", lambda index: index)
     monkeypatch.setattr(eqdsk, "to_omas", lambda geq, ods: ods)
     monkeypatch.setattr(vu, "read_geqdsk_file", lambda path: path)
-    tried = []
+    tried, presets = [], []
 
     def fake_chain(ods, geq, time_ms, efit_config):
         tried.append((time_ms, str(efit_config.workdir)))
+        presets.append(efit_config.efit_preset)
         outcome = outcomes[time_ms]
         if outcome == "raise":
             raise RuntimeError("EFIT crashed")
@@ -278,6 +281,7 @@ def _stage_inputs(tmp_path, monkeypatch, outcomes):
     monkeypatch.setattr(kinetic, "run_kinetic_chain", fake_chain)
     kwargs = dict(shot=39915, stage="electron_efit", core_profiles_product=paths["core_profiles"],
                   constraints_product=paths["constraints"], efit_product=paths["efit"], workdir=tmp_path / "work")
+    _stage_inputs.presets = presets
     return kwargs, tried
 
 
@@ -303,3 +307,49 @@ def test_when_every_slice_fails_the_last_attempt_is_what_the_manifest_says(tmp_p
     assert manifest["status"] == "no_output" and manifest["error"] == "no PLASMA scale converged"
     assert manifest["configuration"]["time_ms"] == 317.0 and "traceback" not in manifest
     assert len(manifest["attempts"]) == 3
+
+
+def test_the_magnetic_slice_preset_is_matched_by_time_within_tolerance():
+    import json
+
+    ods = ODS(consistency_check=False)
+    ods["equilibrium.code.parameters"] = json.dumps({"efit_collection": {"slice_statuses": [
+        {"time": 0.328, "provenance": {"configuration": {"efit_preset": "rampup_force_free"}}},
+        {"time": 0.329, "provenance": {"configuration": {"kfile": "k"}}}]}})
+    assert vu.magnetic_slice_preset(ods, 328.0) == "rampup_force_free"
+    assert vu.magnetic_slice_preset(ods, 328.4) == "rampup_force_free"
+    assert vu.magnetic_slice_preset(ods, 329.0) is None
+    assert vu.magnetic_slice_preset(ods, 331.0) is None
+    assert vu.magnetic_slice_preset(ODS(consistency_check=False), 328.0) is None
+
+
+def test_the_kinetic_base_follows_a_ladder_slice_and_otherwise_the_stage_preset():
+    assert vu.kinetic_base_for_slice(None, "rampup_force_free")[0] == "rampup_kinetic"
+    assert vu.kinetic_base_for_slice("routine", "rampup_force_free")[0] == "rampup_kinetic"
+    assert vu.kinetic_base_for_slice(None, "rampup_free_edge")[0] == "rampup_free_edge"
+    assert vu.kinetic_base_for_slice("routine", None) == ("routine", "stage preset")
+    assert vu.kinetic_base_for_slice("", None) == (None, "default")
+
+
+def test_each_attempt_reconstructs_on_its_own_slice_s_kinetic_base(tmp_path, monkeypatch):
+    import json
+
+    kwargs, tried = _stage_inputs(tmp_path, monkeypatch, {315.0: "fail", 316.0: "converge"},
+                                  slice_presets={316.0: "rampup_force_free"})
+    out, manifest = vu.build_kinetic_efit_ods(**kwargs)
+    assert _stage_inputs.presets == [None, "rampup_kinetic"]
+    assert [a["efit_preset"] for a in manifest["attempts"]] == ["statistical_891", "rampup_kinetic"]
+    configuration = manifest["configuration"]
+    assert configuration["efit_preset"]["name"] == "rampup_kinetic"
+    assert configuration["magnetic_efit_preset"] == "rampup_force_free"
+    parameters = json.loads(out["equilibrium.code.parameters"])
+    assert parameters["kinetic_efit"]["efit_preset"]["name"] == "rampup_kinetic"
+
+
+def test_an_unknown_magnetic_slice_preset_skips_that_slice_not_the_stage(tmp_path, monkeypatch):
+    kwargs, tried = _stage_inputs(tmp_path, monkeypatch, {315.0: "converge", 316.0: "converge"},
+                                  slice_presets={315.0: "from_a_newer_vaft"})
+    _, manifest = vu.build_kinetic_efit_ods(**kwargs)
+    assert [t for t, _ in tried] == [316.0]
+    assert manifest["status"] == "success" and manifest["attempts"][0]["status"] == "unavailable"
+    assert "no kinetic base" in manifest["attempts"][0]["reason"]
