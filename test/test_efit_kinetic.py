@@ -356,7 +356,7 @@ def test_the_statistical_ti_fallback_carries_the_dilution_through_its_correlated
 
 
 def test_a_pressure_free_base_kfile_is_refused(tmp_path):
-    """KPPCUR = 0 (the rampup_lowli preset) has no p' to carry the kinetic pressure rows."""
+    """KPPCUR = 0 (the rampup_force_free preset) has no p' to carry the kinetic pressure rows."""
     from vaft.code.efit.kinetic import KineticEFITConfig, prepare_kinetic_efit_inputs
 
     base = tmp_path / "k039916.00312"

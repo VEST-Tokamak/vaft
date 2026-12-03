@@ -450,9 +450,30 @@ def test_routine_study_drivers_pass_the_whole_configuration(driver):
     assert "numerics=scientific.numerics" in source and "constraints=scientific.constraints" in source
 
 
-def test_rampup_lowli_changes_only_the_current_model_and_seed(tmp_path):
-    """The ramp-up fallback: p' off, a free-edge 2-term FF', a tall inboard seed; weights as the default."""
-    preset = efit_preset("rampup_lowli")
+def test_rampup_free_edge_frees_only_the_edge_values(tmp_path):
+    """Ladder step 1: the default (2,1) basis and seed with PCURBD = FCURBD = 0."""
+    preset = efit_preset("rampup_free_edge")
+    default = efit_preset("statistical_891").scientific
+    assert preset.scientific.constraints == default.constraints
+    assert preset.scientific.numerics == default.numerics
+    assert preset.scientific.initialization == default.initialization
+    assert preset_of(preset.scientific) is preset
+    ods, _ = preset.prepare_constraints(_constraints_ods(tmp_path))
+    text = _kfile(tmp_path, ods, config=preset.scientific)
+    assert int(_key(text, "KPPCUR")) == default.profile.kppcur and int(_key(text, "PCURBD")) == 0
+    assert int(_key(text, "KFFCUR")) == default.profile.kffcur and int(_key(text, "FCURBD")) == 0
+
+
+def test_rampup_ladder_order():
+    from vaft.code.efit.presets import RAMPUP_LADDER
+
+    assert RAMPUP_LADDER == ("rampup_free_edge", "rampup_force_free")
+    assert all(name in PRESETS for name in RAMPUP_LADDER)
+
+
+def test_rampup_force_free_changes_only_the_current_model_and_seed(tmp_path):
+    """Ladder step 2: p' off, a free-edge 2-term FF', a tall inboard seed; weights as the default."""
+    preset = efit_preset("rampup_force_free")
     default = efit_preset("statistical_891").scientific
     assert preset.scientific.constraints == default.constraints
     assert preset.scientific.numerics == default.numerics

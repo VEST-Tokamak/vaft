@@ -106,7 +106,7 @@ class EFITProfileConfig:
 
     def __post_init__(self) -> None:
         # KPPCUR = 0 fits no pressure term at all (p' = 0): the ramp-up
-        # basis of the ``rampup_lowli`` preset.  FF' must keep at least one
+        # basis of the ``rampup_force_free`` preset.  FF' must keep at least one
         # coefficient, or there is no plasma current to fit.
         for name, least in (("kppcur", 0), ("kffcur", 1)):
             value = getattr(self, name)

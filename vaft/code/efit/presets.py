@@ -14,23 +14,42 @@ assumes is part of that configuration (``constraints.sigma_floor``), applied by
     so selecting it is the same as selecting nothing.  The calibration rests on
     39915's flat-top; see ``workflow/efit_uncertainty_calibration``.
 
-``rampup_lowli``
-    The current-ramp configuration (2026-12-03 ramp-up study, #1027): the
-    ``statistical_891`` weights with no pressure term (KPPCUR = 0), a
-    two-coefficient FF' with a free edge value (KFFCUR = 2, FCURBD = 0) and a
-    tall inboard seed (RELIP 0.33 m, AELIP 0.18 m, EELIP 2.5, ICINIT 1).
-    During the current rise the magnetics see a tall inboard current column of
-    low internal inductance (li 0.2-0.4); the default basis forces FF'(1) = 0,
-    cannot represent it, and either fails or walks outboard to a small
-    plasma with unphysical beta_p and li.  With a free pressure term the fit
-    reaches the same outboard branch with negative beta_p, so p' is removed
-    rather than left free.  On the four Tier A study shots this converges 16
-    of 44 rise-and-peak slices that ``statistical_891`` lost, all on the
-    inboard branch (rcntr 0.30-0.43 m, Ip within 0.80-1.03 of the Rogowski),
-    and none of the first 3-8 ms after current onset.  beta_p is zero by
-    construction and the profile shape beyond li is set by the basis, not
-    measured.  It is a fallback for slices the default does not converge, not
-    a replacement for it.
+The current-ramp ladder (2026-12-03 ramp-up study, #1027)
+    During the current rise the magnetics see a tall inboard current column
+    with low internal inductance (li 0.2-0.4).  The default basis forces
+    FF'(1) = 0 and cannot represent it.  It either fails, or it walks outboard
+    to a small plasma with unphysical beta_p and li.
+
+    A one-factor study over 44 rise-and-peak slices of four Tier A shots found
+    that one change does the work: freeing the FF' edge value (FCURBD = 0).
+    The default converges 3 of the 44.  Removing p' or adding FF' terms with
+    the edge held at zero does not help (1 of 44 each).
+    The two presets below are tried in order, each on the slices the one
+    before did not reconstruct.  Weights, the sigma floor and termination are
+    the default's in both, so the reconstructions of one slice differ only in
+    the current model and the seed.
+
+``rampup_free_edge`` -- ladder step 1
+    The default (2,1) basis with both edge values free (PCURBD = FCURBD = 0)
+    and the default seed.  It converges 10 of the 44, 9 of them on the inboard
+    branch.  beta_p stays +0.13...+0.20 there, within the Thomson kinetic
+    range, so beta_p, W and li are published as from the default.
+
+``rampup_force_free`` -- ladder step 2
+    For slices step 1 does not converge, or reconstructs on the outboard
+    branch.  It has no pressure term (KPPCUR = 0), a two-coefficient FF' with
+    a free edge value (KFFCUR = 2, FCURBD = 0) and a tall inboard seed (RELIP
+    0.33 m, AELIP 0.18 m, EELIP 2.5, ICINIT 1).  On the fast-ramp shots a
+    free p' takes the fit to the outboard branch with negative beta_p, so p'
+    is removed.  It converges 15 of the 44, all inboard (rcntr 0.30-0.43 m,
+    Ip within 0.80-1.03 of the Rogowski).  With step 1 the ladder recovers
+    17 of the 44, and none of the first 3-8 ms after current onset.
+
+    beta_p is zero by construction.  W and pressure are therefore not
+    published.  The magnetics fix beta_p + li/2, so li is an upper bound
+    (Thomson gives beta_p ~ 0.05-0.2).  The current-profile shape beyond li
+    is set by the basis: edge current, hollowness and FF'(1)/FF'(0).  Ip,
+    boundary, rcntr, kappa and q95 do not depend on the basis.
 
 ``routine``
     The legacy production configuration, the defaults before 2026-10-01:
@@ -154,12 +173,22 @@ def apply_sigma_floor(ods, fraction: float, families: Iterable[str] = FLOOR_FAMI
     return changes
 
 
-def rampup_lowli_scientific_config() -> EFITScientificConfig:
-    """The ``rampup_lowli`` configuration: the default with the ramp-up basis and seed.
+def rampup_free_edge_scientific_config() -> EFITScientificConfig:
+    """Ladder step 1: the default with both profile edge values free (PCURBD = FCURBD = 0)."""
+    default = EFITScientificConfig()
+    return EFITScientificConfig(
+        profile=EFITProfileConfig(kppcur=default.profile.kppcur, kffcur=default.profile.kffcur,
+                                  pcurbd=0, fcurbd=0),
+        initialization=default.initialization,
+        numerics=default.numerics,
+        constraints=default.constraints,
+    )
 
-    Only the profile basis and the seed ellipse differ from ``statistical_891``;
-    weights, sigma floor and termination are the default's, so a slice's two
-    reconstructions differ in the current model alone.
+
+def rampup_force_free_scientific_config() -> EFITScientificConfig:
+    """Ladder step 2: no p' term, a free-edge two-term FF' and a tall inboard seed.
+
+    Only the profile basis and the seed ellipse differ from ``statistical_891``.
     """
     default = EFITScientificConfig()
     return EFITScientificConfig(
@@ -184,10 +213,15 @@ PRESETS: dict[str, EFITPreset] = {
         description="#891 working setting (default): statistical sigma, diamagnetic fitted, (2,1), psi-only exit",
         scientific=EFITScientificConfig(),
     ),
-    "rampup_lowli": EFITPreset(
-        name="rampup_lowli",
-        description="current-ramp fallback: statistical_891 weights, p'=0, 2-term free-edge FF', tall inboard seed",
-        scientific=rampup_lowli_scientific_config(),
+    "rampup_free_edge": EFITPreset(
+        name="rampup_free_edge",
+        description="current-ramp ladder step 1: statistical_891 with free p'/FF' edge values (PCURBD=FCURBD=0)",
+        scientific=rampup_free_edge_scientific_config(),
+    ),
+    "rampup_force_free": EFITPreset(
+        name="rampup_force_free",
+        description="current-ramp ladder step 2: p'=0, 2-term free-edge FF', tall inboard seed; beta_p/W not published",
+        scientific=rampup_force_free_scientific_config(),
     ),
     "routine": EFITPreset(
         name="routine",
@@ -195,6 +229,11 @@ PRESETS: dict[str, EFITPreset] = {
         scientific=routine_scientific_config(),
     ),
 }
+
+
+#: The current-ramp fallback presets, in the order they are tried on the slices
+#: the default leaves unreconstructed (see the module docstring).
+RAMPUP_LADDER: tuple[str, ...] = ("rampup_free_edge", "rampup_force_free")
 
 
 def preset_of(scientific: EFITScientificConfig) -> EFITPreset | None:
@@ -231,5 +270,7 @@ __all__ = [
     "apply_sigma_floor",
     "efit_preset",
     "preset_of",
-    "rampup_lowli_scientific_config",
+    "RAMPUP_LADDER",
+    "rampup_force_free_scientific_config",
+    "rampup_free_edge_scientific_config",
 ]

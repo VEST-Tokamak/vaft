@@ -969,7 +969,7 @@ _KPPCUR_LINE = re.compile(r"(?mi)^\s*KPPCUR\s*=\s*([-+]?\d+)")
 
 
 def _refuse_pressure_free_base(base_text: str, base_kfile: Any) -> None:
-    """Refuse a base k-file with no p' basis (``KPPCUR = 0``, e.g. the ``rampup_lowli`` preset).
+    """Refuse a base k-file with no p' basis (``KPPCUR = 0``, e.g. the ``rampup_force_free`` preset).
 
     The kinetic pressure rows constrain p'; with no p' coefficient EFIT has
     nothing to fit them with, ignores them silently and returns a
