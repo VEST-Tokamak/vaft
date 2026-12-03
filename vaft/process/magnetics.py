@@ -1889,8 +1889,8 @@ def rogowski_coil_leak_inverse(time, current, tau, t0):
     Returns
     -------
     np.ndarray
-        :math:`y + \\tau^{-1}\\int_{t_0}^{t} y\\,dt` from ``t0`` on, the input
-        before ``t0`` [A].
+        The leak-free current, :math:`y + \\tau^{-1}\\int_{t_0}^{t} y\\,dt` from
+        ``t0`` on and the input before ``t0`` [A].
 
     Convention
     ----------
