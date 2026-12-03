@@ -145,7 +145,7 @@ def _ladder_tree(tmp_path):
 def test_the_ladder_installs_the_first_accepted_step_and_records_the_rest(tmp_path):
     efit, primary = _ladder_tree(tmp_path)
     primary_log = _exhausted(328) + _exhausted(329) + _exhausted(330) + _exhausted(340)
-    # Step 1 converges 328 inboard and 329 outboard; step 2 converges 329 inboard; 330 never converges.
+    # Step 1 converges 328 inboard and 329 outside the limiters; step 2 converges 329 inboard; 330 never converges.
     outcome = {
         "rampup_free_edge": {328: ("conv", 35.0), 329: ("conv", 80.0), 330: ("exh", 35.0)},
         "rampup_force_free": {329: ("conv", 34.0), 330: ("exh", 35.0)},

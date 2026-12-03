@@ -9,7 +9,9 @@ tries ``RAMPUP_LADDER`` in order:
 
 1. ``rampup_free_edge`` -- the default with free p'/FF' edge values;
 2. ``rampup_force_free`` -- p' = 0, a free-edge two-term FF', an inboard seed;
-   also tried when step 1 converged on the outboard branch.
+   tried when step 1 does not converge or does not pass the acceptance.  Since
+   2026-12-04 the acceptance admits any centre between the limiter faces, so an
+   outboard-branch step-1 solution is kept (its rcntr is recorded).
 
 A step's solution is accepted only if it passes :class:`LadderAcceptance`.
 The first accepted step wins.  A slice no step reconstructs is recorded
