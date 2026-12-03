@@ -287,8 +287,14 @@ def negative_beta_p_slices(
     primary_kfiles: Sequence[str | Path],
     verdicts: Mapping[int, Mapping[str, Any]],
     read_afile: Callable[[Path], Mapping[str, Any]],
+    *,
+    beta_p_min: float = LadderAcceptance.beta_p_min,
 ) -> set[int]:
-    """Whole-ms times of converged primary slices whose a-file has beta_p < 0."""
+    """Whole-ms times of converged primary slices whose a-file has beta_p below ``beta_p_min``.
+
+    The threshold is the one a ladder step is accepted at, so a force-free
+    rounding the ladder would accept is not sent to it.
+    """
     found: set[int] = set()
     afile_dir = Path(efit_dir) / "afile"
     for path in primary_kfiles:
@@ -307,7 +313,7 @@ def negative_beta_p_slices(
             beta_p = float(read_afile(afile).get("betap"))
         except (TypeError, ValueError, OSError, KeyError, AttributeError):
             continue
-        if np.isfinite(beta_p) and beta_p < 0.0:
+        if np.isfinite(beta_p) and beta_p < beta_p_min:
             found.add(key)
     return found
 
@@ -356,10 +362,14 @@ def run_rampup_ladder(
     # A primary slice that converged to beta_p < 0 counts as a failure
     # (2026-12-04): it is unconverged for the eligibility window and eligible
     # wherever it lies in the shot.
-    negative = negative_beta_p_slices(efit_dir, primary_kfiles, verdicts, read_afile)
+    # The window is drawn from EFIT's own verdicts: a negative slice that ends
+    # it still ends it (the slices before it stay eligible, ramp-down failures
+    # after it stay out); the negative slices are added on their own.
+    eligible = ladder_eligible(primary_kfiles, verdicts)
+    negative = negative_beta_p_slices(efit_dir, primary_kfiles, verdicts, read_afile,
+                                      beta_p_min=criteria.beta_p_min)
     for key in negative:
         verdicts[key] = {**verdicts[key], "converged": False, "negative_beta_p": True}
-    eligible = ladder_eligible(primary_kfiles, verdicts)
     listed = {int(round(_time_ms(p))) for p in eligible}
     eligible = sorted(
         list(eligible) + [Path(p) for p in primary_kfiles

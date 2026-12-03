@@ -455,3 +455,26 @@ def test_a_converged_primary_with_negative_beta_p_goes_to_the_ladder_or_is_withd
     restore_primary(efit)
     assert json.loads((efit / "afile" / f"a0{SHOT}.00340").read_text()) == {"betap": -0.3}
     assert (efit / "gfile" / f"g0{SHOT}.00340").read_text() == "primary"
+
+
+def test_a_negative_beta_p_slice_keeps_the_window_it_ends_and_rounding_is_not_negative(tmp_path):
+    """Cold review: marking the slice unconverged must not move the eligibility window."""
+    efit, primary = _ladder_tree(tmp_path)
+    # Peak at 330 (unconverged); 340 converged with beta_p < 0; 329 converged at rounding.
+    for t, betap in ((328, 0.1), (329, -2e-4), (330, 0.1), (340, -0.3)):
+        (efit / "afile" / f"a0{SHOT}.00{t}").write_text(json.dumps({"betap": betap}))
+    primary_log = _exhausted(328) + _converged(329) + _exhausted(330) + _converged(340)
+    calls = []
+
+    def run_step(kfiles, step_dir):
+        calls.append((step_dir.name, sorted(int(k.name.split(".")[-1]) for k in kfiles)))
+        return "", [], [], []
+
+    record = run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary, primary_log=primary_log, run_step=run_step,
+        read_afile=lambda p: {**GOOD_A, **json.loads(p.read_text())}, read_mfile=lambda p: GOOD_M,
+    )
+    # The window ends at 340, the first slice EFIT reported converged after the peak (330);
+    # 329 (beta_p -2e-4, force-free rounding) is not negative and stays converged.
+    assert calls[0] == ("rampup_free_edge", [328, 330, 340])
+    assert record["negative_beta_p"] == [340]
