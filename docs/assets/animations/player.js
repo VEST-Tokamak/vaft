@@ -123,7 +123,7 @@ export async function mount(root, {signal, onPlay}) {
   const figure=document.createElement('div');figure.className='va-figure';figure.append(stage);
   const toggles=document.createElement('div');toggles.className='va-toggles';
   if(data.panel){
-    if(data.panel.headline){const eq=document.createElement('div');eq.className='va-figure-equation';eq.textContent=`\\(${data.panel.headline}\\)`;figure.append(eq);typeset(eq);}
+    if(data.panel.headline){const eq=document.createElement('div');eq.className='va-figure-equation';eq.textContent=`\\(\\displaystyle ${data.panel.headline}\\)`;figure.append(eq);typeset(eq);}
     const toggle=(name,fill)=>{const box=document.createElement('details');box.className='va-toggle';const summary=document.createElement('summary');summary.textContent=name;box.append(summary);fill(box);toggles.append(box);typeset(box);};
     const list=items=>box=>{const ul=document.createElement('ul');for(const c of items){const li=document.createElement('li');li.textContent=c;ul.append(li);}box.append(ul);};
     if(data.panel.equations?.length)toggle('Equations',box=>{for(const e of data.panel.equations){const row=document.createElement('div');row.className='va-equation';const name=document.createElement('span');name.textContent=e.label;const math=document.createElement('div');math.textContent=`\\[${e.tex}\\]`;row.append(name,math);box.append(row);}});

@@ -356,6 +356,17 @@ def _local_directions(case, field, q, m, X, v_perp, v_par):
     return directions, drift
 
 
+def _tex_number(value):
+    """``value`` as TeX: plain for moderate magnitudes, ``a\\times10^{n}`` otherwise."""
+    value = float(value)
+    if value == 0 or 1e-2 <= abs(value) < 1e4:
+        return f"{value:g}"
+    exponent = int(np.floor(np.log10(abs(value))))
+    mantissa = float(f"{value / 10.0**exponent:.3g}")
+    head = "" if mantissa == 1 else ("-" if mantissa == -1 else f"{mantissa:g}\\times")
+    return f"{head}10^{{{exponent}}}"
+
+
 def _field_parameters(field):
     """``name = value unit`` TeX items from a field's unit-suffixed provenance."""
     items = []
@@ -363,10 +374,16 @@ def _field_parameters(field):
         for suffix, unit in _UNIT_SUFFIX:
             if key.endswith(suffix):
                 name = key[: -len(suffix)].replace("_", " ")
-                shown = ", ".join(f"{v:g}" for v in value) if isinstance(value, (list, tuple)) else f"{value:g}"
                 if isinstance(value, (list, tuple)):
-                    shown = f"({shown})"
-                items.append(f"{name} \\(= {shown}\\,\\mathrm{{{unit}}}\\)")
+                    shown = "(" + ", ".join(_tex_number(v) for v in value) + ")"
+                else:
+                    shown = _tex_number(value)
+                if len(name) == 1 and isinstance(value, (list, tuple)):
+                    items.append(f"\\(\\mathbf{{{name}}} = {shown}\\,\\mathrm{{{unit}}}\\)")
+                elif " " not in name and len(name) <= 3:
+                    items.append(f"\\({name[0]}_{{{name[1:]}}} = {shown}\\,\\mathrm{{{unit}}}\\)")
+                else:
+                    items.append(f"{name} \\(= {shown}\\,\\mathrm{{{unit}}}\\)")
                 break
     return items
 
@@ -392,7 +409,8 @@ def _panel(case, comparison, diagnostics, sampled, projection, states):
     conventions = [
         "Right-handed Cartesian \\((x, y, z)\\), SI units.",
         _VIEWS[projection] + ".",
-        f"At the start: \\(\\hat{{\\mathbf{{b}}}} = {_direction_tex(b)}\\).",
+        f"At the start: \\(\\hat{{\\mathbf{{b}}}} = {_direction_tex(b)}\\). Lower left: "
+        "the \\((x, y, z)\\) axes; lower right: the local vectors at the final guiding centre.",
     ]
     names = ["gyrofrequency", "larmor_radius"]
     if case == "grad_b_drift":
@@ -432,9 +450,9 @@ def _panel(case, comparison, diagnostics, sampled, projection, states):
         f"Lorentz orbit: centred Boris, \\(\\Delta t = {fm['dt_s']:g}\\,\\mathrm{{s}}\\), "
         f"{len(full.time)} stored nodes over \\({rp['duration_s']:g}\\,\\mathrm{{s}}\\).",
         f"Guiding centre: DOP853, max step \\({gm['max_step_s']:g}\\,\\mathrm{{s}}\\), "
-        f"rtol \\({gm['rtol']:g}\\), atol \\({gm['atol']:g}\\); dense output at the stored times.",
+        f"rtol \\({_tex_number(gm['rtol'])}\\), atol \\({_tex_number(gm['atol'])}\\); dense output at the stored times.",
         f"Stored states: {states}. Max \\(\\rho/L_B\\): "
-        + (f"\\({rho_max:.3g}\\)" if rho_max is not None else "not evaluated")
+        + (f"\\({_tex_number(float(f'{rho_max:.3g}'))}\\)" if rho_max is not None else "not evaluated")
         + ("; ordering warning raised." if cm["ordering_warning"] else "."),
     ]
     return {
@@ -499,8 +517,10 @@ def case_replay(recipe):
         Polyline.of(screen(full.position), style, role="particle_trail"),
         Polyline.of(screen(sampled.position), "guiding centre", role="gc_trail"),
     ]
-    # A small x/y/z triad in the corner; the physical vectors sit on the orbit
-    # where the guiding centre ends, evaluated with the local field there.
+    high_screen = screen(full.position).max(axis=0)
+    # A small x/y/z triad in the lower-left corner; the local field, gradient,
+    # curvature and drift vectors in the lower-right, clear of the orbit,
+    # evaluated with the field at the final guiding-centre position.
     static += _arrows({f"axis_{a}": (e, a) for a, e in zip(_AXES, np.eye(3))}, projection,
                       (low_screen[0] - 1.2, low_screen[1]), 0.55, "axis")
     end = len(indices) - 1
@@ -508,7 +528,7 @@ def case_replay(recipe):
         case, full.field, full.charge, full.mass, sampled.position[end],
         float(diagnostics["v_perp"][indices[end]]), float(diagnostics["v_parallel"][indices[end]]),
     )
-    static += _arrows(local, projection, screen(sampled.position[end]), 1.0, "direction")
+    static += _arrows(local, projection, (high_screen[0] + 1.4, low_screen[1] + 0.2), 1.0, "direction")
     scenes = []
     for i, index in enumerate(indices):
         particle, centre = screen(full.position[index]), screen(sampled.position[i])

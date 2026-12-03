@@ -234,10 +234,11 @@ def test_side_panel_and_direction_triad(payloads, case, formulas, roles):
     # One representative canonical equation is drawn inside the figure.
     assert data["panel"]["headline"] == formula_equation(getattr(formula, headline))
     assert any("DOP853" in item for item in data["panel"]["parameters"])
-    # Physical vectors start on the orbit at the final guiding-centre position.
-    gc_end = rows(data, len(data["states"]) - 1)["gc_marker"]["at"]
+    # Physical vectors share one origin right of the orbit, clear of the trail.
+    trail = np.asarray(rows(data, 0)["particle_trail"]["points"])
     arrows = [r for r in data["static"] if r["type"] == "arrow" and r["role"] in roles]
-    assert arrows and all(r["start"] == gc_end for r in arrows)
+    assert arrows and len({tuple(r["start"]) for r in arrows}) == 1
+    assert arrows[0]["start"][0] > trail[:, 0].max()
 
 
 def test_drift_directions_in_the_panel_follow_the_integrated_orbit(payloads):
