@@ -725,6 +725,8 @@ def test_a_dangling_resource_id_fails_generation(kind):
 
 
 def test_a_duplicate_reference_fails_generation_but_another_scope_does_not():
+    import dataclasses
+
     from vaft import _ecosystem
 
     ref = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
@@ -733,7 +735,8 @@ def test_a_duplicate_reference_fails_generation_but_another_scope_does_not():
         ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref, ref])])
     scoped = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
                                     "2026-12-03", "vaft.code.efit:kinetic_pressure_points")
-    ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref, scoped])])
+    another = dataclasses.replace(scoped, scope="vaft.code.efit.kfile:REQUIRED_CONSTRAINT_INPUTS")
+    ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [scoped, another])])
 
 
 @pytest.mark.parametrize("field, value, match", [
@@ -743,6 +746,8 @@ def test_a_duplicate_reference_fails_generation_but_another_scope_does_not():
     ("reviewed", "yesterday", "not YYYY-MM-DD"),
     ("scope", "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag", "inside vaft.code.efit"),
     ("scope", "vaft.code.efit:no_such_capability", "names nothing"),
+    ("scope", "vaft.code.efit:kinetic_pressure_points.__name__", "private or dunder"),
+    ("scope", "vaft.code.efit.kfile:dataclass", "imports"),
 ])
 def test_an_invalid_reference_contract_fails_generation(field, value, match):
     import dataclasses
@@ -766,7 +771,10 @@ def test_the_coverage_report_lists_gaps_and_unreviewed_codes(snapshot):
               if gap["scope"] == "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag"]
     assert {(gap["kind"], gap["role"]) for gap in slayer} >= {("plot", "output_visualization"),
                                                               ("diagram", "mathematical_formulation")}
-    assert {"kind": "plot", "role": "numerical_diagnostics"} in rows["code:efit"]["covered"]
+    assert {"kind": "plot", "role": "numerical_diagnostics", "scope": ""} in rows["code:efit"]["covered"]
+    # capability-level coverage: SLAYER has a diagram but no plot
+    slayer_scope = "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag"
+    assert {row["kind"] for row in rows["code:gpec"]["covered"] if row["scope"] == slayer_scope} == {"diagram"}
 
 
 def test_a_gap_must_say_what_is_missing():
@@ -775,3 +783,39 @@ def test_a_gap_must_say_what_is_missing():
     gap = _ecosystem.ResourceGap("plot", "output_visualization", "", "vaft/_ecosystem.py", "2026-12-03")
     with pytest.raises(ontology.OntologyError, match="what is missing"):
         ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", gaps=[gap])])
+
+
+def test_validation_evidence_is_refused_until_a_qualified_record_can_be_named():
+    from vaft import _ecosystem
+
+    ref = _ecosystem.ResourceRef("plot", "equilibrium_overview_residuals", "validation_evidence",
+                                 "vaft/_ecosystem.py", "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="qualified evidence record"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref])])
+
+
+def test_an_unscoped_and_a_scoped_claim_of_one_link_fail_generation():
+    from vaft import _ecosystem
+
+    plain = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
+                                   "2026-12-03")
+    scoped = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
+                                    "2026-12-03", "vaft.code.efit:kinetic_pressure_points")
+    for refs in ([plain, scoped], [scoped, plain]):
+        with pytest.raises(ontology.OntologyError, match="both unscoped and scoped"):
+            ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", refs)])
+
+
+def test_a_gap_recorded_twice_fails_generation():
+    from vaft import _ecosystem
+
+    gap = _ecosystem.ResourceGap("plot", "output_visualization", "a missing plot", "vaft/_ecosystem.py",
+                                 "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="twice"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", gaps=[gap, gap])])
+
+
+def test_the_receipt_covers_the_scope_modules_and_evidence_the_references_read(snapshot):
+    paths = {row["path"] for row in snapshot["source"]}
+    assert {"vaft/code/gpec/_types.py", "vaft/code/efit/__init__.py", "vaft/diagram/docs_catalog.py",
+            "vaft/machine_mapping/gpec_ideal.py"} <= paths

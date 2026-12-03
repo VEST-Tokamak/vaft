@@ -531,11 +531,17 @@ def _resolve_scope(code, scope: str) -> None:
     """A capability scope names the code adapter's own declaration: ``module:Qualname[.attribute]``."""
     import dataclasses
 
+    def inside(name: str) -> bool:
+        return name == code.adapter or name.startswith(code.adapter + ".")
+
     module, _, qualname = scope.partition(":")
-    if not qualname or not (module == code.adapter or module.startswith(code.adapter + ".")):
+    if not qualname or not inside(module):
         raise OntologyError(f"{code.id}: scope {scope!r} is not module:qualname inside {code.adapter}")
+    parts = qualname.split(".")
+    if any(not part or part.startswith("_") for part in parts):
+        raise OntologyError(f"{code.id}: scope {scope!r} names a private or dunder attribute")
     target: Any = importlib.import_module(module)
-    for part in qualname.split("."):
+    for index, part in enumerate(parts):
         if dataclasses.is_dataclass(target) and isinstance(target, type) and part in {
                 f.name for f in dataclasses.fields(target)}:
             target = None  # a dataclass field: declared, whatever its default
@@ -543,6 +549,11 @@ def _resolve_scope(code, scope: str) -> None:
         if target is None or not hasattr(target, part):
             raise OntologyError(f"{code.id}: scope {scope!r} names nothing the adapter declares")
         target = getattr(target, part)
+        # the capability must be the adapter's own class or function, not something it imports
+        owner = getattr(target, "__module__", None) if isinstance(target, type) or callable(target) else None
+        if index == 0 and owner is not None and not inside(owner):
+            raise OntologyError(f"{code.id}: scope {scope!r} names something {code.adapter} imports, "
+                                "not a declaration of its own")
 
 
 def _check_reference(code, kind: str, role: str, evidence: str, reviewed: str, scope: str) -> None:
@@ -557,6 +568,11 @@ def _check_reference(code, kind: str, role: str, evidence: str, reviewed: str, s
         raise OntologyError(f"{code.id}: evidence {evidence!r} is not a repository file")
     if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", reviewed or ""):
         raise OntologyError(f"{code.id}: reviewed date {reviewed!r} is not YYYY-MM-DD")
+    if role == "validation_evidence":
+        # #2508: validation evidence points to a qualified evidence record, which no registry
+        # exposes yet; a plot recipe or a source file is not one
+        raise OntologyError(f"{code.id}: validation_evidence needs a qualified evidence record, "
+                            "which resource references cannot name yet")
     if scope:
         _resolve_scope(code, scope)
 
@@ -588,6 +604,9 @@ def _resource_refs(graph: _Graph, codes=None) -> list[dict]:
                 raise OntologyError(f"{code.id} references {ref.kind}:{ref.id} as {ref.role} twice"
                                     + (f" in scope {ref.scope}" if ref.scope else ""))
             seen.add(key)
+            if (*key[:3], "") in seen and any(k[:3] == key[:3] and k[3] for k in seen):
+                raise OntologyError(f"{code.id} references {ref.kind}:{ref.id} as {ref.role} both unscoped and "
+                                    "scoped: the unscoped link already covers every capability")
             if ref.kind == "diagram":
                 if ref.id not in diagrams:
                     raise OntologyError(f"{code.id} references diagram {ref.id!r}, which vaft.diagram does not publish")
@@ -601,17 +620,22 @@ def _resource_refs(graph: _Graph, codes=None) -> list[dict]:
             graph.edge(node_id, target, relation, origin, reference={
                 "role": ref.role, "scope": ref.scope, "evidence": ref.evidence, "reviewed": ref.reviewed})
         gaps = []
+        wanted: set[tuple[str, str, str, str]] = set()
         for gap in code.resource_gaps:
             _check_reference(code, gap.kind, gap.role, gap.evidence, gap.reviewed, gap.scope)
             if not gap.wanted:
                 raise OntologyError(f"{code.id}: a resource gap must say what is missing")
+            gap_key = (gap.kind, gap.role, gap.scope, gap.wanted)
+            if gap_key in wanted:
+                raise OntologyError(f"{code.id} records the gap {gap.wanted!r} twice")
+            wanted.add(gap_key)
             gaps.append({"kind": gap.kind, "role": gap.role, "scope": gap.scope, "wanted": gap.wanted,
                          "evidence": gap.evidence, "reviewed": gap.reviewed})
-        covered = sorted({(ref.kind, ref.role) for ref in code.resource_refs})
+        covered = sorted({(ref.kind, ref.role, ref.scope) for ref in code.resource_refs})
         coverage.append({
             "code": node_id,
             "status": "reviewed" if code.resource_refs or code.resource_gaps else "unreviewed",
-            "covered": [{"kind": kind, "role": role} for kind, role in covered],
+            "covered": [{"kind": kind, "role": role, "scope": scope} for kind, role, scope in covered],
             "gaps": sorted(gaps, key=lambda g: (g["kind"], g["role"], g["scope"], g["wanted"])),
         })
     return sorted(coverage, key=lambda row: row["code"])
@@ -910,6 +934,14 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
     _conventions(graph)
     _external_codes(graph)
     coverage = _resource_refs(graph)
+    from vaft import _ecosystem
+
+    read_by_references = set()
+    for code in _ecosystem.EXTERNAL_CODES:
+        for item in (*code.resource_refs, *code.resource_gaps):
+            read_by_references.add(_ROOT / item.evidence)
+            if item.scope:
+                read_by_references.add(Path(importlib.import_module(item.scope.split(":", 1)[0]).__file__).resolve())
     _reductions(graph)
     _semantics(graph)
     _data_routines(graph)
@@ -932,7 +964,7 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         _ROOT / "vaft" / "plot" / "registry.py", _ROOT / "vaft" / "plot" / "backend" / "dd.py",
         Path(reduction_module.__file__).resolve(), Path(orderings_module.__file__).resolve(),
         Path(boundaries_module.__file__).resolve(), _ROOT / "vaft" / "diagram" / "__init__.py",
-        _ROOT / "vaft" / "diagram" / "docs_catalog.py",
+        _ROOT / "vaft" / "diagram" / "docs_catalog.py", *sorted(read_by_references),
     ]
     nodes = sorted(graph.nodes.values(), key=lambda n: n["id"])
     for node in nodes:
