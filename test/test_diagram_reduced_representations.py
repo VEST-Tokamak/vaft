@@ -2,6 +2,7 @@
 
 import numpy as np
 import pytest
+from _diagram_layout import assert_clean, boxes, check_layout, edges
 
 import vaft.diagram
 from vaft.diagram._reduced_representations import FAMILIES, relation_kind
@@ -36,29 +37,11 @@ def test_family_graph_edges_carry_the_catalogued_kind(family):
 @pytest.mark.parametrize("family", FAMILIES)
 def test_family_graph_boxes_do_not_overlap_and_arrows_avoid_other_boxes(family):
     d = vaft.diagram.reduction_graph(family)
-    boxes = {}
-    for name in d.model["nodes"]:
-        (outline,) = [it for it in d.scene.role(f"node:{name}") if getattr(it, "closed", False)]
-        xy = np.asarray(outline.points)
-        boxes[name] = (xy[:, 0].min(), xy[:, 0].max(), xy[:, 1].min(), xy[:, 1].max())
-    names = list(boxes)
-    for i, a in enumerate(names):
-        for b in names[i + 1:]:
-            ra, rb = boxes[a], boxes[b]
-            assert ra[1] <= rb[0] or rb[1] <= ra[0] or ra[3] <= rb[2] or rb[3] <= ra[2], (a, b)
-    t = np.linspace(0.0, 1.0, 200)[:, None]
-    lines = [(f"edge:{s}->{tgt}", (s, tgt)) for s, tgt, *_ in d.model["edges"]]
-    lines += [(f"bus:{s}", (s,)) for s in {e[0] for e in d.model["edges"]}]
-    for role, joined in lines:
-        for item in [it for it in d.scene.role(role) if hasattr(it, "points")]:
-            xy = np.asarray(item.points)
-            for p0, p1 in zip(xy[:-1], xy[1:]):
-                pts = p0 + t * (p1 - p0)
-                for name, (x0, x1, y0, y1) in boxes.items():
-                    if name in joined:
-                        continue
-                    inside = (pts[:, 0] > x0) & (pts[:, 0] < x1) & (pts[:, 1] > y0) & (pts[:, 1] < y1)
-                    assert not inside.any(), (family, role, name)
+    assert set(boxes(d)) == set(d.model["nodes"])
+    assert {f"edge:{s}->{t}" for s, t, *_ in d.model["edges"]} == set(edges(d))
+    # each source's shared trunk is a plain line, not an arrow: it must avoid foreign boxes too
+    # branches leave the trunk, not the source box: only their tips are checked against a box
+    assert_clean(check_layout(d, extra_lines=edges(d, "bus:"), reach_source=False), family)
 
 
 @pytest.mark.parametrize("family", FAMILIES)
