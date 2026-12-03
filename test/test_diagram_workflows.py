@@ -2,7 +2,6 @@
 
 import inspect
 import re
-from pathlib import Path
 
 import pytest
 
@@ -11,9 +10,9 @@ from vaft.diagram import _workflow as W
 from vaft.diagram._equations import formula_equation
 from vaft.diagram._scene import Label
 from vaft.diagram._workflow_specs import WORKFLOWS
+from _diagram_docs import guide_text
 
 SPECS = list(WORKFLOWS.values())
-DIAGRAMS_MD = Path(__file__).resolve().parents[1] / "docs" / "_guide" / "Diagrams.md"
 
 
 def _ids_names():
@@ -168,7 +167,7 @@ def test_unmapped_results_say_so_and_every_spec_lists_its_gaps_in_the_docs():
     assert {("plasma_parameter_inference", "state"), ("romero_transformer_balance", "rp"),
             ("resistive_zeff_inference", "zeff"), ("gpec_plasma_response", "mhd_linear"),
             ("tglf_cgyro_local_transport", "ct_tglf")} <= tagged
-    docs = DIAGRAMS_MD.read_text(encoding="utf-8")
+    docs = guide_text()
     for spec in SPECS:
         for todo in spec.todos:
             assert f"- {todo}" in docs, todo
@@ -200,7 +199,7 @@ def test_every_spec_is_a_builder_that_renders_deterministically(spec):
 def test_the_documentation_table_is_generated_from_the_spec(spec):
     rows = W.workflow_table(spec)
     assert [r["node"] for r in rows] == [n.label for n in spec.nodes]
-    assert W.workflow_markdown(spec) in DIAGRAMS_MD.read_text(encoding="utf-8"), spec.key
+    assert W.workflow_markdown(spec) in guide_text(), spec.key
 
 
 def test_specs_refuse_inconsistent_structure():
@@ -365,7 +364,7 @@ def test_every_platform_science_box_has_a_diagram_or_a_tracked_gap():
         assert row.diagrams or re.search(r"#\d+", row.gaps), row.box
         for key in row.diagrams:
             assert key in vaft.diagram.__all__, key
-    assert C.coverage_markdown() in DIAGRAMS_MD.read_text(encoding="utf-8")
+    assert C.coverage_markdown() in guide_text()
 
 
 # --------------------------------------------------------------------------

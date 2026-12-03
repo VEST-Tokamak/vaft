@@ -273,7 +273,9 @@ if (ROOT / "_data" / "diagram_catalog.yml").file?
   end
   # Hand-written pages may show a diagram only if it is still canonical.
   catalogued_svgs = assets.map { |item| item["asset"] }.to_set
-  (ROOT.glob("{_guide,_pages,guide}/*.md") + ROOT.glob("*.{md,markdown,html}")).each do |page|
+  # _includes/diagrams/ holds the Diagrams guide's sections, published inside _guide/Diagrams.md
+  (ROOT.glob("{_guide,_pages,guide}/*.md") + ROOT.glob("_includes/diagrams/*.md") +
+   ROOT.glob("*.{md,markdown,html}")).each do |page|
     page.read(encoding: "UTF-8").scan(%r{/assets/diagrams/([A-Za-z0-9_.-]+\.svg)}).flatten.uniq.each do |name|
       errors << "#{page.relative_path_from(ROOT)} shows #{name}, which is not a canonical diagram" unless catalogued_svgs.include?(name)
     end

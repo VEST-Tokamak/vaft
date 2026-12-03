@@ -35,11 +35,13 @@ from ._render import SAVE_FORMATS
 
 __all__ = [
     "ASSET_DIR",
+    "GUIDE_SECTIONS_DIR",
     "SCHEMA_VERSION",
     "builder_names",
     "documentation_snapshot",
     "export_documentation_snapshot",
     "formula_references",
+    "guide_sections",
     "main",
 ]
 
@@ -48,6 +50,9 @@ _GENERATOR = "python -m vaft.diagram.docs_catalog --output docs/_data/diagram_ca
 _PACKAGE = Path(__file__).resolve().parent
 _ROOT = _PACKAGE.parents[1]
 ASSET_DIR = Path("docs") / "assets" / "diagrams"
+#: The sections of the Diagrams guide, one Markdown file each; the guide's shell
+#: includes them in the order :func:`guide_sections` gives.
+GUIDE_SECTIONS_DIR = Path("docs") / "_includes" / "diagrams"
 #: What ``__all__`` exports that is not a builder.
 _NOT_BUILDERS = frozenset({"Diagram", "DiagramToolchainError"})
 _ISSUE_SUFFIX = re.compile(r"\s*\(#\d+\)\.?$")
@@ -59,6 +64,16 @@ def _relative(path: str | Path) -> str:
 
 def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def guide_sections(root: str | Path | None = None) -> list[str]:
+    """The Diagrams guide's section files, ``NNN_<name>.md``, in their numeric-prefix order.
+
+    Generated rather than listed in the guide, so a new section is one new file.
+    Empty outside a source checkout.
+    """
+    directory = Path(root or _ROOT) / GUIDE_SECTIONS_DIR
+    return sorted(path.name for path in directory.glob("[0-9][0-9][0-9]_*.md"))
 
 
 def builder_names() -> list[str]:
@@ -262,6 +277,7 @@ def documentation_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
             }
         )
 
+    sources.update(_ROOT / GUIDE_SECTIONS_DIR / name for name in guide_sections())
     sources.add(_ROOT / "docs/assets/animations/manifest.json")
     for animation in animation_rows:
         sources.add(_ROOT / "docs" / animation["artifact"])
@@ -281,6 +297,8 @@ def documentation_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
             {"suffix": suffix, "description": description, "requires": list(tools)}
             for suffix, (description, tools) in SAVE_FORMATS.items()
         ],
+        # the Diagrams guide's sections, which docs/_guide/Diagrams.md includes in this order
+        "guide_sections": guide_sections(),
     }
     if provenance:
         snapshot["provenance"] = {key: provenance[key] for key in sorted(provenance)}
