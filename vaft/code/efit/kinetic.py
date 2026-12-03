@@ -965,6 +965,24 @@ def build_kinetic_core_profiles(
 # prepare / run
 # --------------------------------------------------------------------------- #
 
+_KPPCUR_LINE = re.compile(r"(?mi)^\s*KPPCUR\s*=\s*([-+]?\d+)")
+
+
+def _refuse_pressure_free_base(base_text: str, base_kfile: Any) -> None:
+    """Refuse a base k-file with no p' basis (``KPPCUR = 0``, e.g. the ``rampup_lowli`` preset).
+
+    The kinetic pressure rows constrain p'; with no p' coefficient EFIT has
+    nothing to fit them with, ignores them silently and returns a
+    magnetics-only, beta_p = 0 reconstruction labelled kinetic.
+    """
+    match = _KPPCUR_LINE.search(base_text or "")
+    if match and int(match.group(1)) == 0:
+        raise ValueError(
+            f"base k-file {base_kfile} has KPPCUR = 0 (no p' term): a kinetic pressure "
+            "constraint cannot act on it; build the base with a preset that fits p'"
+        )
+
+
 def _select_kfile(kfiles: Sequence[Path], time_ms: Optional[float]) -> Optional[Path]:
     """Pick the kfile whose ``.<time>`` suffix is closest to ``time_ms``."""
     if not kfiles:
@@ -1024,6 +1042,7 @@ def prepare_kinetic_efit_inputs(
         kfiles = _find_outputs(workdir, "k", shot)
         base_kfile = _select_kfile(kfiles, config.time_ms)
         base_text = Path(base_kfile).read_text(encoding="utf-8") if base_kfile is not None else ""
+    _refuse_pressure_free_base(base_text, base_kfile)
 
     points = kinetic_pressure_points(
         ods, config.time_ms, geq, encoding=config.encoding,

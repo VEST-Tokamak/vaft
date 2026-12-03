@@ -353,3 +353,14 @@ def test_the_statistical_ti_fallback_carries_the_dilution_through_its_correlated
     assert np.allclose(pts.pressr, km.EQE * ne * Te * (1.0 + f0 * 1.0))
     sig = km.EQE * np.sqrt(((1 + f0) * Te * sne) ** 2 + (ne * (1 + f0) * sTe) ** 2 + (ne * Te * f0 * 0.5) ** 2)
     assert np.allclose(pts.sigpre, np.maximum(sig, 0.05 * np.asarray(pts.pressr)))
+
+
+def test_a_pressure_free_base_kfile_is_refused(tmp_path):
+    """KPPCUR = 0 (the rampup_lowli preset) has no p' to carry the kinetic pressure rows."""
+    from vaft.code.efit.kinetic import KineticEFITConfig, prepare_kinetic_efit_inputs
+
+    base = tmp_path / "k039916.00312"
+    base.write_text(" &IN1\n KFFCUR = 2\n KPPCUR = 0\n PCURBD = 0\n /\n", encoding="utf-8")
+    config = KineticEFITConfig(workdir=tmp_path, shot=39916, time_ms=312.0, base_kfile=str(base))
+    with pytest.raises(ValueError, match="KPPCUR = 0"):
+        prepare_kinetic_efit_inputs(None, None, config)
