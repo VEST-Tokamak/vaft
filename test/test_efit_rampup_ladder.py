@@ -200,3 +200,18 @@ def test_collection_stamps_the_ladder_preset_per_slice():
     presets = payload["efit_collection"]["rampup_ladder"]["slice_presets"]
     assert presets == {f"k0{SHOT}.00329": "rampup_force_free", f"k0{SHOT}.00330": None}
     assert module.apply_ladder_provenance([status(329)], None)[0] == status(329)
+
+
+def test_mfile_fit_variables_unwraps_the_parsed_mfile():
+    import numpy as np
+
+    from vaft.code.efit.rampup_ladder import mfile_fit_variables
+    from vaft.data.meqdsk import MEQDSK, MVariable
+
+    m = MEQDSK(variables={"saimpi": MVariable(np.array([[2.0, 4.0]]), ("time", "magpri")),
+                          "fwtmp2": MVariable(np.array([[1.0, 1.0]]), ("time", "magpri"))},
+               dimensions={"time": 1}, attributes={})
+    out = mfile_fit_variables(m)
+    assert set(out) == {"saimpi", "fwtmp2"}
+    judged = slice_acceptance(verdict={"converged": True}, afile_scalars=GOOD_A, mfile_variables=out)
+    assert judged["metrics"]["probe_reduced_chi2"] == 3.0

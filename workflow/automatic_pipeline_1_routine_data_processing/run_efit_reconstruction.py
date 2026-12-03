@@ -13,7 +13,13 @@ from pathlib import Path
 
 from vaft.code.efit import EFITConfig, EFITInputs, run_efit
 from vaft.code.efit.applicability import kfile_manifest_not_applicable_reason, kfile_manifest_paths
-from vaft.code.efit.rampup_ladder import LADDER_DIR, LADDER_RECORD, run_rampup_ladder, write_ladder_record
+from vaft.code.efit.rampup_ladder import (
+    LADDER_DIR,
+    LADDER_RECORD,
+    mfile_fit_variables,
+    run_rampup_ladder,
+    write_ladder_record,
+)
 
 
 LOGGER = logging.getLogger("vaft.run_efit_reconstruction")
@@ -122,7 +128,7 @@ def _ladder(args, workdir: Path, kfiles: tuple[Path, ...], primary_log: str, con
         primary_log=primary_log,
         run_step=run_step,
         read_afile=lambda path: read_aeqdsk(path).scalars,
-        read_mfile=lambda path: read_meqdsk(path).variables,
+        read_mfile=lambda path: mfile_fit_variables(read_meqdsk(path)),
     )
     write_ladder_record(record, args.kfile_manifest.parent / LADDER_RECORD)
     LOGGER.info("Ramp-up ladder: %d eligible slice(s), %d reconstructed", record["eligible"], record["reconstructed"])

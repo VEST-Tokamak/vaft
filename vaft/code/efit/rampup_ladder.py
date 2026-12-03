@@ -44,6 +44,7 @@ __all__ = [
     "LadderAcceptance",
     "converged_by_time",
     "kfile_plasma_current",
+    "mfile_fit_variables",
     "ladder_eligible",
     "run_rampup_ladder",
     "slice_acceptance",
@@ -154,6 +155,20 @@ def ladder_eligible(
         if time_ms <= peak_time + after_peak_ms:
             eligible.append(path)
     return sorted(eligible, key=lambda p: _time_ms(p))
+
+
+#: The m-file variables :func:`slice_acceptance` reads.
+MFILE_FIT_VARIABLES = ("saimpi", "fwtmp2", "saisil", "fwtsi", "fwtdia", "diamag", "cdflux", "sigdia")
+
+
+def mfile_fit_variables(meqdsk: Any, time_index_efit: int = 0) -> dict[str, Any]:
+    """The fit variables of one m-file slice as plain arrays (``read_meqdsk`` wraps them in ``MVariable``)."""
+    out = {}
+    for name in MFILE_FIT_VARIABLES:
+        value = meqdsk._at(name, time_index_efit)
+        if value is not None:
+            out[name] = value
+    return out
 
 
 def _reduced_chi2(variables: Mapping[str, Any], chi: str, weight: str) -> float | None:
