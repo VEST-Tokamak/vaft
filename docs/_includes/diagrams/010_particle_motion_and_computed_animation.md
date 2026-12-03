@@ -16,9 +16,10 @@ Each replay shows one representative canonical `vaft.formula` equation above
 the stage and, below it at the upper left clear of the orbit, a single
 coordinate frame at the final guiding-centre position: Cartesian $(x, y, z)$,
 or cylindrical $(R, \phi, Z)$ for the toroidal curvature reference, which also
-marks its origin $O$ ($R = 0$) on the symmetry axis. An axis label also names
-the field, gradient, curvature or drift direction lying along it (for example
-`x ∥ ∇|B|`). The remaining equations, the sign conventions and the resolved run
-parameters are collapsible toggles under the controls. The equation and the
-frame are the same fraction of the scene in every replay. Every direction is
-evaluated on the actual field and checked against the integrated orbit.
+marks its origin $O$ ($R = 0$) on the symmetry axis and a line from $O$ to the
+moving guiding centre. An axis label also names the field, gradient, curvature
+or drift direction lying along it (for example `x ∥ ∇|B|`). The remaining
+equations, the sign conventions and the resolved run parameters are collapsible
+toggles under the controls. The equation and the frame are the same fraction of
+the scene in every replay. Every direction is evaluated on the actual field and
+checked against the integrated orbit.

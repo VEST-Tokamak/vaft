@@ -55,7 +55,8 @@ def test_states_are_native_boris_nodes_and_dense_gc_samples(payloads, case):
         assert state["gc_marker"]["at"] == gc_trail[i]
         assert state["gyroradius"]["start"] == gc_trail[i]
     assert {r["role"] for r in data["static"]} >= {"particle_trail", "gc_trail"}
-    assert {r["role"] for r in data["states"][0]} == {"particle_marker", "gc_marker", "gyroradius"}
+    moving = {"particle_marker", "gc_marker", "gyroradius"} | ({"gc_radius"} if case == "curvature_drift" else set())
+    assert {r["role"] for r in data["states"][0]} == moving
 
 
 def test_static_builder_state_agrees_at_a_stored_time(payloads):
@@ -317,3 +318,13 @@ def test_frame_is_the_same_fraction_of_every_scene(payloads):
         lengths = [np.hypot(*np.subtract(r["end"], r["start"])) for r in arrows]
         # The longest projected axis is the full frame length (some fore-shorten).
         assert max(lengths) / size == pytest.approx(FRAME_LENGTH, rel=0.05)
+
+
+def test_curvature_replay_joins_the_origin_to_the_moving_guiding_centre(payloads):
+    data = payloads["curvature_drift"]
+    origin = next(r for r in data["static"] if r["type"] == "marker" and r["role"] == "symmetry_axis")
+    for i in (0, len(data["states"]) - 1):
+        state = rows(data, i)
+        assert [list(map(float, p)) for p in state["gc_radius"]["points"]] == [
+            list(map(float, origin["at"])), list(map(float, state["gc_marker"]["at"]))]
+    assert "gc_radius" not in {r["role"] for r in payloads["grad_b_drift"]["states"][0]}

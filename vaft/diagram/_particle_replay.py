@@ -287,7 +287,11 @@ FRAME_CHAR = 0.024
 
 
 def _cylindrical_origin(field, gc):
-    """Z axis (R = 0) and the major radius to the last GC point, for toroidal fields."""
+    """Z axis (R = 0) and the origin O at the last GC height, for toroidal fields.
+
+    ``major_radius`` (O to the last GC point) bounds the scene; the replay
+    draws the origin-to-GC line per state.
+    """
     if field.provenance.get("R0_m") is None:
         return {}
     end = gc[-1]
@@ -589,7 +593,7 @@ def case_replay(recipe):
     # negative charge; the unit-SI particle is neither species.
     style = "orbit ion" if full.charge > 0 else "orbit electron"
     static = [Polyline.of(screen(l), "surface", role="field_line") for l in lines]
-    static += [Polyline.of(screen(l), "guide", role=role) for role, l in origin.items()]
+    static += [Polyline.of(screen(origin["symmetry_axis"]), "guide", role="symmetry_axis")] if origin else []
     if origin:
         centre = screen(origin["major_radius"][0])
         static.append(Marker(tuple(centre), ".", "guide", role="symmetry_axis"))
@@ -626,7 +630,10 @@ def case_replay(recipe):
     scenes = []
     for i, index in enumerate(indices):
         particle, centre = screen(full.position[index]), screen(sampled.position[i])
-        scenes.append(Scene(tuple(static + [
+        # Toroidal reference: the line from the origin O to the moving guiding centre.
+        radius = [Polyline.of(np.array([screen(origin["major_radius"][0]), centre]), "radius",
+                              role="gc_radius")] if origin else []
+        scenes.append(Scene(tuple(static + radius + [
             Arrow(tuple(centre), tuple(particle), "vector", role="gyroradius"),
             Marker(tuple(particle), "o", style, role="particle_marker"),
             Marker(tuple(centre), "x", "guiding centre", role="gc_marker"),

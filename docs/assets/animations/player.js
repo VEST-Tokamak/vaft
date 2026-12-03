@@ -1,6 +1,6 @@
 // Browser rendering only: every selected coordinate is a stored VAFT state.
 const NS = 'http://www.w3.org/2000/svg';
-const colours = {lcfs:'#172337',surface:'#a6a6a6',rational:'#1c67d2',island:'#1c67d2',separatrix:'#174f9f',passing:'#93bce8',o_point:'#1c67d2',x_point:'#163774',width:'#172337',field_line:'#a6a6a6',b_direction:'#174f9f',grad_b_direction:'#7c3aed',curvature_direction:'#7c3aed',drift_direction:'#c2410c'};
+const colours = {lcfs:'#172337',surface:'#a6a6a6',rational:'#1c67d2',island:'#1c67d2',separatrix:'#174f9f',passing:'#93bce8',o_point:'#1c67d2',x_point:'#163774',width:'#172337',field_line:'#a6a6a6',b_direction:'#174f9f',grad_b_direction:'#7c3aed',curvature_direction:'#7c3aed',drift_direction:'#c2410c',gc_radius:'#64748b'};
 // Frame-label and headline-equation sizes as fractions of the scene's larger drawn side.
 const FRAME_FONT = .04, EQUATION_FONT = .04;
 const particleColour = style => /\belectron\b/i.test(style) ? '#1c67d2' : /\bion\b/i.test(style) ? '#d63027' : null;
