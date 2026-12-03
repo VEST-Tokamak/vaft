@@ -54,8 +54,8 @@ __all__ = [
 #: The record the run stage writes beside the k-file manifest; the collection
 #: stage reads it into each slice's provenance.
 LADDER_RECORD = "efit_rampup_ladder.json"
-#: Marker under ``ladder/primary/`` for a file the primary pass did not write.
-ABSENT_SUFFIX = ".absent"
+#: Marker under ``ladder/primary/`` naming a file the ladder installed.
+INSTALLED_SUFFIX = ".installed"
 
 #: The ladder's own working tree under the shot's EFIT directory.
 LADDER_DIR = "ladder"
@@ -394,49 +394,64 @@ def whole_millisecond_grid_problem(kfiles: Iterable[str | Path]) -> str | None:
 
 
 def restore_primary(efit_dir: str | Path) -> int:
-    """Undo an earlier run's installs: move the primary's files back from ``ladder/primary/``.
+    """Undo an earlier run's installs: remove them and move the primary's files back from ``ladder/primary/``.
 
     The run stage calls this before the primary pass, so a re-run of that stage
     alone runs the default preset on the default k-files, never on a ladder
-    solution installed by the previous run.  Returns the number of files moved.
+    solution installed by the previous run.  Returns the number of files
+    removed or moved back.
     """
     efit_dir = Path(efit_dir)
     keep = efit_dir / LADDER_DIR / "primary"
-    moved = 0
+    count = 0
     if keep.is_dir():
+        markers = sorted(keep.glob(f"?file/*{INSTALLED_SUFFIX}"))
+        for marker in markers:  # the installs first: a primary file may share the name
+            installed = efit_dir / marker.parent.name / marker.stem
+            if installed.exists():
+                installed.unlink()
+                count += 1
         for source in sorted(keep.glob("?file/*")):
-            if source.suffix == ABSENT_SUFFIX:
-                # The primary had no such file: drop what the ladder installed there.
-                (efit_dir / source.parent.name / source.stem).unlink(missing_ok=True)
+            if source.suffix == INSTALLED_SUFFIX:
                 continue
             target = efit_dir / source.parent.name / source.name
             target.parent.mkdir(parents=True, exist_ok=True)
             source.replace(target)
-            moved += 1
+            count += 1
         shutil.rmtree(keep)
-    return moved
+    return count
 
 
 def _install(efit_dir: Path, kfile: Path, gfile: Path | None, afile: Path | None, mfile: Path | None) -> None:
-    """Put a ladder step's files where the collection reads them, keeping the primary's aside."""
+    """Put a ladder step's files where the collection reads them, keeping the primary's aside.
+
+    An installed file keeps its source's name (the m-file may end in ``.nc``);
+    the primary's file of the same case, under either name, is moved aside so
+    the collection never sees two files for one case.  Every install is
+    recorded by a marker so :func:`restore_primary` can remove it.
+    """
     keep = efit_dir / LADDER_DIR / "primary"
     for kind, source in (("k", kfile), ("g", gfile), ("a", afile), ("m", mfile)):
+        if source is None or not Path(source).is_file():
+            continue
         directory = efit_dir / f"{kind}file"
         directory.mkdir(parents=True, exist_ok=True)
-        name = f"{kind}{kfile.name[1:]}"
-        target = directory / name
-        kept = keep / f"{kind}file" / name
-        absent = kept.with_name(kept.name + ABSENT_SUFFIX)
-        if not kept.exists() and not absent.exists():
-            # Never let a second install overwrite the primary's copy; remember a
-            # file the primary did not write so restore_primary removes the install.
-            kept.parent.mkdir(parents=True, exist_ok=True)
-            if target.exists():
-                target.replace(kept)
-            else:
-                absent.touch()
-        if source is not None and Path(source).is_file():
-            shutil.copy2(source, target)
+        (keep / f"{kind}file").mkdir(parents=True, exist_ok=True)
+        base = f"{kind}{kfile.name[1:]}"
+        for name in (base, base + ".nc"):
+            primary = directory / name
+            installed_here = (keep / f"{kind}file" / (name + INSTALLED_SUFFIX)).exists()
+            kept = keep / f"{kind}file" / name
+            if primary.exists() and not installed_here:
+                if kept.exists():  # never let a second install overwrite the primary's copy
+                    primary.unlink()
+                else:
+                    primary.replace(kept)
+            elif primary.exists():
+                primary.unlink()  # an earlier install of this case
+        target = directory / Path(source).name
+        shutil.copy2(source, target)
+        (keep / f"{kind}file" / (target.name + INSTALLED_SUFFIX)).touch()
 
 
 def write_ladder_record(record: Mapping[str, Any], path: str | Path) -> None:

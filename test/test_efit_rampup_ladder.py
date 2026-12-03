@@ -206,7 +206,7 @@ def test_restore_primary_undoes_an_earlier_install_so_a_rerun_starts_from_the_de
     # A second install of the same slice (no restore in between) keeps the primary's copy.
     _run(efit, primary, _always_converging_step())
     assert "primary marker" in (efit / "ladder/primary/kfile" / f"k0{SHOT}.00328").read_text()
-    assert restore_primary(efit) == 12  # k, g, a, m for 328, 329, 330
+    assert restore_primary(efit) == 24  # k, g, a, m for 328, 329, 330: 12 installs removed, 12 moved back
     assert "primary marker" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
     assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "primary"
     assert not (efit / "ladder/primary").exists()
@@ -308,8 +308,8 @@ def test_restore_primary_removes_installs_where_the_primary_wrote_nothing(tmp_pa
     record = _run(efit, primary, _always_converging_step())
     assert record["reconstructed"] == 3
     assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "rampup_free_edge"
-    _run(efit, primary, _always_converging_step())  # a second install keeps the markers
-    assert restore_primary(efit) == 3  # only the primary's k-files come back
+    _run(efit, primary, _always_converging_step())  # a second install keeps the primary's k-files
+    assert restore_primary(efit) == 15  # 12 installs removed, the primary's 3 k-files back
     assert sorted(p.name for p in (efit / "gfile").iterdir()) == []
     assert sorted(p.name for p in (efit / "afile").iterdir()) == []
     assert "PLASMA" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
@@ -363,3 +363,25 @@ def test_the_run_stage_reports_no_gfiles_when_the_ladder_recovers_nothing(monkey
     assert len(calls) == 1
     assert status.startswith("completed_no_gfiles")
     assert gfiles == ""
+
+
+def test_an_nc_mfile_is_installed_under_its_own_name_and_the_primary_copy_moved_aside(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    for path in (efit / "mfile").iterdir():  # the current EFIT writes m0SHOT.0TTTT.nc
+        path.rename(path.with_name(path.name + ".nc"))
+    step = _always_converging_step()
+
+    def run_step(kfiles, step_dir):
+        log, afiles, mfiles, gfiles = step(kfiles, step_dir)
+        renamed = []
+        for path in mfiles:
+            path.rename(path.with_name(path.name + ".nc"))
+            renamed.append(path.with_name(path.name + ".nc"))
+        return log, afiles, renamed, gfiles
+
+    _run(efit, primary, run_step)
+    names = sorted(p.name for p in (efit / "mfile").iterdir())
+    assert names == [f"m0{SHOT}.00{t}.nc" for t in (328, 329, 330, 340)]  # one file per case
+    assert (efit / "mfile" / f"m0{SHOT}.00328.nc").read_text() == "rampup_free_edge"
+    assert restore_primary(efit) == 24
+    assert all((efit / "mfile" / name).read_text() == "primary" for name in names)
