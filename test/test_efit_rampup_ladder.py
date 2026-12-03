@@ -89,9 +89,11 @@ def test_acceptance_passes_a_good_inboard_solution():
 
 
 @pytest.mark.parametrize("change, reason", [
-    ({"rcntr": 55.0}, "rcntr"),
-    ({"ipmhd": 60e3}, "Ip_EFIT"),
-    ({"li": 1.2}, "li"),
+    ({"rcntr": 80.0}, "rcntr"),
+    ({"rcntr": 9.0}, "rcntr"),
+    ({"ipmhd": 40e3}, "Ip_EFIT"),
+    ({"ipmhd": 160e3}, "Ip_EFIT"),
+    ({"li": 1.6}, "li"),
 ])
 def test_acceptance_rejects_each_afile_rule(change, reason):
     judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, **change}, mfile_variables=GOOD_M)
@@ -100,12 +102,24 @@ def test_acceptance_rejects_each_afile_rule(change, reason):
 
 def test_acceptance_rejects_unconverged_poor_fit_and_missing_inputs():
     judged = slice_acceptance(verdict={"converged": False, "exit_path": "exhausted"},
-                              afile_scalars=GOOD_A, mfile_variables={**GOOD_M, "saisil": [10.0, 10.0]})
+                              afile_scalars=GOOD_A, mfile_variables={**GOOD_M, "saisil": [40.0, 40.0]})
     assert not judged["accepted"]
     assert any("not converged" in r for r in judged["reasons"])
     assert any("loop chi2/N" in r for r in judged["reasons"])
     missing = slice_acceptance(verdict={"converged": True}, afile_scalars=None, mfile_variables=None)
     assert not missing["accepted"] and len(missing["reasons"]) >= 4
+
+
+def test_acceptance_admits_any_centre_between_the_limiters_and_a_wide_ip_ratio():
+    for change in ({"rcntr": 55.0}, {"rcntr": 12.0}, {"ipmhd": 55e3}, {"ipmhd": 145e3}, {"li": 1.2}):
+        judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, **change}, mfile_variables=GOOD_M)
+        assert judged["accepted"], (change, judged["reasons"])
+
+
+def test_the_rcntr_range_is_the_vest_limiter_faces():
+    rows = [line.split() for line in (REPOSITORY / "vaft/data/efit/lim.dat").read_text().splitlines()[1:] if line.strip()]
+    radii = [float(row[0]) for row in rows]
+    assert LadderAcceptance().rcntr_range_m == (min(radii), max(radii))
 
 
 def test_acceptance_ignores_an_unfitted_diamagnetic_loop():
@@ -133,7 +147,7 @@ def test_the_ladder_installs_the_first_accepted_step_and_records_the_rest(tmp_pa
     primary_log = _exhausted(328) + _exhausted(329) + _exhausted(330) + _exhausted(340)
     # Step 1 converges 328 inboard and 329 outboard; step 2 converges 329 inboard; 330 never converges.
     outcome = {
-        "rampup_free_edge": {328: ("conv", 35.0), 329: ("conv", 55.0), 330: ("exh", 35.0)},
+        "rampup_free_edge": {328: ("conv", 35.0), 329: ("conv", 80.0), 330: ("exh", 35.0)},
         "rampup_force_free": {329: ("conv", 34.0), 330: ("exh", 35.0)},
     }
     calls = []

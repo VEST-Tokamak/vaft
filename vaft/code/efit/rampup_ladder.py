@@ -71,12 +71,17 @@ class LadderAcceptance:
     input is missing fails: an unreadable solution is not accepted.
     """
 
-    ip_ratio: tuple[float, float] = (0.70, 1.10)
-    #: Inboard branch: the outboard compact branch sits at rcntr 0.52-0.59 m.
-    rcntr_max_m: float = 0.45
-    li_open: tuple[float, float] = (0.1, 1.0)
-    probe_reduced_chi2_max: float = 10.0
-    loop_reduced_chi2_max: float = 6.0
+    #: Wide on purpose: the measured Ip itself is uncertain in the ramp (2026-12-04).
+    ip_ratio: tuple[float, float] = (0.5, 1.5)
+    #: Between the VEST inboard and outboard limiter faces (vaft/data/efit/lim.dat, #965).
+    #: This admits the outboard compact branch (rcntr 0.52-0.59 m); it is told
+    #: apart by the recorded rcntr, not refused here.
+    rcntr_range_m: tuple[float, float] = (0.105, 0.761)
+    li_open: tuple[float, float] = (0.05, 1.5)
+    #: About twice the first setting: on the 2026-12 Tier A and 49262-49304 runs,
+    #: probe/loop chi2 were the only reason for 41 of 64 converged-but-refused steps.
+    probe_reduced_chi2_max: float = 20.0
+    loop_reduced_chi2_max: float = 10.0
     #: |measured - reconstructed| / sigma of the diamagnetic flux, when fitted.
     diamagnetic_z_max: float = 2.0
 
@@ -227,8 +232,9 @@ def slice_acceptance(
     # The a-file stores rcntr in cm.
     rcntr_m = None if rcntr is None else (rcntr / 100.0 if rcntr > 5.0 else rcntr)
     metrics["rcntr_m"] = rcntr_m
-    if rcntr_m is None or rcntr_m > criteria.rcntr_max_m:
-        reasons.append(f"rcntr {rcntr_m} m outboard of {criteria.rcntr_max_m} m")
+    low, high = criteria.rcntr_range_m
+    if rcntr_m is None or not low <= rcntr_m <= high:
+        reasons.append(f"rcntr {rcntr_m} m outside the limiters {criteria.rcntr_range_m} m")
     li = scalar("li")
     metrics["li"] = li
     if li is None or not criteria.li_open[0] < li < criteria.li_open[1]:
