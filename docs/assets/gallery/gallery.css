@@ -1,0 +1,63 @@
+/* Discovery gallery (#2486). Uses the site's --vaft-* tokens, so the three
+   GitBook colour themes apply. Columns follow the article width, not the
+   window: the page column is narrower than the viewport on desktop. */
+.vgal { container-type: inline-size; margin: 1em 0 2em; }
+.vgal-bar { display: flex; flex-wrap: wrap; gap: .5em; align-items: center; }
+.vgal-search { flex: 1 1 16em; min-height: 44px; padding: .4em .7em; font: inherit; color: var(--vaft-body-color);
+  background: var(--vaft-surface); border: 1px solid var(--vaft-border); border-radius: 6px; }
+.vgal-count { color: var(--vaft-muted-color); font-size: .9em; }
+.vgal button { font: inherit; font-size: .88em; min-height: 36px; padding: .2em .7em; color: var(--vaft-body-color);
+  background: var(--vaft-panel-surface); border: 1px solid var(--vaft-border); border-radius: 6px; cursor: pointer; }
+.vgal-layout { display: inline-flex; }
+.vgal-layout button[aria-pressed="true"] { border-color: var(--vaft-link-color); color: var(--vaft-link-color); }
+.vgal-facets { margin: .6em 0; }
+.vgal-facet { border: 0; margin: .35em 0; padding: 0; }
+.vgal-facet legend { font-size: .82em; font-weight: 600; color: var(--vaft-muted-color); padding: 0; margin-bottom: .2em; }
+.vgal-facet-values { display: flex; flex-wrap: wrap; gap: .3em; max-height: 8.5em; overflow-y: auto; }
+.vgal-chip { display: inline-flex; align-items: center; gap: .3em; font-size: .82em; padding: .15em .55em; min-height: 30px;
+  border: 1px solid var(--vaft-border); border-radius: 999px; background: var(--vaft-panel-surface); cursor: pointer; }
+.vgal-chip input { position: absolute; opacity: 0; pointer-events: none; }
+.vgal-chip:focus-within { outline: 2px solid var(--vaft-link-color); outline-offset: 1px; }
+.vgal-chip.is-on { border-color: var(--vaft-link-color); color: var(--vaft-link-color); font-weight: 600; }
+.vgal-chip-count { color: var(--vaft-muted-color); font-variant-numeric: tabular-nums; }
+.vgal-more-facets summary { cursor: pointer; font-size: .85em; color: var(--vaft-link-color); margin: .3em 0; }
+.vgal-status, .vgal-empty { color: var(--vaft-muted-color); }
+.vgal .vgal-grid { list-style: none; margin: .5em 0 !important; padding: 0 !important; display: grid; gap: .7em; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@container (max-width: 620px) { .vgal .vgal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@container (max-width: 400px) { .vgal .vgal-grid { grid-template-columns: minmax(0, 1fr); } }
+.vgal-card { margin: 0; padding: 0; }
+.vgal-card-open { display: flex !important; flex-direction: column; width: 100%; height: 100%; text-align: left;
+  padding: 0 !important; overflow: hidden; background: var(--vaft-surface) !important; }
+.vgal-card-open:hover, .vgal-card-open:focus-visible { border-color: var(--vaft-link-color) !important; }
+.vgal-frame { display: flex; align-items: center; justify-content: center; aspect-ratio: 4 / 3; width: 100%;
+  background: var(--vaft-diagram-bg); border-bottom: 1px solid var(--vaft-border); }
+.vgal-img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.vgal-placeholder { padding: 1em; font-size: .85em; color: #64748b; text-align: center; }
+.vgal-meta { display: flex; flex-direction: column; gap: .25em; padding: .5em .6em .6em; min-width: 0; }
+.vgal-title { font-size: .82em; overflow-wrap: anywhere; background: none !important; padding: 0 !important; }
+.vgal-badges { display: flex; flex-wrap: wrap; gap: .25em; }
+.vgal-badge { font-size: .72em; padding: 0 .45em; border-radius: 4px; background: var(--vaft-inline-code-bg); color: var(--vaft-inline-code-fg); }
+.vgal-badge-warn { background: #fff1d6; color: #7a4b00; }
+.vgal-badge-quiet { background: none; color: var(--vaft-muted-color); }
+.vgal-summary { font-size: .82em; color: var(--vaft-muted-color); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.vgal .vgal-grid[data-layout="list"] { grid-template-columns: minmax(0, 1fr); gap: .35em; }
+.vgal-grid[data-layout="list"] .vgal-card-open { flex-direction: row; align-items: stretch; }
+.vgal-grid[data-layout="list"] .vgal-frame { width: 7.5em; flex: 0 0 7.5em; aspect-ratio: 4 / 3; border-bottom: 0; border-right: 1px solid var(--vaft-border); }
+.vgal-grid[data-layout="list"] .vgal-summary { -webkit-line-clamp: 2; }
+.vgal-more { display: block; margin: .5em auto; }
+.vgal-dialog { width: min(920px, 94vw); max-height: 90vh; overflow: auto; padding: 1em 1.2em; color: var(--vaft-body-color);
+  background: var(--vaft-surface); border: 1px solid var(--vaft-border); border-radius: 10px; }
+.vgal-dialog::backdrop { background: rgba(15, 23, 42, .55); }
+.vgal-dialog-close { float: right; margin: 0; }
+.vgal-dialog-close button { font-size: 1.3em; min-width: 44px; min-height: 44px; }
+.vgal-dialog-title { margin: 0 0 .2em; }
+.vgal-qualified { margin: 0 0 .6em; font-size: .9em; }
+.vgal-dialog-preview { background: var(--vaft-diagram-bg); border: 1px solid var(--vaft-border); border-radius: 6px; display: flex; justify-content: center; }
+.vgal-img-large { max-height: 60vh; width: auto; max-width: 100%; height: auto; }
+.vgal-facts { display: grid; grid-template-columns: max-content 1fr; gap: .2em .8em; font-size: .9em; }
+.vgal-facts dt, .vgal-facts dd { margin: 0; padding: 0; line-height: 1.45; }
+.vgal-facts dt { color: var(--vaft-muted-color); font-style: normal; font-weight: 400; }
+.vgal-facts dd { margin: 0; }
+.vgal-note { font-size: .9em; color: var(--vaft-muted-color); }
+.vgal-links { display: flex; flex-wrap: wrap; gap: 1em; }
+@media (prefers-reduced-motion: reduce) { .vgal * { transition: none !important; scroll-behavior: auto !important; } }
