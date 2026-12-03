@@ -143,7 +143,9 @@ def separatrix_model() -> Dict:
         out["q_delta"][topology] = _profile(topology, 1.0 - delta)
     # the regular offset B: what the traced q adds to the X-point slope at the closest traced surface
     q_close = out["q_delta"]["single_null"]
-    B = float(q_close[-1] - A * np.log(1.0 / delta[-1]))
+    # rounded to 1e-5: the trace closest to the X-point differs by ~1e-7 between platforms (macOS/Linux),
+    # enough to move a drawn tick across the TikZ source's 4-decimal rounding and stale the reference SVG
+    B = round(float(q_close[-1] - A * np.log(1.0 / delta[-1])), 5)
     out["B"] = B
     out["fitted_slope"] = float(np.polyfit(np.log(1.0 / delta[-6:]), q_close[-6:], 1)[0])
     # resonances on the traced diverted profile (the canonical finder), against the asymptotic prediction
