@@ -51,6 +51,28 @@ RECIPES = (
             "labels": False,
         },
     },
+    # Matched Lorentz/GC reference cases (#2004), unit-SI; see _particle_replay.
+    *(
+        {
+            "builder": builder,
+            "variant": variant,
+            "title": title,
+            "poster": f"{builder}.svg",
+            "driver": {"name": "time", "kind": "physical_time", "unit": "s"},
+            "parameters": {"projection": projection, "labels": False},
+            "case": case,
+            "states": 121,
+            "fps": 24,
+        }
+        for builder, variant, case, projection, title in (
+            ("gyration", "uniform_b", "gyration", "3d",
+             "Gyration and helical motion in uniform B"),
+            ("grad_b_drift", "slab", "grad_b_drift", "perpendicular",
+             "Grad-B drift in a solenoidal slab"),
+            ("curvature_drift", "curved", "curvature_drift", "3d",
+             "Curvature drift along a constant-|B| curved field"),
+        )
+    ),
 )
 PLAYER_BUDGET = 100 * 1024
 STATE_BUDGET = 300 * 1024
@@ -80,8 +102,12 @@ def atomic_write(path, data):
         temporary.unlink(missing_ok=True)
 
 
-def scientific_sources(builder):
-    """Hash the model, primitive definitions and actual formulas, not just the recipe."""
+def scientific_sources(builder, extra=()):
+    """Hash the model, primitive definitions and actual formulas, not just the recipe.
+
+    ``extra`` names repository files a recipe computes with beyond the builder
+    module (for example the process layer that integrates a particle replay).
+    """
     from .docs_catalog import formula_references
     import inspect
     import vaft.diagram as diagram
@@ -89,6 +115,7 @@ def scientific_sources(builder):
     function = getattr(diagram, builder)
     path = Path(inspect.getsourcefile(function)).resolve()
     paths = {path, Path(__file__).resolve(), ROOT / "vaft/diagram/_scene.py"}
+    paths.update(ROOT / name for name in extra)
     for name in formula_references(path, function.__name__):
         paths.add(ROOT / ("/".join(name.split(".")[:-1]) + ".py"))
     return [
@@ -116,7 +143,8 @@ def element_rows(scene):
 
 
 def scene_payload(
-    builder, variant, driver, values, scenes, *, parameters, fps=8, observables=None
+    builder, variant, driver, values, scenes, *, parameters, fps=8, observables=None,
+    extra_sources=(),
 ):
     rows = [element_rows(s) for s in scenes]
     if len(rows) != len(values) or not rows:
@@ -151,7 +179,7 @@ def scene_payload(
         "static": static,
         "states": [[state[i] for i in dynamic] for state in rows],
         "observables": observables or [],
-        "sources": scientific_sources(builder),
+        "sources": scientific_sources(builder, extra_sources),
     }
     validate_payload(result)
     return result
@@ -161,6 +189,10 @@ def make_payload(recipe):
     import vaft.diagram as diagram
 
     parameters = recipe["parameters"]
+    if "case" in recipe:
+        from ._particle_replay import case_replay
+
+        return case_replay(recipe)
     if recipe["builder"] == "magnetic_island":
         # The finite supported sequence is explicit. There is no interpolated phase.
         values = np.linspace(0, 2 * np.pi, 8, endpoint=False)
@@ -219,13 +251,19 @@ def make_payload(recipe):
             "values": model.orbits["electron"][electron_indices, 0].tolist(),
         },
     ]
+    from ._particle_replay import exb_trajectory_meta
+
     return scene_payload(
         recipe["builder"],
         recipe["variant"],
         recipe["driver"],
         times,
         scenes,
-        parameters={**parameters, "model": model.parameters},
+        parameters={
+            **parameters,
+            "model": model.parameters,
+            "trajectory_meta": exb_trajectory_meta(model, times, recipe["driver"]),
+        },
         fps=30,
         observables=observables,
     )
@@ -312,6 +350,11 @@ def validate_payload(data):
     for observable in data.get("observables", []):
         if len(observable["values"]) != len(values) or not observable.get("unit"):
             raise ValueError("Observable/driver shape mismatch")
+    meta = data.get("parameters", {}).get("trajectory_meta")
+    if meta is not None:
+        from ._particle_replay import validate_trajectory_meta
+
+        validate_trajectory_meta(meta, data)
     encode(data)  # JSON rejects non-finite values, including in unexpected fields.
 
 

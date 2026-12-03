@@ -1,6 +1,6 @@
 // Browser rendering only: every selected coordinate is a stored VAFT state.
 const NS = 'http://www.w3.org/2000/svg';
-const colours = {lcfs:'#172337',surface:'#a6a6a6',rational:'#1c67d2',island:'#1c67d2',separatrix:'#174f9f',passing:'#93bce8',o_point:'#1c67d2',x_point:'#163774',width:'#172337'};
+const colours = {lcfs:'#172337',surface:'#a6a6a6',rational:'#1c67d2',island:'#1c67d2',separatrix:'#174f9f',passing:'#93bce8',o_point:'#1c67d2',x_point:'#163774',width:'#172337',field_line:'#a6a6a6'};
 const particleColour = style => /\belectron\b/i.test(style) ? '#1c67d2' : /\bion\b/i.test(style) ? '#d63027' : null;
 const cache = new Map();
 const svg = (name) => document.createElementNS(NS, name);
@@ -59,7 +59,7 @@ export async function mount(root, {signal, onPlay}) {
       el.setAttribute('stroke',particleColour(row.style) || colours[row.role] || '#334155');
       el.setAttribute('stroke-width',row.role === 'separatrix' ? '.027' : '.015');
       el.setAttribute('fill',row.type === 'marker' && row.kind !== 'x' ? el.getAttribute('stroke') : 'none');
-      if (row.role === 'rational') el.setAttribute('stroke-dasharray','.09 .06');
+      if (row.role === 'rational' || row.role === 'gc_trail') el.setAttribute('stroke-dasharray','.09 .06');
       if (charge) {
         const ball=svg('circle');ball.setAttribute('r','.11');ball.setAttribute('fill',el.getAttribute('stroke'));
         const sign=svg('text');sign.textContent=charge;sign.setAttribute('transform','scale(1,-1)');sign.setAttribute('text-anchor','middle');sign.setAttribute('dominant-baseline','central');sign.setAttribute('font-family','sans-serif');sign.setAttribute('font-size','.17');sign.setAttribute('font-weight','700');sign.setAttribute('fill','white');sign.setAttribute('stroke','none');

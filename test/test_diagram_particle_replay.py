@@ -1,0 +1,184 @@
+"""particle_trajectory.v1 replays (#2003/#2004): exact states, contract and domain."""
+
+import copy
+
+import numpy as np
+import pytest
+
+from vaft.data.particle import decode_timebase
+from vaft.diagram._particle_replay import (
+    CASE_DOMAINS,
+    PHYSICAL_SPECIES,
+    validate_trajectory_meta,
+)
+from vaft.diagram._replay import RECIPES, make_payload, validate_payload
+from vaft.process.particle import (
+    particle_motion_case,
+    sample_guiding_center,
+    trace_guiding_center,
+)
+
+CASES = [r for r in RECIPES if "case" in r]
+
+
+@pytest.fixture(scope="module")
+def payloads():
+    return {r["case"]: make_payload(r) for r in CASES}
+
+
+def rows(data, index):
+    return {r["role"]: r for r in data["static"] + data["states"][index]}
+
+
+def test_three_case_recipes_are_declared_once():
+    assert [r["case"] for r in CASES] == ["gyration", "grad_b_drift", "curvature_drift"]
+    assert len({f"{r['builder']}--{r['variant']}" for r in RECIPES}) == len(RECIPES)
+
+
+@pytest.mark.parametrize("case", ["gyration", "grad_b_drift", "curvature_drift"])
+def test_states_are_native_boris_nodes_and_dense_gc_samples(payloads, case):
+    data = payloads[case]
+    meta = data["parameters"]["trajectory_meta"]
+    selection = meta["driver"]["selection"]
+    native = decode_timebase(selection["native_timebase"])
+    comparison = particle_motion_case(case)
+    # The encoded recurrence reproduces the integrator's timestamps bit for bit.
+    assert np.array_equal(native, comparison.full.time)
+    assert np.array_equal(native[selection["indices"]], data["driver"]["values"])
+    trail = rows(data, 0)["particle_trail"]["points"]
+    gc_trail = rows(data, 0)["gc_trail"]["points"]
+    for i in (0, len(data["states"]) // 2, len(data["states"]) - 1):
+        state = rows(data, i)
+        # Markers are exactly the static trails' points: one transform, no interpolation.
+        assert state["particle_marker"]["at"] == trail[selection["indices"][i]]
+        assert state["gc_marker"]["at"] == gc_trail[i]
+        assert state["gyroradius"]["start"] == gc_trail[i]
+    assert {r["role"] for r in data["static"]} >= {"particle_trail", "gc_trail"}
+    assert {r["role"] for r in data["states"][0]} == {"particle_marker", "gc_marker", "gyroradius"}
+
+
+def test_static_builder_state_agrees_at_a_stored_time(payloads):
+    import vaft.diagram as diagram
+
+    data = payloads["grad_b_drift"]
+    meta = data["parameters"]["trajectory_meta"]
+    i = len(data["states"]) // 2
+    t = data["driver"]["values"][i]
+    comparison = particle_motion_case("grad_b_drift")
+    model = diagram.grad_b_drift(time=t).model
+    index = meta["driver"]["selection"]["indices"][i]
+    assert np.array_equal(model.particle_position, comparison.full.position[index])
+    gc = comparison.guiding_center
+    dense = sample_guiding_center(
+        gc.charge, gc.mass, gc.position[0], gc.p_parallel[0], gc.mu, gc.field,
+        time=data["driver"]["values"], dt=gc.metadata["max_step_s"],
+    )
+    # The static scene interpolates GC nodes linearly; the replay uses dense output.
+    np.testing.assert_allclose(model.gc_position, dense.position[i], atol=1e-6)
+
+
+def test_sample_guiding_center_reuses_the_trace_steps():
+    from vaft.process.particle_fields import mirror_particle_field
+
+    field = mirror_particle_field()
+    args = (1.0, 1.0, np.zeros(3), 0.2, 0.1, field)
+    native = trace_guiding_center(*args, duration=30.0, dt=0.2)
+    t = np.linspace(0.0, 30.0, 301)
+    sampled = sample_guiding_center(*args, time=t, dt=0.2)
+    assert sampled.metadata["native_step_time_s"] == native.time.tolist()
+    assert sampled.metadata["sampling"] == "dense_output"
+    assert np.array_equal(sampled.time, t)
+    assert np.array_equal(sampled.position[-1], native.position[-1])
+    np.testing.assert_allclose(sampled.position, native.sample(t)["position"], atol=2e-4)
+    with pytest.raises(ValueError):
+        sample_guiding_center(*args, time=[0.0], dt=0.2)
+    with pytest.raises(ValueError):
+        sample_guiding_center(*args, time=[0.0, 2.0, 1.0], dt=0.2)
+
+
+def test_terminated_trace_returns_only_reached_samples():
+    from dataclasses import replace
+
+    from vaft.process.particle_fields import slab_particle_field
+
+    field = replace(slab_particle_field(), contains=lambda x: x[1] < 0.5)
+    sampled = sample_guiding_center(
+        1.0, 1.0, np.zeros(3), 0.0, 0.5, field, time=np.linspace(0, 100, 101), dt=0.2
+    )
+    assert sampled.termination == "outside_domain"
+    assert 1 < len(sampled.time) < 101
+
+
+def _corrupt(data, change):
+    data = copy.deepcopy(data)
+    meta = data["parameters"]["trajectory_meta"]
+    change(meta, data)
+    return meta, data
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        lambda m, d: m["species"][0].update(charge=1.0),  # normalized key in unit_si
+        lambda m, d: m["units"].update(time="normalized time"),
+        lambda m, d: m["species"][0].update(mass_kg=2.0),
+        lambda m, d: m["driver"]["selection"]["indices"].__setitem__(1, 0),
+        lambda m, d: m["driver"].update(quantity="bounce_phase"),
+        lambda m, d: m["validity"].update(static_fields=False),
+        lambda m, d: m["validity"].update(fidelity="exact"),
+        lambda m, d: m["trajectories"]["guiding_center"][0].update(sampling="linear"),
+        lambda m, d: d["observables"][0].update(unit="m/s"),
+        lambda m, d: m["controls_domain"][0].update(name="speed"),
+        lambda m, d: m.update(schema="particle_trajectory.v2"),
+    ],
+)
+def test_inconsistent_metadata_is_refused(payloads, change):
+    meta, data = _corrupt(payloads["gyration"], change)
+    with pytest.raises(ValueError):
+        validate_trajectory_meta(meta, data)
+    with pytest.raises(ValueError):
+        validate_payload(data)
+
+
+def test_physical_species_must_match_codata(payloads):
+    def physical(m, d):
+        m["units"]["system"] = "physical_si"
+        charge, mass = PHYSICAL_SPECIES["D+"]
+        m["species"] = [{"id": "D+", "label": "deuteron", "charge_C": charge, "mass_kg": mass}]
+        for record in m["trajectories"]["full_orbit"] + m["trajectories"]["guiding_center"]:
+            record["species"] = "D+"
+
+    meta, data = _corrupt(payloads["gyration"], physical)
+    validate_trajectory_meta(meta, data)
+    meta["species"][0]["mass_kg"] *= 2
+    with pytest.raises(ValueError, match="CODATA"):
+        validate_trajectory_meta(meta, data)
+
+
+def test_exb_replay_carries_normalized_metadata_without_changing_states():
+    data = make_payload(RECIPES[1])
+    meta = data["parameters"]["trajectory_meta"]
+    assert meta["units"]["system"] == "normalized"
+    assert [s["id"] for s in meta["species"]] == ["ion", "electron"]
+    assert {r["sampling"] for r in meta["trajectories"]["guiding_center"]} == {"analytic"}
+    assert set(data["parameters"]) == {*RECIPES[1]["parameters"], "model", "trajectory_meta"}
+
+
+@pytest.mark.parametrize("case", sorted(CASE_DOMAINS))
+def test_controls_domain_corners_complete_and_charge_reverses_drift(case):
+    domain = {p["name"]: p for p in CASE_DOMAINS[case]}
+    pitch = domain["pitch_angle"]
+    assert pitch["min"] <= pitch["default"] <= pitch["max"]
+    drift = {}
+    for charge in domain["charge"]["values"]:
+        for angle in (pitch["min"], pitch["max"]):
+            comparison = particle_motion_case(case, charge=charge, pitch_angle=angle)
+            assert comparison.full.termination == "completed"
+            assert comparison.guiding_center.termination == "completed"
+        gc = comparison.guiding_center.position
+        drift[charge] = gc[-1] - gc[0]
+    if case != "gyration":
+        # Signed charge reverses the drift: along y in the slab (grad B along x,
+        # B along z), along z for the toroidal curvature reference.
+        axis = 1 if case == "grad_b_drift" else 2
+        assert drift[1.0][axis] * drift[-1.0][axis] < 0

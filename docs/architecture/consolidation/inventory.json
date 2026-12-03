@@ -13446,6 +13446,7 @@
    ],
    "callers": [
     "vaft.diagram._particle_references.recompute_row",
+    "vaft.diagram._particle_replay.case_replay",
     "vaft.plot.particle.ParticleOrbitView.from_comparison",
     "vaft.process.particle.compare_particle_orbits"
    ],
