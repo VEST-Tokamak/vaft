@@ -100,13 +100,17 @@ The boundary of the execution tier:
   (`describe_workflow`; for Pipeline 1 `base_dir`, `shots`, `stages`, `validation_plots`,
   `resource_profile`, `equilibrium_family`, `refinement`). Executables, data sources and table
   directories stay the server's. No string may contain `$`, because the workflow expands
-  environment references in its configuration.
+  environment references in its configuration; `resource_profile` keys must be rules of the
+  workflow, since each becomes a Snakemake argument; the lineage keys must name a known family
+  and refinement.
 - **Paths inside the roots.** `base_dir` and every path a result tool reads must resolve, after
   `..` and symlinks, inside `VAFT_EXECUTION_DIR` or a directory listed in `VAFT_EXECUTION_ROOTS`;
-  the run is given the resolved path.
+  the run is given the resolved path. The workflow puts paths into shell commands unquoted, so a
+  path may hold only letters, digits and `_ . / + = , @ -`.
 - **Plan, then submit by digest.** The digest confirms that the caller saw what will run; it is not
   a secret. At submit the stored plan, its configuration file and the workflow's code version are
-  checked again (a changed checkout refuses the plan), and each plan launches once.
+  checked again (a change to the checkout's tracked files refuses the plan; an installation outside
+  git is identified only by its version), and each plan launches once.
 - **Approval belongs to the plan.** Submissions to a scheduler pass the backend's execution policy
   (`VAFT_EXECUTION_POLICY`, `vaft.code.policy`): per-cluster limits, a recorded approval where the
   cluster requires one, and an audit log of every refusal and submission with the requester and

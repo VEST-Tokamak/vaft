@@ -73,6 +73,10 @@ MAX_SHOTS = 2000
 MAX_CORES = 512
 DRY_RUN_TIMEOUT_S = 300
 _ID = re.compile(r"^[0-9a-f]{32}$")
+#: Characters a run path may hold: the workflow interpolates paths into shell commands unquoted.
+_SAFE_PATH = re.compile(r"^[A-Za-z0-9_./+=,@-]+$")
+#: Most lane directories one benchmark report reads.
+MAX_LANES = 32
 _APPROVAL_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,127}$")
 #: Execution states after which nothing more happens.
 _ENDED = ("completed", "failed", "cancelled")
@@ -183,6 +187,11 @@ def _inside_roots(path: Any, what: str) -> Path:
     if not candidate.is_absolute():
         candidate = _home() / candidate
     resolved = candidate.resolve()
+    if not _SAFE_PATH.match(resolved.as_posix()):
+        raise ToolInputError(
+            f"{what} may hold only letters, digits and _ . / + = , @ - (the workflow passes paths to a shell), "
+            f"got {text!r}"
+        )
     for root in _roots():
         if resolved == root or root in resolved.parents:
             return resolved
@@ -220,7 +229,11 @@ def _paths_module(directory: Path):
 
 
 def _code_version(directory: Path) -> str:
-    """The checkout's commit, with ``+dirty`` when the workflow directory has local changes."""
+    """The checkout's commit, with ``+dirty:<hash>`` of its tracked local changes.
+
+    Outside a git checkout it is the installed VAFT version, which does not see
+    edits; the plan is then only as fixed as the installation.
+    """
     def git(*args: str) -> str:
         try:
             return subprocess.run(["git", "-C", str(directory), *args], capture_output=True, text=True,
@@ -230,7 +243,10 @@ def _code_version(directory: Path) -> str:
 
     sha = git("rev-parse", "HEAD")
     if sha:
-        dirty = git("status", "--porcelain", "--", ".")
+        # Tracked files of the whole checkout: the run imports vaft/ as well as the
+        # workflow. Untracked files are left out (plan records may live in the tree).
+        top = git("rev-parse", "--show-toplevel")
+        dirty = git("-C", top, "status", "--porcelain", "--untracked-files=no") + git("-C", top, "diff", "HEAD")
         return sha + ("+dirty:" + hashlib.sha256(dirty.encode()).hexdigest()[:12] if dirty else "")
     from vaft import __version__
 
@@ -313,6 +329,22 @@ def _strings(value: Any):
             yield from _strings(item)
 
 
+def _server_layout(directory: Path) -> str:
+    """The layout the server's ``config.yaml`` sets (``layout`` is not a run key)."""
+    import yaml
+
+    try:
+        defaults = yaml.safe_load((directory / "config.yaml").read_text(encoding="utf-8")) or {}
+    except OSError:
+        defaults = {}
+    return str(defaults.get("layout", "filedb"))
+
+
+def _rule_names(directory: Path) -> frozenset:
+    text = (directory / "Snakefile").read_text(encoding="utf-8")
+    return frozenset(re.findall(r"^(?:rule|checkpoint)\s+(\w+)\s*:", text, flags=re.MULTILINE))
+
+
 def _config_problems(spec: Workflow, directory: Path, config: Any) -> list[str]:
     if not isinstance(config, dict):
         return ["config must be a mapping"]
@@ -327,20 +359,29 @@ def _config_problems(spec: Workflow, directory: Path, config: Any) -> list[str]:
                         "the rest of the configuration is the server's")
     if any("$" in text for text in _strings(config)):
         problems.append("configuration strings may not contain '$' (the workflow expands environment references)")
+    from vaft.database.filedb import EquilibriumFamily, Refinement
+
+    layout = _server_layout(directory)
     checks = [
         ("stages", lambda: module.stage_scope(config.get("stages"))),
         ("validation_plots", lambda: getattr(module, "validation_plots_enabled", lambda c, l: True)(
-            config, config.get("layout", "filedb"))),
+            config, layout)),
         ("resource_profile", lambda: getattr(module, "resource_profile_args", lambda c: [])(config)),
+        ("equilibrium_family", lambda: EquilibriumFamily(config["equilibrium_family"])
+            if "equilibrium_family" in config else None),
+        ("refinement", lambda: Refinement(config["refinement"]) if "refinement" in config else None),
     ]
     for key, check in checks:
         try:
             check()
         except (ValueError, TypeError) as error:
             problems.append(f"{key}: {error}")
-    for key in ("equilibrium_family", "refinement"):
-        if key in config and not isinstance(config[key], str):
-            problems.append(f"{key} must be a string")
+    profile = config.get("resource_profile")
+    if isinstance(profile, dict):
+        rules = _rule_names(directory)
+        unknown_rules = sorted(str(rule) for rule in profile if rule not in rules)
+        if unknown_rules:
+            problems.append(f"resource_profile names rules the workflow does not have: {unknown_rules}")
     shots = config.get("shots", [])
     if not isinstance(shots, list) or not shots or not all(
             isinstance(shot, int) and not isinstance(shot, bool) and shot > 0 for shot in shots):
@@ -450,7 +491,7 @@ def plan_workflow(
     dry = None
     if dry_run:
         try:
-            done = subprocess.run([*command, "-n"], capture_output=True, text=True,
+            done = subprocess.run([*command, "-n"], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                                   timeout=DRY_RUN_TIMEOUT_S, check=False, cwd=str(workdir))
             dry = {"returncode": done.returncode, "output": (done.stdout + done.stderr).splitlines()[-60:]}
         except subprocess.TimeoutExpired:
@@ -509,6 +550,14 @@ def _verified_plan(plan_id: str, confirm_digest: str) -> dict[str, Any]:
     return {**body, "submitted": rows[0]["submitted"]}
 
 
+class _NotLaunched(Exception):
+    """Wraps what the backend raised before anything was launched."""
+
+    def __init__(self, error: BaseException) -> None:
+        super().__init__(str(error))
+        self.error = error
+
+
 def _launch(plan_id: str, body: dict[str, Any], parent: str | None) -> dict[str, Any]:
     from vaft.code.execution import ExecutionRequest, ResourceRequest, submit_request
 
@@ -516,15 +565,20 @@ def _launch(plan_id: str, body: dict[str, Any], parent: str | None) -> dict[str,
     run_dir = _home() / "executions" / execution_id
     run_dir.mkdir(parents=True)
     request = ExecutionRequest(
-        command=tuple(body["command"]), workdir=Path(body["workdir"]), timeout=body.get("timeout_s"),
+        # stdin="" keeps the run off the server's stdin, which is the JSON-RPC stream.
+        command=tuple(body["command"]), workdir=Path(body["workdir"]), timeout=body.get("timeout_s"), stdin="",
         log_path=run_dir / "snakemake.log", label=f"mcp-{execution_id[:8]}",
         resources=ResourceRequest(threads_per_task=body["cores"], memory_mb=body.get("memory_mb")),
     )
-    handle = submit_request(_backend(body["backend"], body.get("approval")), request)
+    try:
+        handle = submit_request(_backend(body["backend"], body.get("approval")), request)
+    except BaseException as error:
+        raise _NotLaunched(error) from error
     job_id = getattr(handle, "job_id", None)
     with _LOCK:
         _HANDLES[execution_id] = handle
     now = time.time()
+    # From here the run exists: a failure to record it keeps the plan's claim.
     _write("INSERT INTO executions (execution_id, plan_id, parent, backend, job_id, requester, approval, status, "
            "created, updated) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
            (execution_id, plan_id, parent, body["backend"], job_id, _requester(), body.get("approval"),
@@ -549,9 +603,9 @@ def submit_workflow(plan_id: str, confirm_digest: str) -> dict[str, Any]:
         raise ToolInputError("this plan was already submitted")
     try:
         return _launch(plan_id, body, parent=None)
-    except BaseException:
+    except _NotLaunched as failure:
         _write("UPDATE plans SET submitted = NULL WHERE plan_id = ? AND submitted = ?", (plan_id, claim))
-        raise
+        raise failure.error from None
 
 
 def resume_workflow(execution_id: str, confirm_digest: str) -> dict[str, Any]:
@@ -572,10 +626,10 @@ def resume_workflow(execution_id: str, confirm_digest: str) -> dict[str, Any]:
         raise ToolInputError(f"execution {execution_id} was already resumed; resume the newer execution")
     try:
         result = _launch(record["plan_id"], body, parent=execution_id)
-    except BaseException:
+    except _NotLaunched as failure:
         _write("UPDATE executions SET resumed_by = NULL WHERE execution_id = ? AND resumed_by = ?",
                (execution_id, claim))
-        raise
+        raise failure.error from None
     _write("UPDATE executions SET resumed_by = ? WHERE execution_id = ?", (result["execution_id"], execution_id))
     return result
 
@@ -762,10 +816,15 @@ def get_benchmark_report(lanes: list[str]) -> dict[str, Any]:
     """Cost of one or more lane directories (``label=path`` or ``path``): utilization, CPU-h per shot, shots/h, per rule."""
     from vaft.database.campaign import compare_reports, lane_report
 
+    if len(lanes) > MAX_LANES:
+        raise ToolInputError(f"at most {MAX_LANES} lanes per report")
     reports = {}
     for entry in lanes:
-        label, _, path = str(entry).rpartition("=")
-        reports[label or path] = lane_report(_inside_roots(path, "lane"))
+        text = str(entry)
+        label, sep, path = text.partition("=")
+        if not sep or not re.match(r"^\w+$", label):  # no label: the whole entry is the path
+            label, path = text, text
+        reports[label] = lane_report(_inside_roots(path, "lane"))
     return _finish({"table": compare_reports(reports),
                     "rules": {label: report["rules"] for label, report in reports.items()}})
 

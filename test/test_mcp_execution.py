@@ -341,3 +341,74 @@ def test_logs_and_failures_come_from_the_run_log(home, monkeypatch):
     failures = ex.inspect_failures(run["execution_id"])
     assert failures["failed_jobs"] == [{"rule": "generate_diagnostics_ods", "wildcards": "shot=39915"}]
     assert failures["run_finished"] is True
+
+
+# -- cold-review findings: argv and shell injection, launch bookkeeping ----------------------
+
+@pytest.mark.parametrize("rule", ["--config=efit={executable: /tmp/x} #", "-n", "a b", "no_such_rule"])
+def test_resource_profile_keys_cannot_become_snakemake_options(home, rule):
+    result = ex.validate_workflow_config("pipeline1", _config(home, resource_profile={rule: {"threads": 1}}))
+    assert not result["valid"], rule
+    with pytest.raises(ToolInputError, match="invalid config"):
+        ex.plan_workflow("pipeline1", _config(home, resource_profile={rule: {"threads": 1}}))
+
+
+@pytest.mark.parametrize("value", [0, -1, True, "4", 1.5])
+def test_resource_profile_values_are_positive_integers(home, value):
+    result = ex.validate_workflow_config("pipeline1", _config(home, resource_profile={"run_chease": {"mem_mb": value}}))
+    assert not result["valid"], value
+
+
+def test_a_known_rule_profile_is_accepted(home):
+    assert ex.validate_workflow_config("pipeline1", _config(home, resource_profile={"run_chease": {"mem_mb": 4000}}))[
+        "valid"]
+
+
+@pytest.mark.parametrize("suffix", ["x;touch PWN;#", "`id>PWN`", "a b", "x|y", "x&y", "x\ny", "x'y", 'x"y'])
+def test_shell_metacharacters_in_paths_are_refused(home, suffix):
+    result = ex.validate_workflow_config("pipeline1", {"base_dir": str(home / suffix), "shots": [1]})
+    assert not result["valid"], suffix
+
+
+def test_lineage_keys_must_name_known_values(home):
+    result = ex.validate_workflow_config("pipeline1", _config(home, equilibrium_family="nonsense"))
+    assert any("equilibrium_family" in p for p in result["problems"])
+    result = ex.validate_workflow_config("pipeline1", _config(home, refinement="nonsense"))
+    assert any("refinement" in p for p in result["problems"])
+
+
+def test_a_launched_run_that_cannot_be_recorded_keeps_its_plan_claimed(home, monkeypatch):
+    backend = _StubBackend()
+    monkeypatch.setattr(ex, "_backend", lambda name, approval: backend)
+    plan = ex.plan_workflow("pipeline1", _config(home))
+    real_write = ex._write
+
+    def failing_insert(sql, parameters=()):
+        if sql.startswith("INSERT INTO executions"):
+            raise RuntimeError("database is locked")
+        return real_write(sql, parameters)
+
+    monkeypatch.setattr(ex, "_write", failing_insert)
+    with pytest.raises(RuntimeError, match="locked"):
+        ex.submit_workflow(plan["plan_id"], plan["digest"])
+    monkeypatch.setattr(ex, "_write", real_write)
+    with pytest.raises(ToolInputError, match="already submitted"):
+        ex.submit_workflow(plan["plan_id"], plan["digest"])
+    assert len(backend.requests) == 1
+
+
+def test_a_run_does_not_read_the_servers_stdin(home, monkeypatch):
+    backend = _StubBackend()
+    monkeypatch.setattr(ex, "_backend", lambda name, approval: backend)
+    plan = ex.plan_workflow("pipeline1", _config(home))
+    ex.submit_workflow(plan["plan_id"], plan["digest"])
+    assert backend.requests[0].stdin == ""
+
+
+def test_benchmark_labels_and_lane_count(home):
+    with pytest.raises(ToolInputError, match="at most"):
+        ex.get_benchmark_report([str(home)] * (ex.MAX_LANES + 1))
+    lane = home / "a=b"
+    lane.mkdir(parents=True)
+    report = ex.get_benchmark_report([str(lane), f"c1={lane}"])
+    assert set(report["rules"]) == {str(lane).replace(str(Path.home()), "~"), "c1"}
