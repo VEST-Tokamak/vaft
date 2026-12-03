@@ -6,8 +6,8 @@ from _diagram_layout import HAS_TEX, assert_clean, boxes, check_layout, edges
 
 import vaft.diagram
 from vaft.diagram import _circuit as cc
-from vaft.diagram._scene import Marker, Polyline
-from vaft.diagram._inductive_sensor import BODE_DAMPING, INTEGRATOR_PARAMETERS, REFERENCES
+from vaft.diagram._scene import Label, Marker, Polyline
+from vaft.diagram._inductive_sensor import BODE_DAMPING, INTEGRATOR_PARAMETERS
 from vaft.formula.inductive_sensor import trapezoid_integrator_gain_ratio
 
 BUILDERS = ("inductive_sensor_chain", "inductive_coil_rlc_bode", "integrator_response_and_drift")
@@ -43,10 +43,15 @@ def test_schematic_parts_sit_left_to_right_under_their_stages(chain):
     assert top < min(r.y0 for r in boxes(chain).values()) - 1.5
 
 
-def test_every_citation_is_listed(chain):
-    text = " ".join(getattr(it, "text", "") for it in chain.scene.items if it.role.startswith("references"))
-    for reference in REFERENCES:
-        assert reference.split(",")[0] in text
+@pytest.mark.parametrize("name", BUILDERS)
+def test_figures_draw_no_citations_and_the_docstrings_carry_them(name):
+    d = getattr(vaft.diagram, name)()
+    text = " ".join(getattr(it, "text", "") for it in d.scene.items)
+    assert "textsuperscript" not in text and not any(it.role.startswith("references") for it in d.scene.items)
+    import vaft.diagram._inductive_sensor as module
+    assert "References" in getattr(vaft.diagram, name).__doc__
+    for source in ("Hutchinson", "Strait", "Moret", "Oppenheim"):
+        assert source in module.__doc__
 
 
 @pytest.fixture(scope="module")
@@ -87,8 +92,9 @@ def test_builders_are_exported_deterministic_and_drop_labels(name):
     assert name in vaft.diagram.__all__
     assert fn().tikz == fn().tikz
     full, bare = fn(), fn(labels=False)
-    assert any(it.role.startswith("references") for it in full.scene.items)
-    assert not any(it.role.startswith("references") for it in bare.scene.items)
+    explanatory = ("legend", "note", "caveat:", "band:")
+    assert any(it.role.startswith(explanatory) for it in full.scene.items)
+    assert not any(it.role.startswith(explanatory) for it in bare.scene.items)
     with pytest.raises(ValueError):
         fn(labels="yes")
 
@@ -149,3 +155,23 @@ def test_schematic_wires_never_cross_and_every_t_join_has_a_junction(chain):
             for other in wires:
                 if other is not w and _on_interior(end, other):
                     assert tuple(np.round(end, 9)) in dots, f"T-join at {end} has no junction dot"
+
+
+@pytest.mark.parametrize("name", ("inductive_coil_rlc_bode", "integrator_response_and_drift"))
+def test_axis_titles_share_one_size_and_the_legend_is_one_row(name):
+    from vaft.diagram._inductive_sensor import AXIS_FONT
+    d = getattr(vaft.diagram, name)()
+    titles = [it for it in d.scene.items if isinstance(it, Label) and it.style.split(",")[0] in ("xlabel", "ylabel")]
+    assert len(titles) == 4 and all(it.style.endswith(f"font={AXIS_FONT}") for it in titles)
+    rows = {round(it.at[1], 9) for it in d.scene.items if isinstance(it, Label) and it.role == "legend"}
+    assert len(rows) == 1
+
+
+def test_bode_region_labels_clear_every_curve():
+    d = vaft.diagram.inductive_coil_rlc_bode()
+    gain = d.model["gain"]
+    x, y = gain.labels["shunt"]
+    for key, curve in gain.curves.items():
+        if key.startswith("zeta"):
+            near = np.abs(curve[:, 0] - x) < 0.25      # the label's half-width in log10(f/f0)
+            assert np.all(np.abs(curve[near, 1] - y) > 4.0), key   # and half-height in dB, with margin
