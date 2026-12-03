@@ -789,6 +789,7 @@ Since 2026-10-01 the defaults of `EFITScientificConfig` *are* the working settin
 | preset | what it is |
 | --- | --- |
 | `statistical_891` (default) | The working setting of the EFIT uncertainty calibration. Statistical σ with a 2 % probe/loop floor, probes ×3.62 and loops ×2.15 over their stored σ, the diamagnetic flux fitted at ×16, Ip σ 20 %, KPPCUR 2 / KFFCUR 1, and exit on ψ convergence alone (ERRMIN 1e-4, SAICON out of reach, NXITER 1, MXITER 514). |
+| `rampup_lowli` | The current-ramp fallback for slices `statistical_891` does not converge. The default's weights and exit, with no pressure term (KPPCUR 0), a two-coefficient FF′ with a free edge value (KFFCUR 2, FCURBD 0) and a tall inboard seed (RELIP 0.33 m, AELIP 0.18 m, EELIP 2.5, ICINIT 1). During the current rise the magnetics see a tall inboard column with li ≈ 0.2–0.4, which the default basis (FF′ = 0 at the edge) cannot represent. With p′ left free, the fit reaches an outboard solution with negative βp, which is why p′ is removed. βp is zero by construction, and the profile shape beyond li comes from the basis rather than the measurements. It does not converge the first 3–8 ms after current onset. |
 | `routine` | The legacy configuration, the default before 2026-10-01: legacy weights, a (2,2) basis, EFIT's own termination, 100 iterations, no floor. It gave βp ≈ 0 on the reference slices; keep it for reproducing old results. |
 
 `generate_kfile` applies the configured floor to a copy of the constraints, so the product itself is

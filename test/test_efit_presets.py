@@ -16,7 +16,7 @@ from omas import save_omas_json
 from test_efit_config import _constraints_ods
 from vaft.code.efit import PRESETS, EFITScientificConfig, apply_sigma_floor, efit_preset, generate_kfile
 from vaft.code.efit.config import routine_profile_config, routine_scientific_config
-from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, PSI_ONLY_SAICON
+from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, PSI_ONLY_SAICON, preset_of
 
 #: k-files written on develop before the 2026-10-01 default change, from the
 #: `_constraints_ods` fixture with INPUT_DIR=/GOLDEN_INPUT_DIR: the routine
@@ -448,3 +448,35 @@ def test_routine_study_drivers_pass_the_whole_configuration(driver):
     source = (REPOSITORY / driver).read_text(encoding="utf-8")
     assert "npprime=scientific" not in source
     assert "numerics=scientific.numerics" in source and "constraints=scientific.constraints" in source
+
+
+def test_rampup_lowli_changes_only_the_current_model_and_seed(tmp_path):
+    """The ramp-up fallback: p' off, a free-edge 2-term FF', a tall inboard seed; weights as the default."""
+    preset = efit_preset("rampup_lowli")
+    default = efit_preset("statistical_891").scientific
+    assert preset.scientific.constraints == default.constraints
+    assert preset.scientific.numerics == default.numerics
+    assert preset_of(preset.scientific) is preset
+    ods, _ = preset.prepare_constraints(_constraints_ods(tmp_path))
+    text = _kfile(tmp_path, ods, config=preset.scientific)
+    assert int(_key(text, "KPPCUR")) == 0 and int(_key(text, "PCURBD")) == 0
+    assert int(_key(text, "KFFCUR")) == 2 and int(_key(text, "FCURBD")) == 0
+    assert float(_key(text, "RELIP")) == pytest.approx(0.33)
+    assert float(_key(text, "AELIP")) == pytest.approx(0.18)
+    assert float(_key(text, "EELIP")) == pytest.approx(2.5)
+    assert int(_key(text, "ICINIT")) == 1
+    # RZERO/RCENTR stay at the reference radius: only the seed moves.
+    assert float(_key(text, "RZERO")) == pytest.approx(default.initialization.rzero)
+    assert float(_key(text, "SAICON")) == pytest.approx(PSI_ONLY_SAICON)
+
+
+def test_kppcur_zero_needs_no_pressure_edge_constraint():
+    from vaft.code.efit.config import EFITProfileConfig
+
+    assert EFITProfileConfig(kppcur=0, pcurbd=0).kppcur == 0
+    with pytest.raises(ValueError, match="kppcur = 0"):
+        EFITProfileConfig(kppcur=0, pcurbd=1)
+    with pytest.raises(ValueError, match="kffcur must be a positive integer"):
+        EFITProfileConfig(kffcur=0)
+    with pytest.raises(ValueError, match="kppcur must be a non-negative integer"):
+        EFITProfileConfig(kppcur=-1)

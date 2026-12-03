@@ -14,6 +14,24 @@ assumes is part of that configuration (``constraints.sigma_floor``), applied by
     so selecting it is the same as selecting nothing.  The calibration rests on
     39915's flat-top; see ``workflow/efit_uncertainty_calibration``.
 
+``rampup_lowli``
+    The current-ramp configuration (2026-12-03 ramp-up study, #1027): the
+    ``statistical_891`` weights with no pressure term (KPPCUR = 0), a
+    two-coefficient FF' with a free edge value (KFFCUR = 2, FCURBD = 0) and a
+    tall inboard seed (RELIP 0.33 m, AELIP 0.18 m, EELIP 2.5, ICINIT 1).
+    During the current rise the magnetics see a tall inboard current column of
+    low internal inductance (li 0.2-0.4); the default basis forces FF'(1) = 0,
+    cannot represent it, and either fails or walks outboard to a small
+    plasma with unphysical beta_p and li.  With a free pressure term the fit
+    reaches the same outboard branch with negative beta_p, so p' is removed
+    rather than left free.  On the four Tier A study shots this converges 16
+    of 44 rise-and-peak slices that ``statistical_891`` lost, all on the
+    inboard branch (rcntr 0.30-0.43 m, Ip within 0.80-1.03 of the Rogowski),
+    and none of the first 3-8 ms after current onset.  beta_p is zero by
+    construction and the profile shape beyond li is set by the basis, not
+    measured.  It is a fallback for slices the default does not converge, not
+    a replacement for it.
+
 ``routine``
     The legacy production configuration, the defaults before 2026-10-01:
     legacy weights, a (2,2) basis, EFIT's own termination, no floor.  Its
@@ -29,7 +47,12 @@ from typing import Any, Iterable
 
 import numpy as np
 
-from .config import EFITScientificConfig, routine_scientific_config
+from .config import (
+    EFITInitializationConfig,
+    EFITProfileConfig,
+    EFITScientificConfig,
+    routine_scientific_config,
+)
 
 #: The families the sigma floor applies to: the multi-channel arrays.  The
 #: scalar Ip and diamagnetic-flux nodes carry their own relative sigma.
@@ -131,11 +154,40 @@ def apply_sigma_floor(ods, fraction: float, families: Iterable[str] = FLOOR_FAMI
     return changes
 
 
+def rampup_lowli_scientific_config() -> EFITScientificConfig:
+    """The ``rampup_lowli`` configuration: the default with the ramp-up basis and seed.
+
+    Only the profile basis and the seed ellipse differ from ``statistical_891``;
+    weights, sigma floor and termination are the default's, so a slice's two
+    reconstructions differ in the current model alone.
+    """
+    default = EFITScientificConfig()
+    return EFITScientificConfig(
+        profile=EFITProfileConfig(kppcur=0, kffcur=2, pcurbd=0, fcurbd=0),
+        initialization=EFITInitializationConfig(
+            rzero=default.initialization.rzero,
+            zzero=0.0,
+            minor_radius=0.18,
+            elongation=2.5,
+            current_threshold=default.initialization.current_threshold,
+            icinit=1,
+            ellipse_rzero=0.33,
+        ),
+        numerics=default.numerics,
+        constraints=default.constraints,
+    )
+
+
 PRESETS: dict[str, EFITPreset] = {
     "statistical_891": EFITPreset(
         name="statistical_891",
         description="#891 working setting (default): statistical sigma, diamagnetic fitted, (2,1), psi-only exit",
         scientific=EFITScientificConfig(),
+    ),
+    "rampup_lowli": EFITPreset(
+        name="rampup_lowli",
+        description="current-ramp fallback: statistical_891 weights, p'=0, 2-term free-edge FF', tall inboard seed",
+        scientific=rampup_lowli_scientific_config(),
     ),
     "routine": EFITPreset(
         name="routine",
@@ -179,4 +231,5 @@ __all__ = [
     "apply_sigma_floor",
     "efit_preset",
     "preset_of",
+    "rampup_lowli_scientific_config",
 ]
