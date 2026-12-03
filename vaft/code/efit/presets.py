@@ -48,8 +48,10 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
 
     beta_p, W and the pressure are zero by construction and are published
     as zero; the slice's preset record says so, and a consumer that needs a
-    measured beta_p filters on it.  The magnetics fix beta_p + li/2, so li
-    is an upper bound (Thomson gives beta_p ~ 0.05-0.2).  The current-profile shape beyond li
+    measured beta_p filters on it.  li and beta_p + li/2 are biased low, not
+    bounded: on 7 Thomson slices an electron-pressure-constrained EFIT (p'
+    restored) reached the same inboard branch with li 0.00-0.20 higher,
+    beta_p 0.06-0.14 and Ip closer to the Rogowski.  The current-profile shape beyond li
     is set by the basis: edge current, hollowness and FF'(1)/FF'(0).  Ip,
     boundary, rcntr, kappa and q95 do not depend on the basis.
 
