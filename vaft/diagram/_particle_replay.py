@@ -314,7 +314,7 @@ def _arrows(directions, projection, origin, length, style):
             continue
         tip = origin + length * flat / size
         items.append(Arrow(tuple(origin), tuple(tip), style, role=role))
-        items.append(Label(tuple(tip + 0.22 * flat / size), label, f"{style} label", role=role))
+        items.append(Label(tuple(tip + 0.3 * flat / size), label, f"{style} label", role=role))
     return items
 
 
@@ -327,6 +327,14 @@ _HEADLINES = {
     "gyration": "gyrofrequency",
     "grad_b_drift": "grad_b_drift_velocity",
     "curvature_drift": "curvature_drift_velocity",
+}
+#: Display names for the canonical formulas shown in the Equations toggle.
+_EQUATION_LABELS = {
+    "gyrofrequency": "Gyrofrequency",
+    "larmor_radius": "Larmor radius",
+    "grad_b_drift_velocity": "∇B drift velocity",
+    "curvature_drift_velocity": "Curvature drift velocity",
+    "exb_drift_velocity": "E×B drift velocity",
 }
 _UNIT_SUFFIX = (("_V_per_m", "V/m"), ("_T", "T"), ("_m", "m"))
 
@@ -457,7 +465,7 @@ def _panel(case, comparison, diagnostics, sampled, projection, states):
     ]
     return {
         "headline": formula_equation(getattr(formula, _HEADLINES[case])),
-        "equations": [{"label": n.replace("_", " "), "tex": formula_equation(getattr(formula, n))} for n in names],
+        "equations": [{"label": _EQUATION_LABELS[n], "tex": formula_equation(getattr(formula, n))} for n in names],
         "conventions": conventions,
         "parameters": parameters,
     }
@@ -522,13 +530,13 @@ def case_replay(recipe):
     # curvature and drift vectors in the lower-right, clear of the orbit,
     # evaluated with the field at the final guiding-centre position.
     static += _arrows({f"axis_{a}": (e, a) for a, e in zip(_AXES, np.eye(3))}, projection,
-                      (low_screen[0] - 1.2, low_screen[1]), 0.55, "axis")
+                      (low_screen[0] - 1.4, low_screen[1]), 0.75, "axis")
     end = len(indices) - 1
     local, _ = _local_directions(
         case, full.field, full.charge, full.mass, sampled.position[end],
         float(diagnostics["v_perp"][indices[end]]), float(diagnostics["v_parallel"][indices[end]]),
     )
-    static += _arrows(local, projection, (high_screen[0] + 1.4, low_screen[1] + 0.2), 1.0, "direction")
+    static += _arrows(local, projection, (high_screen[0] + 1.8, low_screen[1] + 0.2), 1.4, "direction")
     scenes = []
     for i, index in enumerate(indices):
         particle, centre = screen(full.position[index]), screen(sampled.position[i])
@@ -683,7 +691,7 @@ def exb_panel(model):
             f"Both species: \\(\\mathbf{{v}}_E \\parallel {_direction_tex(drift)}\\), independent of charge.",
         ],
         "equations": [
-            {"label": f.__name__.replace("_", " "), "tex": formula_equation(f)}
+            {"label": _EQUATION_LABELS[f.__name__], "tex": formula_equation(f)}
             for f in (exb_drift_velocity, larmor_radius)
         ],
     }

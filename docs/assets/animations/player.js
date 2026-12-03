@@ -88,7 +88,7 @@ export async function mount(root, {signal, onPlay}) {
       else {el.setAttribute('cx',x);el.setAttribute('cy',y);el.setAttribute('r',row.kind==='.'?'.02':'.06');}
     } else {
       const axis = /^axis\b/.test(row.style || '');
-      el.setAttribute('transform',`translate(${row.at[0]},${row.at[1]}) scale(1,-1)`); el.setAttribute('font-size',axis?'.15':'.18');
+      el.setAttribute('transform',`translate(${row.at[0]},${row.at[1]}) scale(1,-1)`); el.setAttribute('font-size',axis?'.2':/^direction\b/.test(row.style||'')?'.28':'.18');
       el.setAttribute('fill',colours[row.role] || (axis ? '#64748b' : '#172337')); if(axis) el.setAttribute('font-style','italic');
       if (row.anchor === 'west') el.setAttribute('text-anchor','start'); else if (row.anchor === 'east') el.setAttribute('text-anchor','end'); else el.setAttribute('text-anchor','middle');
       el.setAttribute('dominant-baseline','central');
