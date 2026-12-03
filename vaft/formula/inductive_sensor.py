@@ -276,7 +276,7 @@ def coil_rlc_peak(resistance, inductance, capacitance, load_resistance=np.inf):
        second-order system.
     """
     f0, zeta, gain = coil_rlc_resonance(resistance, inductance, capacitance, load_resistance)
-    if zeta >= 1.0 / np.sqrt(2.0):
+    if zeta >= 1.0 / np.sqrt(2.0) - 1e-12:      # the Butterworth boundary, robust to round-off
         return 0.0, gain
     return f0 * np.sqrt(1.0 - 2.0 * zeta**2), gain / (2.0 * zeta * np.sqrt(1.0 - zeta**2))
 

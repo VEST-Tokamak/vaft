@@ -200,10 +200,15 @@ def test_bode_legend_names_each_regime_and_the_lag_label_sits_at_the_asymptote()
     assert len(legend) == len(BODE_DAMPING)
     for regime, text in zip(BODE_REGIMES, legend):
         assert text.startswith(regime) and "\\zeta" in text
-    # the names are true of the ratios drawn: resonant below 1/sqrt2, Butterworth at it, overdamped above 1
-    weak, moderate, flat, over = BODE_DAMPING
-    assert weak < moderate < 2 ** -0.5 and flat == pytest.approx(2 ** -0.5) and over > 1
-    assert "Butterworth" in BODE_REGIMES[2] and "overdamped" in BODE_REGIMES[3]
+    # the names are true of the circuits drawn, judged from the kernels rather than the constants
+    from vaft.diagram._inductive_sensor import _normalized_coil, _normalized_coil_parameters
+    from vaft.formula.inductive_sensor import coil_rlc_resonance
+    peaks = [coil_rlc_peak(*_normalized_coil_parameters(z))[1] for z in BODE_DAMPING]
+    assert peaks[0] > 5.0 and 1.5 < peaks[1] < 5.0                      # strong, then moderate resonance
+    f = np.logspace(-3, 1, 4001)
+    flat = np.abs(_normalized_coil(BODE_DAMPING[2], f))
+    assert np.all(np.diff(flat) <= 1e-12) and np.interp(1.0, f, flat) == pytest.approx(2 ** -0.5, rel=1e-6)
+    assert coil_rlc_resonance(*_normalized_coil_parameters(BODE_DAMPING[3]))[1] > 1.0   # overdamped
     x, y = d.model["lag"].labels["lag_high"]
     assert x > 0 and y > 180
 

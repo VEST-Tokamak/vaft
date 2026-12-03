@@ -427,7 +427,8 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
     undamped natural frequency is $f_0 = 1/2\pi\sqrt{LC}$ and its damping
     ratio is $\zeta = (R/2)\sqrt{C/L}$.  A finite load $R_\mathrm{load}$
     raises $f_0$ to $\sqrt{(R + R_\mathrm{load})/(L C R_\mathrm{load})}/2\pi$,
-    adds damping and lowers the DC gain to
+    changes the damping (for a low-resistance coil it adds damping) and
+    lowers the DC gain to
     $R_\mathrm{load}/(R + R_\mathrm{load})$.  It does not change the shape
     of the curves, which are drawn for the open load.  The four damping
     ratios are four physical regimes: weak damping with a strong resonance
@@ -453,13 +454,13 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
     settles at the DC gain.  The Butterworth circuit overshoots by 4 % and
     settles within about one period.  The overdamped one never overshoots
     but rises more slowly.  The lower right panel shows why.  After the step
-    the circuit holds energy relative to its final state:
-    $W_C = \frac12 C V_C^2$ in the capacitor, with $V_C$ counted from its
-    final value, and $W_L = \frac12 L I^2$ in the inductor.  The circuit
-    swaps that energy between them every half period, and only the
+    the circuit holds energy relative to its final state, with every
+    $\Delta$ counted from the final value: $W_C = \frac12 C\,\Delta V_C^2$
+    in the capacitor and $W_L = \frac12 L\,\Delta I^2$ in the inductor.  The
+    circuit swaps that energy between them every half period, and only the
     resistances remove it, at the rate
-    $P = I^2 R + V_C^2/R_\mathrm{load}$; the second term vanishes for the
-    open load drawn.  With weak damping each swap loses little, so the
+    $P = \Delta I^2 R + \Delta V_C^2/R_\mathrm{load}$; the second term
+    vanishes for the open load drawn.  With weak damping each swap loses little, so the
     energy sloshes back and forth many times: that is the ringing.  Driven
     near $f_0$, the same small loss per cycle lets the response build up
     into the resonant peak.  With strong damping the resistance takes the
@@ -522,9 +523,9 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
     energy.curves["total_overdamped"] = np.round(np.c_[te, heavy["total"]], 9)
 
     gain.labels.update({"flat": (-1.1, 6.0), "peak": (-0.95, 21.0), "shunt": (0.78, -8.0)})
-    lag.labels.update({"lag_low": (-1.35, 42.0), "lag_high": (0.5, 195.0)})
+    lag.labels.update({"lag_low": (-1.35, 42.0), "lag_high": (0.62, 195.0)})
     step.labels.update({"overshoot": (1.3, 1.95), "ring": (3.9, 1.72), "over": (4.0, 0.3)})
-    energy.labels.update({"W_C": (0.45, 1.17), "W_L": (1.05, 1.17), "total": (1.85, 0.66), "heavy": (1.6, 0.95)})
+    energy.labels.update({"W_C": (0.4, 1.17), "W_L": (1.3, 1.17), "total": (1.85, 0.66), "heavy": (1.6, 0.95)})
     x_ticks = [-2.0, -1.0, 0.0, 1.0]
     x_text = ["$10^{-2}$", "$10^{-1}$", "$1$", "$10$"]
     guide = "black!45,densely dotted,line width=0.9pt"
@@ -557,10 +558,10 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
         energy, x_label="$t\\,f_0$", y_label="stored energy / initial",
         curve_styles={**_ENERGY_STYLES, "total": styles["zeta=0.05"] + ",line width=2.2pt",
                       "total_overdamped": styles["zeta=1.5"]},
-        region_text={"W_C": "$W_C = \\tfrac12 C V_C^2$", "W_L": "$W_L = \\tfrac12 L I^2$",
+        region_text={"W_C": "$W_C = \\tfrac12 C\\,\\Delta V_C^2$", "W_L": "$W_L = \\tfrac12 L\\,\\Delta I^2$",
                      "total": "\\begin{tabular}{l}total, $\\zeta = 0.05$: drained by\\\\"
-                              "$P = I^2 R + V_C^2/R_\\mathrm{load}$\\end{tabular}",
-                     "heavy": "total, $\\zeta = 1.5$: gone within one swap"} if labels else {},
+                              "$P = \\Delta I^2 R + \\Delta V_C^2/R_\\mathrm{load}$\\end{tabular}",
+                     "heavy": "total, $\\zeta = 1.5$: mostly gone within one period"} if labels else {},
         region_styles={"W_C": REGION_STYLE + ",text=teal!75!black", "W_L": REGION_STYLE + ",text=orange!85!black",
                        "total": REGION_STYLE + ",text=chartblue", "heavy": REGION_STYLE + ",text=driftred"},
         x_ticks=[0.0, 0.5, 1.0, 1.5, 2.0, 2.5], y_ticks=[0.0, 0.5, 1.0])
@@ -585,7 +586,7 @@ def inductive_coil_rlc_bode(*, labels: bool = True) -> Diagram:
                            "After a unit step of the coil EMF (a field ramp, not a field step)",
                            "small label,text=black!70", anchor="south west", role="note"))
         items.append(Label((gap, drop + CHART_HEIGHT + 1.0),
-                           "Energy after the step: swapped $L \\leftrightarrow C$, drained by $R$",
+                           "Energy after the step ($\\Delta$: from the final value): swapped $L \\leftrightarrow C$, drained by $R$",
                            "small label,text=black!70", anchor="south west", role="note"))
     model = {"gain": gain, "lag": lag, "step": step, "energy": energy, "damping": BODE_DAMPING,
              "regimes": BODE_REGIMES}
