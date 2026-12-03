@@ -241,6 +241,12 @@ if (ROOT / "_data" / "diagram_catalog.yml").file?
   end
   suffixes = Array(diagram_snapshot["formats"]).map { |f| f["suffix"] }
   errors << "diagram snapshot formats must include the canonical .svg" unless suffixes.include?(".svg")
+  # The Diagrams guide is a shell that includes these files: an empty list renders only its introduction.
+  sections = Array(diagram_snapshot["guide_sections"])
+  errors << "diagram snapshot lists no guide_sections; /reference/diagrams/ would render its introduction only" if sections.empty?
+  sections.each do |name|
+    errors << "diagram guide section #{name} is listed but _includes/diagrams/#{name} is missing" unless (ROOT / "_includes" / "diagrams" / name).file?
+  end
   check_snapshot_sources(errors, "diagram", diagram_snapshot, registry_source)
   builders = diagram_snapshot.fetch("builders", [])
   assets = diagram_snapshot.fetch("assets", [])

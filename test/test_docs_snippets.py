@@ -32,7 +32,8 @@ explaining that it was removed.  The one exception is ``_guide/Diagrams.md``:
 its prose is a catalog that points every concept figure at the model
 function or class behind it, so a backticked ``vaft.*`` name there is a
 reference, not history, and ``test_every_prose_reference_in_the_diagram_catalog_resolves``
-reads it -- the shell and every section file under ``_includes/diagrams/`` it includes (cold review 0.8.0 delta-absorb-16 diagram-docs F1: the page cited
+reads it, shell and section files (``_includes/diagrams/``) alike (cold
+review 0.8.0 delta-absorb-16 diagram-docs F1: the page cited
 ``vaft.process.magnetic_island.IslandSpec`` for a class named
 ``MagneticIslandSpec``).
 """

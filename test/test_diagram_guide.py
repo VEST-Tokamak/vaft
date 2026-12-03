@@ -50,4 +50,5 @@ def test_the_assembled_guide_keeps_the_linked_headings():
     lines = guide_text().splitlines()
     for heading in LINKED_HEADINGS:
         assert heading in lines, heading
-    assert "{% include" not in guide_text()
+    # the shell includes the sections one level deep; a section including another would hide it from guide_text
+    assert not [path.name for path in section_paths() if "{% include" in path.read_text(encoding="utf-8")]
