@@ -981,3 +981,16 @@ def electron_density_semantics(ods=None, *, time: float = SAMPLE_TIME, time_tole
                               refine=refine)
     model.metadata["architecture_edges"] = ARCHITECTURE_EDGES
     return Diagram("electron_density_semantics", _scene(model), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "electron_density_semantics",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "electron_density_semantics.svg": ("electron_density_semantics", {}),
+}

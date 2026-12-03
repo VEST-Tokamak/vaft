@@ -486,3 +486,22 @@ def rational_surface_topology(profile: str = "reversed_shear", m: int = 2, n: in
                                f"$q_a = {model['q_a']:.2f}$. Reduced cylindrical model", 0.5 * (CHART_WIDTH + 6.2),
                                -1.45))
     return Diagram("rational_surface_topology", Scene(tuple(items)), model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "current_profile_shapes", "q_profile_landmarks", "q_profile_topologies", "rational_surface_topology",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "current_profile_shapes", "q_profile_topologies",
+    )},
+    "q_profile_landmarks_monotonic.svg": ("q_profile_landmarks", {"profile": "monotonic"}),
+    "q_profile_landmarks_reversed_shear.svg": ("q_profile_landmarks", {"profile": "reversed_shear"}),
+    "rational_surface_topology_monotonic.svg": ("rational_surface_topology", {"profile": "monotonic"}),
+    "rational_surface_topology_reversed_shear.svg": ("rational_surface_topology", {"profile": "reversed_shear"}),
+}

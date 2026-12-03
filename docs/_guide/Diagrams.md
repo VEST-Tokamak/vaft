@@ -3422,7 +3422,12 @@ template.
 ```bash
 python -m vaft.diagram.build            # re-render diagrams whose TikZ source changed
 python -m vaft.diagram.build --check    # verify the committed assets; needs no TeX
+python -m vaft.diagram.build --index    # regenerate vaft/diagram/_index.py after editing a module's EXPORTS
 ```
+
+A new diagram is registered in its own family module -- its name in `EXPORTS`, its committed SVGs in
+`CANONICAL_ASSETS` -- and `--index` regenerates the sorted index `vaft.diagram` resolves names from;
+`--check` also fails while that index is stale. `CONTRIBUTING.md` has the full recipe.
 
 Each SVG carries its own build record: one comment line after the XML declaration holding the call,
 the SHA-256 of the generated TikZ document it was rendered from, and the SHA-256 of the SVG without

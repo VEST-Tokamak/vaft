@@ -429,3 +429,18 @@ def vde_timescales(*, labels: bool = True) -> Diagram:
                            "The VDE growth and halo-contact times need a selected model (deferred)", CHART_WIDTH / 2 + 1.0,
                            -1.4))
     return Diagram("vde_timescales", Scene(tuple(items)), model=t)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "hot_vde_sequence", "cold_vde_bifurcation", "plasma_wall_halo_current", "vde_timescales",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "hot_vde_sequence", "cold_vde_bifurcation", "plasma_wall_halo_current", "vde_timescales",
+    )},
+}

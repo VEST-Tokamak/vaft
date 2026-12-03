@@ -384,3 +384,18 @@ def current_drive_profiles(deposition: str = "off_axis", *, labels: bool = True)
                   "not universal profiles.", mid, -2.6),
         ]
     return Diagram("current_drive_profiles", Scene(tuple(items)), model={"deposition": deposition, **data})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "current_diffusion", "current_drive_profiles",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "current_diffusion.svg": ("current_diffusion", {}),
+    "current_drive_profiles_off_axis.svg": ("current_drive_profiles", {"deposition": "off_axis"}),
+    "current_drive_profiles_on_axis.svg": ("current_drive_profiles", {"deposition": "on_axis"}),
+}
