@@ -302,6 +302,45 @@ def test_fetch_retries_a_dropped_connection(monkeypatch):
     assert audit._fetch("https://example.invalid/x", timeout=1) == b"ok" and len(calls) == 3
 
 
+def test_fetch_retries_a_body_truncated_mid_read(monkeypatch):
+    import ssl
+
+    class Truncated(io.BytesIO):
+        def read(self, *a):
+            raise ssl.SSLEOFError("EOF occurred in violation of protocol")
+
+    responses = [Truncated(), audit.http.client.IncompleteRead(b"x"), io.BytesIO(b"ok")]
+
+    def opener(url, timeout):
+        response = responses.pop(0)
+        if isinstance(response, Exception):
+            raise response
+        return response
+
+    monkeypatch.setattr(audit.urllib.request, "urlopen", opener)
+    monkeypatch.setattr(audit.time, "sleep", lambda seconds: None)
+    assert audit._fetch("https://example.invalid/x", timeout=1) == b"ok"
+
+
+def test_fetch_does_not_retry_a_404(monkeypatch):
+    calls = []
+
+    def missing(url, timeout):
+        calls.append(url)
+        raise audit.urllib.error.HTTPError(url, 404, "Not Found", {}, None)
+
+    monkeypatch.setattr(audit.urllib.request, "urlopen", missing)
+    with pytest.raises(audit.urllib.error.HTTPError):
+        audit._fetch("https://example.invalid/x", timeout=1)
+    assert len(calls) == 1
+
+
+def test_a_yanked_sdist_is_still_inspected(monkeypatch):
+    _pypi(monkeypatch, [{"packagetype": "sdist", "filename": "p-1.tar.gz", "yanked": True}])
+    linux = audit.supported_tags("3.12", audit.platform_tags("linux", "x86_64", POLICY))
+    assert audit.select_wheel("p", "1", linux)[2]["filename"] == "p-1.tar.gz"
+
+
 def test_weak_macos_dependency_is_a_warning(tmp_path):
     install = audit.Install(tmp_path, "macos")
     path = "m/_x.cpython-314-darwin.so"

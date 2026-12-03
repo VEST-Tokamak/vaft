@@ -35,6 +35,7 @@ from __future__ import annotations
 import argparse
 import fnmatch
 import hashlib
+import http.client
 import json
 import os
 from dataclasses import asdict, dataclass, field
@@ -594,7 +595,9 @@ def _fetch(url: str, timeout: int) -> bytes:
         except urllib.error.HTTPError as error:
             if error.code < 500 or attempt == attempts - 1:
                 raise
-        except (urllib.error.URLError, ConnectionError, TimeoutError):
+        # URLError wraps failures before the response; a TLS EOF or truncated
+        # body during read() surfaces as a bare OSError/SSLError or IncompleteRead.
+        except (urllib.error.URLError, OSError, http.client.IncompleteRead):
             if attempt == attempts - 1:
                 raise
         time.sleep(2 ** attempt * 5)
@@ -612,7 +615,9 @@ def select_wheel(name: str, version: str, supported: list) -> tuple[dict | None,
     from packaging.utils import parse_wheel_filename
 
     files = json.loads(_fetch(f"https://pypi.org/pypi/{name}/{version}/json", timeout=60))["urls"]
-    sdist = next((e for e in files if e["packagetype"] == "sdist" and not e.get("yanked")), None)
+    sdists = [e for e in files if e["packagetype"] == "sdist"]
+    # An exact == pin still installs a yanked file, so fall back to one.
+    sdist = next((e for e in sdists if not e.get("yanked")), sdists[0] if sdists else None)
     rank = {tag: index for index, tag in enumerate(supported)}
     best, best_rank = None, None
     compiled = any(
@@ -695,7 +700,10 @@ def audit_cell(python, platform, arch, policy, project, cache) -> tuple[list[Fin
             ))
         elif entry is None:
             sources = sdist_compiled_sources(download(sdist, cache)) if sdist else []
-            if sources:
+            if sdist is None:
+                findings.append(Finding(ERROR, "no-installable-file", "-", "-", f"{name}=={version}",
+                                        "PyPI lists neither a wheel for this cell nor an sdist"))
+            elif sources:
                 findings.append(Finding(
                     ERROR, "source-build", "-", "-", f"{name}=={version}",
                     f"no wheel at all, and the sdist has compiled sources ({', '.join(sources)}): "
