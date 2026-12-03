@@ -22,6 +22,7 @@ from _diagram_layout import (
     is_headed,
     label_fit,
     overlaps,
+    reaches,
     segment_enters,
     split_arrows,
 )
@@ -52,8 +53,8 @@ def _scene(*, crossing=False, split=False, extra_head=False, headless=False, tex
         items.append(bent)
     if extra_head:  # a stray second head on the same edge
         items.append(Arrow((6.0, -2.6), (6.92, -2.6), "connector", role="edge:c->d"))
-    if crossing:  # an a -> d arrow straight through b
-        items.append(Arrow((1.08, 0.3), (7.0, 0.3), "connector", role="edge:a->d"))
+    if crossing:  # an a -> d arrow right through b, then down into d
+        items.append(Polyline.of([(1.08, 0.3), (8.0, 0.3), (8.0, -2.42)], "connector", role="edge:a->d"))
     items.append(Label((4.0, 2.0), "a title, not a node", "title", role="title"))
     return Scene(tuple(items))
 
@@ -88,6 +89,11 @@ def test_head_styles_come_from_the_template():
     assert is_headed(Polyline.of([(0, 0), (1, 0)], "black,->"))
     assert is_headed(Polyline.of([(0, 0), (1, 0)], "connector line,-{Latex[length=2mm]}"))
     assert not is_headed(Polyline.of([(0, 0), (1, 0)], "connector line"))
+    # read in order like TikZ: a later setting wins, ``arrows=`` and any tip name count
+    assert not is_headed(Polyline.of([(0, 0), (1, 0)], "connector,-"))
+    assert is_headed(Polyline.of([(0, 0), (1, 0)], "connector line,arrows=->"))
+    assert is_headed(Polyline.of([(0, 0), (1, 0)], "connector line,-latex"))
+    assert is_headed(Polyline.of([(0, 0), (1, 0)], "connector line,|-Circle"))
 
 
 # ---------------------------------------------------------------- overlaps
@@ -117,9 +123,9 @@ def test_segment_enters_is_exact_clipping():
     assert segment_enters((-1, 0.5), (0.0, 0.5), r) is None  # ends on the outline
     assert segment_enters((-1, -1e-3), (2, -1e-3), r) is None  # misses just below
     assert segment_enters((0.5, 0.5), (0.5, 0.5), r) is not None  # a degenerate point inside
-    # a diagonal that clips only the corner: sampling at 200 points could miss it, clipping cannot
-    assert segment_enters((0.99, -1.0), (2.0, 0.02), r) is None
-    assert segment_enters((0.98, -0.01), (1.01, 0.02), r) is not None
+    assert segment_enters((0.99, -1.0), (2.0, 0.02), r) is None  # passes beside the corner
+    # a long diagonal that clips only the corner, inside for 0.002 of its length: 200 samples miss it
+    assert segment_enters((-10.0, -9.005), (10.0, 10.995), r) is not None
 
 
 def test_crossings_reports_an_arrow_through_a_foreign_box():
@@ -159,6 +165,20 @@ def test_split_arrows_reports_a_stray_or_missing_head():
     assert split_arrows(edges(_scene(headless=True)), allow=["edge:c->d"]) == []
 
 
+def test_reaches_reports_an_arrow_that_stops_short_or_overruns():
+    s = _scene()
+    assert reaches(boxes(s), edges(s)) == []
+    short = Scene(_scene().items + (Arrow((1.08, 0.3), (2.0, 0.3), "connector", role="edge:a->b"),))
+    pieces = {"edge:a->b": [edges(short)["edge:a->b"][-1]]}
+    assert reaches(boxes(short), pieces) == [Problem("arrow end", ("edge:a->b", "tip"), "1.00 cm short of b")]
+    deep = {"edge:a->b": [Arrow((1.08, 0.0), (4.0, 0.0), "connector", role="edge:a->b")]}
+    assert reaches(boxes(s), deep) == [Problem("arrow end", ("edge:a->b", "tip"), "0.50 cm inside b")]
+    loose = {"edge:a->b": [Arrow((-0.5, 2.0), (2.92, 0.0), "connector", role="edge:a->b")]}
+    assert [p.what for p in reaches(boxes(s), loose)] == [("edge:a->b", "tail")]
+    assert reaches(boxes(s), loose, source=False) == []
+    assert [p.kind for p in check_layout(short)] == ["split arrow", "arrow heads", "arrow end"]
+
+
 def test_assert_clean_lists_every_problem():
     with pytest.raises(AssertionError, match=r"2 layout problem\(s\) in demo:\n  overlap: a / b .*\n  crossing"):
         assert_clean([Problem("overlap", ("a", "b"), "x"), Problem("crossing", ("edge:a->d", "b"))], "demo")
@@ -189,6 +209,8 @@ def test_label_fit_reports_an_overfull_line_and_a_tex_error():
     assert "label overfull" in kinds
     bad = Scene(_scene().items + (Label((4.0, 0.0), r"\undefinedmacro", "concept text", role="node:b"),))
     assert [p.kind for p in label_fit(bad)] == ["label error"]
+    odd = Scene(_scene().items + (Label((4.0, 0.0), "x", "concept text", anchor="base west", role="node:b"),))
+    assert [(p.kind, p.detail) for p in label_fit(odd)] == [("label anchor unsupported", "base west")]
 
 
 @needs_tex

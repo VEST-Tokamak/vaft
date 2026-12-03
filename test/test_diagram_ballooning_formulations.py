@@ -30,6 +30,8 @@ def test_the_reduction_is_a_chain_from_the_general_equation_to_the_cht_model(dia
 
 
 def test_boxes_do_not_overlap_and_no_arrow_crosses_a_box_it_does_not_join(diagram):
+    for name in diagram.model["nodes"]:  # one outline per node, so boxes() reads that outline alone
+        assert len([it for it in diagram.scene.role(f"node:{name}") if getattr(it, "closed", False)]) == 1, name
     assert set(boxes(diagram)) == set(diagram.model["nodes"])
     assert {f"edge:{a}->{b}" for a, b in diagram.model["edges"]} == set(edges(diagram))
     assert_clean(check_layout(diagram))

@@ -114,6 +114,7 @@ KNOWN_CROSSINGS = {
 def test_no_two_boxes_overlap_and_arrows_avoid_other_boxes(spec):
     d = vaft.diagram.__getattribute__(spec.key)()
     assert set(boxes(d)) == {k for row in spec.rows for k in row if k is not None} | {s for s, _ in spec.side}
+    assert set(edges(d)) == {f"edge:{a}->{b}" for a, b, _ in spec.edges} | {f"edge:{a}->{b}" for a, b in spec.side}
     assert_clean(check_layout(d, allow_crossings=KNOWN_CROSSINGS.get(spec.key, ())), spec.key)
 
 

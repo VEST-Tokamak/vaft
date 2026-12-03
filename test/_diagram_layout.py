@@ -6,8 +6,9 @@ and each connection as one :class:`~vaft.diagram._scene.Arrow` or open ``Polylin
 tagged ``role="edge:<a>-><b>"``. The owner's layout rules for these diagrams are:
 
 * boxes do not overlap (:func:`overlaps`);
-* an arrow reaches its boxes and crosses no foreign box (:func:`crossings`, an exact
-  segment--rectangle test, Liang--Barsky clipping, not sampling);
+* an arrow starts and ends at the outlines of the boxes it joins (:func:`reaches`) and
+  crosses no foreign box (:func:`crossings`, an exact segment--rectangle test,
+  Liang--Barsky clipping, not sampling);
 * a bent arrow is ONE polyline with ONE head -- a polyline plus a separate arrow leaves a
   stray head (:func:`split_arrows`);
 * a label fits its box as LaTeX sets it, with no overfull line (:func:`label_fit`).
@@ -40,6 +41,7 @@ EPS = 1e-6
 #: TeX points per centimetre
 _PT_PER_CM = 72.27 / 2.54
 
+#: the same gate as ``needs_tex`` in ``test_diagram_render.py``; measuring needs only ``latex``
 HAS_TEX = all(shutil.which(tool) for tool in ("latex", "dvisvgm"))
 
 
@@ -142,37 +144,54 @@ def _split_options(text: str) -> list[str]:
 
 
 _STYLE_DEF = re.compile(r"^\s*([A-Za-z][\w !-]*?)/\.style=\{(.*)\},?\s*(?:%.*)?$", re.MULTILINE)
-_TIP_NAMES = r"(?:>|<|\||Latex|Stealth|To|Triangle|Straight Barb|Classical TikZ Rightarrow|\{[^}]*\}|\[[^\]]*\])"
-_TIP_SPEC = re.compile(rf"^(?:{_TIP_NAMES})*\s*-\s*(?:{_TIP_NAMES})*$")
+_BRACED = re.compile(r"\{[^{}]*\}|\[[^\]]*\]")
 
 
-def _is_tip_spec(option: str) -> bool:
-    """``->``, ``<->``, ``-Latex``, ``-{Stealth[...]}`` ... -- an option that puts a head on a line."""
+def _tip_spec(option: str):
+    """``True``/``False`` if ``option`` sets the line's tips (``->``, ``-``, ``-{Latex[...]}``, ``arrows=<-``), else None.
+
+    In TikZ an option with a top-level ``-`` and no ``key=`` is an arrow specification
+    -- ``-latex``, ``|-Circle`` and ``-`` (no tips) included -- so any tip name counts.
+    """
     option = option.strip()
-    if "=" in re.sub(r"\{[^{}]*\}|\[[^\]]*\]", "", option):  # a key=value, not a tip spec (``-{Latex[length=2mm]}`` is)
-        return False
-    return option != "-" and bool(_TIP_SPEC.match(option))
+    if option.startswith(("arrows=", "arrows =")):
+        option = option.split("=", 1)[1].strip().strip("{}")
+    bare = _BRACED.sub("", option)  # ``-{Latex[length=2mm]}`` is a tip spec despite its ``=``
+    if "=" in bare or bare.count("-") != 1:
+        return None
+    start, end = bare.split("-")
+    return bool(start.strip() or end.strip() or option != "-")
 
 
 @lru_cache(maxsize=1)
 def _template_styles() -> dict[str, tuple[str, ...]]:
-    return {m.group(1).strip(): tuple(_split_options(m.group(2))) for m in _STYLE_DEF.finditer(_render.template())}
+    text = _render.template()
+    styles = {m.group(1).strip(): tuple(_split_options(m.group(2))) for m in _STYLE_DEF.finditer(text)}
+    declared = len(re.findall(r"/\.(?:style|append style|style n args)\b", text))
+    if declared != len(styles):  # a multi-line or ``.append style`` definition this reader cannot follow
+        raise RuntimeError(f"read {len(styles)} of the template's {declared} style definitions: update _STYLE_DEF")
+    return styles
 
 
-def _headed(options: Iterable[str], styles: Mapping[str, tuple[str, ...]], seen: frozenset = frozenset()) -> bool:
+def _resolve_tips(options: Iterable[str], styles: Mapping[str, tuple[str, ...]], seen: frozenset = frozenset()):
+    """The tips ``options`` leave a line with, read in order as TikZ does: the last setting wins; None if unset."""
+    state = None
     for option in options:
-        if _is_tip_spec(option):
-            return True
-        if option in styles and option not in seen and _headed(styles[option], styles, seen | {option}):
-            return True
-    return False
+        tip = _tip_spec(option)
+        if tip is not None:
+            state = tip
+        elif option in styles and option not in seen:
+            inner = _resolve_tips(styles[option], styles, seen | {option})
+            if inner is not None:
+                state = inner
+    return state
 
 
 @lru_cache(maxsize=1)
 def head_styles() -> frozenset:
     """Every style in ``templates/standalone.tex`` that draws an arrow head (directly or inherited)."""
     styles = _template_styles()
-    return frozenset(name for name in styles if _headed(styles[name], styles))
+    return frozenset(name for name in styles if _resolve_tips(styles[name], styles))
 
 
 def is_headed(item) -> bool:
@@ -181,7 +200,7 @@ def is_headed(item) -> bool:
         return True
     if not isinstance(item, (Arrow, Polyline)):
         return False
-    return _headed(_split_options(item.style), _template_styles())
+    return bool(_resolve_tips(_split_options(item.style), _template_styles()))
 
 
 # ---------------------------------------------------------------- geometry checks
@@ -267,6 +286,48 @@ def crossings(bx: Mapping[str, Rect], ed: Mapping[str, list], *, ends: Callable[
     return sorted(set(out), key=lambda p: p.what)
 
 
+def _signed_distance(point, rect: Rect) -> float:
+    """Distance from ``point`` to ``rect``'s outline: positive outside, negative inside."""
+    x, y = point
+    dx = max(rect.x0 - x, 0.0, x - rect.x1)
+    dy = max(rect.y0 - y, 0.0, y - rect.y1)
+    if dx or dy:
+        return float((dx * dx + dy * dy) ** 0.5)
+    return -min(x - rect.x0, rect.x1 - x, y - rect.y0, rect.y1 - y)
+
+
+def _tail_and_tip(pieces):
+    first, last = pieces[0], pieces[-1]
+    tail = first.start if isinstance(first, Arrow) else first.points[0]
+    tip = last.end if isinstance(last, Arrow) else last.points[-1]
+    return tail, tip
+
+
+def reaches(bx: Mapping[str, Rect], ed: Mapping[str, list], *, ends: Callable[[str], Sequence[str]] = ends,
+            tol: float = 0.12, source: bool = True, allow: Iterable = ()) -> list[Problem]:
+    """Every edge whose tip is not at its target's outline (or, with ``source``, whose tail is not at its source's).
+
+    "At" means within ``tol`` of the outline, outside or inside -- a connector stops a
+    small gap (0.08 cm) short. Pass ``source=False`` where edges leave a shared bus
+    trunk rather than the source box. Edges whose ends are not boxes are skipped.
+    """
+    allowed = set(allow)
+    out = []
+    for role in sorted(ed):
+        joined = ends(role)
+        if role in allowed or len(joined) != 2 or not all(name in bx for name in joined):
+            continue
+        tail, tip = _tail_and_tip(ed[role])
+        for which, point, name in (("tail", tail, joined[0]), ("tip", tip, joined[1])):
+            if which == "tail" and not source:
+                continue
+            gap = _signed_distance(point, bx[name])
+            if abs(gap) > tol:
+                where = "short of" if gap > 0 else "inside"
+                out.append(Problem("arrow end", (role, which), f"{abs(gap):.2f} cm {where} {name}"))
+    return out
+
+
 def split_arrows(ed: Mapping[str, list], *, allow: Iterable = ()) -> list[Problem]:
     """Every edge drawn as more than one piece, or with other than one arrow head.
 
@@ -321,7 +382,7 @@ def measure_labels(labels: Sequence[Label]) -> tuple[dict[int, dict], dict[int, 
 
     Returns ``{i: {"outer": (w, h), "inner": (w, h), "overfull": [pt, ...]}}`` in cm --
     ``outer`` the node as drawn (its own inner sep), ``inner`` its content (inner sep 0)
-    -- and ``{i: [TeX error lines]}`` for labels TeX rejected.
+    -- and ``{i: [TeX error lines]}`` for labels TeX rejected, ``-1`` for the preamble.
     """
     body = ["\\begin{document}", "\\newsavebox{\\vaftlqa}"]
     for i, label in enumerate(labels):
@@ -333,15 +394,18 @@ def measure_labels(labels: Sequence[Label]) -> tuple[dict[int, dict], dict[int, 
                      f"\\the\\dp\\vaftlqa}}")]
     body.append("\\end{document}")
     document = _preamble() + "\n".join(body) + "\n"
+    result: dict[int, dict] = {}
+    errors: dict[int, list[str]] = {}
     with tempfile.TemporaryDirectory(prefix="vaft-lqa-") as tmp:
         cwd = Path(tmp)
         (cwd / "lqa.tex").write_text(document, encoding="utf-8")
-        subprocess.run(["latex", "-interaction=nonstopmode", "-no-shell-escape", "lqa.tex"], check=False, cwd=cwd,
-                       capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        try:
+            subprocess.run(["latex", "-interaction=nonstopmode", "-no-shell-escape", "lqa.tex"], check=False,
+                           cwd=cwd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=600)
+        except subprocess.TimeoutExpired:
+            errors[-1] = ["latex timed out after 600 s"]
         log = (cwd / "lqa.log").read_text(encoding="utf-8", errors="replace") if (cwd / "lqa.log").exists() else ""
-    result: dict[int, dict] = {}
-    errors: dict[int, list[str]] = {}
-    current = None
+    current, last = None, -1  # the label being set, and the last one finished (-1: the preamble)
     for line in log.splitlines():
         if line.startswith(f"{_MARK}BEGIN "):
             current = int(line.split()[1])
@@ -352,15 +416,13 @@ def measure_labels(labels: Sequence[Label]) -> tuple[dict[int, dict], dict[int, 
             i, which = int(m.group(1)), m.group(2)
             w, ht, dp = (float(m.group(k)) / _PT_PER_CM for k in (3, 4, 5))
             result.setdefault(i, {"overfull": []})[which] = (w, ht + dp)
-            current = None
-            continue
-        if current is None:
+            current, last = None, i
             continue
         m = _OVERFULL.match(line)
-        if m:
+        if m and current is not None:
             result[current]["overfull"].append(float(m.group(1)))
-        elif line.startswith("! "):
-            errors.setdefault(current, []).append(line)
+        elif line.startswith("! "):  # outside a label's markers: the last label set, or the preamble
+            errors.setdefault(current if current is not None else last, []).append(line)
     return result, errors
 
 
@@ -368,8 +430,10 @@ def label_fit(d, *, pad: float = _PAD, tol: float = 0.02, prefix: str = "node:")
     """Every node label that does not fit inside its box less ``pad``, as LaTeX sets it.
 
     One ``latex`` run per diagram measures each label's content box; a line that
-    overflows its ``text width`` (``Overfull \\hbox``) is a problem too. Skips the
-    calling test when ``latex`` or ``dvisvgm`` is missing.
+    overflows its ``text width`` (``Overfull \\hbox``) is a problem too. A
+    :func:`~vaft.diagram._concept.box` label's text width is its box less ``pad``,
+    so the content box catches vertical spill and the overfull line horizontal
+    spill. Skips the calling test when ``latex`` or ``dvisvgm`` is missing.
     """
     if not HAS_TEX:
         pytest.skip("latex and dvisvgm are not installed")
@@ -379,9 +443,12 @@ def label_fit(d, *, pad: float = _PAD, tol: float = 0.02, prefix: str = "node:")
     if not pairs:
         return []
     sizes, errors = measure_labels([label for _, label in pairs])
-    out = []
+    out = [Problem("label error", ("preamble/unattributed",), errors[-1][0])] if -1 in errors else []
     for i, (name, label) in enumerate(pairs):
         what = (name, label.text[:40])
+        if label.anchor not in _ANCHOR:
+            out.append(Problem("label anchor unsupported", what, label.anchor))
+            continue
         if i in errors:
             out.append(Problem("label error", what, errors[i][0]))
             continue
@@ -393,7 +460,7 @@ def label_fit(d, *, pad: float = _PAD, tol: float = 0.02, prefix: str = "node:")
         if too_wide:
             out.append(Problem("label overfull", what, f"{max(too_wide):.1f}pt too wide"))
         (ow, oh), (iw, ih) = size["outer"], size["inner"]
-        fx, fy = _ANCHOR.get(label.anchor, (0.0, 0.0))
+        fx, fy = _ANCHOR[label.anchor]
         cx, cy = label.at[0] - fx * ow, label.at[1] - fy * oh  # the node's centre
         rect, inner = bx[name], (cx - 0.5 * iw, cx + 0.5 * iw, cy - 0.5 * ih, cy + 0.5 * ih)
         spill = max(rect.x0 + pad - inner[0], inner[1] - (rect.x1 - pad),
@@ -410,17 +477,21 @@ def label_fit(d, *, pad: float = _PAD, tol: float = 0.02, prefix: str = "node:")
 
 def check_layout(d, *, fit: bool = False, node_prefix: str = "node:", edge_prefix: str = "edge:",
                  extra_lines: Mapping[str, list] | None = None, allow_overlaps: Iterable = (),
-                 allow_crossings: Iterable = (), allow_splits: Iterable = (), **fit_kw) -> list[Problem]:
+                 allow_crossings: Iterable = (), allow_splits: Iterable = (), reach_source: bool = True,
+                 **fit_kw) -> list[Problem]:
     """All geometric checks on ``d``; ``fit=True`` adds :func:`label_fit` (needs TeX).
 
     ``extra_lines`` adds line roles that must avoid foreign boxes but are not arrows
-    (a shared bus trunk): they join the crossing check, not the split-arrow check.
+    (a shared bus trunk): they join the crossing check, not the split-arrow or reach
+    check. ``reach_source=False`` where edges leave such a trunk, not the source box;
+    ``allow_splits`` roles are exempt from the reach check too.
     """
     bx = boxes(d, node_prefix)
     ed = edges(d, edge_prefix)
     out = overlaps(bx, allow=allow_overlaps)
     out += crossings(bx, {**ed, **(extra_lines or {})}, allow=allow_crossings)
     out += split_arrows(ed, allow=allow_splits)
+    out += reaches(bx, ed, source=reach_source, allow=allow_splits)
     if fit:
         out += label_fit(d, prefix=node_prefix, **fit_kw)
     return out

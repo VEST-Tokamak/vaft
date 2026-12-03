@@ -40,7 +40,8 @@ def test_family_graph_boxes_do_not_overlap_and_arrows_avoid_other_boxes(family):
     assert set(boxes(d)) == set(d.model["nodes"])
     assert {f"edge:{s}->{t}" for s, t, *_ in d.model["edges"]} == set(edges(d))
     # each source's shared trunk is a plain line, not an arrow: it must avoid foreign boxes too
-    assert_clean(check_layout(d, extra_lines=edges(d, "bus:")), family)
+    # branches leave the trunk, not the source box: only their tips are checked against a box
+    assert_clean(check_layout(d, extra_lines=edges(d, "bus:"), reach_source=False), family)
 
 
 @pytest.mark.parametrize("family", FAMILIES)
