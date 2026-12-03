@@ -238,6 +238,68 @@
           revisions:
             - from_shot: 20259
               multiply: -1.0
+        # Analog-integrator correction of field 109 (#2516; study and
+        # validation in workflow/rogowski_integrator, PR #2525).
+        #
+        # Field 109 is the inner Rogowski after an ANALOG integrator. Two
+        # artefacts are removed, both inside vfit_plasma_current:
+        #
+        #   * Leak. The integrator decays toward zero with one time constant,
+        #     tau = RC of its feedback network. `leak_tau_s` is not a bench
+        #     value: it is the median (IQR 1.40-2.21 s) of exponential fits to
+        #     the decay of the post-quench offset on 137 shots >= 44795 (59 more
+        #     show no decay in the record), fitted on even shots and validated
+        #     on odd ones. A leak fitted DURING the discharge against the
+        #     digital integral of field 275 gives ~0.76 s instead; one pole
+        #     cannot give both, so this value stays provisional until the
+        #     integrator is measured on the bench (#2516 WP5). Its effect on
+        #     in-discharge Ip is small: median max change 1.27 kA (0.6 % of
+        #     peak) at 200-250 kA. Undone on the sensor signal, before FL10.
+        #   * Quench step. Across a fast current quench the record keeps a
+        #     near-constant negative offset (median about -8 kA on 200-250 kA
+        #     shots), which tracks the clipping of the raw dI/dt record
+        #     (field 275) in the quench (Spearman -0.69). It is measured as the
+        #     mean 30-80 ms after the discharge end, where plasma current is
+        #     zero, and laid down through the final fall in proportion to the
+        #     current change, so the corrected trace stays continuous. A
+        #     positive mean (a slow positive tail, a second discharge) is not
+        #     this artefact and is left alone, as is one above
+        #     `max_step_fraction` of the peak (largest seen: ~20 %). Removed
+        #     from the final plasma current, after FL10 and the sign. On 1,239
+        #     held-out shots the >= 150 kA post-discharge mean goes from
+        #     -5..-8 kA to about -1 kA.
+        #
+        # In the windowed-FL10 era (46403-47116) compensation stops at 0.36 s,
+        # so on discharges ending near 0.31-0.33 s the step window straddles
+        # that edge and S averages both sides of it.
+        #
+        # The two are applied together or not at all: if the step is declined
+        # the whole record stays uncorrected (leak inversion alone made those
+        # records worse, 73 vs 3 shots).
+        #
+        # Enabled from 44795, the first shot where field 275 is consistent
+        # with field 109 and where tau and the validation come from. Earlier
+        # eras were checked (1,240 shots < 44795, correction forced on) and
+        # stay off: shots before ~30000 have no field 109; where the step is
+        # removed the post-discharge mean improves (42747-44794, 16 shots
+        # >= 100 kA: -5.1 -> -0.7 kA), but the post-quench decay does not fit
+        # tau = 1.73 s (median 3.9 s there, no decay at all in 30000-39999),
+        # so the integrator is not the one tau describes. Extending earlier
+        # needs a per-era tau (#2516 follow-up). The uncorrected sensor current
+        # stays available as magnetics.rogowski_coil[0].current.
+        integrator:
+          correction: none
+          leak_tau_s: 1.73
+          end_fraction: 0.05
+          quench_start_fraction: 0.8
+          step_window_s: [0.030, 0.080]
+          record_end_margin_s: 0.010
+          min_peak_a: 10000.0
+          max_step_fraction: 0.3
+          detection_median_window_s: 0.001
+          revisions:
+            - from_shot: 44795
+              correction: leak_and_quench_step
         reference_comparison:
           sample_rate: 25000.0
           cutoff_frequency: 2500.0

@@ -81,6 +81,7 @@ from scipy.signal import coherence, csd, find_peaks, savgol_filter
 from vaft.compat import cumtrapz_compat
 from vaft.formula.statistics import rms
 from vaft.process.acquisition import AcquisitionInconsistencyError, check_declared_sample_rate
+from vaft.process.onset import median_smooth
 from .signal_processing import (
     DegenerateBaselineWindowError,
     _filtfilt_min_length,
@@ -103,6 +104,7 @@ __all__ = [
     "DegenerateBaselineWindowError",
     "MAGNETICS_CLUSTER_GAP_FRACTION",
     "MirnovSpectrogramResult",
+    "RogowskiQuenchStepResult",
     "ToroidalModeResult",
     "ToroidalPhaseFitResult",
     "ToroidalPhaseModeFit",
@@ -116,6 +118,8 @@ __all__ = [
     "mirnov_preprocess_signal",
     "mirnov_spectrogram",
     "rogowski_coil_ip",
+    "rogowski_coil_leak_inverse",
+    "rogowski_coil_quench_step_removal",
     "toroidal_mode_analysis",
     "toroidal_phase_fit_at_time",
     "vest_equilibrium_magnetics_detailed",
@@ -1846,6 +1850,228 @@ def rogowski_coil_ip(
         ip = -ip
 
     return time, ip
+
+
+@dataclass(frozen=True)
+class RogowskiQuenchStepResult:
+    """Outcome of :func:`rogowski_coil_quench_step_removal`.
+
+    ``current`` is the input unchanged whenever ``applied`` is false, and
+    ``reason`` then says why; the times are NaN for any stage not reached.
+    """
+
+    current: np.ndarray
+    applied: bool
+    reason: str
+    step: float
+    t_peak: float
+    t_quench: float
+    t_end: float
+
+
+def rogowski_coil_leak_inverse(time, current, tau, t0):
+    """Undo the leak of an analog integrator with a single time constant.
+
+    Parameters
+    ----------
+    time : array_like
+        Time base, increasing [s].
+    current : array_like
+        Integrator output already scaled to a current, with its pre-shot offset
+        removed [A].
+    tau : float
+        Leak time constant of the integrator; ``inf`` or a non-positive value
+        returns the input unchanged [s].
+    t0 : float
+        Start of the leak integral, a time at which the output is known to be
+        zero [s].
+
+    Returns
+    -------
+    np.ndarray
+        :math:`y + \\tau^{-1}\\int_{t_0}^{t} y\\,dt` from ``t0`` on, the input
+        before ``t0`` [A].
+
+    Convention
+    ----------
+    A leaky integrator obeys :math:`\\dot y = -K u - y/\\tau`, so its ideal
+    integral is exactly the expression returned; :math:`\\tau = RC` for a
+    feedback capacitor shunted by a resistance.  The input must be offset-free:
+    a constant offset would be integrated into a ramp.
+
+    Applicability
+    -------------
+    Machine-independent.  Any integrated coil signal whose integrator leaks
+    through one pole; the time constant is the caller's (a machine fact).
+
+    Limitations
+    -----------
+    One pole only.  On VEST the decay after the quench step gives 1.73 s while a
+    leak fitted during the discharge gives about 0.76 s, which one pole cannot
+    produce; that discrepancy is open and tracked in #2516.
+
+    Provenance
+    ----------
+    .. [1] Issue #2516 and the field-275 study in PR #2525
+       (``workflow/rogowski_integrator/correct_ip_tail.py``), where the inversion
+       was validated on held-out VEST shots.
+    """
+    time = np.asarray(time, dtype=float)
+    out = np.asarray(current, dtype=float).copy()
+    tau = float(tau)
+    if not np.isfinite(tau) or tau <= 0.0:
+        return out
+    after = time >= float(t0)
+    if np.count_nonzero(after) < 2:
+        return out
+    integral = cumtrapz_compat(out[after], time[after], initial=0.0)
+    out[after] = out[after] + integral / tau
+    return out
+
+
+def rogowski_coil_quench_step_removal(
+    time,
+    current,
+    *,
+    end_fraction=0.05,
+    quench_start_fraction=0.8,
+    step_window=(0.030, 0.080),
+    record_end_margin=0.010,
+    min_peak=1.0e4,
+    max_step_fraction=0.3,
+    detection_median_window=1.0e-3,
+    min_window_samples=10,
+):
+    """Remove the negative offset an integrated plasma-current record keeps after the quench.
+
+    Parameters
+    ----------
+    time : array_like
+        Time base, increasing and uniform [s].
+    current : array_like
+        Plasma current, positive for a discharge [A].
+    end_fraction : float, optional
+        The discharge ends at the first sample after the peak below this
+        fraction of it [-].
+    quench_start_fraction : float, optional
+        The final fall starts at the last sample before the end at or above this
+        fraction of the peak [-].
+    step_window : tuple of float, optional
+        Window after the end, as (start, stop) offsets, whose mean is the step [s].
+    record_end_margin : float, optional
+        Samples this close to the end of the record are left out of the window [s].
+    min_peak : float, optional
+        Below this peak the record is treated as carrying no discharge [A].
+    max_step_fraction : float, optional
+        A step larger than this fraction of the peak is refused as not an
+        integrator offset [-].
+    detection_median_window : float, optional
+        Width of the running median the peak, end and fall are found on, so a
+        single glitch sample cannot move them [s].
+    min_window_samples : int, optional
+        Fewest samples the step window must hold [-].
+
+    Returns
+    -------
+    RogowskiQuenchStepResult
+        The corrected current [A], whether it was applied [-], why not [-], the
+        step [A] and the peak, quench-start and end times [s].
+
+    Processing steps
+    ----------------
+    1. Find the peak and the end of the discharge (``end_fraction``) on a
+       running median of the record.
+    2. Take the step ``S`` as the mean of the record over ``step_window`` after
+       the end, where the plasma current is zero.
+    3. Refuse ``S`` unless it is negative and below ``max_step_fraction`` of
+       the peak.
+    4. Find the start of the final fall (``quench_start_fraction``).
+    5. Lay ``S`` down through the fall in proportion to the cumulative
+       :math:`|\\Delta I_p|` of the record, so the correction reaches ``S``
+       exactly at the end.
+    6. Subtract ``S`` from every later sample.
+
+    Convention
+    ----------
+    The trace after the end is assumed to carry zero plasma current, so a
+    negative mean there is artefact.  A positive one is not the integrator's
+    (a slow positive tail, a second discharge), so it is left alone.  The step
+    is spread through the fall rather than applied at the end, which would leave
+    a jump of size ``S`` in the corrected trace; weighting by the current change
+    keeps the trace continuous.
+
+    Defaults
+    --------
+    Validated-workflow defaults from the VEST study in [1]_: the window starts
+    30 ms after the end to clear a few-kA transient about 13 ms after it; the
+    fractions, the minimum peak, the step bound (the largest VEST steps reach
+    about 20 % of the peak) and the 1 ms median are empirical choices.
+
+    Applicability
+    -------------
+    Machine-independent.  Any integrated plasma-current record whose integrator
+    leaves a near-constant negative offset across a fast current quench.
+
+    Limitations
+    -----------
+    The shape of the correction inside the fall cannot be checked: the step
+    forms while the raw dI/dt record is clipped, so no reference exists there.
+    Anything else that is negative after the discharge (an induced structure
+    current, a compensation term's own error) is folded into ``S``.  The
+    physical cause of the step is open and tracked in #2516.
+
+    Provenance
+    ----------
+    .. [1] Issue #2516 and PR #2525 (``workflow/rogowski_integrator``): the step
+       correlates with the clipping of the raw dI/dt record (field 275) during
+       the quench, and its removal was validated on held-out VEST shots.
+    """
+    time = np.asarray(time, dtype=float)
+    values = np.asarray(current, dtype=float)
+    nan = float("nan")
+
+    def skipped(reason, t_peak=nan, t_end=nan, step=nan):
+        return RogowskiQuenchStepResult(values.copy(), False, reason, step, t_peak, nan, t_end)
+
+    if values.size < 3 or not np.all(np.isfinite(values)):
+        return skipped("non-finite or too short record")
+    dt = float(np.median(np.diff(time)))
+    median = median_smooth(values, max(1, int(round(float(detection_median_window) / dt))))
+    k_peak = int(np.argmax(median))
+    peak = float(median[k_peak])
+    if peak < float(min_peak):
+        return skipped(f"peak {peak:.4g} A below min_peak")
+    t_peak = float(time[k_peak])
+    after_peak = np.flatnonzero(median[k_peak:] < float(end_fraction) * peak)
+    if after_peak.size == 0:
+        return skipped("current never falls below end_fraction", t_peak)
+    k_end = k_peak + int(after_peak[0])
+    t_end = float(time[k_end])
+    lo, hi = (float(bound) for bound in step_window)
+    window = (time >= t_end + lo) & (time < t_end + hi) & (time <= time[-1] - float(record_end_margin))
+    if np.count_nonzero(window) < int(min_window_samples):
+        return skipped("record ends before the step window", t_peak, t_end)
+    step = float(np.mean(values[window]))
+    if step >= 0.0:
+        return skipped("step is not negative", t_peak, t_end, step)
+    if -step > float(max_step_fraction) * peak:
+        return skipped("step exceeds max_step_fraction of the peak", t_peak, t_end, step)
+
+    high = np.flatnonzero(median[k_peak : k_end + 1] >= float(quench_start_fraction) * peak)
+    k_quench = k_peak + int(high[-1])
+    weights = np.ones(values.size)
+    weights[: k_quench + 1] = 0.0
+    if k_end > k_quench:
+        increments = np.abs(np.diff(values[k_quench : k_end + 1]))
+        cumulative = np.cumsum(increments)
+        if cumulative[-1] > 0.0:
+            weights[k_quench + 1 : k_end + 1] = cumulative / cumulative[-1]
+        else:
+            weights[k_quench + 1 : k_end + 1] = np.linspace(0.0, 1.0, k_end - k_quench + 1)[1:]
+    corrected = values - step * weights
+    return RogowskiQuenchStepResult(
+        corrected, True, "applied", step, t_peak, float(time[k_quench]), t_end
+    )
 
 
 def b_field_pol_probe_field(
