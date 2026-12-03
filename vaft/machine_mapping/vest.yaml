@@ -660,8 +660,12 @@
         # and joined by PCHIP across the pulse; on drift-free shots this leaves
         # the pulse unchanged, and drift shots then match them (PF5 +4.40 kA,
         # 0.36 s residual -20..-40 A). It also zeroes the small real tail after
-        # 0.42 s (~+60 A on PF6). PF6 drifts 48866-49220 (48864 last clean,
-        # 49221 first clean); PF5 from the replacement Rogowski (49077) to 49220.
+        # 0.42 s (~+60 A on PF6, ~-45 A on PF5). The drift comes and goes by
+        # day (PF6 48866-49220, PF5 49088-49220, both again from 49271 on
+        # 2026-12-01; 49221-49270 clean), so the correction stays on for both
+        # coils from their first drifting era, open-ended: a new day that
+        # drifts is corrected without a vest.yaml edit, and a clean shot keeps
+        # its pulse (only the post-0.42 s tail is zeroed).
         - from_shot: 48866
           to_shot: 48916
           processing:
@@ -681,17 +685,9 @@
             saturation_repair:
               5: {value: -5000.0, tolerance: 10.0}
         - from_shot: 49077
-          to_shot: 49220
           processing:
             baseline: {window: [0.262, 0.274]}
             drift: {correction: median_pchip, coils: [4, 5], fit_windows: [[0.0, 0.274], [0.42, null]], bin: 0.005}
-            coil_field_codes: {1: 4}
-            coil_gains: {0: -1.0e4, 4: -1.0e3, 5: -1.0e3, 8: -5.0e2, 9: -5.0e2}
-            saturation_repair:
-              5: {value: -5000.0, tolerance: 10.0}
-        - from_shot: 49221
-          processing:
-            baseline: {window: [0.262, 0.274]}
             coil_field_codes: {1: 4}
             coil_gains: {0: -1.0e4, 4: -1.0e3, 5: -1.0e3, 8: -5.0e2, 9: -5.0e2}
             saturation_repair:
@@ -2225,6 +2221,14 @@ diagnostic_faults:
     to_shot: 49220
     kind: baseline_drift
     reason: "PF6 Rogowski record drifts slowly under the pulse (starts 0.06-0.17 s, -1..-2 kA near 0.5 s, linear recovery; post-shot offset -0.3..-3.7 kA) on PF6 shots 48866-49200; 48864 last clean, 49221 first clean; PF6 DAQ Rogowski modified 09-27 (ShotLog 48899-48901); removed in processing by the pf_active drift policy (common with field 5, so a measurement-chain artefact)"
+  # The drift returned on 2026-12-01 from 49271 (49270 last clean), PF5 too.
+  - ids: pf_active
+    node: coil.5.current
+    label: PF6
+    field: 62
+    from_shot: 49271
+    kind: baseline_drift
+    reason: "PF6 (and PF5) Rogowski records drift again from 49271 (2026-12-01; 49221-49270 clean): pre-pulse noise 30-80 A, post-shot offset about -0.4 kA; removed in processing by the always-on pf_active drift policy"
 
 diagnostics_time_policies:
   default: analysis

@@ -559,7 +559,7 @@ def test_baseline_window_is_scoped_to_the_2026_autumn_eras(shot, window):
 
 @pytest.mark.parametrize(
     ("shot", "coils"),
-    [(48865, None), (48866, [5]), (49076, [5]), (49077, [4, 5]), (49220, [4, 5]), (49221, None)],
+    [(48865, None), (48866, [5]), (49076, [5]), (49077, [4, 5]), (49220, [4, 5]), (49221, [4, 5]), (49289, [4, 5])],
 )
 def test_drift_correction_is_scoped_to_the_drifting_eras(shot, coils):
     from vaft.machine_mapping.utils import resolve_vest_diagnostic as _resolve
