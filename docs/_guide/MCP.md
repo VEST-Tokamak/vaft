@@ -6,7 +6,7 @@ category: guide
 layout: post
 permalink: /reference/mcp/
 guide:
-  architecture: A thin, local Model Context Protocol adapter (vaft.mcp) over VAFT's existing discovery, extraction and, on opt-in, workflow-execution APIs (issue 1423; execution tier #2568).
+  architecture: A thin, local Model Context Protocol adapter (vaft.mcp) over VAFT's existing discovery, extraction and, on opt-in, workflow-execution APIs (issue 1423; execution tier issue 2568).
   prerequisites: pip install 'vaft[mcp]' and an MCP client such as Claude Code or Codex.
   expected: An agent that can discover VAFT's formulas, processes, checks, plots and samples, read bounded numbers and equilibrium summaries from a shot or a local artifact, and query the campaign atlas tables with each lane's rules attached.
 related:
