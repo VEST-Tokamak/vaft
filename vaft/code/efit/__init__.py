@@ -34,7 +34,16 @@ from .config import (
     routine_profile_config,
     routine_scientific_config,
 )
-from .presets import DEFAULT_PRESET, PRESETS, EFITPreset, apply_sigma_floor, efit_preset, preset_of
+from .presets import (
+    DEFAULT_PRESET,
+    LEGACY_PRESET_NAMES,
+    PRESETS,
+    EFITPreset,
+    apply_sigma_floor,
+    canonical_preset_name,
+    efit_preset,
+    preset_of,
+)
 from .termination import EFIT_LOG_PATTERNS, parse_slices
 from .iteration_history import (
     ITERATION_HISTORY_LEVELS,
@@ -144,9 +153,11 @@ __all__ = [
     "routine_profile_config",
     "routine_scientific_config",
     "DEFAULT_PRESET",
+    "LEGACY_PRESET_NAMES",
     "EFITPreset",
     "PRESETS",
     "apply_sigma_floor",
+    "canonical_preset_name",
     "efit_preset",
     "preset_of",
     "EFIT_FAILURE_CODES",

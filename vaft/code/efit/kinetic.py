@@ -232,7 +232,7 @@ class KineticEFITConfig:
     timeout: Optional[float] = None
     # Named EFIT configuration (vaft.code.efit.PRESETS) for the base magnetic
     # kfile when it is built from the ODS; None is the default configuration
-    # (statistical_891 since 2026-10-01).
+    # (vest_standard since 2026-10-01).
     efit_preset: Optional[str] = None
     # Impurity dilution of the ion pressure: ``f(psi_N) = n_i,tot / n_e`` with
     # ``n_i,tot`` summed over every charged ion. ``None`` is the legacy
@@ -965,6 +965,25 @@ def build_kinetic_core_profiles(
 # prepare / run
 # --------------------------------------------------------------------------- #
 
+#: Every KPPCUR assignment, wherever it sits on a namelist line; Fortran keeps the last.
+_KPPCUR_ASSIGN = re.compile(r"(?i)(?<![A-Z0-9_])KPPCUR\s*=\s*([-+]?\d+)")
+
+
+def _refuse_pressure_free_base(base_text: str, base_kfile: Any) -> None:
+    """Refuse a base k-file with no p' basis (``KPPCUR = 0``, e.g. the ``rampup_force_free`` preset).
+
+    The kinetic pressure rows constrain p'; with no p' coefficient EFIT has
+    nothing to fit them with, ignores them silently and returns a
+    magnetics-only, beta_p = 0 reconstruction labelled kinetic.
+    """
+    values = _KPPCUR_ASSIGN.findall(base_text or "")
+    if values and int(values[-1]) == 0:
+        raise ValueError(
+            f"base k-file {base_kfile} has KPPCUR = 0 (no p' term): a kinetic pressure "
+            "constraint cannot act on it; build the base with a preset that fits p'"
+        )
+
+
 def _select_kfile(kfiles: Sequence[Path], time_ms: Optional[float]) -> Optional[Path]:
     """Pick the kfile whose ``.<time>`` suffix is closest to ``time_ms``."""
     if not kfiles:
@@ -1018,12 +1037,17 @@ def prepare_kinetic_efit_inputs(
         if config.efit_preset:
             from .presets import efit_preset
 
-            generate_kfile(ods, shot, save_dir=str(workdir), config=efit_preset(config.efit_preset).scientific)
+            scientific = efit_preset(config.efit_preset).scientific
+            if scientific.profile.kppcur == 0:
+                # Refuse before building every slice's base k-file.
+                _refuse_pressure_free_base(" KPPCUR = 0", f"preset {config.efit_preset!r}")
+            generate_kfile(ods, shot, save_dir=str(workdir), config=scientific)
         else:
             generate_kfile(ods, shot, save_dir=str(workdir))
         kfiles = _find_outputs(workdir, "k", shot)
         base_kfile = _select_kfile(kfiles, config.time_ms)
         base_text = Path(base_kfile).read_text(encoding="utf-8") if base_kfile is not None else ""
+    _refuse_pressure_free_base(base_text, base_kfile)
 
     points = kinetic_pressure_points(
         ods, config.time_ms, geq, encoding=config.encoding,

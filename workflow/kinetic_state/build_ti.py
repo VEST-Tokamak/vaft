@@ -318,7 +318,7 @@ def build(filedb: Path, atlas: Path, *, floor: float, window_s: float) -> dict[s
         ods["core_profiles.ids_properties.homogeneous_time"] = 0
         ods["core_profiles.ids_properties.comment"] = (
             "T_i INFERRED from the equilibrium pressure partition (#1426), not measured; magnetics-only EFIT "
-            "(statistical_891); NaN where p_i <= 0 or not significant")
+            "(vest_standard); NaN where p_i <= 0 or not significant")
         ods["core_profiles.ids_properties.provenance.node.0.path"] = "core_profiles.profiles_1d"
         ods["core_profiles.ids_properties.provenance.node.0.sources"] = [
             f"equilibrium: {filedb}/omas/efit/magnetic/{shot}", f"electrons: {filedb}/omas/core_profiles/{shot}"]

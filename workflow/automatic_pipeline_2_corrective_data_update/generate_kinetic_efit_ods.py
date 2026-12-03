@@ -46,7 +46,7 @@ def main() -> int:
                              "none: the legacy n_i = n_e.")
     parser.add_argument("--efit-preset", default="",
                         help="Named EFIT configuration (vaft.code.efit.PRESETS) for the base magnetic kfile; "
-                             "empty is the library default (statistical_891), routine the legacy one.")
+                             "empty is the library default (vest_standard), routine the legacy one.")
     args = parser.parse_args()
 
     logging.basicConfig(

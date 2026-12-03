@@ -1,0 +1,300 @@
+"""The current-ramp ladder (#2546): eligibility, acceptance, installation and provenance, without EFIT."""
+
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+from vaft.code.efit.presets import RAMPUP_LADDER
+from vaft.code.efit.rampup_ladder import (
+    LadderAcceptance,
+    converged_by_time,
+    kfile_plasma_current,
+    ladder_eligible,
+    restore_primary,
+    run_rampup_ladder,
+    slice_acceptance,
+)
+
+REPOSITORY = Path(__file__).resolve().parents[1]
+SHOT = 42962
+
+
+def _converged(t):
+    return (f" r=  0 t=   {t} it=  1 chi2=2.07E+02 zm= 5.96E-08 err=4.273E+00\n"
+            f" r=  0 t=   {t} it=  2 chi2=7.44E+01 zm= 1.70E-07 err=8.523E-05\n"
+            f"WARNING in fit at r=  0, t=   {t}: iconvr=2 satisfied, exiting\n")
+
+
+def _exhausted(t):
+    return (f" r=  0 t=   {t} it=  1 chi2=2.07E+02 zm= 5.96E-08 err=4.273E+00\n"
+            f" r=  0 t=   {t} it=  2 chi2=1.41E+02 zm= 1.66E-07 err=6.815E-01\n"
+            f"WARNING in fit at r=  0, t=   {t}: not converged, reached max iterations\n")
+
+
+def _kfile(directory: Path, t: int, ip: float) -> Path:
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / f"k0{SHOT}.00{t}"
+    path.write_text(f" &IN1\n ISHOT = {SHOT}\n PLASMA = {ip}\n KPPCUR = 2\n /\n", encoding="utf-8")
+    return path
+
+
+GOOD_A = {"ipmhd": 95e3, "ipmeas": 100e3, "rcntr": 35.0, "li": 0.3, "betap": 0.0}
+GOOD_M = {"saimpi": [2.0, 4.0, 0.0], "fwtmp2": [1.0, 1.0, 0.0], "saisil": [1.0, 3.0], "fwtsi": [1.0, 1.0],
+          "fwtdia": [1.0], "diamag": [1.0e-4], "cdflux": [0.9e-4], "sigdia": [0.2e-4]}
+
+
+def test_kfile_plasma_current_reads_the_last_assignment(tmp_path):
+    path = tmp_path / "k"
+    path.write_text(" &IN1\n PLASMA = 1.0E+05\n PLASMA= 1.2D+05\n /\n")
+    assert kfile_plasma_current(path) == pytest.approx(1.2e5)
+
+
+def test_converged_by_time_keys_by_millisecond_and_drops_ambiguous_times():
+    log = _converged(329) + _exhausted(330) + _converged(331) + _exhausted(331)
+    verdicts = converged_by_time(log)
+    assert verdicts[329]["converged"] and verdicts[329]["exit_path"] == "iconvr=2"
+    assert not verdicts[330]["converged"]
+    assert 331 not in verdicts  # printed twice: cannot be matched to a k-file
+
+
+def test_eligibility_is_unconverged_and_no_later_than_the_peak_plus_4_ms(tmp_path):
+    ip = {320: 50e3, 325: 120e3, 328: 150e3, 330: 160e3, 334: 158e3, 335: 155e3, 340: 120e3}
+    kfiles = [_kfile(tmp_path, t, i) for t, i in ip.items()]
+    verdicts = converged_by_time(_converged(325) + _exhausted(328) + _exhausted(334) + _exhausted(335))
+    eligible = [int(p.name.split(".")[-1]) for p in ladder_eligible(kfiles, verdicts)]
+    # 325 converged; 335 and 340 are past 330 + 4 ms; 320 and 330 have no verdict (unconverged).
+    assert eligible == [320, 328, 330, 334]
+
+
+def test_eligibility_runs_to_where_the_default_first_converges_after_the_peak(tmp_path):
+    """42962: peak at 325 ms, the default converges from 332 ms, so 330 and 331 are eligible; 337 is ramp-down."""
+    ip = {319: 25e3, 325: 202e3, 329: 187e3, 330: 188e3, 331: 163e3, 332: 129e3, 336: 73e3, 337: 44e3}
+    kfiles = [_kfile(tmp_path, t, i) for t, i in ip.items()]
+    log = (_exhausted(319) + _exhausted(325) + _exhausted(329) + _exhausted(330) + _exhausted(331)
+           + _converged(332) + _converged(336) + _exhausted(337))
+    eligible = [int(p.name.split(".")[-1]) for p in ladder_eligible(kfiles, converged_by_time(log))]
+    assert eligible == [319, 325, 329, 330, 331]
+
+
+def test_acceptance_passes_a_good_inboard_solution():
+    judged = slice_acceptance(verdict={"converged": True}, afile_scalars=GOOD_A, mfile_variables=GOOD_M)
+    assert judged["accepted"], judged["reasons"]
+    assert judged["metrics"]["rcntr_m"] == pytest.approx(0.35)
+    assert judged["metrics"]["probe_reduced_chi2"] == pytest.approx(3.0)
+    assert judged["metrics"]["diamagnetic_z"] == pytest.approx(0.5)
+
+
+@pytest.mark.parametrize("change, reason", [
+    ({"rcntr": 55.0}, "rcntr"),
+    ({"ipmhd": 60e3}, "Ip_EFIT"),
+    ({"li": 1.2}, "li"),
+])
+def test_acceptance_rejects_each_afile_rule(change, reason):
+    judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, **change}, mfile_variables=GOOD_M)
+    assert not judged["accepted"] and any(r.startswith(reason) for r in judged["reasons"])
+
+
+def test_acceptance_rejects_unconverged_poor_fit_and_missing_inputs():
+    judged = slice_acceptance(verdict={"converged": False, "exit_path": "exhausted"},
+                              afile_scalars=GOOD_A, mfile_variables={**GOOD_M, "saisil": [10.0, 10.0]})
+    assert not judged["accepted"]
+    assert any("not converged" in r for r in judged["reasons"])
+    assert any("loop chi2/N" in r for r in judged["reasons"])
+    missing = slice_acceptance(verdict={"converged": True}, afile_scalars=None, mfile_variables=None)
+    assert not missing["accepted"] and len(missing["reasons"]) >= 4
+
+
+def test_acceptance_ignores_an_unfitted_diamagnetic_loop():
+    judged = slice_acceptance(verdict={"converged": True}, afile_scalars=GOOD_A,
+                              mfile_variables={**GOOD_M, "fwtdia": [0.0], "diamag": [1.0]})
+    assert judged["accepted"] and "diamagnetic_z" not in judged["metrics"]
+
+
+def _ladder_tree(tmp_path):
+    efit = tmp_path / "efit"
+    ip = {328: 150e3, 329: 155e3, 330: 160e3, 340: 120e3}
+    primary = [_kfile(efit / "kfile", t, i) for t, i in ip.items()]
+    for kind in "gam":
+        (efit / f"{kind}file").mkdir(parents=True)
+        for t in ip:
+            (efit / f"{kind}file" / f"{kind}0{SHOT}.00{t}").write_text("primary")
+    for preset in RAMPUP_LADDER:
+        for t, i in ip.items():
+            _kfile(efit / "ladder" / preset / "kfile", t, i)
+    return efit, primary
+
+
+def test_the_ladder_installs_the_first_accepted_step_and_records_the_rest(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    primary_log = _exhausted(328) + _exhausted(329) + _exhausted(330) + _exhausted(340)
+    # Step 1 converges 328 inboard and 329 outboard; step 2 converges 329 inboard; 330 never converges.
+    outcome = {
+        "rampup_free_edge": {328: ("conv", 35.0), 329: ("conv", 55.0), 330: ("exh", 35.0)},
+        "rampup_force_free": {329: ("conv", 34.0), 330: ("exh", 35.0)},
+    }
+    calls = []
+
+    def run_step(kfiles, step_dir):
+        preset = step_dir.name
+        calls.append((preset, sorted(int(k.name.split(".")[-1]) for k in kfiles)))
+        log, afiles, mfiles, gfiles = "", [], [], []
+        for k in kfiles:
+            t = int(k.name.split(".")[-1])
+            state, rc = outcome[preset][t]
+            log += _converged(t) if state == "conv" else _exhausted(t)
+            for kind, bucket in (("a", afiles), ("m", mfiles), ("g", gfiles)):
+                path = step_dir / f"{kind}0{SHOT}.00{t}"
+                path.write_text(json.dumps({"rcntr": rc}) if kind == "a" else preset)
+                bucket.append(path)
+        return log, afiles, mfiles, gfiles
+
+    record = run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary, primary_log=primary_log, run_step=run_step,
+        read_afile=lambda p: {**GOOD_A, **json.loads(p.read_text())},
+        read_mfile=lambda p: GOOD_M,
+    )
+    # 340 is past the peak (330) + 4 ms: never tried.
+    assert calls == [("rampup_free_edge", [328, 329, 330]), ("rampup_force_free", [329, 330])]
+    slices = {int(name.split(".")[-1]): entry for name, entry in record["slices"].items()}
+    assert slices[328]["preset"] == "rampup_free_edge"
+    assert slices[329]["preset"] == "rampup_force_free"
+    assert [s["preset"] for s in slices[329]["steps"]] == ["rampup_free_edge", "rampup_force_free"]
+    assert any("rcntr" in r for r in slices[329]["steps"][0]["reasons"])
+    assert slices[330]["preset"] is None and slices[330]["status"] == "undetermined"
+    assert record["eligible"] == 3 and record["reconstructed"] == 2
+    # Installed over the primary's, the primary's kept aside.
+    assert (efit / "gfile" / f"g0{SHOT}.00329").read_text() == "rampup_force_free"
+    assert (efit / "ladder" / "primary" / "gfile" / f"g0{SHOT}.00329").read_text() == "primary"
+    assert (efit / "gfile" / f"g0{SHOT}.00330").read_text() == "primary"
+    assert "PLASMA" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+
+
+def _always_converging_step(rc=35.0):
+    def run_step(kfiles, step_dir):
+        log, afiles, mfiles, gfiles = "", [], [], []
+        for k in kfiles:
+            t = int(k.name.split(".")[-1])
+            log += _converged(t)
+            for kind, bucket in (("a", afiles), ("m", mfiles), ("g", gfiles)):
+                path = step_dir / f"{kind}0{SHOT}.00{t}"
+                path.write_text(json.dumps({"rcntr": rc}) if kind == "a" else step_dir.name)
+                bucket.append(path)
+        return log, afiles, mfiles, gfiles
+    return run_step
+
+
+def _run(efit, primary, run_step, read_afile=None):
+    return run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary,
+        primary_log=_exhausted(328) + _exhausted(329) + _exhausted(330) + _exhausted(340),
+        run_step=run_step, read_afile=read_afile or (lambda p: {**GOOD_A, **json.loads(p.read_text())}),
+        read_mfile=lambda p: GOOD_M,
+    )
+
+
+def test_restore_primary_undoes_an_earlier_install_so_a_rerun_starts_from_the_default(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    original = (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+    (efit / "kfile" / f"k0{SHOT}.00328").write_text(original + "! primary marker\n")
+    _run(efit, primary, _always_converging_step())
+    assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "rampup_free_edge"
+    assert "primary marker" not in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+    # A second install of the same slice (no restore in between) keeps the primary's copy.
+    _run(efit, primary, _always_converging_step())
+    assert "primary marker" in (efit / "ladder/primary/kfile" / f"k0{SHOT}.00328").read_text()
+    assert restore_primary(efit) == 12  # k, g, a, m for 328, 329, 330
+    assert "primary marker" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+    assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "primary"
+    assert not (efit / "ladder/primary").exists()
+    assert restore_primary(efit) == 0
+
+
+def test_a_failed_step_or_unreadable_output_rejects_slices_instead_of_raising(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    good = _always_converging_step()
+
+    def run_step(kfiles, step_dir):
+        if step_dir.name == "rampup_free_edge":
+            raise RuntimeError("EFIT timed out")
+        return good(kfiles, step_dir)
+
+    def read_afile(path):
+        if path.name.endswith("329"):
+            raise ValueError("could not convert string to float: '****************'")
+        return {**GOOD_A, **json.loads(path.read_text())}
+
+    record = _run(efit, primary, run_step, read_afile)
+    slices = {int(name.split(".")[-1]): entry for name, entry in record["slices"].items()}
+    assert all("step failed" in s["steps"][0]["reasons"][0] for s in slices.values())
+    assert slices[328]["preset"] == slices[330]["preset"] == "rampup_force_free"
+    assert slices[329]["preset"] is None
+    assert any("a-file unreadable" in r for r in slices[329]["steps"][1]["reasons"])
+    assert (efit / "gfile" / f"g0{SHOT}.00329").read_text() == "primary"
+
+
+def test_the_ladder_is_skipped_off_a_whole_millisecond_grid(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    half = primary[0].with_name(f"k0{SHOT}.00328_500")
+    half.write_text(primary[0].read_text())
+    calls = []
+    record = _run(efit, [*primary, half], lambda k, d: calls.append(d) or ("", [], [], []))
+    assert calls == [] and record["eligible"] == 0 and "whole-millisecond" in record["skipped"]
+
+
+def _generate_efit_ods_module():
+    path = REPOSITORY / "workflow/automatic_pipeline_1_routine_data_processing/generate_efit_ods.py"
+    spec = importlib.util.spec_from_file_location("pipeline1_generate_efit_ods", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_collection_stamps_the_ladder_preset_per_slice():
+    from vaft.code.efit.presets import efit_preset
+    from vaft.code.efit.status import EFITSliceStatus
+
+    module = _generate_efit_ods_module()
+
+    def status(ms):
+        return EFITSliceStatus(shot=SHOT, time=ms / 1e3, runtime_ok=True, output_ok=True, numerical_ok=True,
+                               physical_ok=True, overall_status="usable",
+                               provenance={"case": f"0{SHOT}.{ms}",
+                                           "configuration": {"scientific_sha256": "primary"}})
+
+    ladder = {"slices": {
+        f"k0{SHOT}.00329": {"preset": "rampup_force_free", "status": "reconstructed", "steps": [{"preset": "x"}]},
+        f"k0{SHOT}.00330": {"preset": None, "status": "undetermined", "steps": []},
+    }}
+    out = module.apply_ladder_provenance([status(329), status(330), status(400)], ladder)
+    force_free = efit_preset("rampup_force_free").scientific
+    assert out[0].provenance["configuration"]["efit_preset"] == "rampup_force_free"
+    assert out[0].provenance["configuration"]["scientific_sha256"] == force_free.sha256
+    assert out[0].provenance["rampup_ladder"]["status"] == "reconstructed"
+    assert out[1].provenance["configuration"]["scientific_sha256"] == "primary"
+    assert out[1].provenance["rampup_ladder"]["status"] == "undetermined"
+    assert out[2] == status(400)
+    payload = json.loads(module.efit_collection_parameters(
+        status="ok", slice_statuses=out, mapping_diagnostics=(), artifact_hashes={}, artifact_manifest={},
+        rampup_ladder=module._ladder_summary({**ladder, "eligible": 2, "reconstructed": 1})))
+    presets = payload["efit_collection"]["rampup_ladder"]["slice_presets"]
+    assert presets == {f"k0{SHOT}.00329": "rampup_force_free", f"k0{SHOT}.00330": None}
+    assert module.apply_ladder_provenance([status(329)], None)[0] == status(329)
+
+
+def test_mfile_fit_variables_unwraps_the_parsed_mfile():
+    import numpy as np
+
+    from vaft.code.efit.rampup_ladder import mfile_fit_variables
+    from vaft.data.meqdsk import MEQDSK, MVariable
+
+    m = MEQDSK(variables={"saimpi": MVariable(np.array([[2.0, 4.0]]), ("time", "magpri")),
+                          "fwtmp2": MVariable(np.array([[1.0, 1.0]]), ("time", "magpri"))},
+               dimensions={"time": 1}, attributes={})
+    out = mfile_fit_variables(m)
+    assert set(out) == {"saimpi", "fwtmp2"}
+    judged = slice_acceptance(verdict={"converged": True}, afile_scalars=GOOD_A, mfile_variables=out)
+    assert judged["metrics"]["probe_reduced_chi2"] == 3.0
