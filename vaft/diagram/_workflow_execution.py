@@ -214,3 +214,18 @@ def imas_scientific_workflow_example(*, labels: bool = True) -> Diagram:
     return g.diagram("imas_scientific_workflow_example", relations=dict(RELATIONS),
                      stages=tuple(k for k, *_ in STAGES), native=tuple(k for k, *_ in NATIVE),
                      published=tuple(k for k, *_ in PUBLISHED), pipeline=PIPELINE)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "workflow_specification_and_run", "imas_scientific_workflow_example",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "workflow_specification_and_run", "imas_scientific_workflow_example",
+    )},
+}

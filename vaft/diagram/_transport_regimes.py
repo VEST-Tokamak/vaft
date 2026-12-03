@@ -210,3 +210,18 @@ def ntv_precession_regimes(*, omega_magnetic: float = 1.0, band: float = 0.5, la
               "$\\nu_\\mathrm{eff} = |\\omega_d|$ are computed" if labels else ""),
     )
     return Diagram("ntv_precession_regimes", scene, model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "neoclassical_collisionality", "ntv_collisionality", "ntv_precession_regimes",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "neoclassical_collisionality", "ntv_collisionality", "ntv_precession_regimes",
+    )},
+}

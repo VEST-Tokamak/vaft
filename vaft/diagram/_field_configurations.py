@@ -502,3 +502,25 @@ def island_formation(*, labels: bool = True) -> Diagram:
         ]
     return Diagram("island_formation", Scene(tuple(items)), model={"amplitudes": _STAGES, "widths": widths,
                                                                  "separatrices": separatrices})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "slab_field_configuration", "current_sheet", "harris_sheet", "x_point", "magnetic_reconnection",
+    "island_formation",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "slab_field_configuration_uniform.svg": ("slab_field_configuration", {"kind": "uniform"}),
+    "slab_field_configuration_sheared.svg": ("slab_field_configuration", {"kind": "sheared"}),
+    "slab_field_configuration_reversed.svg": ("slab_field_configuration", {"kind": "reversed"}),
+    "slab_field_configuration_guide.svg": ("slab_field_configuration", {"kind": "guide"}),
+    "current_sheet.svg": ("current_sheet", {}),
+    "current_sheet_guide_field.svg": ("current_sheet", {"guide_field": True}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "harris_sheet", "x_point", "magnetic_reconnection", "island_formation",
+    )},
+}

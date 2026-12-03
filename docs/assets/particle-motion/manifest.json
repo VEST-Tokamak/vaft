@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "generator": "workflow/particle_motion/run.py",
-  "generated_commit": "808904fe7861369941c758564222abf98e3aeb13",
+  "generated_commit": "20c2f968b105ca77992464a5275ebd2faf41c439",
   "sources": [
     {
       "path": "vaft/data/particle.py",
@@ -9,7 +9,7 @@
     },
     {
       "path": "vaft/diagram/_guiding_center.py",
-      "sha256": "2fbae598521a72372f589f0e87919be944e3c09a3dbe645c90694ceea6c88028"
+      "sha256": "2d3fc1751f955e4c26db2349270540de144511001f1a042f90cfa021c81edbc2"
     },
     {
       "path": "vaft/diagram/_particle_references.py",
@@ -17,11 +17,11 @@
     },
     {
       "path": "vaft/diagram/_particle_states.py",
-      "sha256": "6beaa3c3094fe20f7f8af78540b5a5a2de9e309fd170f92f1f9f93ba32799b0f"
+      "sha256": "186e3790e8ecb02b3a665f75de739030849b20e90be9ae536708a4b308ff2e0c"
     },
     {
       "path": "vaft/diagram/_ripple.py",
-      "sha256": "c1bdd2bca769f6aff7c8363c1e3190abd1aa16a9b9ca3091a21a0e82a161390e"
+      "sha256": "5388bed3c6e3d69893a25ba15546ea992f49b33359d021e579e38a47a276b9dc"
     },
     {
       "path": "vaft/formula/equilibrium.py",

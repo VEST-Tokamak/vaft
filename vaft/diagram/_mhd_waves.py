@@ -223,3 +223,18 @@ def mhd_wave_family(*, labels: bool = True) -> Diagram:
                            "the TAE/EAE gaps", x0 + 6.3, -3.0))
     return Diagram("mhd_wave_family", Scene(tuple(items)),
                    model={"theta": theta, "fast": fast, "alfven": alfven, "slow": slow, "c_s": _CS, "v_A": _VA})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "shear_alfven_wave", "fast_magnetosonic_wave", "mhd_wave_family",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "shear_alfven_wave", "fast_magnetosonic_wave", "mhd_wave_family",
+    )},
+}
