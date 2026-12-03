@@ -59,6 +59,8 @@ test('unknown query values are ignored and a deep link opens the item dialog', a
   await dialog.locator('[data-vgal-jump]').click();
   await expect(dialog).toBeHidden();
   await expect(page.locator('section#plasma_current_time[data-catalog="plot"]')).toBeInViewport();
+  // the jump keeps the gallery's filters in the address bar
+  expect(new URL(page.url()).searchParams.get('subject')).toBe('plasma_current');
 });
 
 test('non-rendered plots keep their place and say why', async ({page}) => {

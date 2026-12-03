@@ -1,6 +1,7 @@
 // Discovery gallery over the generated projection (#2486).
 // Loads assets/gallery/<kind>.json only on a page that has [data-vaft-gallery];
-// draws cards in batches with lazy previews; filters by text (AND over tokens)
+// draws cards in batches ("Show more", no infinite scroll: the full entries
+// follow the gallery) with lazy previews; filters by text (AND over tokens)
 // and facets (AND across facets, OR within one); keeps state in the query string
 // (?search=..., not ?q=, which the theme's site-wide search owns).
 (function () {
@@ -180,7 +181,11 @@
   function detail(context, id, push) {
     var item = context.byId[id];
     var dialog = context.root.querySelector('[data-vgal-dialog]');
-    if (!item) { context.state.item = ''; return; }
+    if (!item) {
+      // an unknown ?item= (renamed plot, old link) is dropped, not kept in the URL
+      if (context.state.item) { context.state.item = ''; writeState(context, false); }
+      return;
+    }
     context.state.item = id;
     var target = context.root.querySelector('[data-vgal-detail]');
     target.textContent = '';
@@ -202,7 +207,7 @@
     target.appendChild(el('p', { class: 'vgal-qualified' }, [el('code', { text: item.qualified_name })]));
     target.appendChild(el('div', { class: 'vgal-dialog-preview' }, [preview(context, item, true)]));
     [reason, stale, el('p', { text: item.summary }), facts].forEach(function (n) { if (n) target.appendChild(n); });
-    target.appendChild(el('p', { class: 'vgal-links' }, [jump, full, el('a', { href: permalink, class: 'vgal-permalink', text: 'Permalink' })]));
+    target.appendChild(el('p', { class: 'vgal-links' }, [jump, full, el('a', { href: permalink, class: 'vgal-permalink', 'data-vgal-permalink': '', text: 'Copy permalink' })]));
     writeState(context, push);
     context.opener = document.activeElement;
     if (!dialog.open) { if (dialog.showModal) dialog.showModal(); else dialog.setAttribute('open', ''); }
@@ -269,8 +274,18 @@
           }
           var layout = event.target.closest('[data-vgal-layout]');
           if (layout) { context.state.layout = layout.dataset.vgalLayout; writeState(context, false); render(context); return; }
+          var permalink = event.target.closest('[data-vgal-permalink]');
+          if (permalink) {
+            // the theme navigates every in-article link itself and drops the
+            // query string; copy instead of navigating inside the dialog
+            event.preventDefault();
+            event.stopPropagation();
+            if (navigator.clipboard) navigator.clipboard.writeText(permalink.href).then(function () { permalink.textContent = 'Permalink copied'; }, function () {});
+            return;
+          }
           var jump = event.target.closest('[data-vgal-jump]');
           if (jump) {
+            event.stopPropagation();
             // leave the dialog without pulling focus back to the card, then let
             // the theme's hash handling scroll the full entry into view
             event.preventDefault();
@@ -288,19 +303,14 @@
         dialog.addEventListener('click', function (event) { if (event.target === dialog) closeDetail(context, false); }, { signal: signal });
         window.addEventListener('popstate', function () {
           var next = readState(gallery);
+          // history moves between in-page anchors leave the gallery alone
+          if (JSON.stringify(next) === JSON.stringify(context.state)) return;
           var reopen = next.item;
           context.state = next;
           search.value = next.q;
           render(context);
           if (reopen) detail(context, reopen, false); else closeDetail(context, true);
         }, { signal: signal });
-        if ('IntersectionObserver' in window) {
-          var observer = new IntersectionObserver(function (entries) {
-            if (entries.some(function (e) { return e.isIntersecting; }) && context.shown < context.results.length) more(context);
-          }, { rootMargin: '400px 0px' });
-          observer.observe(root.querySelector('[data-vgal-more]'));
-          signal.addEventListener('abort', function () { observer.disconnect(); });
-        }
       })
       .catch(function (error) {
         if (error.name === 'AbortError') return;
@@ -323,5 +333,8 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
   window.addEventListener('pagehide', cleanup);
+  // a page restored from the back/forward cache keeps its DOM but not the
+  // listeners cleanup() aborted
+  window.addEventListener('pageshow', function (event) { if (event.persisted) init(); });
   if (typeof require === 'function') require(['gitbook'], function (gitbook) { gitbook.events.on('page.change', init); });
 })();
