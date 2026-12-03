@@ -3,7 +3,8 @@
 Policy #2546.  The default configuration (``statistical_891``) forces the FF'
 edge value to zero and cannot represent the tall, low-li inboard current
 column of the current rise, so it fails there.  For each slice the primary
-pass did not converge, in the rise or just past the current peak, the ladder
+pass did not converge, in the rise or the post-peak transition (until the
+default first converges after the Ip peak; see :func:`ladder_eligible`), the ladder
 tries ``RAMPUP_LADDER`` in order:
 
 1. ``rampup_free_edge`` -- the default with free p'/FF' edge values;
@@ -131,11 +132,16 @@ def ladder_eligible(
     *,
     after_peak_ms: float = 4.0,
 ) -> list[Path]:
-    """The primary k-files the ladder re-runs: unconverged, at or before the Ip peak + ``after_peak_ms``.
+    """The primary k-files the ladder re-runs: the unconverged slices of the rise and the post-peak transition.
 
-    The Ip peak is the largest |PLASMA| over the shot's k-files.  A slice
+    That is every unconverged slice before the first slice the primary pass
+    converges at or after the Ip peak (the largest |PLASMA| over the shot's
+    k-files); with no such slice, up to the peak + ``after_peak_ms``.  The
+    transition is shot-dependent: on 42962 the peak is at 325 ms and the
+    default converges from 332 ms, and the force-free model reconstructs 330
+    and 331.  Failures after the default has converged once past the peak are
+    ramp-down failures and are not eligible; they have other causes.  A slice
     with no EFIT verdict (no matching log record) counts as unconverged.
-    Ramp-down failures are not eligible; they have other causes.
     """
     rows = []
     for path in kfiles:
@@ -143,17 +149,16 @@ def ladder_eligible(
         ip = kfile_plasma_current(path)
         if time_ms is None or ip is None:
             continue
-        rows.append((Path(path), time_ms, abs(ip)))
+        converged = bool(verdicts.get(int(round(time_ms)), {}).get("converged"))
+        rows.append((Path(path), time_ms, abs(ip), converged))
     if not rows:
         return []
     peak_time = max(rows, key=lambda row: row[2])[1]
-    eligible = []
-    for path, time_ms, _ip in rows:
-        verdict = verdicts.get(int(round(time_ms)), {})
-        if verdict.get("converged"):
-            continue
-        if time_ms <= peak_time + after_peak_ms:
-            eligible.append(path)
+    after = [time_ms for _p, time_ms, _ip, converged in rows if converged and time_ms >= peak_time]
+    if after:
+        eligible = [p for p, time_ms, _ip, converged in rows if not converged and time_ms < min(after)]
+    else:
+        eligible = [p for p, time_ms, _ip, converged in rows if not converged and time_ms <= peak_time + after_peak_ms]
     return sorted(eligible, key=lambda p: _time_ms(p))
 
 

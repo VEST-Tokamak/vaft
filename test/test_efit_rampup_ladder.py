@@ -69,6 +69,16 @@ def test_eligibility_is_unconverged_and_no_later_than_the_peak_plus_4_ms(tmp_pat
     assert eligible == [320, 328, 330, 334]
 
 
+def test_eligibility_runs_to_where_the_default_first_converges_after_the_peak(tmp_path):
+    """42962: peak at 325 ms, the default converges from 332 ms, so 330 and 331 are eligible; 337 is ramp-down."""
+    ip = {319: 25e3, 325: 202e3, 329: 187e3, 330: 188e3, 331: 163e3, 332: 129e3, 336: 73e3, 337: 44e3}
+    kfiles = [_kfile(tmp_path, t, i) for t, i in ip.items()]
+    log = (_exhausted(319) + _exhausted(325) + _exhausted(329) + _exhausted(330) + _exhausted(331)
+           + _converged(332) + _converged(336) + _exhausted(337))
+    eligible = [int(p.name.split(".")[-1]) for p in ladder_eligible(kfiles, converged_by_time(log))]
+    assert eligible == [319, 325, 329, 330, 331]
+
+
 def test_acceptance_passes_a_good_inboard_solution():
     judged = slice_acceptance(verdict={"converged": True}, afile_scalars=GOOD_A, mfile_variables=GOOD_M)
     assert judged["accepted"], judged["reasons"]

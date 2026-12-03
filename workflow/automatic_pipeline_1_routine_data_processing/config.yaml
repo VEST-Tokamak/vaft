@@ -124,7 +124,8 @@ efit:
   # Every EFIT product names the configuration in code.parameters.
   preset: ""
   # Current-ramp ladder (#2546): slices the default does not converge in the
-  # current rise (up to the Ip peak + 4 ms) are re-run with rampup_free_edge,
+  # current rise and the post-peak transition (until the default first converges
+  # after the Ip peak, or the peak + 4 ms) are re-run with rampup_free_edge,
   # then rampup_force_free; an accepted solution replaces the primary's and
   # its preset is recorded per slice in code.parameters. Default preset only.
   rampup_ladder: true
