@@ -567,3 +567,16 @@ def pictogram_catalog(*, labels: bool = True):
         items.append(Label((0.5 * (columns - 1) * cell, 1.0), r"\textbf{Semantic pictograms}", "concept group title",
                            anchor="south", role="title"))
     return Diagram("pictogram_catalog", Scene(tuple(items)), model={"symbols": dict(SYMBOLS)})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "pictogram_catalog",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "pictogram_catalog.svg": ("pictogram_catalog", {}),
+}

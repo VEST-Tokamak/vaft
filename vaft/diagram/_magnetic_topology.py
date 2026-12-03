@@ -553,3 +553,19 @@ def separatrix_lobes(equilibrium=None, *, perturbation: float = 0.02, m: int = 8
         # a copy: the model is lru_cached, and a caller's edit must not reach the next build
         "manifolds": copy.deepcopy(model["manifolds"])}
     return Diagram("separatrix_lobes", Scene(tuple(items)), model=out)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "stochastic_layer", "separatrix_lobes",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "stochastic_layer_isolated.svg": ("stochastic_layer", {"regime": "isolated"}),
+    "stochastic_layer_touching.svg": ("stochastic_layer", {"regime": "touching"}),
+    "stochastic_layer_overlapping.svg": ("stochastic_layer", {"regime": "overlapping"}),
+    "separatrix_lobes.svg": ("separatrix_lobes", {}),
+}

@@ -1651,3 +1651,19 @@ __all__ = [
     "double_null_topology",
     "region_fills",
 ]
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "divertor_topology_classification", "secondary_separatrix_balance", "sol_magnetic_connectivity",
+    "separatrix_balance_transport_scale", "separatrix_balance_calculation", "limited_plasma_topology",
+    "lower_single_null_topology", "double_null_topology",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    # divertor topology and signed upper/lower separatrix balance (#2325)
+    **{f"{name}.svg": (name, {}) for name in EXPORTS},
+}

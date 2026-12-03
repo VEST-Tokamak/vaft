@@ -5,6 +5,7 @@ import re
 from pathlib import Path
 
 import pytest
+from _diagram_layout import assert_clean, boxes, check_layout, crossings, edges
 
 import vaft.diagram
 from vaft.diagram import _workflow as W
@@ -91,23 +92,37 @@ def test_priors_conventions_and_machine_data_enter_from_the_side(spec):
             assert all(row_of[key] >= row_of[m] for m in measured), key
 
 
+#: Straight arrows that clip a foreign box, found when this check moved to the shared exact
+#: (segment--rectangle) layout QA; the builder's own sampled ``_path_hits`` misses them. Each is a
+#: real layout defect, tolerated here only until the builder routes around it -- the stale-entry
+#: test below fails once one is fixed, so the entry is then deleted. Depth = how far inside the box.
+KNOWN_CROSSINGS = {
+    "plasma_parameter_inference": [("edge:te_ne->ti_ratio", "ti_pressure")],  # corner clip, 0.06 cm deep
+    "derived_mhd_parameters": [
+        ("edge:eq->edge_q", "descriptors"),  # 3.1 cm through the box, 0.55 cm deep
+        ("edge:eq->edge_q", "ip"),  # corner clip, 0.08 cm deep
+        ("edge:ip->edge_q", "descriptors"),  # corner clip, 0.09 cm deep
+        ("edge:surfaces->li", "beta_tor"),  # corner clip, 0.03 cm deep
+        ("edge:surfaces->li", "energy"),  # 0.9 cm through the corner, 0.2 cm deep
+    ],
+    "coordinate_cocos_conversions": [("edge:ods11->psi_norm", "grid")],  # corner clip, 0.03 cm deep
+    "power_balance_confinement": [("edge:eq->split", "vloop")],  # corner clip, 0.08 cm deep
+}
+
+
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.key)
-def test_no_two_boxes_overlap(spec):
+def test_no_two_boxes_overlap_and_arrows_avoid_other_boxes(spec):
     d = vaft.diagram.__getattribute__(spec.key)()
-    boxes = {}
-    for it in d.scene.items:
-        if isinstance(it, Label) and it.role.startswith("node:"):
-            continue
-        role = getattr(it, "role", "") or ""
-        if role.startswith("node:") and hasattr(it, "points"):
-            xs, ys = zip(*it.points)
-            boxes[role] = (min(xs), max(xs), min(ys), max(ys))
-    keys = sorted(boxes)
-    for i, a in enumerate(keys):
-        for b in keys[i + 1:]:
-            ax0, ax1, ay0, ay1 = boxes[a]
-            bx0, bx1, by0, by1 = boxes[b]
-            assert ax1 <= bx0 or bx1 <= ax0 or ay1 <= by0 or by1 <= ay0, (a, b)
+    assert set(boxes(d)) == {k for row in spec.rows for k in row if k is not None} | {s for s, _ in spec.side}
+    assert set(edges(d)) == {f"edge:{a}->{b}" for a, b, _ in spec.edges} | {f"edge:{a}->{b}" for a, b in spec.side}
+    assert_clean(check_layout(d, allow_crossings=KNOWN_CROSSINGS.get(spec.key, ())), spec.key)
+
+
+@pytest.mark.parametrize("key", sorted(KNOWN_CROSSINGS))
+def test_every_known_crossing_still_exists(key):
+    d = vaft.diagram.__getattribute__(key)()
+    found = {p.what for p in crossings(boxes(d), edges(d))}
+    assert set(KNOWN_CROSSINGS[key]) <= found, "fixed: delete the entry from KNOWN_CROSSINGS"
 
 
 @pytest.mark.parametrize("spec", SPECS, ids=lambda s: s.key)

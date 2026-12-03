@@ -1222,3 +1222,34 @@ def machine_research_archive(*, labels: bool = True) -> Diagram:
     return Diagram("machine_research_archive", Scene(tuple(items)),
                    model={"tracks": tuple(k for k, _, _ in ARCHIVE_TRACKS),
                           "entries": {k: e for k, _, e in ARCHIVE_TRACKS}, "edges": tuple(edges), "start": 2012})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "fusion_science_knowledge_lifecycle", "vaft_four_pillars", "scientific_workflow",
+    "interoperability_layers", "scientific_provenance_chain", "plasma_state_provenance",
+    "scientific_infrastructure_principles", "machine_agnostic_architecture",
+    "experiment_modeling_theory_data_network", "integrated_scientific_framework",
+    "integration_paradigms_lineage", "human_ai_interface", "machine_research_archive",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "fusion_science_knowledge_lifecycle", "vaft_four_pillars", "scientific_workflow",
+        "interoperability_layers", "scientific_provenance_chain", "plasma_state_provenance",
+        "scientific_infrastructure_principles", "machine_agnostic_architecture",
+        "experiment_modeling_theory_data_network",
+    )},
+    "experiment_modeling_theory_data_network_point_to_point.svg": ("experiment_modeling_theory_data_network",
+                                                                   {"communication": "point_to_point"}),
+    "experiment_modeling_theory_data_network_equilibrium.svg": ("experiment_modeling_theory_data_network",
+                                                                {"communication": "equilibrium"}),
+    "integrated_scientific_framework.svg": ("integrated_scientific_framework", {}),
+    "integrated_scientific_framework_equilibrium.svg": ("integrated_scientific_framework", {"domain": "equilibrium"}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "integration_paradigms_lineage", "human_ai_interface", "machine_research_archive",
+    )},
+}

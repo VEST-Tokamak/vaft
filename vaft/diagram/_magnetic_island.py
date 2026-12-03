@@ -839,3 +839,27 @@ def _check_trajectory(name: str, values: np.ndarray) -> None:
         raise ValueError(f"magnetic_island: the {name} trajectory holds a non-finite value")
     if values.size < 2:
         raise ValueError(f"magnetic_island: one {name} is a static diagram; drop animation=True")
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "magnetic_island",
+)
+
+#: The reference island: a 3/2 mode on a D-shaped (elongated, triangular) plasma.
+REFERENCE_ISLAND = {
+    "m": 3, "n": 2, "width": 0.16, "phase": 0.0,
+    "r_s": 0.55, "elongation": 1.7, "triangularity": 0.4,
+}
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{
+        f"magnetic_island_{projection}.svg": ("magnetic_island", {**REFERENCE_ISLAND, "projection": projection})
+        for projection in ("poloidal", "top", "3d")
+    },
+    "magnetic_island_phase_scan.svg": ("magnetic_island", {"m": 2, "n": 1, "width": 0.24, "phase": 0.0,
+                                                           "projection": "poloidal", "labels": False}),
+}

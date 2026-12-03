@@ -510,3 +510,18 @@ def adapter_contract_map(*, labels: bool = True) -> Diagram:
     model = {"rows": tuple(m.key for m in covered), "columns": tuple(columns), "uses": used,
              "uncovered": tuple(m.key for m in uncovered)}
     return Diagram("adapter_contract_map", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "timescale_hierarchy", "spatial_scale_orderings", "ordering_contract_map", "adapter_contract_map",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "timescale_hierarchy", "spatial_scale_orderings", "ordering_contract_map", "adapter_contract_map",
+    )},
+}

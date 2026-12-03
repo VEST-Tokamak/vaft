@@ -208,19 +208,52 @@ physics submodule -- `test/test_formula_catalog.py` pins that), and the site's
 reference pages under `/reference/formula/` are generated from the same text by
 `python -m vaft.formula.catalog`, which `docs/build.py` runs for you.
 
-One diagram is generated from the catalog as well, and it is hash-pinned.
+Some diagrams are generated from the catalog as well, and they are hash-pinned.
 `docs/assets/diagrams/reduced_representation_hierarchy.svg` renders the number
-of catalogued formulas whose `Reduction` section lands in each cell, and
-`docs/assets/diagrams/manifest.json` records the SHA-256 of the TikZ it was
+of catalogued formulas whose `Reduction` section lands in each cell, and the
+build record on the SVG's second line holds the SHA-256 of the TikZ it was
 rendered from. A formula change that adds or removes a `Reduction` section,
 changes its `input`, `output`, `role` or `kind`, or moves the first return
 unit to or from `[-]` therefore changes that diagram without touching
 `vaft.diagram` (the `reduction_graph_*.svg` likewise follow the `kind` of
 every formula they name). Such a PR runs `python -m vaft.diagram.build`
-(needs `latex` and `dvisvgm`) and commits the regenerated SVG together with
-its manifest line; `python -m vaft.diagram.build --check`, which CI runs on
-every pull request, fails until it does. The Diagrams guide's "Regenerating
-and checking" section has the details.
+(needs `latex` and `dvisvgm`) and commits the regenerated SVG;
+`python -m vaft.diagram.build --check`, which CI runs on every pull request,
+fails until it does. The Diagrams guide's "Regenerating and checking" section
+has the details.
+
+### Adding a diagram
+
+A new diagram touches its own family module, its own test file and its own
+SVGs -- no shared list:
+
+1. **Builder and exports.** Write the builder in its family module
+   (`vaft/diagram/_<family>.py`, a new one for a new family) and add its name
+   to that module's literal `EXPORTS` tuple.
+2. **Reference assets.** Add each committed SVG to the module's
+   `CANONICAL_ASSETS` dict, `"<asset>.svg": ("<builder>", {keyword arguments})`.
+   `vaft.diagram.build.CANONICAL` collects them; a builder may only draw assets
+   declared by the module that exports it.
+3. **Index.** Run `python -m vaft.diagram.build --index`. It rewrites the
+   generated `vaft/diagram/_index.py` (names sorted, so parallel branches
+   rarely touch the same lines). If a merge does leave conflict markers in it,
+   run `python vaft/diagram/build.py --index` -- as a file, since
+   `vaft.diagram` cannot import a broken index -- and commit the result.
+   `vaft.diagram.__all__` keeps the frozen legacy order and appends new names
+   sorted. `--check` fails while the index is stale.
+4. **Test.** Add `test/test_diagram_<family>.py`. Every `test_diagram_*.py`
+   joins the develop gate through `CORE_GLOBS` in `test/core_selection.py`;
+   one too slow for that gate is listed in `CORE_EXCLUDED` there with its
+   reason (a `slow` marker alone is not enough: the gate refuses `slow`
+   modules rather than skipping them).
+5. **SVGs.** Run `python -m vaft.diagram.build` (needs `latex` and `dvisvgm`)
+   and commit the rendered SVGs; `python -m vaft.diagram.build --check` must
+   report no problems.
+6. **Styles.** A style only one diagram uses is written inline on its items
+   (`Polyline.style` and friends). Never add it to
+   `vaft/diagram/templates/standalone.tex`: any change there re-hashes every
+   committed SVG and conflicts with every open diagram PR. Shared styles go in
+   one dedicated PR.
 
 A function whose place among the scientific quantities nothing else states
 may add a `Semantics` section, the same in formulas and processes:
