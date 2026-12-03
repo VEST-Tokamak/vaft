@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import os
@@ -1403,6 +1404,14 @@ def vfit_plasma_current(
                 )
             integrator = None
         if integrator is None:
+            if acquisition_report is not None:
+                # Off for this shot's era: say so, so a record always exists.
+                acquisition_report.setdefault(
+                    "plasma_current_integrator_correction",
+                    _integrator_record(
+                        None, applied=False, reason="correction not enabled for this shot"
+                    ),
+                )
             (ip,) = _compensate_and_sign(
                 shot, time, x_base, reference_config, sign_config, raw_source, ip_shot
             )
@@ -2469,11 +2478,85 @@ _DIAMAGNETIC_METHOD_NAME = (
 )
 
 
-def _map_ip(ods: object, target_time: np.ndarray, ip_time: np.ndarray, ip: np.ndarray) -> None:
+def _map_ip(
+    ods: object,
+    target_time: np.ndarray,
+    ip_time: np.ndarray,
+    ip: np.ndarray,
+    *,
+    integrator_correction: dict[str, Any] | None = None,
+) -> None:
     _set_magnetics_time(ods, target_time)
     set_path(ods, "magnetics.ip.0.data", _interpolate_signal(target_time, ip_time, ip))
     set_path(ods, "magnetics.ip.0.time", target_time)
     set_path(ods, "magnetics.ip.0.method_name", _IP_METHOD_NAME)
+    if integrator_correction is not None:
+        _record_ip_integrator_correction(ods, integrator_correction)
+
+
+#: Key of the per-record integrator-correction outcome in the JSON string on
+#: ``magnetics.code.parameters`` (#2516).
+IP_INTEGRATOR_CORRECTION_KEY = "plasma_current_integrator_correction"
+
+
+def _json_safe(value: Any) -> Any:
+    """Plain JSON: a non-finite float (an unmeasured quantity) becomes ``None``."""
+    if isinstance(value, float) and not math.isfinite(value):
+        return None
+    return value
+
+
+def _record_ip_integrator_correction(ods: object, record: dict[str, Any]) -> None:
+    """Store whether THIS record's plasma current was corrected, in the IDS itself.
+
+    The era policy is configuration (provenance); whether a given record was
+    corrected is decided per record by the step removal, which declines more
+    than half of all shots. That outcome travels with ``magnetics.ip`` as one
+    JSON string on ``magnetics.code.parameters`` -- a string survives the IMAS
+    Access Layer verbatim, a nested ``code.parameters`` block does not. Other
+    keys already in that JSON object are kept.
+    """
+    path = "magnetics.code.parameters"
+    payload: dict[str, Any] = {}
+    if path_exists(ods, path):
+        existing = get_path(ods, path)
+        if isinstance(existing, (bytes, bytearray)):
+            existing = bytes(existing).decode("utf-8", errors="replace")
+        try:
+            payload = json.loads(str(existing))
+        except json.JSONDecodeError as error:
+            raise ValueError(
+                f"{path} holds non-JSON text; refusing to overwrite it with the "
+                "plasma-current integrator record"
+            ) from error
+        if not isinstance(payload, dict):
+            raise ValueError(f"{path} holds JSON that is not an object")
+    payload[IP_INTEGRATOR_CORRECTION_KEY] = {
+        key: _json_safe(value) for key, value in record.items()
+    }
+    set_path(ods, path, json.dumps(payload, sort_keys=True, allow_nan=False))
+
+
+def ip_integrator_correction_record(ods: object) -> dict[str, Any] | None:
+    """The per-record integrator-correction outcome stored with ``magnetics.ip``.
+
+    ``None`` when the product carries none (built before #2516's record, or by
+    a path that does not map ``magnetics.ip``).
+    """
+    path = "magnetics.code.parameters"
+    if not path_exists(ods, path):
+        return None
+    value = get_path(ods, path)
+    if isinstance(value, (bytes, bytearray)):
+        value = bytes(value).decode("utf-8", errors="replace")  # HSDS string leaves
+    try:
+        payload = json.loads(str(value))
+    except json.JSONDecodeError:
+        return None
+    if not isinstance(payload, dict):
+        return None
+    record = payload.get(IP_INTEGRATOR_CORRECTION_KEY)
+    return dict(record) if isinstance(record, dict) else None
 
 
 #: Sources a diamagnetic plasma window can come from, in hierarchy order.
@@ -2765,8 +2848,15 @@ def vfit_magnetics_dynamic(
     _map_probes(ods, shot, context, raw_source, tstart=tstart, tend=tend)
     vfit_limiter_shunts_dynamic(ods, shot, raw_source=raw_source)
     _map_rogowski_coils(ods, shot, raw_source=raw_source, tstart=tstart, tend=tend)
-    ip_time, ip = vfit_plasma_current(shot, raw_source=raw_source)
-    _map_ip(ods, context.target_time, ip_time, ip)
+    ip_report: dict[str, Any] = {}
+    ip_time, ip = vfit_plasma_current(shot, raw_source=raw_source, acquisition_report=ip_report)
+    _map_ip(
+        ods,
+        context.target_time,
+        ip_time,
+        ip,
+        integrator_correction=ip_report.get(IP_INTEGRATOR_CORRECTION_KEY),
+    )
     left_out: dict[str, str] = {}
     try:
         _map_diamagnetic_flux(ods, shot, context.target_time, ip_time, ip, raw_source)
@@ -2878,14 +2968,21 @@ def ip_rogowski_coil_from_raw_database(
 ) -> None:
     """Map the plasma-current Rogowski sensor and its derived plasma current."""
     del processing_config
-    ip_time, ip = vfit_plasma_current(shot, raw_source=raw_source)
+    ip_report: dict[str, Any] = {}
+    ip_time, ip = vfit_plasma_current(shot, raw_source=raw_source, acquisition_report=ip_report)
     target_time = _build_target_time(ip_time, tstart, tend, dt)
     _set_magnetics_properties(ods)
     # The sensor itself, not only what it was processed into:
     # which entry point a caller reaches for must not decide whether the
     # physical coil appears.
     _map_rogowski_coils(ods, shot, raw_source=raw_source, tstart=tstart, tend=tend)
-    _map_ip(ods, target_time, ip_time, ip)
+    _map_ip(
+        ods,
+        target_time,
+        ip_time,
+        ip,
+        integrator_correction=ip_report.get(IP_INTEGRATOR_CORRECTION_KEY),
+    )
 
 
 def diamagnetic_flux_rogowski_coil_from_raw_database(
@@ -2950,6 +3047,8 @@ __all__ = [
     "diamagnetic_flux_rogowski_coil_from_raw_database",
     "flux_loop_from_raw_database",
     "ip_rogowski_coil_from_raw_database",
+    "IP_INTEGRATOR_CORRECTION_KEY",
+    "ip_integrator_correction_record",
     "magnetics_from_raw_database",
     "diamagnetic_saturation_report",
     "vest_diamagnetic_flux",

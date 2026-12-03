@@ -42,9 +42,11 @@ from vaft.machine_mapping.machine_history import (
 )
 from vaft.machine_mapping.magnetics import (
     FLUCTUATION_MIRNOV_FIRST_SHOT,
+    IP_INTEGRATOR_CORRECTION_KEY,
     LIMITER_SHUNT_CHANNELS,
     equilibrium_magnetics_processing_config,
     fluctuation_mirnov_channel_definitions,
+    ip_integrator_correction_record,
     known_magnetics_faults,
     toroidal_mirnov_reference_channels,
     vest_equilibrium_magnetics_channel_definitions,
@@ -1322,6 +1324,12 @@ def build_diagnostics_ods(
     if magnetics_acquisition:
         # Report-only: a deviation is recorded, the processing is unchanged.
         statuses["magnetics"]["acquisition"] = summarize_sample_rate_checks(magnetics_acquisition)
+    ip_correction = ip_integrator_correction_record(ods)
+    if ip_correction is not None and statuses["magnetics"]["status"] != "unavailable":
+        # Whether THIS shot's plasma current was corrected (#2516): the same
+        # record the product carries on magnetics.code.parameters, here so a
+        # manifest reader sees it without opening the ODS.
+        statuses["magnetics"][IP_INTEGRATOR_CORRECTION_KEY] = ip_correction
     if magnetics_left_out and statuses["magnetics"]["status"] != "unavailable":
         # The IDS was built without these signals: a partial record,
         # with the reason each one is missing, not a silent success.
