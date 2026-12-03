@@ -43,7 +43,10 @@ import posixpath
 import struct
 import subprocess
 import sys
+import tarfile
 import tempfile
+import time
+import urllib.error
 import urllib.request
 import zipfile
 
@@ -71,6 +74,8 @@ class Binary:
     rpaths: list[str] = field(default_factory=list)
     #: Mach-O minimum OS version (LC_BUILD_VERSION / LC_VERSION_MIN_MACOSX).
     minos: tuple[int, int] | None = None
+    #: Mach-O LC_LOAD_WEAK_DYLIB entries (also in ``needed``): dyld tolerates their absence.
+    weak: list[str] = field(default_factory=list)
 
 
 def _cstring(data: bytes, offset: int) -> str:
@@ -185,7 +190,8 @@ def parse_pe(data: bytes) -> Binary | None:
 
 
 _MACHO_ARM64 = 0x0100000C
-_LC_LOAD = {0xC, 0x80000018, 0x8000001F, 0x80000023, 0x20}  # load, weak, reexport, upward, lazy
+_LC_LOAD_WEAK_DYLIB = 0x80000018
+_LC_LOAD = {0xC, _LC_LOAD_WEAK_DYLIB, 0x8000001F, 0x80000023, 0x20}  # load, weak, reexport, upward, lazy
 _LC_ID_DYLIB, _LC_RPATH, _LC_BUILD_VERSION, _LC_VERSION_MIN_MACOSX = 0xD, 0x8000001C, 0x32, 0x24
 
 
@@ -220,6 +226,8 @@ def parse_macho(data: bytes, cputype: int = _MACHO_ARM64) -> Binary | None:
             value = data[cursor + name_offset : end if end >= 0 else cursor + cmdsize].decode("utf-8", "replace")
             if cmd in _LC_LOAD:
                 binary.needed.append(value)
+                if cmd == _LC_LOAD_WEAK_DYLIB:
+                    binary.weak.append(value)
             elif cmd == _LC_ID_DYLIB:
                 binary.soname = value
             else:
@@ -397,6 +405,10 @@ def _is_extension_module(relative: str, platform: str) -> bool:
     name = posixpath.basename(relative)
     if platform == "windows":
         return name.lower().endswith(".pyd")
+    # Only tagged modules (`_core.cpython-312-x86_64-linux-gnu.so`, `_core.abi3.so`):
+    # every wheel build backend tags them. An untagged `foo.so` is far more often
+    # a dlopen()ed plugin (mysql-connector's `plugin/auth_kerberos.so`) than a
+    # module, and treating plugins as import-time turns their gaps into errors.
     return name.endswith(".so") and (".cpython-" in name or name.endswith(".abi3.so"))
 
 
@@ -471,6 +483,12 @@ def _check_macho(install, section, relative, directory, binary, report, link, wh
     def expand(path: str) -> str:
         return posixpath.normpath(path.replace("@loader_path", directory or "."))
 
+    def report_dependency(severity, rule, dependency, message):
+        if severity == ERROR and dependency in binary.weak:
+            severity, rule = WARNING, f"{rule}/weak"
+            message += " -- weakly linked (LC_LOAD_WEAK_DYLIB): dyld loads the binary without it"
+        report(severity, rule, relative, dependency, message)
+
     for name in binary.needed:
         if name.startswith(prefixes):
             continue
@@ -481,20 +499,24 @@ def _check_macho(install, section, relative, directory, binary, report, link, wh
             if found:
                 link(relative, found[0])
                 continue
-            if install.anywhere(posixpath.basename(tail)):
-                report(WARNING, "off-search-path", relative, name, "shipped, but no LC_RPATH of this binary reaches it")
+            elsewhere = install.anywhere(posixpath.basename(tail))
+            if elsewhere:
+                # Loads only when another binary already pulled in the same
+                # install name. Keep following it, so what it needs still counts.
+                link(relative, elsewhere[0])
+                report_dependency(WARNING, "off-search-path", name, "shipped, but no LC_RPATH of this binary reaches it")
             else:
-                report(ERROR, "unresolved", relative, name, "@rpath dependency not shipped in the install")
+                report_dependency(ERROR, "unresolved", name, "@rpath dependency not shipped in the install")
         elif name.startswith("@loader_path/"):
             if install.exists(expand(name)):
                 link(relative, expand(name))
             else:
-                report(ERROR, "unresolved", relative, name, "@loader_path dependency not shipped")
+                report_dependency(ERROR, "unresolved", name, "@loader_path dependency not shipped")
         elif name.startswith("@executable_path/"):
-            report(WARNING, "executable-path", relative, name, "depends on the host executable's layout")
+            report_dependency(WARNING, "executable-path", name, "depends on the host executable's layout")
         else:
-            report(ERROR, "absolute-path", relative, name,
-                   "absolute path outside the system (e.g. Homebrew): exists only on the build machine")
+            report_dependency(ERROR, "absolute-path", name,
+                              "absolute path outside the system (e.g. Homebrew): exists only on the build machine")
     wheel = install.owner.get(install._key(relative), "")
     claimed = wheel_tags.get(wheel)
     if claimed:
@@ -562,17 +584,35 @@ def resolve(python: str, platform: str, arch: str, policy: dict, project: Path) 
     return pins
 
 
-def select_wheel(name: str, version: str, supported: list) -> tuple[dict | None, bool]:
+def _fetch(url: str, timeout: int) -> bytes:
+    """GET with retries: one dropped TLS connection must not fail a weekly run."""
+    attempts = 4
+    for attempt in range(attempts):
+        try:
+            with urllib.request.urlopen(url, timeout=timeout) as response:
+                return response.read()
+        except urllib.error.HTTPError as error:
+            if error.code < 500 or attempt == attempts - 1:
+                raise
+        except (urllib.error.URLError, ConnectionError, TimeoutError):
+            if attempt == attempts - 1:
+                raise
+        time.sleep(2 ** attempt * 5)
+    raise AssertionError("unreachable")
+
+
+def select_wheel(name: str, version: str, supported: list) -> tuple[dict | None, bool, dict | None]:
     """The file an installer would pick for this cell, from PyPI's JSON API.
 
-    Also reports whether the release ships compiled (non-``any``) wheels for
-    *some* platform: if it does and none fits this cell, the install falls back
-    to compiling the sdist.
+    Returns ``(wheel, compiled_elsewhere, sdist)``: the best wheel for the cell
+    (or None), whether the release ships compiled (non-``any``) wheels for
+    *some* platform -- if it does and none fits, the install compiles the sdist
+    -- and the sdist entry itself.
     """
     from packaging.utils import parse_wheel_filename
 
-    with urllib.request.urlopen(f"https://pypi.org/pypi/{name}/{version}/json", timeout=60) as response:
-        files = json.load(response)["urls"]
+    files = json.loads(_fetch(f"https://pypi.org/pypi/{name}/{version}/json", timeout=60))["urls"]
+    sdist = next((e for e in files if e["packagetype"] == "sdist" and not e.get("yanked")), None)
     rank = {tag: index for index, tag in enumerate(supported)}
     best, best_rank = None, None
     compiled = any(
@@ -588,7 +628,28 @@ def select_wheel(name: str, version: str, supported: list) -> tuple[dict | None,
         score = min((rank[tag] for tag in wheel_tags if tag in rank), default=None)
         if score is not None and (best_rank is None or score < best_rank):
             best, best_rank = entry, score
-    return best, compiled
+    return best, compiled, sdist
+
+
+#: Files in an sdist that mean "this needs a compiler". Listed, never extracted.
+COMPILED_SOURCE_SUFFIXES = (".c", ".cc", ".cpp", ".cxx", ".pyx", ".f", ".f90", ".rs", ".go")
+COMPILED_BUILD_FILES = ("Cargo.toml", "meson.build", "CMakeLists.txt")
+
+
+def sdist_compiled_sources(archive: Path) -> list[str]:
+    """Member names of an sdist that need a toolchain to build (first few)."""
+    if archive.name.endswith(".zip"):
+        with zipfile.ZipFile(archive) as bundle:
+            names = bundle.namelist()
+    else:
+        with tarfile.open(archive, "r:*") as bundle:
+            names = bundle.getnames()
+    hits = []
+    for member in names:
+        base = posixpath.basename(member)
+        if base.lower().endswith(COMPILED_SOURCE_SUFFIXES) or base in COMPILED_BUILD_FILES:
+            hits.append(member.split("/", 1)[-1])
+    return hits[:3]
 
 
 def download(entry: dict, cache: Path) -> Path:
@@ -597,8 +658,7 @@ def download(entry: dict, cache: Path) -> Path:
     expected = entry["digests"]["sha256"]
     if target.is_file() and hashlib.sha256(target.read_bytes()).hexdigest() == expected:
         return target
-    with urllib.request.urlopen(entry["url"], timeout=300) as response:
-        data = response.read()
+    data = _fetch(entry["url"], timeout=300)
     if hashlib.sha256(data).hexdigest() != expected:
         raise RuntimeError(f"sha256 mismatch for {entry['filename']}")
     target.write_bytes(data)
@@ -626,7 +686,7 @@ def audit_cell(python, platform, arch, policy, project, cache) -> tuple[list[Fin
     supported = supported_tags(python, platform_tags(platform, arch, policy))
     compiled, findings = [], []
     for name, version in pins:
-        entry, has_compiled_wheels = select_wheel(name, version, supported)
+        entry, has_compiled_wheels, sdist = select_wheel(name, version, supported)
         if entry is None and has_compiled_wheels:
             findings.append(Finding(
                 ERROR, "source-build", "-", "-", f"{name}=={version}",
@@ -634,8 +694,16 @@ def audit_cell(python, platform, arch, policy, project, cache) -> tuple[list[Fin
                 "compiles the sdist (needs a toolchain and the C libraries; usually fails for users)",
             ))
         elif entry is None:
-            findings.append(Finding(WARNING, "no-wheel", "-", "-", f"{name}=={version}",
-                                    "sdist only, presumably pure Python: built locally at install time"))
+            sources = sdist_compiled_sources(download(sdist, cache)) if sdist else []
+            if sources:
+                findings.append(Finding(
+                    ERROR, "source-build", "-", "-", f"{name}=={version}",
+                    f"no wheel at all, and the sdist has compiled sources ({', '.join(sources)}): "
+                    "every install compiles it, which fails without a toolchain",
+                ))
+            else:
+                findings.append(Finding(WARNING, "no-wheel", "-", "-", f"{name}=={version}",
+                                        "sdist only, no compiled sources: built locally at install time"))
         elif not entry["filename"].endswith("-any.whl"):
             compiled.append(entry)
     for finding in findings:
@@ -675,10 +743,18 @@ def render_markdown(cells: list[tuple[dict, list[Finding]]]) -> str:
         lines.append(f"### {status}: {label} -- {counts[ERROR]} error, {counts[WARNING]} warning, {counts[EXCEPTED]} excepted")
         if "compiled_wheels" in summary:
             lines.append(f"{summary['packages']} packages, {len(summary['compiled_wheels'])} compiled wheels, {summary['binaries']} binaries.")
-        rows = [f for f in findings if f.severity != WARNING or f.rule != "off-search-path"]
-        if rows:
-            lines += ["", "| severity | rule | wheel | binary | needs | why |", "|---|---|---|---|---|---|"]
-            lines += [f"| {f.severity} | {f.rule} | `{f.wheel}` | `{f.binary}` | `{f.dependency}` | {f.message} |" for f in rows]
+        header = ["", "| severity | rule | wheel | binary | needs | why |", "|---|---|---|---|---|---|"]
+
+        def table(rows):
+            return header + [f"| {f.severity} | {f.rule} | `{f.wheel}` | `{f.binary}` | `{f.dependency}` | {f.message} |"
+                             for f in rows]
+
+        blocking = [f for f in findings if f.severity != WARNING]
+        warnings = [f for f in findings if f.severity == WARNING]
+        if blocking:
+            lines += table(blocking)
+        if warnings:
+            lines += ["", f"<details><summary>{len(warnings)} warnings</summary>", *table(warnings), "", "</details>"]
         lines.append("")
     return "\n".join(lines)
 

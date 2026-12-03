@@ -3,12 +3,14 @@
     "Policy for .github/scripts/audit_binary_wheels.py (wheel-portability workflow).",
     "A compiled wheel passes when every shared library it needs is bundled in a wheel of the same install, or is listed here.",
     "linux.system is auditwheel's manylinux_2_28 allowlist (identical up to manylinux_2_41, auditwheel 6.8.2) MINUS linux.dropped.",
-    "Every key under 'exceptions' needs an issue and the mitigation that makes it safe; delete the entry when the upstream wheel is fixed."
+    "Every key under 'exceptions' needs an issue and the mitigation that makes it safe; delete the entry when the upstream wheel is fixed.",
+    "An exception matches a binary finding by fnmatch patterns on the wheel filename, the binary's installed path and the needed library.",
+    "For a source-build finding (no usable wheel), 'wheel' matches 'name==version' (e.g. 'immutables==0.21') and 'binary' and 'dependency' are '-'."
   ],
   "linux": {
     "uv_platform": {"x86_64": "x86_64-manylinux_2_39", "aarch64": "aarch64-manylinux_2_39"},
     "glibc_max_minor": 39,
-    "glibc_min_minor": 17,
+    "glibc_min_minor": 5,
     "system": [
       "libanl.so.1", "libatomic.so.1", "libc.so.6", "libdl.so.2", "libexpat.so.1", "libgcc_s.so.1",
       "libm.so.6", "libmvec.so.1", "libpthread.so.0", "libresolv.so.2", "librt.so.1", "libstdc++.so.6",

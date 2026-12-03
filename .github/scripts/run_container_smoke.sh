@@ -5,7 +5,8 @@
 #   bash .github/scripts/run_container_smoke.sh <image> <python-version>
 #
 # Nothing is installed into the image: the host's `uv` binary is mounted in, it
-# brings its own TLS roots, and it downloads a standalone CPython. The container
+# brings its own TLS roots, and it downloads a standalone CPython (--managed-python:
+# never an interpreter the image happens to have). The container
 # therefore has exactly the libraries a fresh install of that distribution has
 # -- no compiler, no X11/GL -- which is the point: hosted runners have far more,
 # and that is how a missing system library stays invisible to CI.
@@ -29,7 +30,7 @@ docker run --rm \
     /bin/sh -ec "
         cat /etc/os-release | head -n 2
         cp -r /src /tmp/vaft
-        uv venv --python '${python}' /tmp/venv
+        uv venv --managed-python --python '${python}' /tmp/venv
         uv pip install --python /tmp/venv/bin/python --no-sources /tmp/vaft
         /tmp/venv/bin/python /tmp/vaft/.github/scripts/portability_smoke.py
     "

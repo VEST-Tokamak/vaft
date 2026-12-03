@@ -219,20 +219,98 @@ def test_an_empty_resolution_is_refused_not_passed(monkeypatch):
         audit.resolve("3.12", "linux", "x86_64", POLICY, ROOT)
 
 
-def test_wheel_selection_prefers_the_most_specific_tag_and_detects_compiled_releases(monkeypatch):
-    files = {"urls": [
+def _pypi(monkeypatch, files):
+    monkeypatch.setattr(audit, "_fetch", lambda url, timeout: json.dumps({"urls": files}).encode())
+
+
+def test_wheel_selection_prefers_the_most_specific_tag_and_never_another_platform(monkeypatch):
+    _pypi(monkeypatch, [
         {"packagetype": "sdist", "filename": "p-1.tar.gz"},
         {"packagetype": "bdist_wheel", "filename": "p-1-cp312-abi3-manylinux_2_17_x86_64.whl"},
         {"packagetype": "bdist_wheel", "filename": "p-1-cp312-cp312-manylinux_2_28_x86_64.whl"},
         {"packagetype": "bdist_wheel", "filename": "p-1-cp312-cp312-macosx_15_0_arm64.whl"},
-    ]}
-    monkeypatch.setattr(audit.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(json.dumps(files).encode()))
+        {"packagetype": "bdist_wheel", "filename": "p-1-cp313-cp313-manylinux_2_17_aarch64.whl"},
+    ])
     linux = audit.supported_tags("3.12", audit.platform_tags("linux", "x86_64", POLICY))
-    best, compiled = audit.select_wheel("p", "1", linux)
+    best, compiled, sdist = audit.select_wheel("p", "1", linux)
     assert best["filename"] == "p-1-cp312-cp312-manylinux_2_28_x86_64.whl" and compiled
+    assert sdist["filename"] == "p-1.tar.gz"
     mac14 = audit.supported_tags("3.12", audit.platform_tags("macos", "arm64", POLICY))
-    best, compiled = audit.select_wheel("p", "1", mac14)
+    best, compiled, _ = audit.select_wheel("p", "1", mac14)
     assert best is None and compiled  # -> a source build on macOS 14
+    aarch64 = audit.supported_tags("3.12", audit.platform_tags("linux", "aarch64", POLICY))
+    assert audit.select_wheel("p", "1", aarch64)[0] is None  # the cp313 aarch64 wheel is not for 3.12
+
+
+def test_oldest_manylinux_tags_are_installable():
+    linux = audit.platform_tags("linux", "x86_64", POLICY)
+    assert "manylinux_2_5_x86_64" in linux and "manylinux1_x86_64" in linux
+
+
+def _sdist(path, members):
+    import tarfile
+
+    with tarfile.open(path, "w:gz") as bundle:
+        for name in members:
+            info = tarfile.TarInfo(f"pkg-1/{name}")
+            info.size = 0
+            bundle.addfile(info, io.BytesIO(b""))
+    return path
+
+
+def test_sdist_with_compiled_sources_is_a_source_build(tmp_path):
+    assert audit.sdist_compiled_sources(_sdist(tmp_path / "c.tar.gz", ["setup.py", "src/trie.pyx", "lib/a.c"]))
+    assert audit.sdist_compiled_sources(_sdist(tmp_path / "r.tar.gz", ["pyproject.toml", "Cargo.toml"]))
+    assert audit.sdist_compiled_sources(_sdist(tmp_path / "p.tar.gz", ["setup.py", "pkg/__init__.py"])) == []
+
+
+def test_sdist_only_compiled_package_fails_the_cell_and_pure_one_warns(tmp_path, monkeypatch):
+    archives = {
+        "trie": _sdist(tmp_path / "trie-1.tar.gz", ["setup.py", "trie.pyx"]),
+        "pool": _sdist(tmp_path / "pool-1.tar.gz", ["setup.py", "pool/__init__.py"]),
+    }
+    monkeypatch.setattr(audit, "resolve", lambda *a: [("trie", "1"), ("pool", "1")])
+    monkeypatch.setattr(audit, "select_wheel", lambda name, version, supported: (None, False, {"name": name}))
+    monkeypatch.setattr(audit, "download", lambda entry, cache: archives[entry["name"]])
+    findings, _ = audit.audit_cell("3.10", "linux", "x86_64", POLICY, ROOT, tmp_path)
+    found = by_dependency(findings)
+    assert found["trie==1"].severity == audit.ERROR and found["trie==1"].rule == "source-build"
+    assert found["pool==1"].severity == audit.WARNING
+
+
+def test_a_source_build_exception_matches_name_and_version(tmp_path, monkeypatch):
+    policy = copy.deepcopy(POLICY)
+    policy["exceptions"]["test"] = {"wheel": "trie==1", "binary": "-", "dependency": "-",
+                                    "issue": "#1", "mitigation": "test"}
+    monkeypatch.setattr(audit, "resolve", lambda *a: [("trie", "1")])
+    monkeypatch.setattr(audit, "select_wheel", lambda *a: (None, True, None))
+    (finding,), _ = audit.audit_cell("3.14", "linux", "x86_64", policy, ROOT, tmp_path)
+    assert finding.severity == audit.EXCEPTED
+
+
+def test_fetch_retries_a_dropped_connection(monkeypatch):
+    calls = []
+
+    def flaky(url, timeout):
+        calls.append(url)
+        if len(calls) < 3:
+            raise audit.urllib.error.URLError("EOF occurred in violation of protocol")
+        return io.BytesIO(b"ok")
+
+    monkeypatch.setattr(audit.urllib.request, "urlopen", flaky)
+    monkeypatch.setattr(audit.time, "sleep", lambda seconds: None)
+    assert audit._fetch("https://example.invalid/x", timeout=1) == b"ok" and len(calls) == 3
+
+
+def test_weak_macos_dependency_is_a_warning(tmp_path):
+    install = audit.Install(tmp_path, "macos")
+    path = "m/_x.cpython-314-darwin.so"
+    install.owner[path] = "m-1.0-cp314-cp314-macosx_11_0_arm64.whl"
+    install.binaries[path] = audit.Binary("macho", needed=["@rpath/libopt.dylib", "@rpath/libreq.dylib"],
+                                          weak=["@rpath/libopt.dylib"])
+    found = by_dependency(audit.analyse(install, POLICY))
+    assert found["@rpath/libopt.dylib"].severity == audit.WARNING
+    assert found["@rpath/libreq.dylib"].severity == audit.ERROR
 
 
 def test_every_exception_names_an_issue_and_a_mitigation():
@@ -247,3 +325,5 @@ def test_workflow_runs_on_main_weekly_and_always_reports():
     result = WORKFLOW.split("  result:", 1)[1].split("\n  notify:", 1)[0]
     assert "name: Wheel portability" in result and "if: always()" in result
     assert 'github.base_ref' not in WORKFLOW.split("  audit:", 1)[1].split("  smoke:", 1)[0]  # decided once, upstream
+    assert "needs.applicability.result" in result  # a failed decision is not "not applicable"
+    assert "labeled" not in WORKFLOW.split("pull_request:", 1)[1].split("push:", 1)[0]

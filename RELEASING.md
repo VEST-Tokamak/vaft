@@ -54,7 +54,8 @@ version rather than trying to overwrite `vX.Y.Z`.
 `.github/workflows/wheel-portability.yml` asks whether `pip install vaft`
 works on systems the test matrix never runs on. It runs on pull requests into
 `main`, on pushes to `main`, weekly, on a develop pull request labelled
-`wheel-portability` (use it for dependency changes), and by hand.
+`wheel-portability` (use it for dependency changes), and by hand. The label is
+read on the next push: add it, then push or close and reopen the pull request.
 
 - **audit** resolves VAFT's dependencies for every supported Python on
   Linux x86_64/aarch64, macOS arm64 and Windows, downloads the compiled wheels
@@ -63,9 +64,11 @@ works on systems the test matrix never runs on. It runs on pull requests into
   The policy is stricter than manylinux: libraries current distributions have
   dropped (`libnsl.so.1`) fail, and so do X11/GL/GLib libraries reached when a
   Python module is imported, because servers and containers lack them. A
-  library only a plugin loads, and a pure-Python sdist, are warnings. A
-  compiled package with no wheel for a cell fails: the user's install would
-  compile it.
+  library only a plugin loads, and an sdist-only package without compiled
+  sources, are warnings. A package that would be compiled at install time fails:
+  compiled wheels exist but none fits the cell, or there is no wheel at all and
+  the sdist has C/C++/Cython/Fortran/Rust sources. macOS is audited at the
+  policy's oldest supported release and at 15.0.
 - **smoke** installs this checkout into minimal AlmaLinux/Rocky 10, Debian,
   Fedora and Ubuntu images, with no compiler or X11, and imports the compiled
   stack and round-trips an IDS through imas_core.
