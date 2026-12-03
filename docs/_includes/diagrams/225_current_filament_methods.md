@@ -152,7 +152,7 @@ the core, against a polar lattice of 23,040 rings.
 
 - **Binary weights:** the total current swings from −8.0 % to +6.1 %, and $\psi$ follows it, from
   −8.6 % to +5.9 %.
-- **Fractional weights:** the total current stays within 0.04 % and $\psi$ within 0.07 %.
+- **Fractional weights:** the total current stays within 0.04 % and $\psi$ within 0.08 %.
 - **Binary refined to $h = a/8$:** $\psi$ still reaches −1.7 %.
 
 Most of the binary $\psi$ error is the total-current error. Fractional weights fix the total current,

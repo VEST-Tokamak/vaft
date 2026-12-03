@@ -199,6 +199,10 @@ def test_the_zoomed_cell_is_cut_by_the_boundary_and_its_ring_is_off_the_cell_cen
     ze0, ze1 = fil["z_edges"][row], fil["z_edges"][row + 1]
     inside = (fil["r"] >= re0) & (fil["r"] <= re1) & (fil["z"] >= ze0) & (fil["z"] <= ze1)
     assert inside.sum() == 1
+    # the plasma boundary crosses the cell: part of the LCFS lies inside the box, part outside
+    lcfs = cf.distributed_current()["lcfs"]
+    in_box = (lcfs[:, 0] > re0) & (lcfs[:, 0] < re1) & (lcfs[:, 1] > ze0) & (lcfs[:, 1] < ze1)
+    assert 0 < in_box.sum() < len(lcfs)
     k = int(np.flatnonzero(inside)[0])
     centre = (0.5 * (re0 + re1), 0.5 * (ze0 + ze1))
     assert math.dist((fil["r"][k], fil["z"][k]), centre) > 0.05 * min(re1 - re0, ze1 - ze0)

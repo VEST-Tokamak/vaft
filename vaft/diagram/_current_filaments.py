@@ -1043,7 +1043,7 @@ def _lattice_sketch(items: List, x0: float, y0: float, phase: float, size: float
 
 
 def _boundary_cell() -> dict:
-    """A real boundary cell of the coarse lattice at shift 0: centre inside, about half its area inside."""
+    """A real boundary cell of the coarse lattice at shift 0: centre inside, about 70 % of its area inside."""
     h = _H_COARSE * _CORE_A
     rm, zm, wf = _lattice_weights(h, _SKETCH_PHASES[0], True)
     _, _, wb = _lattice_weights(h, _SKETCH_PHASES[0], False)
