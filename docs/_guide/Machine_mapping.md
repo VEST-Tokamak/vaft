@@ -738,6 +738,24 @@ under `acquisition`, because its anti-alias filters are designed against the con
 is a `RuntimeWarning`, never silent. The Ip reference comparison (`vfit_plasma_current(shot, ref, acquisition_report={})`)
 is checked the same way; the production stage does not use a reference shot.
 
+### Plasma-current integrator correction: policy vs. outcome
+
+The inner-Rogowski analog-integrator correction (#2516: leak inversion plus removal of the post-quench
+step) is configured per era in `vest.yaml` (`plasma_current.processing.integrator`), and that **policy** is
+what `vest_processing_provenance(shot)["plasma_current"]["integrator"]` reports. Whether a given record was
+actually corrected is decided per record: the step removal declines a positive or oversized step, a slow
+ramp-down, a record that never falls or one with non-finite samples, and then the whole record is left
+uncorrected. On VEST that is more than half of all shots, so the **outcome** is stored per record:
+
+- in the IDS, as one JSON string on `magnetics.code.parameters` under `plasma_current_integrator_correction`
+  (`correction`, `leak_tau_s`, `leak_applied`, `step_applied`, `step_reason`, `step_a` [A], `t_peak_s`,
+  `t_quench_s`, `t_end_s` [s]; unmeasured values are `null`), read with
+  `vaft.machine_mapping.ip_integrator_correction_record(ods)`;
+- in the diagnostics manifest, as the same object under `channel_status.magnetics`.
+
+A string is used because it survives the IMAS Access Layer verbatim, where a nested `code.parameters` block
+does not (see `docs/_guide/Data_structures.md`). Products built before this record return `None`.
+
 ---
 
 # Adding a new diagnostic
