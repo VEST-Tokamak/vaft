@@ -514,13 +514,18 @@ def test_the_preset_in_a_gacode_profile_is_quasi_neutral_at_zeff_two(transport_p
     np.testing.assert_array_equal(v.ti[1], np.atleast_2d(p.ti)[0])
 
 
-def test_a_radial_composition_is_lumped_at_the_surface(transport_profile):
+# The two tests below pass explicit ADF11 tables: with ``tables=None`` the resolver downloads
+# from OPEN-ADAS, which made the develop core gate fail on 2026-12-03 when the OPEN-ADAS TLS
+# certificate expired.  Synthetic tables keep the lumping/refusal contract in core with no
+# network; the real tables run only when they are already in the local cache (never downloaded).
+@pytest.mark.parametrize("which", ["synthetic", "real_adf11"])
+def test_a_radial_composition_is_lumped_at_the_surface(transport_profile, which):
     from vaft.process.impurity import resolve_radial_composition, surface_composition_profile
 
     p = transport_profile
     rho = np.asarray(p.rho)
     radial = resolve_radial_composition(np.asarray(p.te) * 1e3, np.asarray(p.ne) * 1e19, rho, {"C": 1, "O": 1},
-                                        ionization="transient", plasma_age_s=0.015)
+                                        ionization="transient", plasma_age_s=0.015, tables=_tables(which))
     for r in (0.3, 0.8):
         v = surface_composition_profile(p, radial, r)
         rho_s = np.interp(r, np.asarray(p.rmin) / p.rmin[-1], rho)
@@ -537,7 +542,7 @@ def test_surface_profiles_refuse_a_foreign_grid_or_surface(transport_profile):
 
     p = transport_profile
     radial = resolve_radial_composition(np.asarray(p.te)[:50] * 1e3, np.asarray(p.ne)[:50] * 1e19,
-                                        np.asarray(p.rho)[:50], {"C": 1})
+                                        np.asarray(p.rho)[:50], {"C": 1}, tables=_synthetic_tables())
     with pytest.raises(ValueError, match="profile.rho"):
         surface_composition_profile(p, radial, 0.5)
     with pytest.raises(ValueError, match="r_over_a"):
