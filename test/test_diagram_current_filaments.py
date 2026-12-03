@@ -69,6 +69,7 @@ def test_the_drawn_ring_is_one_of_the_lumped_filaments():
 
 
 def test_response_matrix_columns_are_the_ring_green_functions():
+    """A wiring check: the drawn matrix is the kernels, column by column (the kernels are verified elsewhere)."""
     m = cf.response_model()
     loops, probes, angles = m["loops"], m["probes"], m["angles"]
     sources = np.concatenate([m["sources"][g] for g in ("plasma", "PF", "wall")])
@@ -91,7 +92,8 @@ def test_response_is_linear_in_the_source_currents():
 
 
 def test_flux_loop_response_is_reciprocal():
-    # Green's reciprocity: a unit ring at a loop puts the same flux on a source ring as the reverse
+    # a wiring check of the loop/source ordering: green_psi_exact is symmetric by construction, so this
+    # confirms which index is the sensor, not the physics
     m = cf.response_model()
     loops = m["loops"]
     wall = m["sources"]["wall"]
@@ -146,7 +148,6 @@ def test_flux_is_logarithmic_for_the_ring_and_finite_for_the_core():
     thin = m["x"] < -1.0
     np.testing.assert_allclose(m["ring_psi"][thin], np.log(8 * r / d[thin]) - 2, rtol=5e-3)
     assert m["core_psi"][0] == pytest.approx(np.log(8 * r / a) - 1.5, rel=1e-3)
-    assert MU0 > 0  # the scaling psi/(mu0 I R) is dimensionless
 
 
 def test_fractional_weights_and_finer_lattices_reduce_the_phase_error():

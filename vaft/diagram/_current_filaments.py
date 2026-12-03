@@ -19,6 +19,21 @@ are a machine-independent toy around it.  Every number drawn comes from
 ``vaft.process.equilibrium.filament_flux_and_field`` (full weber,
 ``psi_per_radian=False``), ``discrete_current_moments`` and
 ``vaft.formula.green.straight_filament_core_field``.
+
+The figures carry no citations; the references are here and in each builder, and the
+longer explanations are in the Diagrams guide.
+
+References
+----------
+.. [1] J. D. Jackson, *Classical Electrodynamics*, 3rd ed., Wiley (1999),
+       Sec. 5.3 (field of a straight current) and Sec. 5.5 (vector potential
+       of a circular current loop).
+.. [2] W. R. Smythe, *Static and Dynamic Electricity*, 3rd ed., McGraw-Hill
+       (1968), Sec. 7.10 (field of a circular loop) and Sec. 8.10
+       (self-inductance of a circular ring).
+.. [3] O. Sauter and S. Yu. Medvedev, "Tokamak coordinate conventions:
+       COCOS", *Comput. Phys. Commun.* 184, 293 (2013) -- flux sign and 2 pi.
+.. [4] Issue #2468, current filament methods (VEST-Tokamak/vaft).
 """
 
 from __future__ import annotations
@@ -44,8 +59,6 @@ _S = 9.0
 _S3 = 9.5
 #: lumping lattice of ``toroidal_current_filament``: (columns in R, rows in Z)
 _LUMP = (4, 6)
-#: citations are quiet grey superscripts
-_CITE = "black!50"
 #: the toy machine of ``current_filament_magnetic_response`` [m]
 _VESSEL = (0.10, 0.75, -0.62, 0.62)
 _PF_COILS = ((0.86, 0.50), (0.86, 0.18), (0.86, -0.18), (0.86, -0.50))
@@ -61,25 +74,6 @@ def _check_labels(labels) -> bool:
     return labels
 
 
-def _cite(*numbers: int) -> str:
-    return "\\textsuperscript{\\textcolor{" + _CITE + "}{" + ",".join(map(str, numbers)) + "}}"
-
-
-def _notes(items: List, x0: float, x1: float, y_top: float, notes, *, columns: int, role: str = "notes") -> None:
-    """Numbered notes below the figure as columns of text, numbers matching the superscripts."""
-    width = (x1 - x0) / columns
-    lines = [f"\\parbox[t]{{{width - 0.4:.2f}cm}}{{\\raggedright\\hangindent=1.1em\\hangafter=1\\noindent"
-             + _cite(i) + "\\," + text + "\\strut}"
-             for i, text in enumerate(notes, start=1)]
-    per = -(-len(lines) // columns)
-    for c in range(columns):
-        chunk = lines[c * per:(c + 1) * per]
-        if chunk:
-            items.append(Label((x0 + c * width, y_top), "\\par ".join(chunk),
-                               f"note,align=left,font=\\small,text width={width - 0.4:.2f}cm",
-                               anchor="north west", role=f"{role}:{c}"))
-
-
 def _lines(r: np.ndarray, z: np.ndarray, field: np.ndarray, level: float) -> List[np.ndarray]:
     """Contour lines of ``field`` (indexed (R, Z)) at ``level``, as (R, Z) points [m]."""
     from contourpy import LineType, contour_generator
@@ -91,6 +85,16 @@ def _lines(r: np.ndarray, z: np.ndarray, field: np.ndarray, level: float) -> Lis
 def _cm(pts, offset=(0.0, 0.0), scale: float = _S) -> np.ndarray:
     pts = np.asarray(pts, dtype=float)
     return np.stack([offset[0] + scale * pts[..., 0], offset[1] + scale * pts[..., 1]], -1)
+
+
+def _chart_items(scene: Scene, offset=(0.0, 0.0)) -> List:
+    """A chart's items, shifted, with its axis titles at the size of the tick labels and panel titles."""
+    out = []
+    for item in scene.transformed(offset=offset).items:
+        if isinstance(item, Label) and item.style in ("xlabel", "ylabel"):
+            item = Label(item.at, item.text, item.style + ",font=\\normalsize", item.anchor, item.role)
+        out.append(item)
+    return out
 
 
 def _clip_strip(polygon: np.ndarray, r_lo: float, r_hi: float) -> np.ndarray:
@@ -196,6 +200,11 @@ def toroidal_current_filament(*, labels: bool = True) -> Diagram:
     ``discrete_current_moments`` of the rings gives the distributed total
     current and centroid exactly (cross), which is not the magnetic axis
     (dot). The red ring is the one drawn in (a).
+
+    References
+    ----------
+    .. [1] J. D. Jackson, *Classical Electrodynamics*, 3rd ed., Wiley (1999),
+           Sec. 5.5 (circular current loop).
     """
     labels = _check_labels(labels)
     truth = distributed_current()
@@ -253,9 +262,15 @@ def toroidal_current_filament(*, labels: bool = True) -> Diagram:
     for y in fil["z_edges"]:
         items.append(Polyline.of(_cm([(fil["r_edges"][0], y), (fil["r_edges"][-1], y)], (x_c, 0.0)),
                                  "mesh hidden", role="lattice"))
-    for i, (r, z) in enumerate(zip(fil["r"], fil["z"])):
-        items.append(Marker(tuple(_cm((r, z), (x_c, 0.0))), "o", "diagnostic point" if i == k else "grid node",
-                            role="filament"))
+    # dot area proportional to the ring current, so the inboard weighting stays visible after lumping
+    i_max = float(np.max(np.abs(fil["current"])))
+    circle = np.linspace(0.0, 2.0 * np.pi, 25)[:-1]
+    for i, (r, z, current) in enumerate(zip(fil["r"], fil["z"], fil["current"])):
+        centre_cm = np.asarray(_cm((r, z), (x_c, 0.0)))
+        radius = 0.13 * math.sqrt(abs(float(current)) / i_max)
+        dot = centre_cm + radius * np.column_stack([np.cos(circle), np.sin(circle)])
+        colour = "driftred" if i == k else "islanddark"
+        items.append(Polyline.of(dot, f"fill={colour},draw=none", role="filament", closed=True))
     moments = fil["lumped"]
     for x0 in (x_b, x_c):
         items.append(Marker(tuple(_cm(truth["axis"], (x0, 0.0))), "o", "opoint", role="magnetic_axis"))
@@ -271,7 +286,7 @@ def toroidal_current_filament(*, labels: bool = True) -> Diagram:
             Label((0.0, top + 0.9), "(a) one filament: a coaxial ring", "label", anchor="south", role="title"),
             Label((x_b + _S * 0.4, top + 0.9), "(b) continuous $J_\\phi(R, Z)$", "label", anchor="south",
                   role="title"),
-            Label((x_c + _S * 0.4, top + 0.9), "(c) equivalent rings" + _cite(1), "label", anchor="south",
+            Label((x_c + _S * 0.4, top + 0.9), "(c) equivalent rings", "label", anchor="south",
                   role="title"),
             Label(tuple(axis_hi + np.array([0.18, -0.15])), "$Z$", "label", anchor="west", role="symmetry_axis"),
             Label(tuple(0.5 * (centre + on_ring) + np.array([0.0, 0.1])), "$R_k$", "label", anchor="south",
@@ -281,9 +296,9 @@ def toroidal_current_filament(*, labels: bool = True) -> Diagram:
             Label(tuple(project(tip + 0.08 * tangent, _S3) + np.array([0.1, -0.1])), "$I_k$", "label",
                   anchor="north west", role="filament_current"),
             Label((0.5 * (x_gap0 + x_gap1), 0.15), "lump", "small label", anchor="south", role="lumping"),
-            Label((x_b + _S * 0.4, -top + 0.2), "Solov'ev: $J_\\phi$ varies with $R$ only", "small label",
+            Label((x_b + _S * 0.4, -top + 0.2), "darker: larger $J_\\phi$ (a function of $R$ only)", "small label",
                   anchor="north", role="current_density"),
-            Label((x_c + _S * 0.4, -top + 0.2), f"{fil['r'].size} rings, same $I_p$" + _cite(2), "small label",
+            Label((x_c + _S * 0.4, -top + 0.2), f"{fil['r'].size} rings, same $I_p$; dot area $\\propto I_k$", "small label",
                   anchor="north", role="ring_count"),
         ]
         legend_y = -top - 0.75
@@ -291,21 +306,14 @@ def toroidal_current_filament(*, labels: bool = True) -> Diagram:
             Marker((x_b + 0.0, legend_y), "o", "opoint", role="legend"),
             Label((x_b + 0.25, legend_y), "magnetic axis", "small label", anchor="west", role="legend"),
             Marker((x_b + 3.6, legend_y), "x", "xpoint", role="legend"),
-            Label((x_b + 3.85, legend_y), "current centroid" + _cite(3), "small label", anchor="west",
+            Label((x_b + 3.85, legend_y), "current centroid", "small label", anchor="west",
                   role="legend"),
             Marker((x_c + 1.6, legend_y), "o", "diagnostic point", role="legend"),
             Label((x_c + 1.85, legend_y), "the ring of (a)", "small label", anchor="west", role="legend"),
         ]
         offset = 1e3 * math.hypot(moments.centroid_r - truth["axis"][0], moments.centroid_z - truth["axis"][1])
-        _notes(items, -0.62 * _S3, x_c + _S * 0.75, legend_y - 0.6, (
-            "Each ring takes its lattice cell's current at that cell's current centroid, so $I_p$ and the "
-            "centroid are kept exactly; the second moments shrink by the variance inside each cell.",
-            "A representation, not a measured profile: ring currents and positions are not $J_\\phi$, "
-            "pressure or $q$.",
-            "The centroid is a moment of $J_\\phi$, the axis the extremum of $\\psi$; here they are "
-            f"{offset:.0f}\\,mm apart, the current weighted to the inboard side.",
-            "Ring flux and field: Jackson (1999) \\S 5.5; Smythe (1968) \\S 7.10.",
-        ), columns=2)
+        items.append(Label((x_b + 0.5 * (x_c - x_b) + _S * 0.4, legend_y - 0.6),
+                           f"current centroid and magnetic axis {offset:.0f}\\,mm apart", "small label", anchor="north", role="caption"))
     model = {"filament": (rk, zk, float(fil["current"][k])), "n_filaments": int(fil["r"].size),
              "lumped_total": fil["lumped"].total_current, "distributed_total": fil["distributed"].total_current,
              "lumped_centroid": (fil["lumped"].centroid_r, fil["lumped"].centroid_z),
@@ -385,6 +393,13 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
     largest entry, blue positive and red negative. With all source currents in
     one vector the signals are this matrix times it, so the plasma part is
     found only after the PF and wall columns are accounted for.
+
+    References
+    ----------
+    .. [1] W. R. Smythe, *Static and Dynamic Electricity*, 3rd ed.,
+           McGraw-Hill (1968), Sec. 7.10 (field of a circular loop).
+    .. [2] IMAS Data Dictionary, ``magnetics.b_field_pol_probe[:].poloidal_angle``
+           (clockwise from +R), as :func:`vaft.formula.magnetics.probe_axis` states it.
     """
     labels = _check_labels(labels)
     m = response_model()
@@ -453,9 +468,9 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
         top = _S * z1 + 0.35
         names = {"plasma": "plasma rings", "PF": "PF", "wall": "passive wall"}
         items += [
-            Label((_S * 0.5 * (r0 + r1), top + 0.6), "sources and sensors" + _cite(1), "label", anchor="south",
+            Label((_S * 0.5 * (r0 + r1), top + 0.6), "sources and sensors", "label", anchor="south",
                   role="title"),
-            Label((xm + 0.5 * n_cols * cell, top + 0.6), "unit-current response, row-scaled" + _cite(2), "label",
+            Label((xm + 0.5 * n_cols * cell, top + 0.6), "unit-current response, row-scaled", "label",
                   anchor="south", role="title"),
         ]
         for g, a, b in bounds:
@@ -464,12 +479,12 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
         items += [
             Label((xm - 0.2, ym - 0.5 * m["n_loops"] * cell), "flux loops\\\\ $\\psi$ [Wb]",
                   "small label,align=right", anchor="east", role="rows:flux_loops"),
-            Label((xm - 0.2, y_split - 0.5 * m["n_probes"] * cell), "probes" + _cite(3) + "\\\\ $B_\\mathrm{probe}$ [T]",
+            Label((xm - 0.2, y_split - 0.5 * m["n_probes"] * cell), "probes" + "\\\\ $B_\\mathrm{probe}$ [T]",
                   "small label,align=right", anchor="east", role="rows:probes"),
             Label((_S * (_PF_COILS[0][0] + 0.05), _S * (_PF_COILS[0][1] + 0.05)), "PF", "small label",
                   anchor="south west", role="pf_coil"),
-            Label((_S * r0, _S * z0 - 0.15), "vessel, cut into wall elements (grey); squares: flux loops; "
-                  "ticks: probes" + _cite(4), "small label", anchor="north west", role="vessel"),
+            Label((_S * r0, _S * z0 - 0.15), "grey dots: wall elements; orange squares: flux loops; red ticks: probes; "
+                  "contours: flux of the plasma rings alone", "small label", anchor="north west", role="vessel"),
         ]
         legend_y = ym - n_rows * cell - 0.6
         items += [Polyline.of([(xm, legend_y), (xm + cell, legend_y), (xm + cell, legend_y + cell),
@@ -480,15 +495,8 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
                               closed=True),
                   Label((xm + 1.6 + cell + 0.12, legend_y + 0.5 * cell), "$-$", "small label", anchor="west",
                         role="legend")]
-        _notes(items, _S * r0, xm + n_cols * cell, _S * z0 - 1.1, (
-            "Every source is an axisymmetric ring: the plasma rings, each PF coil and each passive wall element "
-            "enter through the same ring Green function, full weber.",
-            "Column $j$: the signals of a unit current in source $j$ alone. Sensors read the sum over all "
-            "columns, so plasma, PF and wall currents must be separated before the plasma columns are fitted.",
-            "A probe reads $(B_R, B_Z)$ projected on its sensitive axis, the DD clockwise angle.",
-            "Contours: flux of the plasma rings alone, outside the plasma (dashed); the measured flux adds the "
-            "PF and wall terms.",
-        ), columns=2)
+        items.append(Label((xm + 3.0, legend_y + 0.5 * cell), "column: a unit current in one source; "
+                           "a sensor reads the sum of its row", "small label", anchor="west", role="caption"))
     return Diagram("current_filament_magnetic_response", Scene(tuple(items)),
                    model={"matrix": m["matrix"], "groups": m["groups"], "plasma_signals": m["plasma_signals"],
                           "n_loops": m["n_loops"], "n_probes": m["n_probes"]})
@@ -576,6 +584,14 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
     ring. (c) A core on a square lattice of rings: the flux error at
     $d = 1.5a$ as the lattice slides by one spacing $h$, for cells counted
     whole (binary) or by their area inside the core (fractional).
+
+    References
+    ----------
+    .. [1] J. D. Jackson, *Classical Electrodynamics*, 3rd ed., Wiley (1999),
+           Sec. 5.3 (field of a straight current, Ampere's law).
+    .. [2] W. R. Smythe, *Static and Dynamic Electricity*, 3rd ed.,
+           McGraw-Hill (1968), Sec. 8.10 (self-inductance of a circular ring,
+           $\mu_0 R(\ln(8R/a) - 7/4)$).
     """
     labels = _check_labels(labels)
     m = singularity_model()
@@ -587,9 +603,9 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
     ca.curves["ring"] = np.stack([m["x"], m["ring_b"]], -1)
     ca.curves["core"] = np.stack([m["x"], m["core_b"]], -1)
     ca.curves["surface"] = np.array([[0.0, 0.0], [0.0, 2.5]])
-    items += list(render_chart(ca, x_label="$d/a$", y_label="$|B|/B_a$",
+    items += _chart_items(render_chart(ca, x_label="$d/a$", y_label="$|B|/B_a$",
                                curve_styles={"surface": "mesh hidden", "ring": "boundary", "core": "approx"},
-                               region_text={}, x_ticks=x_ticks, y_ticks=[0.0, 1.0, 2.0], x_tick_text=x_text).items)
+                               region_text={}, x_ticks=x_ticks, y_ticks=[0.0, 1.0, 2.0], x_tick_text=x_text))
     for xv, yv in zip(m["xs"], m["samples_b"]):
         items.append(Marker(tuple(ca.to_cm((xv, yv))), "o", "diagnostic point", role="lattice_samples"))
     # (b) flux
@@ -603,7 +619,7 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
                            curve_styles={"surface": "mesh hidden", "ring": "boundary", "core": "approx"},
                            region_text={}, x_ticks=x_ticks, y_ticks=[float(v) for v in range(0, top_b + 1, 2)],
                            x_tick_text=x_text)
-    items += list(scene_b.transformed(offset=(xb, 0.0)).items)
+    items += _chart_items(scene_b, (xb, 0.0))
     for xv, yv in zip(m["xs"], m["samples_psi"]):
         p = cb.to_cm((xv, yv))
         items.append(Marker((float(p[0]) + xb, float(p[1])), "o", "diagnostic point", role="lattice_samples"))
@@ -617,17 +633,17 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
     for name in styles:
         cc.curves[name] = np.stack([m["phases"], m["errors"][name]], -1)
     cc.curves["zero"] = np.array([[0.0, 0.0], [1.0, 0.0]])
-    items += list(render_chart(cc, x_label="lattice shift$/h$", y_label="flux error [\\%]",
+    items += _chart_items(render_chart(cc, x_label="lattice shift$/h$", y_label="flux error [\\%]",
                                curve_styles={"zero": "mesh hidden", **styles}, region_text={},
-                               x_ticks=[0.0, 0.5, 1.0], y_ticks=[-top_c, 0.0, top_c]).transformed(offset=(xc, 0.0)).items)
+                               x_ticks=[0.0, 0.5, 1.0], y_ticks=[-top_c, 0.0, top_c]), (xc, 0.0))
     if labels:
         title_y = CHART_HEIGHT + 1.0
         items += [
-            Label((0.5 * CHART_WIDTH, title_y), "(a) field near the ring" + _cite(1, 4), "label", anchor="south",
+            Label((0.5 * CHART_WIDTH, title_y), "(a) field near the ring", "label", anchor="south",
                   role="title"),
-            Label((xb + 0.5 * CHART_WIDTH, title_y), "(b) flux near the ring" + _cite(2), "label", anchor="south",
+            Label((xb + 0.5 * CHART_WIDTH, title_y), "(b) flux near the ring", "label", anchor="south",
                   role="title"),
-            Label((xc + 0.5 * CHART_WIDTH, title_y), "(c) lattice phase error" + _cite(3), "label", anchor="south",
+            Label((xc + 0.5 * CHART_WIDTH, title_y), "(c) lattice phase error", "label", anchor="south",
                   role="title"),
         ]
         items += [Label(tuple(ca.to_cm((-0.52, 2.2))), "ideal ring", "small label", anchor="east",
@@ -635,8 +651,8 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
                   Label(tuple(ca.to_cm((-1.45, 0.45))), "uniform core", "small label", anchor="west",
                         role="curve:core"),
                   Label(tuple(ca.to_cm((0.05, 2.35))), "$d = a$", "small label", anchor="west", role="core_surface"),
-                  Label(tuple(ca.to_cm((0.35, 1.9))), "dots: the core\\\\ as 2560 rings", "small label,align=left",
-                        anchor="north west", role="lattice_samples")]
+                  Label(tuple(ca.to_cm((-0.55, 0.95))), "red dots: the core\\\\ as 2,560 rings", "small label,align=right",
+                        anchor="south east", role="lattice_samples")]
         pr = cb.to_cm((-1.0, float(np.interp(-1.0, m["x"], m["ring_psi"]))))
         pc = cb.to_cm((-1.2, float(m["core_psi"][0])))
         items += [Label((float(pr[0]) + xb + 0.15, float(pr[1]) + 0.1), "ring: $\\ln(1/d)$", "small label",
@@ -650,19 +666,11 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
             items += [Polyline.of([(xc + CHART_WIDTH + 0.5, y), (xc + CHART_WIDTH + 1.3, y)], styles[name],
                                   role=f"legend:{name}"),
                       Label((xc + CHART_WIDTH + 1.45, y), text, "small label", anchor="west", role=f"legend:{name}")]
-        _notes(items, -1.0, xc + CHART_WIDTH + 4.6, -2.3, (
-            "$B_a = \\mu_0 I/(2\\pi a)$. Within $d \\ll R$ the ring's field is that of a line current "
-            "(Jackson 1999, \\S 5.3); a uniform core of radius $a$ is linear inside and identical outside. "
-            "Inside the core the rings add the ring's own $O(a/R)$ toroidal field.",
-            "Ring flux $\\to \\mu_0 IR(\\ln(8R/d) - 2)$ for $d \\ll R$; the embedded core is finite on its axis, "
-            "and its current-weighted mean is the ring self-inductance $\\mu_0R(\\ln(8R/a) - 7/4)$ "
-            "(Smythe 1968, \\S 8.10).",
-            "Lattice of rings at cell centres, shifted diagonally; binary counts a cell whole if its centre is "
-            "inside, fractional by its area inside (\\texttt{fractional\\_cell\\_weights\\_from\\_boundary}). "
-            "Reference: the core as 23\\,040 rings.",
-            f"$R = {_RING_R:g}$\\,m, $a = {1000 * _CORE_A:g}$\\,mm, all distances straight up from the ring: a local "
-            "picture, not the toroidal solution; corrections are $O(d/R)$.",
-        ), columns=2)
+        items.append(Label((0.5 * CHART_WIDTH, -1.6), "$B_a = \\mu_0 I/(2\\pi a)$; $d$ straight up from the ring",
+                           "small label", anchor="north", role="caption"))
+        items.append(Label((xc + 0.5 * CHART_WIDTH, -1.6),
+                           "core as rings on a lattice of spacing $h$, slid diagonally;\\\\ flux error at $d = 1.5a$",
+                           "small label,align=center", anchor="north", role="caption"))
     return Diagram("filament_singularity_regularization", Scene(tuple(items)),
                    model={"errors": m["errors"], "phases": m["phases"], "x": m["x"], "ring_b": m["ring_b"],
                           "core_b": m["core_b"], "ring_psi": m["ring_psi"], "core_psi": m["core_psi"],

@@ -73,11 +73,12 @@ def test_straight_core_tends_to_the_line_as_the_core_shrinks():
 
 def test_straight_core_embedded_in_a_ring_is_the_thin_ring_limit_of_the_exact_kernel():
     r0, a, current = 1.0, 0.01, 1.0e5
-    for rho in (0.02, 0.005 * 4, 0.04):
+    for rho in (0.01, 0.02, 0.04):
         _, flux = straight_filament_core_field(rho, current, a)
         embedded = 2 * np.pi * r0 * (flux + MU0 * current / (2 * np.pi) * (np.log(8 * r0 / a) - 2))
         exact = current * green_psi_exact(r0, rho, r0, 0.0)
-        assert embedded == pytest.approx(exact, rel=2 * rho / r0)  # O(rho/R) corrections
+        # O(rho/R) corrections, measured below 5e-4: tight enough that a wrong constant (-7/4 for -2) fails
+        assert embedded == pytest.approx(exact, rel=2e-3)
 
 
 def test_straight_core_mean_flux_gives_the_ring_self_inductance():
@@ -89,7 +90,8 @@ def test_straight_core_mean_flux_gives_the_ring_self_inductance():
     assert inductance == pytest.approx(MU0 * r0 * (np.log(8 * r0 / a) - 1.75), rel=1e-6)
 
 
-@pytest.mark.parametrize("bad", [dict(distance=-1e-3), dict(core_radius=0.0), dict(core_radius=np.nan)])
+@pytest.mark.parametrize("bad", [dict(distance=-1e-3), dict(distance=np.nan), dict(core_radius=0.0),
+                                 dict(core_radius=np.nan), dict(core_radius=np.inf), dict(current=np.inf)])
 def test_straight_core_rejects_bad_geometry(bad):
     kw = dict(distance=0.1, current=1.0, core_radius=0.05) | bad
     with pytest.raises(ValueError):
@@ -141,6 +143,9 @@ def test_filament_flux_refuses_points_on_a_filament_and_bad_filaments():
     for bad in (([0.0], [0.0], [1.0]), ([0.5, 0.6], [0.0], [1.0]), ([0.5], [np.nan], [1.0]), ([], [], [])):
         with pytest.raises(ValueError):
             filament_flux_and_field(*bad, 0.9, 0.0, psi_per_radian=False)
+    for r_obs, z_obs in ((np.nan, 0.0), (0.9, np.inf), (-0.1, 0.0)):
+        with pytest.raises(ValueError, match="observation"):
+            filament_flux_and_field([0.5], [0.0], [1.0], r_obs, z_obs, psi_per_radian=False)
 
 
 def test_discretized_core_reproduces_the_regularized_ring_inside_and_outside():
@@ -195,6 +200,7 @@ def test_filament_field_obeys_ampere_against_the_solovev_flux_map(topology):
 
 
 def test_discrete_moments_of_gridded_current_equal_the_gridded_moments():
+    """An identity check, not an independent truth: both routes use the same cell areas."""
     eq, j, w, rf, zf, cur = _solovev_filaments("single_null")
     rep = discrete_current_moments(rf, zf, cur, max_order=4)
     total, r_c, z_c = current_centroid(j, eq.r, eq.z, weights=w)
@@ -244,5 +250,6 @@ def test_central_moments_are_invariant_under_rigid_shift_and_current_scaling():
 def test_discrete_moments_refuse_a_zero_total_and_a_low_order():
     with pytest.raises(ValueError, match="zero"):
         discrete_current_moments([0.5, 0.6], [0.0, 0.0], [1.0, -1.0])
-    with pytest.raises(ValueError):
-        discrete_current_moments([0.5], [0.0], [1.0], max_order=1)
+    for order in (1, 2.9):
+        with pytest.raises(ValueError):
+            discrete_current_moments([0.5], [0.0], [1.0], max_order=order)

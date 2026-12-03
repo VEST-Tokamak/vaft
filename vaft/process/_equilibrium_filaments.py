@@ -18,8 +18,9 @@ from vaft.data.equilibrium import CurrentMomentRepresentation, DerivationProvena
 from vaft.formula.green import green_br_bz_exact, green_psi_exact
 
 #: Observation points closer than this fraction of the filament radius to a
-#: filament are refused: there the ring's flux diverges logarithmically and its
-#: field as 1/d, and no answer is better than a large wrong one.
+#: filament are refused.  This catches (near-)exact coincidence only, where the
+#: elliptic kernels return inf or NaN; a point a little farther out gets the
+#: ideal ring's large 1/d field, which is the correct answer for a ring.
 _COINCIDENT_FRACTION = 1e-9
 
 
@@ -75,13 +76,14 @@ def filament_flux_and_field(
     ------
     ValueError
         Filament arrays of different lengths, empty, non-finite, or a
-        non-positive filament radius; *psi_per_radian* not a bool; an
-        observation point on a filament, where the ring flux and field diverge.
+        non-positive filament radius; *psi_per_radian* not a bool; a
+        non-finite or negative-radius observation point; an observation point
+        on a filament, where the ring flux and field diverge.
 
     Processing steps
     ----------------
-    1. Validate the filaments and refuse observation points within 1e-9 of a
-       filament radius of one.
+    1. Validate the filaments and the observation points, and refuse an
+       observation point closer to a filament than 1e-9 times its radius.
     2. Sum ``I_k`` times :func:`vaft.formula.green.green_psi_exact` and
        :func:`vaft.formula.green.green_br_bz_exact` over the filaments.
     3. Divide the flux by 2 pi when *psi_per_radian* is true.
@@ -127,6 +129,8 @@ def filament_flux_and_field(
         raise ValueError(f"psi_per_radian must be True (Wb/rad) or False (Wb), not {psi_per_radian!r}")
     r, z, i = _filaments(r_filament, z_filament, current)
     ro, zo = np.broadcast_arrays(np.asarray(r_obs, dtype=float), np.asarray(z_obs, dtype=float))
+    if not (np.all(np.isfinite(ro)) and np.all(np.isfinite(zo))) or np.any(ro < 0.0):
+        raise ValueError("observation points must be finite with R >= 0")
     shape = ro.shape
     ro, zo = ro.reshape(-1, 1), zo.reshape(-1, 1)
     distance = np.hypot(ro - r[None, :], zo - z[None, :])
@@ -207,7 +211,9 @@ def discrete_current_moments(
     covariance is positive semi-definite and its rank is at most
     ``min(2, N_f - 1)``; with mixed signs it can be indefinite and the
     "widths" lose their meaning, and a near-cancelling total makes every
-    normalized moment ill-conditioned.  A set of N filaments determines its
+    normalized moment ill-conditioned.  Only an exactly zero total is refused,
+    as in :func:`derive_current_moments`; a relative near-zero threshold
+    waits on the #943 Part B decision and will apply to both.  A set of N filaments determines its
     moments, not the reverse: filament count alone does not say which moment
     orders magnetic data can recover.
 
@@ -216,8 +222,8 @@ def discrete_current_moments(
     .. [1] Issue #2468 (discrete moments) and issue #943 (moment definitions).
     """
     r, z, i = _filaments(r_filament, z_filament, current)
-    if int(max_order) < 2:
-        raise ValueError("max_order must be at least 2")
+    if isinstance(max_order, bool) or int(max_order) != max_order or int(max_order) < 2:
+        raise ValueError(f"max_order must be an integer of at least 2, not {max_order!r}")
     total = float(np.sum(i))
     if total == 0.0 or not np.isfinite(total):
         raise ValueError("the total filament current is zero; the centroid is undefined")

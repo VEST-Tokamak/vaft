@@ -1170,7 +1170,8 @@ def straight_filament_core_field(distance, current, core_radius) -> Tuple[np.nda
     Raises
     ------
     ValueError
-        A negative ``distance`` or a non-positive ``core_radius``.
+        A negative or non-finite ``distance``, a non-positive or non-finite
+        ``core_radius``, or a non-finite ``current``.
 
     Assumptions
     -----------
@@ -1202,10 +1203,12 @@ def straight_filament_core_field(distance, current, core_radius) -> Tuple[np.nda
         np.asarray(current, dtype=float),
         np.asarray(core_radius, dtype=float),
     )
-    if np.any(rho < 0.0):
-        raise ValueError("straight_filament_core_field: distance must be non-negative")
-    if np.any(~(a > 0.0)):
-        raise ValueError("straight_filament_core_field: core_radius must be positive")
+    if np.any(~np.isfinite(rho)) or np.any(rho < 0.0):
+        raise ValueError("straight_filament_core_field: distance must be finite and non-negative")
+    if np.any(~np.isfinite(a)) or np.any(~(a > 0.0)):
+        raise ValueError("straight_filament_core_field: core_radius must be finite and positive")
+    if np.any(~np.isfinite(current)):
+        raise ValueError("straight_filament_core_field: current must be finite")
     scale = MU0 * current / (2.0 * np.pi)
     inside = rho < a
     rho_out = np.where(inside, a, rho)
