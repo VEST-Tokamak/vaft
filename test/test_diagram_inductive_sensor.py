@@ -32,7 +32,7 @@ def test_chain_layout_is_clean(chain):
     assert_clean(check_layout(chain, fit=HAS_TEX))
 
 
-def _top(items):
+def _y_extent(items):
     ys = []
     for it in items:
         if hasattr(it, "points"):
@@ -49,7 +49,7 @@ def test_sensor_and_circuit_sit_above_the_procedure(chain):
     xs = [parts[k][0] for k in ("coil", "shunt", "integrator", "adc")]
     assert xs == sorted(xs)
     above = [it for it in chain.scene.items if it.role.startswith(("circuit", "sensor"))]
-    lowest, _ = _top(above)
+    lowest, _ = _y_extent(above)
     assert lowest > max(r.y1 for r in boxes(chain).values()) + 1.5
 
 
@@ -57,7 +57,7 @@ def test_the_sensor_illustration_names_what_it_measures(chain):
     roles = {it.role for it in chain.scene.items}
     assert {"sensor:coil", "sensor:area", "sensor:field", "sensor:flux", "sensor:emf", "sensor:terminal"} <= roles
     text = " ".join(getattr(it, "text", "") for it in chain.scene.items if it.role.startswith("sensor"))
-    for symbol in ("B_n", "N", "area $A$", "\\Phi = N A B_n", "\\mathrm{d}\\Phi/\\mathrm{d}t", "$+$", "$-$"):
+    for symbol in ("B_n", "$N = ", "area $A$", "\\Phi = N A B_n", "\\mathrm{d}\\Phi/\\mathrm{d}t", "$+$", "$-$"):
         assert symbol in text, symbol
     # the field lines thread the coil: they span it along its axis
     coil = [it for it in chain.scene.items if it.role == "sensor:coil" and hasattr(it, "points")][0]
@@ -133,6 +133,11 @@ def test_two_terminal_symbols_end_on_their_terminals():
     assert amp.terminals["minus"][1] > 0 > amp.terminals["plus"][1]
     with pytest.raises(ValueError):
         cc.resistor((0.0, 0.0), (0.5, 0.0))     # shorter than the symbol body
+    # the minus sign stays horizontal whichever way the source points
+    for b_end in ((0.0, -2.0), (2.0, 0.0)):
+        minus = [it for it in cc.emf_source((0.0, 0.0), b_end) if it.role.endswith(":sign")][-1]
+        (x0, y0), (x1, y1) = minus.points
+        assert y0 == y1 and x0 != x1
 
 
 def _segments(polyline):

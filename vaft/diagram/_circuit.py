@@ -166,9 +166,10 @@ def emf_source(a: Point, b: Point, *, radius: float = 0.3, style: str = WIRE, ro
     ring = centre[None, :] + radius * (np.cos(theta)[:, None] * u[None, :] + np.sin(theta)[:, None] * n[None, :])
     m = 0.08
     plus_at, minus_at = centre - 0.5 * radius * u, centre + 0.5 * radius * u
+    ex, ey = np.array([1.0, 0.0]), np.array([0.0, 1.0])   # signs stay upright in any orientation
     sign = f"{role}:sign"
     return [Polyline.of([pa, s0], style, role=role), Polyline.of(ring, style, role=f"{role}:body", closed=True),
-            Polyline.of([plus_at - m * u, plus_at + m * u], style, role=sign),
-            Polyline.of([plus_at - m * n, plus_at + m * n], style, role=sign),
-            Polyline.of([minus_at - m * n, minus_at + m * n], style, role=sign),
+            Polyline.of([plus_at - m * ex, plus_at + m * ex], style, role=sign),
+            Polyline.of([plus_at - m * ey, plus_at + m * ey], style, role=sign),
+            Polyline.of([minus_at - m * ex, minus_at + m * ex], style, role=sign),
             Polyline.of([s1, pb], style, role=role)]
