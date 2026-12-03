@@ -199,7 +199,8 @@ __all__ = ["__version__"]
 #   against, the magnetic-sigma scan and the (2,1) working setting, named
 #   presets in pipelines 1 and 2, Ip chi-square with the prescribed vessel
 #   current, the Green table built per machine era (#891, #918, #924,
-#   #1038, #1379); BREAKING: the #891 working setting statistical_891 is
+#   #1038, #1379); BREAKING: the #891 working setting statistical_891 (renamed
+#   vest_standard on 2026-12-03) is
 #   the library default for every EFIT run that names no configuration
 #   (statistical sigma with a 2 % floor, probes x3.62, loops x2.15, Ip x4,
 #   diamagnetic flux x16, KPPCUR 2 / KFFCUR 1, psi-only exit, up to 514
