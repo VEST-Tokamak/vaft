@@ -201,6 +201,9 @@ CORE_MODULES: tuple[str, ...] = (
     # Packaging and documentation policy. Metadata reads; they catch the
     # breakage `package` cannot see until it is already building a wheel.
     "contracts/test_dependency_policy_matrix.py",
+    # The wheel-portability audit's loader rules on synthetic ELF and
+    # wheels, offline; the real per-platform audit is the main-gate workflow.
+    "test_audit_binary_wheels.py",
     # The issue/PR reference audit's detector and baseline shape. String
     # matching on literals; the tree-wide scan itself is the advisory CI job.
     "test_audit_issue_refs.py",
