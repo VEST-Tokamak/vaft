@@ -1622,7 +1622,12 @@ def _efit_configuration(ods, collection: dict) -> str:
             record = None
     if not isinstance(record, dict) or not record.get("name"):
         return "unrecorded"
-    return f"{record['name']}@{str(record.get('scientific_sha256', ''))[:12]}"
+    from vaft.code.efit.presets import canonical_preset_name
+
+    # A product built before a preset was renamed records the old name for
+    # the same configuration (same sha): label both by the current name.
+    name = canonical_preset_name(str(record["name"]))
+    return f"{name}@{str(record.get('scientific_sha256', ''))[:12]}"
 
 
 def _slice_artifacts(collection: dict, eq_time) -> dict:

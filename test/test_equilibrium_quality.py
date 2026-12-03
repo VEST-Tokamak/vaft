@@ -161,6 +161,9 @@ def test_product_evidence_goes_only_to_the_setting_that_made_the_product(tmp_pat
     evidence = module.ProductEvidence(tmp_path, "statistical_891")
     assert "another" not in evidence({"shot": 1, "time_s": 0.3, "setting": "statistical_891"})["evidence_status"]
     assert evidence({"shot": 1, "time_s": 0.3, "setting": "p1f1"})["evidence_status"].startswith("product is setting")
+    # A label row written before the default was renamed still matches the renamed product.
+    renamed = module.ProductEvidence(tmp_path, "vest_standard")
+    assert "product is setting" not in renamed({"shot": 1, "time_s": 0.3, "setting": "statistical_891"})["evidence_status"]
 
 
 def test_constraint_points_use_the_efit_quality_tables():

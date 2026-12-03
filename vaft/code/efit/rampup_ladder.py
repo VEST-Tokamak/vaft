@@ -1,0 +1,432 @@
+"""The current-ramp preset ladder: re-reconstruct the rise slices the default loses.
+
+Policy #2546.  The default configuration (``vest_standard``) forces the FF'
+edge value to zero and cannot represent the tall, low-li inboard current
+column of the current rise, so it fails there.  For each slice the primary
+pass did not converge, in the rise or the post-peak transition (until the
+default first converges after the Ip peak; see :func:`ladder_eligible`), the ladder
+tries ``RAMPUP_LADDER`` in order:
+
+1. ``rampup_free_edge`` -- the default with free p'/FF' edge values;
+2. ``rampup_force_free`` -- p' = 0, a free-edge two-term FF', an inboard seed;
+   also tried when step 1 converged on the outboard branch.
+
+A step's solution is accepted only if it passes :class:`LadderAcceptance`.
+The first accepted step wins.  A slice no step reconstructs is recorded
+``undetermined`` (not GS-representable with these models), not as a solver
+error.
+
+What this module decides is pure and EFIT-free (eligibility, acceptance, the
+record); :func:`run_rampup_ladder` runs EFIT through a caller-supplied
+function, so the decisions are testable without the binary.
+
+Convergence is EFIT's own exit line, ``iconvr=2`` (:func:`parse_slices`),
+not ``accepted``: ``chkerr`` refuses beta_p < 0, which a p' = 0 solution
+reaches by rounding.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import shutil
+from dataclasses import asdict, dataclass
+from pathlib import Path
+from typing import Any, Callable, Iterable, Mapping, Sequence
+
+import numpy as np
+
+from .presets import DEFAULT_PRESET, RAMPUP_LADDER
+from .slice_name import file_name_microseconds
+from .termination import parse_slices
+
+__all__ = [
+    "LADDER_RECORD",
+    "LadderAcceptance",
+    "converged_by_time",
+    "kfile_plasma_current",
+    "mfile_fit_variables",
+    "ladder_eligible",
+    "run_rampup_ladder",
+    "slice_acceptance",
+]
+
+#: The record the run stage writes beside the k-file manifest; the collection
+#: stage reads it into each slice's provenance.
+LADDER_RECORD = "efit_rampup_ladder.json"
+
+#: The ladder's own working tree under the shot's EFIT directory.
+LADDER_DIR = "ladder"
+
+_PLASMA = re.compile(r"(?mi)(?<![A-Z0-9_])PLASMA\s*=\s*([-+0-9.EeDd]+)")
+
+
+@dataclass(frozen=True)
+class LadderAcceptance:
+    """What a ladder step's solution must satisfy to be published (#2546 section 4).
+
+    Each check reads the a-file, the m-file or EFIT's log.  A check whose
+    input is missing fails: an unreadable solution is not accepted.
+    """
+
+    ip_ratio: tuple[float, float] = (0.70, 1.10)
+    #: Inboard branch: the outboard compact branch sits at rcntr 0.52-0.59 m.
+    rcntr_max_m: float = 0.45
+    li_open: tuple[float, float] = (0.1, 1.0)
+    probe_reduced_chi2_max: float = 10.0
+    loop_reduced_chi2_max: float = 6.0
+    #: |measured - reconstructed| / sigma of the diamagnetic flux, when fitted.
+    diamagnetic_z_max: float = 2.0
+
+    def to_dict(self) -> dict[str, Any]:
+        return asdict(self)
+
+
+def kfile_plasma_current(path: str | Path) -> float | None:
+    """The measured plasma current ``PLASMA`` [A] a k-file carries, or None."""
+    found = _PLASMA.findall(Path(path).read_text(encoding="utf-8", errors="replace"))
+    if not found:
+        return None
+    try:
+        return float(found[-1].replace("D", "E").replace("d", "e"))
+    except ValueError:
+        return None
+
+
+def _time_ms(path: str | Path) -> float | None:
+    microseconds = file_name_microseconds(path)
+    return None if microseconds is None else microseconds / 1000.0
+
+
+def converged_by_time(log_text: str) -> dict[int, dict[str, Any]]:
+    """EFIT's verdict per slice, keyed by the whole millisecond EFIT prints.
+
+    A time EFIT printed twice (two slices within one millisecond) is dropped:
+    it cannot be matched to a k-file, and an unmatched slice is treated as
+    unconverged rather than given its neighbour's verdict.
+    """
+    out: dict[int, dict[str, Any]] = {}
+    seen: set[int] = set()
+    for record in parse_slices(log_text):
+        time_ms = record.get("time_ms")
+        if time_ms is None:
+            continue
+        key = int(round(float(time_ms)))
+        if key in seen:
+            out.pop(key, None)
+            continue
+        seen.add(key)
+        out[key] = {
+            "exit_path": record.get("exit_path"),
+            "converged": record.get("exit_path") == "iconvr=2" and not record.get("collapsed"),
+            "accepted": record.get("accepted"),
+            "failures": [f.get("code") for f in record.get("failures", [])],
+            "solver_errors": [e.get("routine") for e in record.get("solver_errors", [])],
+        }
+    return out
+
+
+def ladder_eligible(
+    kfiles: Sequence[str | Path],
+    verdicts: Mapping[int, Mapping[str, Any]],
+    *,
+    after_peak_ms: float = 4.0,
+) -> list[Path]:
+    """The primary k-files the ladder re-runs: the unconverged slices of the rise and the post-peak transition.
+
+    That is every unconverged slice before the first slice the primary pass
+    converges at or after the Ip peak (the largest |PLASMA| over the shot's
+    k-files); with no such slice, up to the peak + ``after_peak_ms``.  The
+    transition is shot-dependent: on 42962 the peak is at 325 ms and the
+    default converges from 332 ms, and the force-free model reconstructs 330
+    and 331.  Failures after the default has converged once past the peak are
+    ramp-down failures and are not eligible; they have other causes.  A slice
+    with no EFIT verdict (no matching log record) counts as unconverged.
+    """
+    rows = []
+    for path in kfiles:
+        time_ms = _time_ms(path)
+        ip = kfile_plasma_current(path)
+        if time_ms is None or ip is None:
+            continue
+        converged = bool(verdicts.get(int(round(time_ms)), {}).get("converged"))
+        rows.append((Path(path), time_ms, abs(ip), converged))
+    if not rows:
+        return []
+    peak_time = max(rows, key=lambda row: row[2])[1]
+    after = [time_ms for _p, time_ms, _ip, converged in rows if converged and time_ms >= peak_time]
+    if after:
+        eligible = [p for p, time_ms, _ip, converged in rows if not converged and time_ms < min(after)]
+    else:
+        eligible = [p for p, time_ms, _ip, converged in rows if not converged and time_ms <= peak_time + after_peak_ms]
+    return sorted(eligible, key=lambda p: _time_ms(p))
+
+
+#: The m-file variables :func:`slice_acceptance` reads.
+MFILE_FIT_VARIABLES = ("saimpi", "fwtmp2", "saisil", "fwtsi", "fwtdia", "diamag", "cdflux", "sigdia")
+
+
+def mfile_fit_variables(meqdsk: Any, time_index_efit: int = 0) -> dict[str, Any]:
+    """The fit variables of one m-file slice as plain arrays (``read_meqdsk`` wraps them in ``MVariable``)."""
+    out = {}
+    for name in MFILE_FIT_VARIABLES:
+        value = meqdsk._at(name, time_index_efit)
+        if value is not None:
+            out[name] = value
+    return out
+
+
+def _reduced_chi2(variables: Mapping[str, Any], chi: str, weight: str) -> float | None:
+    if chi not in variables or weight not in variables:
+        return None
+    c = np.asarray(variables[chi], dtype=float).reshape(-1)
+    w = np.asarray(variables[weight], dtype=float).reshape(-1)
+    n = min(c.size, w.size)
+    fitted = (w[:n] > 0) & np.isfinite(c[:n])
+    if not fitted.any():
+        return None
+    return float(np.sum(c[:n][fitted]) / np.count_nonzero(fitted))
+
+
+def _first(variables: Mapping[str, Any], name: str) -> float | None:
+    if name not in variables:
+        return None
+    values = np.asarray(variables[name], dtype=float).reshape(-1)
+    return float(values[0]) if values.size and np.isfinite(values[0]) else None
+
+
+def slice_acceptance(
+    *,
+    verdict: Mapping[str, Any] | None,
+    afile_scalars: Mapping[str, Any] | None,
+    mfile_variables: Mapping[str, Any] | None,
+    criteria: LadderAcceptance = LadderAcceptance(),
+) -> dict[str, Any]:
+    """Judge one ladder solution; returns ``accepted``, ``reasons`` and the metrics read."""
+    reasons: list[str] = []
+    metrics: dict[str, Any] = {}
+    if not (verdict or {}).get("converged"):
+        reasons.append(f"not converged ({(verdict or {}).get('exit_path')})")
+    scalars = afile_scalars or {}
+
+    def scalar(name: str) -> float | None:
+        try:
+            value = float(scalars[name])
+        except (KeyError, TypeError, ValueError):
+            return None
+        return value if np.isfinite(value) else None
+
+    ipmhd, ipmeas = scalar("ipmhd"), scalar("ipmeas")
+    ratio = ipmhd / ipmeas if ipmhd is not None and ipmeas not in (None, 0.0) else None
+    metrics["ip_ratio"] = ratio
+    if ratio is None or not criteria.ip_ratio[0] <= ratio <= criteria.ip_ratio[1]:
+        reasons.append(f"Ip_EFIT/Ip_meas {ratio} outside {criteria.ip_ratio}")
+    rcntr = scalar("rcntr")
+    # The a-file stores rcntr in cm.
+    rcntr_m = None if rcntr is None else (rcntr / 100.0 if rcntr > 5.0 else rcntr)
+    metrics["rcntr_m"] = rcntr_m
+    if rcntr_m is None or rcntr_m > criteria.rcntr_max_m:
+        reasons.append(f"rcntr {rcntr_m} m outboard of {criteria.rcntr_max_m} m")
+    li = scalar("li")
+    metrics["li"] = li
+    if li is None or not criteria.li_open[0] < li < criteria.li_open[1]:
+        reasons.append(f"li {li} outside {criteria.li_open}")
+    metrics["beta_p"] = scalar("betap")
+
+    variables = mfile_variables or {}
+    probe = _reduced_chi2(variables, "saimpi", "fwtmp2")
+    loop = _reduced_chi2(variables, "saisil", "fwtsi")
+    metrics["probe_reduced_chi2"], metrics["loop_reduced_chi2"] = probe, loop
+    if probe is None or probe > criteria.probe_reduced_chi2_max:
+        reasons.append(f"probe chi2/N {probe} above {criteria.probe_reduced_chi2_max}")
+    if loop is None or loop > criteria.loop_reduced_chi2_max:
+        reasons.append(f"loop chi2/N {loop} above {criteria.loop_reduced_chi2_max}")
+    weight = _first(variables, "fwtdia")
+    if weight is not None and weight > 0:
+        measured, fitted, sigma = (_first(variables, n) for n in ("diamag", "cdflux", "sigdia"))
+        z = (measured - fitted) / sigma if None not in (measured, fitted, sigma) and sigma else None
+        metrics["diamagnetic_z"] = z
+        if z is None or abs(z) > criteria.diamagnetic_z_max:
+            reasons.append(f"diamagnetic |z| {z} above {criteria.diamagnetic_z_max}")
+    return {"accepted": not reasons, "reasons": reasons, "metrics": metrics}
+
+
+def _outputs_by_time(paths: Iterable[str | Path]) -> dict[int, Path]:
+    out: dict[int, Path] = {}
+    for path in paths:
+        time_ms = _time_ms(path)
+        if time_ms is not None:
+            out[int(round(time_ms))] = Path(path)
+    return out
+
+
+#: run(kfiles, workdir) -> (log text, a-files, m-files, g-files)
+RunStep = Callable[[Sequence[Path], Path], tuple[str, Sequence[Path], Sequence[Path], Sequence[Path]]]
+
+
+def run_rampup_ladder(
+    *,
+    efit_dir: str | Path,
+    primary_kfiles: Sequence[str | Path],
+    primary_log: str,
+    run_step: RunStep,
+    read_afile: Callable[[Path], Mapping[str, Any]],
+    read_mfile: Callable[[Path], Mapping[str, Any]],
+    criteria: LadderAcceptance = LadderAcceptance(),
+    ladder: Sequence[str] = RAMPUP_LADDER,
+) -> dict[str, Any]:
+    """Run the ladder on the slices the primary pass lost and install what it reconstructs.
+
+    The ladder k-files were written by the k-file stage under
+    ``<efit_dir>/ladder/<preset>/kfile/`` with the primary k-files' names.  An
+    accepted step's k-, g-, a- and m-files replace the primary's in
+    ``<efit_dir>/{k,g,a,m}file/``; the primary's are kept under
+    ``<efit_dir>/ladder/primary/``.  Returns the record (also written by the
+    caller): per eligible slice, every step tried and the preset that won.
+    """
+    efit_dir = Path(efit_dir)
+    record: dict[str, Any] = {
+        "schema_version": 1,
+        "policy": "#2546",
+        "primary_preset": DEFAULT_PRESET,
+        "ladder": list(ladder),
+        "acceptance": criteria.to_dict(),
+        "eligible": 0,
+        "reconstructed": 0,
+        "slices": {},
+    }
+    grid = whole_millisecond_grid_problem(primary_kfiles)
+    if grid is not None:
+        # Slices are matched to EFIT's log, a-, m- and g-files by whole millisecond.
+        record["skipped"] = grid
+        return record
+    verdicts = converged_by_time(primary_log)
+    eligible = ladder_eligible(primary_kfiles, verdicts)
+    record["eligible"] = len(eligible)
+    pending = {int(round(_time_ms(p))): p for p in eligible}
+    for path in eligible:
+        record["slices"][path.name] = {
+            "time_ms": _time_ms(path),
+            "primary": dict(verdicts.get(int(round(_time_ms(path))), {"exit_path": None, "converged": False})),
+            "steps": [],
+            "preset": None,
+            "status": "undetermined",
+        }
+    for preset in ladder:
+        if not pending:
+            break
+        step_dir = efit_dir / LADDER_DIR / preset
+        kfiles = []
+        for key, primary in sorted(pending.items()):
+            candidate = step_dir / "kfile" / primary.name
+            if candidate.is_file():
+                kfiles.append(candidate)
+            else:
+                record["slices"][primary.name]["steps"].append(
+                    {"preset": preset, "accepted": False, "reasons": [f"no ladder k-file {candidate}"]})
+        if not kfiles:
+            continue
+        try:
+            log, afiles, mfiles, gfiles = run_step(kfiles, step_dir)
+        except Exception as error:  # noqa: BLE001 - a failed step rejects its slices, never the stage
+            for kfile in kfiles:
+                record["slices"][kfile.name]["steps"].append(
+                    {"preset": preset, "accepted": False, "reasons": [f"step failed: {error!r}"]})
+            continue
+        step_verdicts = converged_by_time(log)
+        a_by, m_by, g_by = _outputs_by_time(afiles), _outputs_by_time(mfiles), _outputs_by_time(gfiles)
+        for kfile in kfiles:
+            key = int(round(_time_ms(kfile)))
+            afile, mfile, gfile = a_by.get(key), m_by.get(key), g_by.get(key)
+            unreadable = []
+            afile_scalars = mfile_variables = None
+            try:
+                afile_scalars = read_afile(afile) if afile else None
+            except Exception as error:  # noqa: BLE001 - an unreadable output rejects the slice
+                unreadable.append(f"a-file unreadable: {error!r}")
+            try:
+                mfile_variables = read_mfile(mfile) if mfile else None
+            except Exception as error:  # noqa: BLE001
+                unreadable.append(f"m-file unreadable: {error!r}")
+            judged = slice_acceptance(
+                verdict=step_verdicts.get(key),
+                afile_scalars=afile_scalars,
+                mfile_variables=mfile_variables,
+                criteria=criteria,
+            )
+            if unreadable:
+                judged["accepted"] = False
+                judged["reasons"].extend(unreadable)
+            if gfile is None:
+                judged["accepted"] = False
+                judged["reasons"].append("no g-file")
+            entry = record["slices"][kfile.name]
+            entry["steps"].append({"preset": preset, "exit_path": (step_verdicts.get(key) or {}).get("exit_path"),
+                                   **judged})
+            if judged["accepted"]:
+                _install(efit_dir, kfile, gfile, afile, mfile)
+                entry["preset"], entry["status"] = preset, "reconstructed"
+                pending.pop(key, None)
+    record["reconstructed"] = sum(1 for s in record["slices"].values() if s["preset"])
+    return record
+
+
+def whole_millisecond_grid_problem(kfiles: Iterable[str | Path]) -> str | None:
+    """Why these slices cannot be keyed by whole millisecond, or None when they can.
+
+    EFIT's log names a slice by its whole millisecond; the ladder matches every
+    output by that key, so a sub-millisecond or colliding grid would pair a
+    slice with its neighbour's verdict and files.
+    """
+    seen: set[int] = set()
+    for path in kfiles:
+        microseconds = file_name_microseconds(path)
+        if microseconds is None:
+            return f"no slice time in {Path(path).name}"
+        if microseconds % 1000:
+            return f"slice {Path(path).name} is not on a whole-millisecond grid"
+        if microseconds // 1000 in seen:
+            return f"two slices share {microseconds // 1000} ms"
+        seen.add(microseconds // 1000)
+    return None
+
+
+def restore_primary(efit_dir: str | Path) -> int:
+    """Undo an earlier run's installs: move the primary's files back from ``ladder/primary/``.
+
+    The run stage calls this before the primary pass, so a re-run of that stage
+    alone runs the default preset on the default k-files, never on a ladder
+    solution installed by the previous run.  Returns the number of files moved.
+    """
+    efit_dir = Path(efit_dir)
+    keep = efit_dir / LADDER_DIR / "primary"
+    moved = 0
+    if keep.is_dir():
+        for source in sorted(keep.glob("?file/*")):
+            target = efit_dir / source.parent.name / source.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source.replace(target)
+            moved += 1
+        shutil.rmtree(keep)
+    return moved
+
+
+def _install(efit_dir: Path, kfile: Path, gfile: Path | None, afile: Path | None, mfile: Path | None) -> None:
+    """Put a ladder step's files where the collection reads them, keeping the primary's aside."""
+    keep = efit_dir / LADDER_DIR / "primary"
+    for kind, source in (("k", kfile), ("g", gfile), ("a", afile), ("m", mfile)):
+        directory = efit_dir / f"{kind}file"
+        directory.mkdir(parents=True, exist_ok=True)
+        name = f"{kind}{kfile.name[1:]}"
+        target = directory / name
+        kept = keep / f"{kind}file" / name
+        if target.exists() and not kept.exists():
+            # Never let a second install overwrite the primary's copy.
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            target.replace(kept)
+        if source is not None and Path(source).is_file():
+            shutil.copy2(source, target)
+
+
+def write_ladder_record(record: Mapping[str, Any], path: str | Path) -> None:
+    Path(path).write_text(json.dumps(record, indent=1, sort_keys=True, default=str) + "\n", encoding="utf-8")

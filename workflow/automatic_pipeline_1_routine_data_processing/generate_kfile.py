@@ -15,7 +15,8 @@ from omas import load_omas_json
 
 from vaft.code.efit import EFITScientificConfig, efit_preset, generate_kfile, preset_of
 from vaft.code.efit.applicability import constraints_not_applicable_reason, kfile_manifest_text
-from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD
+from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, RAMPUP_LADDER, canonical_preset_name
+from vaft.code.efit.rampup_ladder import LADDER_DIR
 
 
 LOGGER = logging.getLogger("vaft.generate_kfile")
@@ -135,6 +136,12 @@ def main() -> int:
         help="Superseded generations (superseded/<stamp>/ trees of the shot's earlier k/g/a/m-files) "
         f"to keep; older ones are deleted and logged. Default {DEFAULT_KEEP_SUPERSEDED}: the one just moved aside.",
     )
+    parser.add_argument(
+        "--rampup-ladder",
+        action="store_true",
+        help="Also write the current-ramp ladder's k-files (RAMPUP_LADDER presets, #2546) under "
+        "<efit>/ladder/<preset>/kfile/ for the run stage. Only with the default configuration.",
+    )
     args = parser.parse_args()
     if args.preset and (args.config is not None or args.npprime is not None or args.nffprime is not None):
         parser.error("--preset carries its own configuration and profile basis; drop --config/--npprime/--nffprime")
@@ -178,7 +185,8 @@ def main() -> int:
         # A --config payload that resolves (by sha) to a named preset is that
         # preset: record it, so the product does not read `unrecorded` and a
         # replay carries the same floor and provenance as a --preset run.
-        preset_name = preset_of(scientific_config)
+        matched = preset_of(scientific_config)
+        preset_name = matched.name if matched is not None else None
     if preset_name:
         preset = efit_preset(preset_name)
         ods, floor_changes = preset.prepare_constraints(ods)
@@ -193,6 +201,9 @@ def main() -> int:
     # One writer per shot is assumed (the pipeline runs a shot's stages in one
     # chain); a second concurrent run of the same shot would move this one's files.
     supersede_earlier_run(efit_dir, args.shot, keep=args.keep_superseded)
+    # The ladder tree is derived from this run's constraints alone: an earlier
+    # run's must not be mistaken for it.
+    shutil.rmtree(efit_dir / LADDER_DIR, ignore_errors=True)
     generate_kfile(
         ods,
         args.shot,
@@ -210,6 +221,20 @@ def main() -> int:
         "\n".join(str(path) for path in kfiles) + "\n", encoding="utf-8"
     )
     LOGGER.info("Wrote %d kfile paths to %s", len(kfiles), args.output)
+    if args.rampup_ladder:
+        # A config that still names the default by its old name is the default.
+        if canonical_preset_name(preset_name) != DEFAULT_PRESET:
+            # The ladder is defined against the default's failures (#2546).
+            LOGGER.info("Ramp-up ladder skipped: the primary configuration is %s, not %s",
+                        preset_name or "unrecorded", DEFAULT_PRESET)
+        else:
+            for name in RAMPUP_LADDER:
+                step = efit_preset(name)
+                step_dir = efit_dir / LADDER_DIR / name
+                generate_kfile(ods, args.shot, save_dir=str(step_dir), config=step.scientific)
+                (step_dir / PRESET_RECORD).write_text(json.dumps(step.record(), indent=1) + "\n", encoding="utf-8")
+                LOGGER.info("Ramp-up ladder %s: %d kfile(s) under %s", name,
+                            len(list((step_dir / "kfile").glob(f"k0{args.shot}.*"))), step_dir)
     return 0
 
 

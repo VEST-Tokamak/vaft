@@ -67,7 +67,7 @@ KINETIC_CONFIG = config.get("kinetic", {})
 KINETIC_ENCODING = KINETIC_CONFIG.get("encoding", "raw6")
 KINETIC_EXECUTABLE = KINETIC_CONFIG.get("executable", "")
 # Named EFIT configuration for the base magnetic kfile (vaft.code.efit.PRESETS);
-# empty is the library default (statistical_891), `routine` the legacy one. Checked here so a typo fails the DAG.
+# empty is the library default (vest_standard), `routine` the legacy one. Checked here so a typo fails the DAG.
 KINETIC_DILUTION = KINETIC_CONFIG.get("dilution", "species")
 if KINETIC_DILUTION not in ("species", "none"):
     raise WorkflowError(
