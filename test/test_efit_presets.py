@@ -540,6 +540,32 @@ def test_kinetic_base_preset_maps_only_the_pressure_free_preset():
         kinetic_base_preset("no_such_preset")
 
 
+def test_generate_kfile_writes_the_rampup_ladder_beside_the_default(tmp_path):
+    from vaft.code.efit.presets import RAMPUP_LADDER
+
+    manifest, result = _run_generate_kfile(tmp_path, "--rampup-ladder")
+    assert result.returncode == 0, result.stderr[-2000:]
+    primary = sorted(p.name for p in (manifest.parent.parent / "kfile").glob("k0*"))
+    for name in RAMPUP_LADDER:
+        step = manifest.parent.parent / "ladder" / name
+        assert sorted(p.name for p in (step / "kfile").glob("k0*")) == primary
+        assert json.loads((step / PRESET_RECORD).read_text())["name"] == name
+        kfile = (step / "kfile" / primary[0]).read_text()
+        assert int(_key(kfile, "FCURBD")) == 0
+
+
+def test_the_rampup_ladder_runs_when_the_default_is_named_by_its_old_name(tmp_path):
+    manifest, result = _run_generate_kfile(tmp_path, "--preset", "statistical_891", "--rampup-ladder")
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert (manifest.parent.parent / "ladder" / "rampup_force_free" / "kfile").is_dir()
+
+
+def test_the_rampup_ladder_is_skipped_for_a_non_default_primary(tmp_path):
+    manifest, result = _run_generate_kfile(tmp_path, "--preset", "routine", "--rampup-ladder")
+    assert result.returncode == 0, result.stderr[-2000:]
+    assert not (manifest.parent.parent / "ladder").exists()
+
+
 def test_the_legacy_default_name_resolves_to_the_same_preset():
     """statistical_891 was renamed vest_standard on 2026-12-03; products keep the old name."""
     from vaft.code.efit import LEGACY_PRESET_NAMES, canonical_preset_name
