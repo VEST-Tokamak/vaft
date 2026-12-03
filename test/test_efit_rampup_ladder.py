@@ -14,6 +14,7 @@ from vaft.code.efit.rampup_ladder import (
     converged_by_time,
     kfile_plasma_current,
     ladder_eligible,
+    restore_primary,
     run_rampup_ladder,
     slice_acceptance,
 )
@@ -170,6 +171,78 @@ def test_the_ladder_installs_the_first_accepted_step_and_records_the_rest(tmp_pa
     assert (efit / "ladder" / "primary" / "gfile" / f"g0{SHOT}.00329").read_text() == "primary"
     assert (efit / "gfile" / f"g0{SHOT}.00330").read_text() == "primary"
     assert "PLASMA" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+
+
+def _always_converging_step(rc=35.0):
+    def run_step(kfiles, step_dir):
+        log, afiles, mfiles, gfiles = "", [], [], []
+        for k in kfiles:
+            t = int(k.name.split(".")[-1])
+            log += _converged(t)
+            for kind, bucket in (("a", afiles), ("m", mfiles), ("g", gfiles)):
+                path = step_dir / f"{kind}0{SHOT}.00{t}"
+                path.write_text(json.dumps({"rcntr": rc}) if kind == "a" else step_dir.name)
+                bucket.append(path)
+        return log, afiles, mfiles, gfiles
+    return run_step
+
+
+def _run(efit, primary, run_step, read_afile=None):
+    return run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary,
+        primary_log=_exhausted(328) + _exhausted(329) + _exhausted(330) + _exhausted(340),
+        run_step=run_step, read_afile=read_afile or (lambda p: {**GOOD_A, **json.loads(p.read_text())}),
+        read_mfile=lambda p: GOOD_M,
+    )
+
+
+def test_restore_primary_undoes_an_earlier_install_so_a_rerun_starts_from_the_default(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    original = (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+    (efit / "kfile" / f"k0{SHOT}.00328").write_text(original + "! primary marker\n")
+    _run(efit, primary, _always_converging_step())
+    assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "rampup_free_edge"
+    assert "primary marker" not in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+    # A second install of the same slice (no restore in between) keeps the primary's copy.
+    _run(efit, primary, _always_converging_step())
+    assert "primary marker" in (efit / "ladder/primary/kfile" / f"k0{SHOT}.00328").read_text()
+    assert restore_primary(efit) == 12  # k, g, a, m for 328, 329, 330
+    assert "primary marker" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+    assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "primary"
+    assert not (efit / "ladder/primary").exists()
+    assert restore_primary(efit) == 0
+
+
+def test_a_failed_step_or_unreadable_output_rejects_slices_instead_of_raising(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    good = _always_converging_step()
+
+    def run_step(kfiles, step_dir):
+        if step_dir.name == "rampup_free_edge":
+            raise RuntimeError("EFIT timed out")
+        return good(kfiles, step_dir)
+
+    def read_afile(path):
+        if path.name.endswith("329"):
+            raise ValueError("could not convert string to float: '****************'")
+        return {**GOOD_A, **json.loads(path.read_text())}
+
+    record = _run(efit, primary, run_step, read_afile)
+    slices = {int(name.split(".")[-1]): entry for name, entry in record["slices"].items()}
+    assert all("step failed" in s["steps"][0]["reasons"][0] for s in slices.values())
+    assert slices[328]["preset"] == slices[330]["preset"] == "rampup_force_free"
+    assert slices[329]["preset"] is None
+    assert any("a-file unreadable" in r for r in slices[329]["steps"][1]["reasons"])
+    assert (efit / "gfile" / f"g0{SHOT}.00329").read_text() == "primary"
+
+
+def test_the_ladder_is_skipped_off_a_whole_millisecond_grid(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    half = primary[0].with_name(f"k0{SHOT}.00328_500")
+    half.write_text(primary[0].read_text())
+    calls = []
+    record = _run(efit, [*primary, half], lambda k, d: calls.append(d) or ("", [], [], []))
+    assert calls == [] and record["eligible"] == 0 and "whole-millisecond" in record["skipped"]
 
 
 def _generate_efit_ods_module():

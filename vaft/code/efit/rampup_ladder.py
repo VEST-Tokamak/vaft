@@ -285,17 +285,24 @@ def run_rampup_ladder(
     caller): per eligible slice, every step tried and the preset that won.
     """
     efit_dir = Path(efit_dir)
-    verdicts = converged_by_time(primary_log)
-    eligible = ladder_eligible(primary_kfiles, verdicts)
     record: dict[str, Any] = {
         "schema_version": 1,
         "policy": "#2546",
         "primary_preset": DEFAULT_PRESET,
         "ladder": list(ladder),
         "acceptance": criteria.to_dict(),
-        "eligible": len(eligible),
+        "eligible": 0,
+        "reconstructed": 0,
         "slices": {},
     }
+    grid = whole_millisecond_grid_problem(primary_kfiles)
+    if grid is not None:
+        # Slices are matched to EFIT's log, a-, m- and g-files by whole millisecond.
+        record["skipped"] = grid
+        return record
+    verdicts = converged_by_time(primary_log)
+    eligible = ladder_eligible(primary_kfiles, verdicts)
+    record["eligible"] = len(eligible)
     pending = {int(round(_time_ms(p))): p for p in eligible}
     for path in eligible:
         record["slices"][path.name] = {
@@ -319,18 +326,37 @@ def run_rampup_ladder(
                     {"preset": preset, "accepted": False, "reasons": [f"no ladder k-file {candidate}"]})
         if not kfiles:
             continue
-        log, afiles, mfiles, gfiles = run_step(kfiles, step_dir)
+        try:
+            log, afiles, mfiles, gfiles = run_step(kfiles, step_dir)
+        except Exception as error:  # noqa: BLE001 - a failed step rejects its slices, never the stage
+            for kfile in kfiles:
+                record["slices"][kfile.name]["steps"].append(
+                    {"preset": preset, "accepted": False, "reasons": [f"step failed: {error!r}"]})
+            continue
         step_verdicts = converged_by_time(log)
         a_by, m_by, g_by = _outputs_by_time(afiles), _outputs_by_time(mfiles), _outputs_by_time(gfiles)
         for kfile in kfiles:
             key = int(round(_time_ms(kfile)))
             afile, mfile, gfile = a_by.get(key), m_by.get(key), g_by.get(key)
+            unreadable = []
+            afile_scalars = mfile_variables = None
+            try:
+                afile_scalars = read_afile(afile) if afile else None
+            except Exception as error:  # noqa: BLE001 - an unreadable output rejects the slice
+                unreadable.append(f"a-file unreadable: {error!r}")
+            try:
+                mfile_variables = read_mfile(mfile) if mfile else None
+            except Exception as error:  # noqa: BLE001
+                unreadable.append(f"m-file unreadable: {error!r}")
             judged = slice_acceptance(
                 verdict=step_verdicts.get(key),
-                afile_scalars=read_afile(afile) if afile else None,
-                mfile_variables=read_mfile(mfile) if mfile else None,
+                afile_scalars=afile_scalars,
+                mfile_variables=mfile_variables,
                 criteria=criteria,
             )
+            if unreadable:
+                judged["accepted"] = False
+                judged["reasons"].extend(unreadable)
             if gfile is None:
                 judged["accepted"] = False
                 judged["reasons"].append("no g-file")
@@ -345,6 +371,46 @@ def run_rampup_ladder(
     return record
 
 
+def whole_millisecond_grid_problem(kfiles: Iterable[str | Path]) -> str | None:
+    """Why these slices cannot be keyed by whole millisecond, or None when they can.
+
+    EFIT's log names a slice by its whole millisecond; the ladder matches every
+    output by that key, so a sub-millisecond or colliding grid would pair a
+    slice with its neighbour's verdict and files.
+    """
+    seen: set[int] = set()
+    for path in kfiles:
+        microseconds = file_name_microseconds(path)
+        if microseconds is None:
+            return f"no slice time in {Path(path).name}"
+        if microseconds % 1000:
+            return f"slice {Path(path).name} is not on a whole-millisecond grid"
+        if microseconds // 1000 in seen:
+            return f"two slices share {microseconds // 1000} ms"
+        seen.add(microseconds // 1000)
+    return None
+
+
+def restore_primary(efit_dir: str | Path) -> int:
+    """Undo an earlier run's installs: move the primary's files back from ``ladder/primary/``.
+
+    The run stage calls this before the primary pass, so a re-run of that stage
+    alone runs the default preset on the default k-files, never on a ladder
+    solution installed by the previous run.  Returns the number of files moved.
+    """
+    efit_dir = Path(efit_dir)
+    keep = efit_dir / LADDER_DIR / "primary"
+    moved = 0
+    if keep.is_dir():
+        for source in sorted(keep.glob("?file/*")):
+            target = efit_dir / source.parent.name / source.name
+            target.parent.mkdir(parents=True, exist_ok=True)
+            source.replace(target)
+            moved += 1
+        shutil.rmtree(keep)
+    return moved
+
+
 def _install(efit_dir: Path, kfile: Path, gfile: Path | None, afile: Path | None, mfile: Path | None) -> None:
     """Put a ladder step's files where the collection reads them, keeping the primary's aside."""
     keep = efit_dir / LADDER_DIR / "primary"
@@ -353,9 +419,11 @@ def _install(efit_dir: Path, kfile: Path, gfile: Path | None, afile: Path | None
         directory.mkdir(parents=True, exist_ok=True)
         name = f"{kind}{kfile.name[1:]}"
         target = directory / name
-        if target.exists():
-            (keep / f"{kind}file").mkdir(parents=True, exist_ok=True)
-            target.replace(keep / f"{kind}file" / name)
+        kept = keep / f"{kind}file" / name
+        if target.exists() and not kept.exists():
+            # Never let a second install overwrite the primary's copy.
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            target.replace(kept)
         if source is not None and Path(source).is_file():
             shutil.copy2(source, target)
 

@@ -16,6 +16,7 @@ from vaft.code.efit.applicability import kfile_manifest_not_applicable_reason, k
 from vaft.code.efit.rampup_ladder import (
     LADDER_DIR,
     LADDER_RECORD,
+    restore_primary,
     mfile_fit_variables,
     run_rampup_ladder,
     write_ladder_record,
@@ -131,6 +132,8 @@ def _ladder(args, workdir: Path, kfiles: tuple[Path, ...], primary_log: str, con
         read_mfile=lambda path: mfile_fit_variables(read_meqdsk(path)),
     )
     write_ladder_record(record, args.kfile_manifest.parent / LADDER_RECORD)
+    if record.get("skipped"):
+        LOGGER.warning("Ramp-up ladder skipped: %s", record["skipped"])
     LOGGER.info("Ramp-up ladder: %d eligible slice(s), %d reconstructed", record["eligible"], record["reconstructed"])
     return tuple(
         workdir / "gfile" / f"g{name[1:]}" for name, entry in record["slices"].items() if entry["preset"]
@@ -162,6 +165,11 @@ def main() -> int:
 
     # Nothing from an earlier run may describe this one.
     (args.kfile_manifest.parent / LADDER_RECORD).unlink(missing_ok=True)
+    # A re-run of this stage alone must start from the default k-files, not the
+    # ladder solutions an earlier run installed over them.
+    restored = restore_primary(args.kfile_manifest.parent.parent)
+    if restored:
+        LOGGER.info("Restored %d primary file(s) from an earlier ramp-up ladder run", restored)
     manifest_text = args.kfile_manifest.read_text(encoding="utf-8")
     kfiles = tuple(Path(line) for line in kfile_manifest_paths(manifest_text))
     workdir = args.kfile_manifest.parent.parent
