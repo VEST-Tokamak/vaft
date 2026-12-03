@@ -1,0 +1,122 @@
+"""Analytic checks of the inductive-sensor kernels: each one against an independent computation."""
+
+import numpy as np
+import pytest
+
+from vaft.formula.constants import MU0
+from vaft.formula.inductive_sensor import (
+    coil_flux_linkage,
+    coil_rlc_resonance,
+    coil_rlc_transfer,
+    faraday_emf,
+    helmholtz_axial_field,
+    integrator_offset_drift,
+    integrator_transfer,
+    trapezoid_integrator_gain_ratio,
+)
+from vaft.process.coils_non_axisymmetric import biot_savart_filaments
+
+# a small Mirnov-like coil on a cable into a 50 ohm or high-impedance digitizer
+R, L, C = 2.0, 50e-6, 2e-9
+
+
+def test_faraday_of_a_sinusoidal_field_is_minus_n_a_omega_cos():
+    t = np.linspace(0.0, 1e-3, 20001)
+    omega, b0, area, turns = 2 * np.pi * 10e3, 1e-3, 1e-4, 30
+    flux_per_turn = coil_flux_linkage(b0 * np.sin(omega * t), area)  # one turn
+    v = faraday_emf(np.gradient(flux_per_turn, t), turns)
+    expected = -turns * area * b0 * omega * np.cos(omega * t)
+    assert np.allclose(v[5:-5], expected[5:-5], atol=1e-4 * np.max(np.abs(expected)))
+    assert coil_flux_linkage(2.0, 0.5, 3) == pytest.approx(3.0)
+
+
+def test_rlc_transfer_matches_its_resonance_parameters_off_the_axis():
+    s = np.array([1e3 + 2e5j, -4e4 + 7e6j, 3e5 - 1e6j])
+    for r_load in (np.inf, 50.0, 1e4):
+        f0, zeta, k = coil_rlc_resonance(R, L, C, r_load)
+        w0 = 2 * np.pi * f0
+        second_order = k * w0**2 / (s**2 + 2 * zeta * w0 * s + w0**2)
+        assert np.allclose(coil_rlc_transfer(s, R, L, C, r_load), second_order, rtol=1e-12)
+        assert coil_rlc_transfer(0.0, R, L, C, r_load) == pytest.approx(k)
+        # real elements: H(s*) = H(s)*, so the gain carries no Fourier sign
+        assert np.allclose(coil_rlc_transfer(np.conj(s), R, L, C, r_load),
+                           np.conj(coil_rlc_transfer(s, R, L, C, r_load)))
+
+
+def test_open_load_resonance_is_the_lc_frequency_and_rings_at_one_over_two_zeta():
+    f0, zeta, k = coil_rlc_resonance(R, L, C)
+    assert f0 == pytest.approx(1 / (2 * np.pi * np.sqrt(L * C)))
+    assert zeta == pytest.approx(0.5 * R * np.sqrt(C / L)) and k == 1.0
+    assert abs(coil_rlc_transfer(2j * np.pi * f0, R, L, C)) == pytest.approx(1 / (2 * zeta))
+    # the same transfer from the textbook series form, never through the resonance parameters
+    w = 2j * np.pi * np.logspace(3, 8, 50)
+    z_c = 1 / (w * C)
+    assert np.allclose(coil_rlc_transfer(w, R, L, C), z_c / (R + w * L + z_c))
+    with pytest.raises(ValueError):
+        coil_rlc_resonance(R, L, 0.0)
+
+
+def test_a_matched_load_damps_the_resonance():
+    _, zeta_open, _ = coil_rlc_resonance(R, L, C)
+    r_match = np.sqrt(L / C) / 2 ** 0.5  # near-critical load: zeta ~ 1/sqrt2 here
+    _, zeta_matched, _ = coil_rlc_resonance(R, L, C, r_match)
+    assert zeta_open < 0.1 < 0.5 < zeta_matched < 1.0
+
+
+def test_integrators_reduce_to_the_ideal_and_the_rc_forms():
+    s = 2j * np.pi * np.logspace(0, 6, 40)
+    assert np.allclose(integrator_transfer(s, 1e-3), 1 / (s * 1e-3))
+    assert np.allclose(integrator_transfer(s, 1e-3, 1e-3), 1 / (1 + s * 1e-3))
+    # a leaky integrator integrates above its corner and is flat below it
+    tau_int, tau_leak = 1e-4, 1e-1
+    assert abs(integrator_transfer(0.0, tau_int, tau_leak)) == pytest.approx(tau_leak / tau_int)
+    high = 2j * np.pi * 1e5
+    assert integrator_transfer(high, tau_int, tau_leak) == pytest.approx(1 / (high * tau_int), rel=1e-3)
+
+
+def test_offset_drift_solves_the_integrator_ode():
+    t = np.linspace(0.0, 0.5, 50001)
+    v_off, tau_int, tau_leak = 1e-3, 1e-3, 0.1
+    leaky = integrator_offset_drift(t, v_off, tau_int, tau_leak)
+    # dV/dt = V_off / tau_int - V / tau_leak, by finite difference
+    residual = np.gradient(leaky, t) - (v_off / tau_int - leaky / tau_leak)
+    assert np.max(np.abs(residual[1:-1])) < 1e-6 * v_off / tau_int
+    assert leaky[-1] == pytest.approx(v_off * tau_leak / tau_int, rel=1e-2)  # saturated after 5 tau_leak
+    ideal = integrator_offset_drift(t, v_off, tau_int)
+    assert np.allclose(ideal, v_off * t / tau_int)
+    assert np.all(leaky <= ideal + 1e-15)
+    assert integrator_offset_drift(-1.0, v_off, tau_int) == 0.0
+
+
+def test_trapezoid_ratio_is_the_discrete_transfer_over_the_ideal_and_real():
+    fs = 1e6
+    f = np.linspace(1.0, 0.45 * fs, 200)
+    T = 1 / fs
+    for sign in (+1, -1):  # either Fourier sign: z = exp(+-i omega T), s = +-i omega
+        z = np.exp(sign * 2j * np.pi * f * T)
+        h_trap = 0.5 * T * (1 + 1 / z) / (1 - 1 / z)
+        ratio = h_trap * (sign * 2j * np.pi * f)
+        assert np.allclose(ratio.imag, 0.0, atol=1e-9)
+        assert np.allclose(ratio.real, trapezoid_integrator_gain_ratio(f, fs), rtol=1e-9)
+    assert trapezoid_integrator_gain_ratio(0.0, fs) == 1.0
+    assert trapezoid_integrator_gain_ratio(0.1 * fs, fs) == pytest.approx(1 - (0.1 * np.pi) ** 2 / 3, abs=2e-3)
+    with pytest.raises(ValueError):
+        trapezoid_integrator_gain_ratio(0.5 * fs, fs)
+
+
+def test_helmholtz_field_matches_biot_savart_and_is_flat_at_the_centre():
+    a, turns, current = 0.1, 20, 2.0
+    centre = helmholtz_axial_field(current, turns, a)
+    assert centre == pytest.approx((4 / 5) ** 1.5 * MU0 * turns * current / a)
+    angles = np.linspace(0.0, 2 * np.pi, 2001)
+    loops = [np.c_[a * np.cos(angles), a * np.sin(angles), np.full_like(angles, z0)] for z0 in (-a / 2, a / 2)]
+    for loop in loops:
+        loop[-1] = loop[0]
+    z = np.array([0.0, 0.02, -0.05, 0.3])
+    probes = np.c_[np.zeros_like(z), np.zeros_like(z), z]
+    b = biot_savart_filaments(loops, [turns * current] * 2, probes)
+    assert np.allclose(b[:, 2], helmholtz_axial_field(current, turns, a, z), rtol=1e-5)
+    # no z^2 term: the field is uniform to fourth order at the centre
+    h = 1e-3
+    curvature = (helmholtz_axial_field(current, turns, a, h) - 2 * centre + helmholtz_axial_field(current, turns, a, -h))
+    assert abs(curvature) < 1e-6 * centre
