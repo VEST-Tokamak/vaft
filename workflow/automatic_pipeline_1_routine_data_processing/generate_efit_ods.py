@@ -17,7 +17,8 @@ from vaft.code.efit import (
     unrecorded_efit_configuration,
 )
 from vaft.code.efit.applicability import kfile_manifest_not_applicable_reason, kfile_manifest_paths
-from vaft.code.efit.presets import PRESET_RECORD
+from vaft.code.efit.presets import PRESET_RECORD, efit_preset
+from vaft.code.efit.rampup_ladder import LADDER_RECORD
 from vaft.data.meqdsk import EFIT_MAPPING_SOURCE_REVISION
 from vaft.omas import save as save_ods
 from vaft.omas.vest_upstream import write_manifest
@@ -44,6 +45,7 @@ def efit_collection_parameters(
     artifact_manifest,
     mapping_source_revision=EFIT_MAPPING_SOURCE_REVISION,
     efit_preset=None,
+    rampup_ladder=None,
 ) -> str:
     """Serialize the EFIT collection payload for `equilibrium.code.parameters`.
 
@@ -75,6 +77,10 @@ def efit_collection_parameters(
         "artifact_manifest": artifact_manifest,
         "mapping_source_revision": str(mapping_source_revision),
     }
+    if rampup_ladder is not None:
+        # Per slice, which preset built it: the shot-level `efit_preset` no
+        # longer describes every slice once the ladder replaced some (#2546).
+        collection["rampup_ladder"] = rampup_ladder
     payload: dict = {"efit_collection": collection}
     if efit_preset is not None:
         collection["efit_preset"] = efit_preset
@@ -99,6 +105,48 @@ def _preset_record(kfile_manifest: Path):
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
 
 
+def _ladder_record(kfile_manifest: Path):
+    """The current-ramp ladder record the run stage left beside the k-file manifest, if any."""
+    path = kfile_manifest.parent / LADDER_RECORD
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+
+
+def apply_ladder_provenance(slice_statuses, ladder):
+    """Stamp each slice the ladder touched with the preset that built it and the ladder's verdict.
+
+    A slice the ladder reconstructed carries that preset's name and its
+    scientific configuration (sha) in ``provenance["configuration"]``, not the
+    primary's; every eligible slice carries ``provenance["rampup_ladder"]``
+    (steps tried, ``reconstructed`` or ``undetermined``).  Slices the ladder
+    did not touch are returned unchanged.
+    """
+    from dataclasses import replace
+
+    from vaft.code.efit.magnetic import _efit_case_key
+
+    if not ladder:
+        return tuple(slice_statuses)
+    by_case = {_efit_case_key(Path(name)): entry for name, entry in ladder.get("slices", {}).items()}
+    out = []
+    for status in slice_statuses:
+        entry = by_case.get(status.provenance.get("case"))
+        if entry is None:
+            out.append(status)
+            continue
+        provenance = dict(status.provenance)
+        provenance["rampup_ladder"] = {"status": entry["status"], "preset": entry["preset"],
+                                       "primary": entry.get("primary"), "steps": entry.get("steps", [])}
+        if entry["preset"]:
+            preset = efit_preset(entry["preset"])
+            configuration = dict(provenance.get("configuration") or {})
+            configuration["efit_preset"] = preset.name
+            configuration["scientific"] = preset.scientific.to_dict()
+            configuration["scientific_sha256"] = preset.scientific.sha256
+            provenance["configuration"] = configuration
+        out.append(replace(status, provenance=provenance))
+    return tuple(out)
+
+
 def _collection_config(preset, workdir: Path, shot: int) -> tuple[EFITConfig, dict | None]:
     """The ``EFITConfig`` to collect under, and the configuration record to stamp.
 
@@ -117,6 +165,20 @@ def _collection_config(preset, workdir: Path, shot: int) -> tuple[EFITConfig, di
         return config, None
     config = EFITConfig(workdir=workdir, shot=shot)
     return config, unrecorded_efit_configuration(config)
+
+
+def _ladder_summary(ladder):
+    """The ladder record without its per-step metrics (they stay in each slice's provenance)."""
+    if not ladder:
+        return None
+    return {
+        "policy": ladder.get("policy"),
+        "ladder": ladder.get("ladder"),
+        "acceptance": ladder.get("acceptance"),
+        "eligible": ladder.get("eligible"),
+        "reconstructed": ladder.get("reconstructed"),
+        "slice_presets": {name: entry.get("preset") for name, entry in ladder.get("slices", {}).items()},
+    }
 
 
 def main() -> int:
@@ -143,6 +205,7 @@ def main() -> int:
     manifest_text = args.kfile_manifest.read_text(encoding="utf-8")
     kfiles = tuple(Path(line) for line in kfile_manifest_paths(manifest_text))
     preset = _preset_record(args.kfile_manifest)
+    ladder = _ladder_record(args.kfile_manifest)
     if kfile_manifest_not_applicable_reason(manifest_text) is not None:
         # EFIT does not apply to the shot: nothing was submitted, so
         # nothing is collected; the manifest says no_output with the reason.
@@ -154,6 +217,7 @@ def main() -> int:
             configuration=configuration,
         )
 
+    slice_statuses = apply_ladder_provenance(result.slice_statuses, ladder) if result is not None else ()
     collected = result.ods if result is not None else None
     ods = collected if collected is not None else _minimal_efit_ods(args.shot, args.run, status_text)
     if collected is not None:
@@ -172,13 +236,14 @@ def main() -> int:
         # path segment.
         ods["equilibrium.code.parameters"] = efit_collection_parameters(
             status=status_text,
-            slice_statuses=result.slice_statuses,
+            slice_statuses=slice_statuses,
             mapping_diagnostics=result.mapping_diagnostics,
             artifact_hashes=result.artifact_hashes,
             artifact_manifest=json.loads(
                 args.artifact_manifest.read_text(encoding="utf-8")
             ),
             efit_preset=preset,
+            rampup_ladder=_ladder_summary(ladder),
         )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
@@ -199,7 +264,7 @@ def main() -> int:
             "run": int(args.run),
             "status": "success" if collected is not None else "no_output",
             "efit_status": status_text,
-            "slice_statuses": [status.to_dict() for status in result.slice_statuses] if result else [],
+            "slice_statuses": [status.to_dict() for status in slice_statuses],
             "mapping_diagnostics": list(result.mapping_diagnostics) if result else [],
         },
         args.metadata,

@@ -825,7 +825,7 @@ def _warn_positional_basis() -> None:
     warnings.warn(
         "generate_kfile(ods, shot, npprime, nffprime) is deprecated: the positional "
         "basis swaps only KPPCUR/KFFCUR on the default configuration (preset "
-        "'statistical_891'); pass config=EFITScientificConfig(profile=EFITProfileConfig("
+        "'vest_standard'); pass config=EFITScientificConfig(profile=EFITProfileConfig("
         "kppcur=..., kffcur=...)) for that, or config=routine_scientific_config("
         "profile=routine_profile_config(kppcur=..., kffcur=...)) / preset 'routine' "
         "for the legacy routine configuration with a basis",
@@ -848,7 +848,7 @@ def generate_kfile(
     Generate k-files under ``save_dir/kfile`` for the requested shot.
 
     Without ``config`` the k-file is written from the default configuration,
-    the working setting (preset ``statistical_891``).  A positional
+    the working setting (preset ``vest_standard``).  A positional
     ``npprime``/``nffprime`` is the deprecated spelling of a basis override:
     it swaps only KPPCUR/KFFCUR on that default, exactly as
     ``EFITConfig(npprime=..., nffprime=...)`` does, and warns once.  The
@@ -881,7 +881,7 @@ def generate_kfile(
                 "argument or make the values equal"
             )
     elif config is None:
-        # The default: the working setting (statistical_891).
+        # The default: the working setting (vest_standard).
         scientific = EFITScientificConfig()
         if npprime is not None or nffprime is not None:
             # The positional basis means the same thing as EFITConfig's

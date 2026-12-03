@@ -76,7 +76,10 @@ class ProductEvidence:
     def __call__(self, row: dict[str, Any]) -> dict[str, Any]:
         from vaft.validation.equilibrium_quality import efit_evidence_columns
 
-        if row.get("setting") != self.setting:
+        from vaft.code.efit.presets import canonical_preset_name
+
+        # Rows labelled before the default was renamed carry its old name.
+        if canonical_preset_name(row.get("setting")) != canonical_preset_name(self.setting):
             return {"evidence_status": f"product is setting {self.setting!r}"}
         ods = self.product(row["shot"])
         if ods is None:
@@ -154,7 +157,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--records", type=Path, required=True)
     parser.add_argument("--filedb", type=Path, default=None)
-    parser.add_argument("--product-setting", default="statistical_891",
+    parser.add_argument("--product-setting", default="vest_standard",
                         help="the study setting the FileDB's magnetic EFIT products were made with")
     parser.add_argument("--criteria", type=Path, default=CRITERIA_PATH)
     parser.add_argument("--output", type=Path, required=True)
