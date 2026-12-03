@@ -588,7 +588,11 @@ def case_replay(recipe):
         return (_project(np.asarray(x), projection) - center) * scale
 
     panel = _panel(case, comparison, diagnostics, sampled, projection, len(indices))
-    low_screen = screen(full.position).min(axis=0)
+    # Trails are transformed once; markers index these arrays, so a marker is
+    # bitwise a trail point on every platform (a separate per-point projection
+    # can differ in the last bits where BLAS sums in another order).
+    trail_screen, gc_screen = screen(full.position), screen(sampled.position)
+    low_screen = trail_screen.min(axis=0)
     # The player colours by sign: "ion" red for positive, "electron" blue for
     # negative charge; the unit-SI particle is neither species.
     style = "orbit ion" if full.charge > 0 else "orbit electron"
@@ -601,10 +605,10 @@ def case_replay(recipe):
                             role="symmetry_axis"))
     points_3d = np.vstack([full.position, *lines, *origin.values()])
     static += [
-        Polyline.of(screen(full.position), style, role="particle_trail"),
-        Polyline.of(screen(sampled.position), "guiding centre", role="gc_trail"),
+        Polyline.of(trail_screen, style, role="particle_trail"),
+        Polyline.of(gc_screen, "guiding centre", role="gc_trail"),
     ]
-    high_screen = screen(full.position).max(axis=0)
+    high_screen = trail_screen.max(axis=0)
     # One frame at the final guiding centre: coordinate axes whose labels also
     # name the parallel physical directions. It sits top-left, under the
     # figure's equation and clear of the orbit.
@@ -629,7 +633,7 @@ def case_replay(recipe):
     static += _frame(basis, local, projection, frame_origin, length, char)[0]
     scenes = []
     for i, index in enumerate(indices):
-        particle, centre = screen(full.position[index]), screen(sampled.position[i])
+        particle, centre = trail_screen[index], gc_screen[i]
         # Toroidal reference: the line from the origin O to the moving guiding centre.
         radius = [Polyline.of(np.array([screen(origin["major_radius"][0]), centre]), "radius",
                               role="gc_radius")] if origin else []
