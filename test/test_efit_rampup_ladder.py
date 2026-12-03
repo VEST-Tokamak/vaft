@@ -94,6 +94,7 @@ def test_acceptance_passes_a_good_inboard_solution():
     ({"ipmhd": 40e3}, "Ip_EFIT"),
     ({"ipmhd": 160e3}, "Ip_EFIT"),
     ({"li": 1.6}, "li"),
+    ({"betap": -0.05}, "beta_p"),
 ])
 def test_acceptance_rejects_each_afile_rule(change, reason):
     judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, **change}, mfile_variables=GOOD_M)
@@ -114,6 +115,12 @@ def test_acceptance_admits_any_centre_between_the_limiters_and_a_wide_ip_ratio()
     for change in ({"rcntr": 55.0}, {"rcntr": 12.0}, {"ipmhd": 55e3}, {"ipmhd": 145e3}, {"li": 1.2}):
         judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, **change}, mfile_variables=GOOD_M)
         assert judged["accepted"], (change, judged["reasons"])
+
+
+def test_acceptance_admits_the_rounding_of_a_force_free_beta_p():
+    judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, "betap": -2e-4},
+                              mfile_variables=GOOD_M)
+    assert judged["accepted"], judged["reasons"]
 
 
 def test_the_rcntr_range_is_the_vest_limiter_faces():
@@ -352,7 +359,14 @@ def _run_script(monkeypatch, tmp_path, primary_gfiles, installed):
 
     calls = []
     monkeypatch.setattr(module, "run_efit", lambda inputs, config: Result())
-    monkeypatch.setattr(module, "_ladder", lambda *a, **k: calls.append(a) or tuple(installed))
+    def ladder(*a, **k):  # installs its g-files, as the real ladder does
+        calls.append(a)
+        for path in installed:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("installed")
+        return tuple(installed)
+
+    monkeypatch.setattr(module, "_ladder", ladder)
     out = tmp_path / "out"
     monkeypatch.setattr("sys.argv", [
         "run_efit_reconstruction.py", "--shot", str(SHOT), "--kfile-manifest", str(manifest),
@@ -399,3 +413,45 @@ def test_an_nc_mfile_is_installed_under_its_own_name_and_the_primary_copy_moved_
     assert (efit / "mfile" / f"m0{SHOT}.00328.nc").read_text() == "rampup_free_edge"
     assert restore_primary(efit) == 24
     assert all((efit / "mfile" / name).read_text() == "primary" for name in names)
+
+
+def test_a_converged_primary_with_negative_beta_p_goes_to_the_ladder_or_is_withdrawn(tmp_path):
+    """49302 (2026-12-04): a converged default slice with beta_p < 0 is a failure, wherever it lies."""
+    efit, primary = _ladder_tree(tmp_path)
+    for t, betap in ((328, -0.2), (329, 0.1), (330, 0.1), (340, -0.3)):
+        (efit / "afile" / f"a0{SHOT}.00{t}").write_text(json.dumps({"betap": betap}))
+    primary_log = _converged(328) + _converged(329) + _converged(330) + _converged(340)
+    calls = []
+
+    def run_step(kfiles, step_dir):
+        times = sorted(int(k.name.split(".")[-1]) for k in kfiles)
+        calls.append((step_dir.name, times))
+        log, afiles, mfiles, gfiles = "", [], [], []
+        for t in times:
+            log += _converged(t) if t == 328 else _exhausted(t)
+            for kind, bucket in (("a", afiles), ("m", mfiles), ("g", gfiles)):
+                path = step_dir / f"{kind}0{SHOT}.00{t}"
+                path.write_text(json.dumps({"betap": 0.0}) if kind == "a" else step_dir.name)
+                bucket.append(path)
+        return log, afiles, mfiles, gfiles
+
+    record = run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary, primary_log=primary_log, run_step=run_step,
+        read_afile=lambda p: {**GOOD_A, **json.loads(p.read_text())}, read_mfile=lambda p: GOOD_M,
+    )
+    # 340 is past the peak window but still eligible: its beta_p is negative.
+    assert calls == [("rampup_free_edge", [328, 340]), ("rampup_force_free", [340])]
+    assert record["negative_beta_p"] == [328, 340]
+    slices = {int(name.split(".")[-1]): entry for name, entry in record["slices"].items()}
+    assert slices[328]["primary"]["negative_beta_p"] and slices[328]["preset"] == "rampup_free_edge"
+    assert slices[340]["status"] == "withdrawn_negative_beta_p"
+    assert record["withdrawn"] == [f"k0{SHOT}.00340"]
+    # The withdrawn slice has no g-, a- or m-file for the collection; its k-file stays.
+    for kind in "gam":
+        assert not (efit / f"{kind}file" / f"{kind}0{SHOT}.00340").exists()
+        assert (efit / "ladder/primary" / f"{kind}file" / f"{kind}0{SHOT}.00340").exists()
+    assert (efit / "kfile" / f"k0{SHOT}.00340").exists()
+    assert (efit / "gfile" / f"g0{SHOT}.00329").read_text() == "primary"
+    restore_primary(efit)
+    assert json.loads((efit / "afile" / f"a0{SHOT}.00340").read_text()) == {"betap": -0.3}
+    assert (efit / "gfile" / f"g0{SHOT}.00340").read_text() == "primary"

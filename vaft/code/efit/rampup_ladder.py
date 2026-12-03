@@ -18,6 +18,11 @@ The first accepted step wins.  A slice no step reconstructs is recorded
 ``undetermined`` (not GS-representable with these models), not as a solver
 error.
 
+A primary slice that converged to beta_p < 0 is a failure too (2026-12-04,
+seen on 49302): it is eligible wherever it lies in the shot, and if no step
+replaces it, its g-, a- and m-file are withdrawn to ``ladder/primary/`` so the
+collection reports the slice failed (``withdrawn_negative_beta_p``).
+
 What this module decides is pure and EFIT-free (eligibility, acceptance, the
 record); :func:`run_rampup_ladder` runs EFIT through a caller-supplied
 function, so the decisions are testable without the binary.
@@ -50,6 +55,7 @@ __all__ = [
     "mfile_fit_variables",
     "ladder_eligible",
     "run_rampup_ladder",
+    "negative_beta_p_slices",
     "slice_acceptance",
 ]
 
@@ -86,6 +92,9 @@ class LadderAcceptance:
     loop_reduced_chi2_max: float = 10.0
     #: |measured - reconstructed| / sigma of the diamagnetic flux, when fitted.
     diamagnetic_z_max: float = 2.0
+    #: A negative beta_p is not a solution (2026-12-04); the tolerance admits the
+    #: rounding a p' = 0 (force-free) solution reaches.
+    beta_p_min: float = -1.0e-3
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -241,7 +250,10 @@ def slice_acceptance(
     metrics["li"] = li
     if li is None or not criteria.li_open[0] < li < criteria.li_open[1]:
         reasons.append(f"li {li} outside {criteria.li_open}")
-    metrics["beta_p"] = scalar("betap")
+    beta_p = scalar("betap")
+    metrics["beta_p"] = beta_p
+    if beta_p is not None and beta_p < criteria.beta_p_min:
+        reasons.append(f"beta_p {beta_p} below {criteria.beta_p_min}")
 
     variables = mfile_variables or {}
     probe = _reduced_chi2(variables, "saimpi", "fwtmp2")
@@ -268,6 +280,36 @@ def _outputs_by_time(paths: Iterable[str | Path]) -> dict[int, Path]:
         if time_ms is not None:
             out[int(round(time_ms))] = Path(path)
     return out
+
+
+def negative_beta_p_slices(
+    efit_dir: str | Path,
+    primary_kfiles: Sequence[str | Path],
+    verdicts: Mapping[int, Mapping[str, Any]],
+    read_afile: Callable[[Path], Mapping[str, Any]],
+) -> set[int]:
+    """Whole-ms times of converged primary slices whose a-file has beta_p < 0."""
+    found: set[int] = set()
+    afile_dir = Path(efit_dir) / "afile"
+    for path in primary_kfiles:
+        time_ms = _time_ms(path)
+        if time_ms is None:
+            continue
+        key = int(round(time_ms))
+        if not (verdicts.get(key) or {}).get("converged"):
+            continue
+        name = f"a{Path(path).name[1:]}"
+        candidates = [afile_dir / name, afile_dir / (name + ".nc")]
+        afile = next((c for c in candidates if c.is_file()), None)
+        if afile is None:
+            continue
+        try:
+            beta_p = float(read_afile(afile).get("betap"))
+        except (TypeError, ValueError, OSError, KeyError, AttributeError):
+            continue
+        if np.isfinite(beta_p) and beta_p < 0.0:
+            found.add(key)
+    return found
 
 
 #: run(kfiles, workdir) -> (log text, a-files, m-files, g-files)
@@ -311,7 +353,21 @@ def run_rampup_ladder(
         record["skipped"] = grid
         return record
     verdicts = converged_by_time(primary_log)
+    # A primary slice that converged to beta_p < 0 counts as a failure
+    # (2026-12-04): it is unconverged for the eligibility window and eligible
+    # wherever it lies in the shot.
+    negative = negative_beta_p_slices(efit_dir, primary_kfiles, verdicts, read_afile)
+    for key in negative:
+        verdicts[key] = {**verdicts[key], "converged": False, "negative_beta_p": True}
     eligible = ladder_eligible(primary_kfiles, verdicts)
+    listed = {int(round(_time_ms(p))) for p in eligible}
+    eligible = sorted(
+        list(eligible) + [Path(p) for p in primary_kfiles
+                          if _time_ms(p) is not None and int(round(_time_ms(p))) in negative
+                          and int(round(_time_ms(p))) not in listed],
+        key=lambda p: _time_ms(p),
+    )
+    record["negative_beta_p"] = sorted(negative)
     record["eligible"] = len(eligible)
     pending = {int(round(_time_ms(p))): p for p in eligible}
     for path in eligible:
@@ -377,6 +433,16 @@ def run_rampup_ladder(
                 _install(efit_dir, kfile, gfile, afile, mfile)
                 entry["preset"], entry["status"] = preset, "reconstructed"
                 pending.pop(key, None)
+    for key, primary in sorted(pending.items()):
+        if key in negative:
+            # No step replaced a beta_p < 0 primary: it is withdrawn, so the
+            # collection reports the slice failed (missing g-file) instead of
+            # publishing it.  restore_primary puts it back on a re-run.
+            _withdraw(efit_dir, primary)
+            entry = record["slices"][primary.name]
+            entry["status"] = "withdrawn_negative_beta_p"
+    record["withdrawn"] = sorted(n for n, e in record["slices"].items()
+                                 if e["status"] == "withdrawn_negative_beta_p")
     record["reconstructed"] = sum(1 for s in record["slices"].values() if s["preset"])
     return record
 
@@ -460,6 +526,18 @@ def _install(efit_dir: Path, kfile: Path, gfile: Path | None, afile: Path | None
         target = directory / Path(source).name
         shutil.copy2(source, target)
         (keep / f"{kind}file" / (target.name + INSTALLED_SUFFIX)).touch()
+
+
+def _withdraw(efit_dir: Path, kfile: Path) -> None:
+    """Move the primary's g-, a- and m-file of this case aside to ``ladder/primary/``."""
+    keep = efit_dir / LADDER_DIR / "primary"
+    for kind in ("g", "a", "m"):
+        base = f"{kind}{kfile.name[1:]}"
+        for name in (base, base + ".nc"):
+            primary = efit_dir / f"{kind}file" / name
+            if primary.exists():
+                (keep / f"{kind}file").mkdir(parents=True, exist_ok=True)
+                primary.replace(keep / f"{kind}file" / name)
 
 
 def write_ladder_record(record: Mapping[str, Any], path: str | Path) -> None:
