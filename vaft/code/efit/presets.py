@@ -332,7 +332,10 @@ def patch_in1(kfile_text: str, overrides: Mapping[str, Any]) -> str:
     written right after the ``&IN1`` line, in the order given.  An override key
     that is assigned anywhere else in ``&IN1`` (not at the start of a line, as
     ``generate_kfile`` writes every key) is refused rather than left to
-    Fortran's last-assignment rule.
+    Fortran's last-assignment rule, and so is a whole-array assignment
+    (``CGAMA = ...``) when an element of it (``CGAMA(3,1)``) is overridden: the
+    array line would be read after the elements and wipe them.  The
+    continuation lines of a removed multi-line assignment go with it.
     """
     if not overrides:
         return kfile_text
@@ -344,11 +347,20 @@ def patch_in1(kfile_text: str, overrides: Mapping[str, Any]) -> str:
     end = next((i for i in range(start + 1, len(lines))
                 if lines[i].strip() == "/" or lines[i].strip().startswith("&")), len(lines))
     keys = {_namelist_key(k) for k in overrides}
-    body = []
+    arrays = {key.split("(", 1)[0] for key in keys if "(" in key}
+    body, dropping = [], False
     for line in lines[start + 1:end]:
         match = _IN1_ASSIGNMENT.match(line)
-        if match and _namelist_key(match.group(1)) in keys:
-            continue
+        if match:
+            key = _namelist_key(match.group(1))
+            if key in arrays:
+                raise ValueError(f"&IN1 assigns the whole array {key} while an element of it is overridden: "
+                                 f"{line.strip()!r}; refusing to patch it")
+            dropping = key in keys
+            if dropping:
+                continue
+        elif dropping and line.strip() and not line.strip().startswith("!"):
+            continue  # a continuation line of the assignment just removed
         body.append(line)
     for line in body:
         for key in keys:

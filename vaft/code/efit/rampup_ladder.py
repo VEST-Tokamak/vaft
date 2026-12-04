@@ -30,12 +30,15 @@ fails, H0 before the first phase-1 pass and where phase 1 has nothing.
 
 A selected candidate other than STD replaces the primary's k-, g-, a- and
 m-file (the primary's are kept under ``ladder/primary/``).  A slice with no
-selection keeps the primary's output, except a primary judged unphysical:
-one that converged to beta_p < 0 (anywhere in the shot, seen on 49302), or a
-current-rise slice (before the Ip peak) whose beta_p or li disagrees with the
-virial value of its own g-file by more than 0.1.  Those are withdrawn to
-``ladder/primary/`` so the collection reports the slice failed
-(``withdrawn_negative_beta_p``, ``withdrawn_virial_inconsistent``).
+selection is left empty: the primary's output, which failed the acceptance, is
+withdrawn to ``ladder/primary/`` so the collection reports the slice failed.
+The status names why: ``withdrawn_negative_beta_p`` (converged to beta_p < 0,
+anywhere in the shot, seen on 49302), ``withdrawn_virial_inconsistent`` (a
+current-rise slice, before the Ip peak, whose beta_p or li disagrees with the
+virial value of its own g-file by more than 0.1), otherwise
+``withdrawn_unaccepted``.  STD is judged with the virial check on every slice
+when a virial reader is given, after the peak too; only the withdrawal reason
+is limited to the rise.
 
 What this module decides is pure and EFIT-free (acceptance, the phase rule,
 the record); :func:`run_rampup_ladder` runs EFIT through a caller-supplied
@@ -771,15 +774,19 @@ def run_rampup_ladder(
             "steps": [judged[key][name] for name in order if name in judged[key]],
             "preset": None,
             "status": chosen["status"],
+            # The phase rule's verdict (selected / gap / undetermined), kept
+            # when the status below records what was done to the primary.
+            "selection": chosen["status"],
         }
         record["slices"][path.name] = entry
         if chosen["preset"] is None:
-            if key in failed:
-                # Nothing replaced a primary judged unphysical: withdrawn, so the
-                # collection reports the slice failed instead of publishing it.
-                # restore_primary puts it back on a re-run.
-                _withdraw(efit_dir, path)
-                entry["status"] = f"withdrawn_{failed[key]}"
+            # Nothing was selected, so the slice is left empty (#2583 section 1.3):
+            # the primary failed the acceptance (it is a phase-1 candidate judged
+            # on every slice), and leaving its output in place would publish what
+            # the acceptance refused.  Withdrawn, so the collection reports the
+            # slice failed; restore_primary puts it back on a re-run.
+            if _withdraw(efit_dir, path) or key in failed:
+                entry["status"] = f"withdrawn_{failed.get(key, 'unaccepted')}"
             continue
         if chosen["preset"] == DEFAULT_PRESET:
             entry["status"] = "primary"
@@ -878,9 +885,10 @@ def _install(efit_dir: Path, kfile: Path, gfile: Path | None, afile: Path | None
         (keep / f"{kind}file" / (target.name + INSTALLED_SUFFIX)).touch()
 
 
-def _withdraw(efit_dir: Path, kfile: Path) -> None:
-    """Move the primary's g-, a- and m-file of this case aside to ``ladder/primary/``."""
+def _withdraw(efit_dir: Path, kfile: Path) -> bool:
+    """Move the primary's g-, a- and m-file of this case aside to ``ladder/primary/``; True if any moved."""
     keep = efit_dir / LADDER_DIR / "primary"
+    moved = False
     for kind in ("g", "a", "m"):
         base = f"{kind}{kfile.name[1:]}"
         for name in (base, base + ".nc"):
@@ -888,6 +896,8 @@ def _withdraw(efit_dir: Path, kfile: Path) -> None:
             if primary.exists():
                 (keep / f"{kind}file").mkdir(parents=True, exist_ok=True)
                 primary.replace(keep / f"{kind}file" / name)
+                moved = True
+    return moved
 
 
 def write_ladder_record(record: Mapping[str, Any], path: str | Path) -> None:

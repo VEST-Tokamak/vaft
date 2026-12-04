@@ -1408,11 +1408,15 @@ def run_kinetic_basis_ladder(
     runs: dict = {}
 
     def judge(name: str) -> dict:
-        preset = efit_preset(name)
-        if preset.scientific != efit_preset(DEFAULT_PRESET).scientific:
-            raise ValueError(f"kinetic basis {name!r} is not an &IN1 override of {DEFAULT_PRESET}")
-        text = inject_pressure_constraint(preset.kfile_text(inputs.base_kfile_text), inputs.points,
-                                          encoding=config.encoding)
+        try:
+            preset = efit_preset(name)
+            if preset.scientific != efit_preset(DEFAULT_PRESET).scientific:
+                raise ValueError(f"kinetic basis {name!r} is not an &IN1 override of {DEFAULT_PRESET}")
+            text = inject_pressure_constraint(preset.kfile_text(inputs.base_kfile_text), inputs.points,
+                                              encoding=config.encoding)
+        except Exception as error:  # noqa: BLE001 - a candidate whose k-file cannot be built is rejected
+            return {"accepted": False, "outcome": "not_converged", "reasons": [f"k-file not built: {error!r}"],
+                    "metrics": {}}
         try:
             runs[name] = _run_kfile_text(text, workdir / name, kname, config, exe)
         except Exception as error:  # noqa: BLE001 - a crashed candidate is rejected, the next is tried

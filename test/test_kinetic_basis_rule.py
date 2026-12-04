@@ -286,13 +286,75 @@ def test_the_stage_records_no_output_when_no_basis_passes(tmp_path, monkeypatch)
     _, manifest = vu.build_kinetic_efit_ods(**kwargs)
     assert manifest["status"] == "no_output"
     assert manifest["error"] == "no kinetic basis passed the acceptance"
-    assert manifest["configuration"]["efit_preset"]["name"] == DEFAULT_PRESET  # the stage's, nothing chosen
+    assert manifest["configuration"]["efit_preset"] is None  # nothing chosen
 
 
 def test_a_named_preset_with_the_basis_rule_is_refused():
     with pytest.raises(ValueError, match="kinetic_basis='magnetic'"):
         vu.build_kinetic_efit_ods(shot=1, stage="kinetic_efit", core_profiles_product="a", constraints_product="b",
                                   efit_product="c", efit_preset="routine")
+    with pytest.raises(ValueError, match="needs encoding='raw6'"):
+        vu.build_kinetic_efit_ods(shot=1, stage="kinetic_efit", core_profiles_product="a", constraints_product="b",
+                                  efit_product="c", encoding="spline")
     with pytest.raises(ValueError, match="kinetic_basis must be one of"):
         vu.build_kinetic_efit_ods(shot=1, stage="kinetic_efit", core_profiles_product="a", constraints_product="b",
                                   efit_product="c", kinetic_basis="both")
+
+
+def test_an_unrecorded_magnetic_preset_is_recorded_as_none(tmp_path, monkeypatch):
+    basis = {"version": KINETIC_BASIS_VERSION, "preset": DEFAULT_PRESET, "flags": [], "candidates": []}
+    kwargs, _ = _stage(tmp_path, monkeypatch, basis)
+
+    def load(path, _load=vu.load_ods):
+        ods, meta = _load(path)
+        if "equilibrium.code.parameters" in ods:
+            ods["equilibrium.code.parameters"] = json.dumps({"efit_collection": {"slice_statuses": [
+                {"time": 0.315, "overall_status": "usable"}]}})
+        return ods, meta
+
+    monkeypatch.setattr(vu, "load_ods", load)
+    out, manifest = vu.build_kinetic_efit_ods(**kwargs)
+    assert manifest["status"] == "success", manifest.get("error")
+    recorded = json.loads(str(out["equilibrium.code.parameters"]))["kinetic_efit"]["kinetic_basis"]
+    assert recorded["magnetic_preset"] is None and recorded["kinetic_preset"] == DEFAULT_PRESET
+
+
+def test_a_candidate_whose_kfile_cannot_be_built_is_rejected_not_raised(tmp_path, monkeypatch):
+    _, config = _ladder_run(tmp_path, monkeypatch, {"rampup_h2_wide": True})
+
+    def inject(text, pts, encoding):
+        if "KPPCUR = 3" in text:
+            raise RuntimeError("no &IN1 block")
+        return text + "PRESSURE\n"
+
+    monkeypatch.setattr(kinetic, "inject_pressure_constraint", inject)
+    basis = kinetic.run_kinetic_basis_ladder(ODS(), {}, 315.0, efit_config=config)["basis"]
+    assert basis["preset"] == "rampup_h2_wide"
+    assert "k-file not built" in basis["candidates"][0]["reasons"][0]
+
+
+def test_the_magnetic_rout_is_the_boundary_s_max_r():
+    assert vu._boundary_rout_m({"RBBBS": np.array([0.2, 0.69, np.nan])}) == pytest.approx(0.69)
+    assert vu._boundary_rout_m({}) is None
+    assert vu._boundary_rout_m({"RBBBS": np.array([np.nan])}) is None
+
+
+def test_the_judge_reads_the_real_efit_outputs():
+    """judge_kinetic_solution on a packaged a-/g-file pair: convergence, metrics and the floor reach the verdict."""
+    data = Path(vu.__file__).resolve().parents[1] / "data" / "efit"
+    log = (" r=  0 t=   319 it=  1 chi2=2.07E+02 zm= 5.96E-08 err=4.273E+00\n"
+           " r=  0 t=   319 it=  2 chi2=7.44E+01 zm= 1.70E-07 err=8.523E-05\n"
+           "WARNING in fit at r=  0, t=   319: iconvr=2 satisfied, exiting\n")
+    run = SimpleNamespace(stdout=log, stderr="", gfiles=[data / "g039915.00319"], afiles=[data / "a039915.00319"],
+                          mfiles=[])
+    judged = kinetic.judge_kinetic_solution(run, preset=DEFAULT_PRESET, pressure_floor_pa=1.0e9)
+    metrics = judged["metrics"]
+    assert judged["exit_path"] is not None and judged["gfile"].endswith("g039915.00319")
+    assert 0.6 < metrics["rout_m"] < 0.77 and metrics["chisq"] is not None
+    assert metrics["p_min_pa"] is not None  # the floor path was taken
+    # No m-file: the probe/loop fit cannot be judged, so the candidate is refused, not crashed.
+    assert not judged["accepted"] and any("probe chi2" in r for r in judged["reasons"])
+    assert not any(r.startswith("positivity: p min") for r in judged["reasons"])  # within a huge floor
+    # Two g-files cannot be matched to one candidate: refused.
+    run.gfiles = [data / "g039915.00319", data / "g039915.00317"]
+    assert "no g-file" in kinetic.judge_kinetic_solution(run, preset=DEFAULT_PRESET, pressure_floor_pa=None)["reasons"]

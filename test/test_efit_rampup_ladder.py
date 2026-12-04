@@ -422,7 +422,10 @@ def test_a_step_that_raises_rejects_its_slices(tmp_path):
         read_afile=lambda p: {**GOOD_A, **json.loads(p.read_text())}, read_mfile=lambda p: GOOD_M,
         read_profile=_read_profile)
     entry = _slices(record)[328]
-    assert entry["status"] == "undetermined"
+    # Nothing selected: the slice is left empty, the primary's output withdrawn.
+    assert entry["selection"] == "undetermined" and entry["status"] == "withdrawn_unaccepted"
+    assert not (efit / "gfile" / f"g0{SHOT}.00328").exists()
+    assert record["withdrawn"] == [f"k0{SHOT}.00328"]
     others = [step for step in entry["steps"] if step["preset"] != DEFAULT_PRESET]
     assert len(others) == 4 and all(any("step failed" in r for r in step["reasons"]) for step in others)
 
@@ -634,3 +637,19 @@ def test_gfile_virial_reads_a_packaged_equilibrium():
     assert 0.2 < virial["beta_p"] < 0.35 and 0.6 < virial["li"] < 0.8
 
 
+
+
+def test_a_converged_primary_that_fails_the_acceptance_is_withdrawn_when_nothing_replaces_it(tmp_path):
+    """#2583 section 1.3: a slice with no selection is left empty, whatever refused the primary."""
+    efit, primary = _tree(tmp_path, [328, 329])
+    reversed_current = {**PASS, "jmin": -0.2}
+    outcome = {DEFAULT_PRESET: {328: reversed_current, 329: PASS}, H1W: {}, H1T: {}, H0W: {}, H0T: {}}
+    record, _calls = _ladder(efit, primary, outcome)
+    slices = _slices(record)
+    assert slices[328]["selected"] is None and slices[328]["selection"] in ("gap", "undetermined")
+    assert slices[328]["status"] == "withdrawn_unaccepted"
+    assert not (efit / "gfile" / f"g0{SHOT}.00328").exists()
+    assert (efit / "ladder/primary/gfile" / f"g0{SHOT}.00328").exists()
+    assert slices[329]["status"] == "primary" and (efit / "gfile" / f"g0{SHOT}.00329").exists()
+    restore_primary(efit)
+    assert (efit / "gfile" / f"g0{SHOT}.00328").exists()

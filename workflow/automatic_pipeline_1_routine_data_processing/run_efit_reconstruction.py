@@ -224,7 +224,7 @@ def main() -> int:
     # whose current ramp it exists for (its eligibility falls back to the Ip peak + 4 ms).
     if _bool(args.rampup_ladder) and (workdir / LADDER_DIR).is_dir():
         installed = _ladder(args, workdir, kfiles, output_text, config)
-        # A withdrawn beta_p < 0 primary (#2546) has left gfile/.
+        # A withdrawn primary (beta_p < 0, #2546; any slice left empty, #2583) has left gfile/.
         gfiles = tuple(sorted(path for path in set(gfiles) | set(installed) if Path(path).is_file()))
     if not gfiles:
         _write_outputs(args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot, "completed_no_gfiles: returncode=0; gfiles=0", seconds=seconds)

@@ -584,6 +584,12 @@ def test_patch_in1_replaces_only_the_named_keys():
         patch_in1(" &IN1\n FOO = 1, KPPCUR = 2\n /\n", {"KPPCUR": 0})
     with pytest.raises(ValueError, match="no &IN1"):
         patch_in1(" &INWANT\n /\n", {"KPPCUR": 0})
+    # A whole-array line would be read after the element overrides and wipe them.
+    with pytest.raises(ValueError, match="whole array CGAMA"):
+        patch_in1(" &IN1\n CGAMA = 0.0\n /\n", {"CGAMA(3,1)": 1.0})
+    # A removed multi-line assignment takes its continuation lines with it; comments stay.
+    text = " &IN1\n KPPCUR = 2\n FWTSI = 1.0, 1.0,\n  1.0, 1.0\n ! note\n FCURBD = 1\n /\n"
+    assert patch_in1(text, {"FWTSI": 0.5}) == " &IN1\n FWTSI = 0.5\n KPPCUR = 2\n ! note\n FCURBD = 1\n /\n"
 
 
 def test_rampup_force_free_changes_only_the_current_model_and_seed(tmp_path):

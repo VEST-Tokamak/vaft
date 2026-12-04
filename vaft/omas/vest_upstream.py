@@ -3873,6 +3873,11 @@ def build_kinetic_efit_ods(
         raise ValueError(f"dilution must be one of {KINETIC_DILUTIONS}, got {dilution!r}")
     if kinetic_basis not in KINETIC_BASES:
         raise ValueError(f"kinetic_basis must be one of {KINETIC_BASES}, got {kinetic_basis!r}")
+    if kinetic_basis == "ladder" and encoding != "raw6":
+        # The rule's pressure floor is the raw6 edge anchor's SIGPRE; it was
+        # decided on raw6 only (#2583 section 2.3).
+        raise ValueError(f"kinetic_basis='ladder' needs encoding='raw6' (its edge anchor sets the pressure floor), "
+                         f"got {encoding!r}; use kinetic_basis='magnetic' for other encodings")
     if kinetic_basis == "ladder" and efit_preset:
         raise ValueError(
             f"efit_preset {efit_preset!r} names one base preset, but kinetic_basis='ladder' chooses the basis "
@@ -4092,7 +4097,8 @@ def build_kinetic_efit_ods(
                     base_preset = basis.get("preset")
                     basis_summary = {
                         "version": basis.get("version"),
-                        "magnetic_preset": magnetic_preset or DEFAULT_PRESET,
+                        # None: the magnetic slice records no preset (not "it was the default").
+                        "magnetic_preset": magnetic_preset,
                         "kinetic_preset": base_preset,
                         "twin": basis.get("twin"),
                         "flags": list(basis.get("flags", [])),
@@ -4102,7 +4108,7 @@ def build_kinetic_efit_ods(
                     }
                     manifest["configuration"]["kinetic_basis"] = basis
                     manifest["configuration"]["efit_preset"] = (
-                        _efit_preset(base_preset).record() if base_preset else stage_preset_record)
+                        _efit_preset(base_preset).record() if base_preset else None)
                 else:
                     chain = _kinetic.run_kinetic_chain(ods, geq, float(time_ms), efit_config=config)
             except Exception as error:  # noqa: BLE001 - recorded, one shot cannot fail a run
