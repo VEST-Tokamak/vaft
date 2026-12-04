@@ -217,6 +217,8 @@ exclude = [
   # needs cadquery-ocp and a STEP file that is not in the repository; the NICE
   # folders are notes and dated run records (NICE is experimental: Open: #666).  fixed_free_1608 ships.
   "vaft.validation.studies.ec_launcher_cad_266*",
+  # The VEST CAD mesh scripts read a CAD tree kept outside the repository.
+  "vaft.validation.studies.vest_cad_mesh_1100*",
   "vaft.validation.studies.nice_issue_666*",
 ]
 
