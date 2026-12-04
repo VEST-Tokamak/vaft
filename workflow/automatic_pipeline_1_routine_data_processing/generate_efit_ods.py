@@ -116,8 +116,9 @@ def apply_ladder_provenance(slice_statuses, ladder):
 
     A slice the ladder reconstructed carries that preset's name and its
     scientific configuration (sha) in ``provenance["configuration"]``, not the
-    primary's; every eligible slice carries ``provenance["rampup_ladder"]``
-    (steps tried, ``reconstructed`` or ``undetermined``).  Slices the ladder
+    primary's; every slice the ladder judged carries ``provenance["rampup_ladder"]``
+    (steps tried, the status -- ``primary``, ``reconstructed``, ``gap``,
+    ``undetermined`` or ``withdrawn_*`` -- and the phase rule's ``selection``).  Slices the ladder
     did not touch are returned unchanged.
     """
     from dataclasses import replace
@@ -136,12 +137,22 @@ def apply_ladder_provenance(slice_statuses, ladder):
         provenance = dict(status.provenance)
         provenance["rampup_ladder"] = {"status": entry["status"], "preset": entry["preset"],
                                        "primary": entry.get("primary"), "steps": entry.get("steps", [])}
+        for key in ("phase", "selected", "selection", "flags"):
+            if key in entry:
+                provenance["rampup_ladder"][key] = entry[key]
+        if ladder.get("ladder_version"):
+            provenance["rampup_ladder"]["ladder_version"] = ladder["ladder_version"]
         if entry["preset"]:
             preset = efit_preset(entry["preset"])
             configuration = dict(provenance.get("configuration") or {})
             configuration["efit_preset"] = preset.name
             configuration["scientific"] = preset.scientific.to_dict()
             configuration["scientific_sha256"] = preset.scientific.sha256
+            if preset.in1_overrides:
+                # The k-file is the scientific configuration's with these &IN1 keys replaced.
+                configuration["in1_overrides"] = preset.overrides
+            else:
+                configuration.pop("in1_overrides", None)
             provenance["configuration"] = configuration
         out.append(replace(status, provenance=provenance))
     return tuple(out)
@@ -173,11 +184,15 @@ def _ladder_summary(ladder):
         return None
     return {
         "policy": ladder.get("policy"),
+        "ladder_version": ladder.get("ladder_version"),
+        "phases": ladder.get("phases"),
         "ladder": ladder.get("ladder"),
         "acceptance": ladder.get("acceptance"),
         "eligible": ladder.get("eligible"),
         "reconstructed": ladder.get("reconstructed"),
         "slice_presets": {name: entry.get("preset") for name, entry in ladder.get("slices", {}).items()},
+        "selected": ladder.get("selected"),
+        "gaps": ladder.get("gaps"),
     }
 
 

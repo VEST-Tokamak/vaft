@@ -16,6 +16,7 @@ from vaft.code.efit.applicability import kfile_manifest_not_applicable_reason, k
 from vaft.code.efit.rampup_ladder import (
     LADDER_DIR,
     LADDER_RECORD,
+    gfile_profile_checks,
     gfile_virial,
     restore_primary,
     mfile_fit_variables,
@@ -114,7 +115,7 @@ def _stage_outputs(workdir: Path, paths: tuple[Path, ...], subdir: str) -> tuple
 
 
 def _ladder(args, workdir: Path, kfiles: tuple[Path, ...], primary_log: str, config: EFITConfig) -> tuple[Path, ...]:
-    """Run the current-ramp ladder (#2546) on the slices the primary pass lost; returns the installed g-files."""
+    """Run the ramp-up ladder (#2582/#2583) over the shot's slices; returns the installed g-files."""
     from dataclasses import replace
 
     from vaft.data import read_aeqdsk
@@ -132,11 +133,13 @@ def _ladder(args, workdir: Path, kfiles: tuple[Path, ...], primary_log: str, con
         read_afile=lambda path: read_aeqdsk(path).scalars,
         read_mfile=lambda path: mfile_fit_variables(read_meqdsk(path)),
         read_virial=gfile_virial,
+        read_profile=gfile_profile_checks,
     )
     write_ladder_record(record, args.kfile_manifest.parent / LADDER_RECORD)
     if record.get("skipped"):
         LOGGER.warning("Ramp-up ladder skipped: %s", record["skipped"])
-    LOGGER.info("Ramp-up ladder: %d eligible slice(s), %d reconstructed", record["eligible"], record["reconstructed"])
+    LOGGER.info("Ramp-up ladder %s: %d slice(s), %d selected, %d installed, %d gap(s)", record.get("ladder_version"),
+                record["eligible"], record.get("selected", 0), record["reconstructed"], len(record.get("gaps", [])))
     return tuple(
         workdir / "gfile" / f"g{name[1:]}" for name, entry in record["slices"].items() if entry["preset"]
     )
@@ -221,7 +224,7 @@ def main() -> int:
     # whose current ramp it exists for (its eligibility falls back to the Ip peak + 4 ms).
     if _bool(args.rampup_ladder) and (workdir / LADDER_DIR).is_dir():
         installed = _ladder(args, workdir, kfiles, output_text, config)
-        # A withdrawn beta_p < 0 primary (#2546) has left gfile/.
+        # A withdrawn primary (beta_p < 0, #2546; any slice left empty, #2583) has left gfile/.
         gfiles = tuple(sorted(path for path in set(gfiles) | set(installed) if Path(path).is_file()))
     if not gfiles:
         _write_outputs(args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot, "completed_no_gfiles: returncode=0; gfiles=0", seconds=seconds)
