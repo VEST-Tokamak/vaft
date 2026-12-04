@@ -23,6 +23,7 @@ Layout::
     magnetics.py      magnetics signal quality
     impa.py           IMPA shot grading as source validity
     vacuum_benchmark.py  vacuum-model benchmark against measured magnetics
+    vacuum_mapping.py per-shot channel mapping check: gain/sign/swap against the vacuum model
     wall_reduction.py the reduced-wall order study: full vs reduced, both vs data
     stage_evidence.py per-stage preconditions and metrics, composed from domain providers
     kinetic_state.py  Thomson against EFIT pressure per slice, the atlas state key
