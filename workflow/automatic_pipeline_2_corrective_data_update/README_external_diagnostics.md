@@ -91,6 +91,50 @@ records into `pulse_schedule` products. Shots before the 2023 card template
 have a record but no structured trigger, and are recorded as `unavailable`
 rather than failed.
 
+## The in-situ Penning gauge (barometry.gauge.1)
+
+The VEST in-house Penning ion gauge (PIG) is recorded on an oscilloscope
+(Tektronix MDO3014, CH1 = voltage across the 500 ohm shunt) only on the shots
+it is wanted for, so it is not in the DAQ dump and reaches VAFT here (#894).
+It is not a diagnostic of its own: it is `barometry.gauge.1`, beside the
+routine main-chamber gauge `barometry.gauge.0`, inside the `barometry` IDS the
+`diagnostics` stage owns.
+
+```bash
+python -m vaft.cli barometry-pig archive /path/to/PIG --filedb "$VAFT_FILEDB_DIR" \
+    [--summary /path/to/pig_summary.csv]
+python -m vaft.cli barometry-pig update --filedb "$VAFT_FILEDB_DIR" [--shot N ...] [--dry-run] [--replicate]
+```
+
+`archive` copies each `{shot}.csv` scope export (or a share package's
+`pig_raw_{shot}.csv`) byte for byte into `legacy/barometry_pig/{shot}/`, with
+its sha256, format and origin in `provenance.json`; changed bytes replace the
+archived file and the earlier ones are kept under `superseded/`. The CH1
+full-scale level comes from the scope header, or from the share package's
+`pig_summary.csv`: without it, saturation is reported as not assessed.
+
+`update` applies the archive to the shot's **existing** diagnostics product:
+gauge.0 and every other IDS must come out bitwise unchanged or nothing is
+written. The manifest gains `channel_status.barometry.pig` (calibration,
+smoothing window, `clipped_intervals_s` where the scope was at full scale and
+the pressure is a lower bound) and a `revisions` entry naming the file it
+replaced with `changed_ids: ["barometry"]`, which is what lets the eddy product
+computed from the earlier file still compose. `--replicate` then rewrites only
+`main/{shot}/barometry.h5` on HSDS; its replication record names the subset
+(`requested_ids`), so a later whole-stage replication still publishes every
+IDS. A shot with no diagnostics product, or one excluded in `vest.yaml`
+`barometry_pig.excluded_shots`, is reported `unavailable` (a gauge.1 mapped
+before a shot was excluded is reported, not removed).
+
+A routine rebuild keeps the PIG: pipeline 1 hands
+`{base_dir}/legacy/barometry_pig` (or `diagnostics.barometry_pig_root`) to the
+diagnostics stage through `VAFT_BAROMETRY_PIG_ROOT` -- an environment variable,
+not a rule param, so the setting never reruns existing products -- and the
+stage maps gauge.1 wherever an archive exists. Updating a product in place changes its
+modification time, so a later pipeline-1 run over the same shot may re-run the
+stages downstream of diagnostics; their inputs (magnetics, PF currents) are
+unchanged, so they reproduce the same results.
+
 ## Classification
 
 Every decision comes from names and header text, so it is reproducible and
@@ -186,7 +230,7 @@ Only `legacy/` goes to the server:
 
 ```bash
 rsync -a --partial --exclude='._*' --exclude='Thumbs.db' \
-  "$VAFT_FILEDB_DIR"/legacy/{soft_x_rays,camera_visible,camera_visible_fluctuation,shotlog} \
+  "$VAFT_FILEDB_DIR"/legacy/{soft_x_rays,camera_visible,camera_visible_fluctuation,shotlog,barometry_pig} \
   vestuser1:/srv/vest.filedb/legacy/
 ```
 

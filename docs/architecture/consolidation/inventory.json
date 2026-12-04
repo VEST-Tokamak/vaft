@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 400
+  "unverified": 402
  },
  "entry_modules": {
   "pipeline1": [
@@ -5106,6 +5106,40 @@
    "source_file": "vaft/formula/vde.py"
   },
   {
+   "algorithm_semantics": "calls vaft.machine_mapping.utils.calibrate_vest_signal (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "vaft.machine_mapping.utils.calibrate_vest_signal",
+     "snippet": "calibrate_vest_signal(current, calibration)"
+    }
+   ],
+   "callers": [
+    "vaft.database.barometry_update.update_diagnostics_barometry",
+    "vaft.machine_mapping.barometry.barometry"
+   ],
+   "classification": "unverified",
+   "configuration_source": "vest.yaml via resolve_vest_diagnostic",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.machine_mapping.barometry.barometry_pig",
+   "operation": [
+    "calibration"
+   ],
+   "owning_layer": "machine_mapping",
+   "primitives": [
+    "vaft.machine_mapping.utils.calibrate_vest_signal"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/machine_mapping/barometry.py"
+  },
+  {
    "algorithm_semantics": "medfilt despike then resample_to_time (a run too short to anti-alias is stored NaN since B3.12).",
    "assets": [],
    "audit_scope": "preprocessing",
@@ -6526,6 +6560,7 @@
     }
    ],
    "callers": [
+    "vaft.machine_mapping.barometry.barometry_pig",
     "vaft.machine_mapping.barometry.vfit_barometry_dynamic",
     "vaft.machine_mapping.ec_launchers._detector_power",
     "vaft.machine_mapping.magnetics.vest_plasma_rogowski_current",
@@ -10006,6 +10041,43 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/process/atomic.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.cumsum (not curated)",
+   "assets": [],
+   "audit_scope": "preprocessing",
+   "call_sites": [
+    {
+     "call": "numpy.cumsum",
+     "snippet": "np.cumsum(finite.astype(np.int64))"
+    },
+    {
+     "call": "numpy.cumsum",
+     "snippet": "np.cumsum(np.where(finite, values, 0.0))"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.barometry.barometry_pig"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.barometry.moving_mean_omitnan",
+   "operation": [
+    "cumulative_sum"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "numpy.cumsum"
+   ],
+   "production_reachability": "pipeline1",
+   "production_reachability_note": "",
+   "recommended_action": "triage in the owning B3/C slice",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/barometry.py"
   },
   {
    "algorithm_semantics": "calls vaft.process.signal_processing.detrend_moving_average (not curated)",

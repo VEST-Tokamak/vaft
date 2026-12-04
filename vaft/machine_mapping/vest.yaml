@@ -367,6 +367,58 @@
             base: 10.0
             output_unit: Torr
 
+    # VEST in-house (in-situ) Penning ion gauge (PIG), barometry.gauge.1.
+    # gauge.0 stays the routine main-chamber gauge above. The PIG is recorded
+    # only on some shots, on an oscilloscope (Tektronix MDO3014, CH1 = voltage
+    # across the 500 ohm shunt), not on the DAQ: DB fields 247/248 are not used.
+    # The scope exports are archived under FileDB legacy/barometry_pig/{shot}/
+    # (python -m vaft.cli barometry-pig archive) and mapped when present.
+    # Processing is the VEST_MainPlot field-900 chain (read_pig_plot_raw.m,
+    # smooth_pig_plot.m): t = t_scope + 0.3 s, I = V / 500 ohm,
+    # P = (I / 0.39445)**(1/0.8768) mbar for I > 0 (NaN otherwise), then a
+    # centred 0.05 ms moving mean that ignores NaN ("inspected" pressure).
+    # The calibration is valid only in the domain it was measured in; nothing
+    # extrapolates or corrects for gas or field (#894, #2502).
+    # mbar -> Pa is exactly 100. The donor goes mbar -> Torr with a rounded
+    # 0.750062 and then Torr -> Pa, so its Pa values are 4.23e-7 higher (relative)
+    # than these; that is the only difference from the donor output.
+    # Where the scope sat at full scale (summary `clipped_intervals_s` in the
+    # diagnostics manifest) the pressure is a lower bound.
+    barometry_pig:
+      source:
+        type: external_file
+        tree: barometry_pig
+        recorder: Tektronix MDO3014
+        channel: CH1
+        raw_unit: V
+      gauge:
+        name: VEST PIG
+        type_name: Penning
+        description: VEST in-house in-situ Penning ion gauge (cold-cathode discharge current)
+      # Position from VEST operations (2026-12-04): R = 0.25 m, Z = 1.0 m,
+      # clock angle 330 deg (11 o'clock, port 11U6). phi is derived from the port.
+      position:
+        port: 11U6
+        clock_angle_deg: 330.0
+        r: 0.25
+        z: 1.0
+      acquisition:
+        time_offset_s: 0.3
+        shunt_resistance_ohm: 500.0
+      calibration:
+        type: penning_power_law
+        coefficient: 0.39445
+        exponent: 0.8768
+        pressure_unit: mbar
+        label: 260611 bootstrap
+      processing:
+        smoothing: moving_mean_omitnan
+        width_s: 5.0e-5
+        output_unit: Pa
+      # Shots whose archive holds no gauge signal; mapping one is refused.
+      excluded_shots:
+        49285: no PIG discharge signal (CH1 max 0.017 V, flat ~2e-6 Torr record)
+
     # 6 kW 2.45 GHz ECH (port 5ML10) forward/reflected power detectors.
     # Same legacy log-detector transfer function as the VFIT donor
     # (VESTDB_PostProcessAfterShot.m): P[W] = 1000 * 10**((V - 1.01745) / -0.2763).
@@ -2033,6 +2085,39 @@
               quartz_window_r: [0.873, 0.883]
               wr284_end_r: 0.893
               waveguide: WR340 (86.36 x 43.18 mm) -> WR284
+  # Gas-injection pipe exits (static geometry only; species, valves, timing
+  # and flow stay unmapped until the gas-system documentation of #228 exists).
+  # Positions from VEST operations, 2026-12-04, given as (R, clock angle, Z)
+  # with the clock angle clockwise from 12 o'clock (the port-map frame);
+  # phi is converted to IMAS with conventions.clock_angle_to_toroidal_angle.
+  # SMBI (supersonic molecular beam injection) is the system earlier called
+  # "SGI". A pipe with a `port` is checked against the port map's clock.
+  gas_injection:
+    source: VEST operations (2026-12-04)
+    pipes:
+      lfs:
+        name: LFS gas injection
+        identifier: LFS
+        port: 3T6
+        clock_angle_deg: 90.0
+        exit_position: {r: 0.40, z: 1.20}
+        geometry_status: operator_supplied
+      hfs:
+        name: HFS gas injection
+        identifier: HFS
+        port: 4T6
+        clock_angle_deg: 120.0
+        exit_position: {r: 0.13, z: 0.82}
+        geometry_status: operator_supplied
+      smbi:
+        name: Supersonic molecular beam injection
+        identifier: SMBI
+        # PROVISIONAL port: 6 o'clock has no port on the lower/bottom chamber
+        # in the 2023 port status (6L, 6B "No port"), so the feed-through is
+        # not identified; phi comes from the clock angle alone.
+        clock_angle_deg: 180.0
+        exit_position: {r: 0.17, z: -0.82}
+        geometry_status: provisional
   langmuir_probes:
     mid:
       source:
@@ -3183,10 +3268,14 @@ diagnostic_registry:
     ids: gas_injection
     ids_path: gas_injection
     responsible: [{name: Joint}]
-    source: {type: unknown}
+    # LFS, HFS and SMBI (formerly "SGI") pipe exits only, from `0: gas_injection`
+    # (VEST operations, 2026-12-04), written into the static machine ODS.
+    # Species, valves, timing and flow remain unmapped (#228).
+    source: {type: model, note: "pipe exits from VEST operations; static geometry only, see #228"}
     availability: If-requested
     lifecycle: in_maintenance
-    mapping_status: not_implemented
+    mapping_status: partial
+    mapping: {module: vaft.machine_mapping.gas_injection, entrypoint: gas_injection_static}
     quantities: {static: [pipe_position], measured: [gas_puffing_timing, duration, flow_rate, species], derived: []}
   ech:
     name: Electron cyclotron heating
@@ -3442,6 +3531,9 @@ diagnostic_registry:
     ids: barometry
     ids_path: barometry.gauge
     responsible: [{name: 정원익}, {name: 전찬휘}]
+    # gauge.0 = main-chamber gauge (DAQ field 12). gauge.1 = in-situ Penning
+    # gauge (PIG), an oscilloscope export archived under FileDB
+    # legacy/barometry_pig/{shot}/ for the shots it was recorded on (#894).
     source: {type: raw_daq, backends: [mysql, archived_raw_dump], raw_fields: "vaft.machine_mapping.raw_daq_sources:barometry_raw_fields"}
     availability: If-requested
     lifecycle: available

@@ -58,6 +58,19 @@ CONDA    = config.get("conda")                   # Conda environment to use
 RAW_CONFIG = config.get("raw", {})
 RAW_PREFLIGHT_CONFIG = RAW_CONFIG.get("preflight", {})
 DIAGNOSTICS_CONFIG = config.get("diagnostics", {})
+# FileDB legacy/barometry_pig: the in-situ Penning gauge archive (barometry.gauge.1).
+# Only the canonical FileDB layout has a legacy/ tree; `diagnostics.barometry_pig_root`
+# overrides it, and an empty value maps gauge.0 only.
+# Handed to rule generate_diagnostics_ods through the environment, not as a
+# param or input: a param would rerun every diagnostics product (and all that
+# depends on it) on the first run after this setting appeared or the root
+# moved.  A PIG upload is applied by pipeline 2's barometry update, and a
+# routine rebuild then keeps it.
+BAROMETRY_PIG_ROOT = str(
+    DIAGNOSTICS_CONFIG.get("barometry_pig_root")
+    or (f"{BASE_DIR}/legacy/barometry_pig" if PATHS.layout == FILEDB else "")
+)
+os.environ["VAFT_BAROMETRY_PIG_ROOT"] = BAROMETRY_PIG_ROOT
 IMPA_CONFIG = config.get("impa", {}) or {}
 EDDY_CONFIG = config.get("eddy", {})
 CONSTRAINTS_CONFIG = config.get("constraints", {})

@@ -99,6 +99,8 @@ def test_static_product_is_not_a_reference_shot_container():
         "em_coupling",
         "magnetics",
         "tf",
+        # Pipe exits only: machine geometry, no shot data.
+        "gas_injection",
     }
     assert "dataset_description" not in ods
     assert "pf_active.time" not in ods
