@@ -371,7 +371,7 @@ def _kinetic_stage(tmp_path, tables, monkeypatch, *, dilution):
     out, manifest = vu.build_kinetic_efit_ods(
         shot=SHOT, stage="kinetic_efit", core_profiles_product=paths["core_profiles"],
         constraints_product=paths["constraints"], efit_product=paths["efit"],
-        workdir=tmp_path / "work", dilution=dilution,
+        workdir=tmp_path / "work", dilution=dilution, kinetic_basis="magnetic",
     )
     return out, manifest, seen
 

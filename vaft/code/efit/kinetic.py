@@ -1220,6 +1220,240 @@ def run_kinetic_chain(
     }
 
 
+# --------------------------------------------------------------------------- #
+# Kinetic basis rule (#2583 section 2, decided 2026-12-04)
+# --------------------------------------------------------------------------- #
+
+#: The flag a slice built by a ``KINETIC_BASIS_FALLBACK`` preset carries.
+KINETIC_FALLBACK_FLAG = "fallback"
+#: The flag a slice whose kinetic R_out moved from the magnetic one carries.
+KINETIC_REVIEW_FLAG = "review"
+#: |R_out(kinetic) - R_out(magnetic selection)| above this flags ``review`` [m].
+KINETIC_ROUT_GUARD_M = 0.05
+
+
+def edge_anchor_sigma(points: Optional[PressurePoints]) -> Optional[float]:
+    """SIGPRE [Pa] of the synthetic separatrix anchor (RPRESS = -1, PRESSR = 0), if the points carry one."""
+    if points is None:
+        return None
+    sigmas = [float(sig) for r, p, sig in zip(points.rpress, points.pressr, points.sigpre)
+              if float(r) == -1.0 and float(p) == 0.0]
+    return max(sigmas) if sigmas else None
+
+
+def select_kinetic_basis(
+    judge: Callable[[str], Mapping[str, Any]],
+    order: Optional[Sequence[str]] = None,
+    fallback: Optional[Sequence[str]] = None,
+) -> dict:
+    """The first candidate ``judge(preset)`` accepts, trying ``order`` then ``fallback``; lazily.
+
+    Returns ``{"preset", "flags", "candidates"}``: ``preset`` is None when
+    nothing passes; a fallback selection carries ``fallback``.  Candidates after
+    the selection are not judged (not run).
+    """
+    from .presets import KINETIC_BASIS_FALLBACK, KINETIC_BASIS_ORDER
+
+    order = KINETIC_BASIS_ORDER if order is None else tuple(order)
+    fallback = KINETIC_BASIS_FALLBACK if fallback is None else tuple(fallback)
+    candidates = []
+    for preset in (*order, *fallback):
+        judged = dict(judge(preset))
+        candidates.append({"preset": preset, **judged})
+        if judged.get("accepted"):
+            flags = [KINETIC_FALLBACK_FLAG] if preset in fallback else []
+            return {"preset": preset, "flags": flags, "candidates": candidates}
+    return {"preset": None, "flags": [], "candidates": candidates}
+
+
+def judge_kinetic_solution(
+    efit_result: Any,
+    *,
+    preset: str,
+    pressure_floor_pa: Optional[float],
+    criteria: Any = None,
+) -> dict:
+    """Judge one EFIT run of a kinetic candidate with the ramp-up ladder's acceptance.
+
+    The same :class:`vaft.code.efit.rampup_ladder.LadderAcceptance` as the
+    magnetic ladder (convergence, Ip, centre, li, beta_p, probe/loop chi2,
+    diamagnetic, virial, positivity), except that the pressure may go down to
+    ``-pressure_floor_pa`` (``None``: the magnetic, relative tolerance).  Returns
+    ``accepted``, ``reasons``, ``metrics``, ``outcome`` and the output paths.
+    """
+    from vaft.data import read_aeqdsk
+    from vaft.data.meqdsk import read_meqdsk
+
+    from .presets import efit_preset
+    from .rampup_ladder import (
+        LadderAcceptance,
+        candidate_outcome,
+        converged_by_time,
+        gfile_profile_checks,
+        gfile_virial,
+        mfile_fit_variables,
+        slice_acceptance,
+    )
+
+    criteria = LadderAcceptance() if criteria is None else criteria
+    text = (getattr(efit_result, "stdout", "") or "") + "\n" + (getattr(efit_result, "stderr", "") or "")
+    verdicts = list(converged_by_time(text).values())
+    verdict = verdicts[0] if len(verdicts) == 1 else None
+    gfiles, afiles, mfiles = (list(getattr(efit_result, name, ()) or ()) for name in ("gfiles", "afiles", "mfiles"))
+    gfile = Path(gfiles[0]) if len(gfiles) == 1 else None
+    afile = Path(afiles[0]) if len(afiles) == 1 else None
+    mfile = Path(mfiles[0]) if len(mfiles) == 1 else None
+    problems, scalars, variables, virial, profile = [], None, None, None, None
+    try:
+        scalars = read_aeqdsk(afile).scalars if afile else None
+    except Exception as error:  # noqa: BLE001 - an unreadable output rejects the candidate
+        problems.append(f"a-file unreadable: {error!r}")
+    try:
+        variables = mfile_fit_variables(read_meqdsk(mfile)) if mfile else None
+    except Exception as error:  # noqa: BLE001
+        problems.append(f"m-file unreadable: {error!r}")
+    if gfile is not None:
+        try:
+            virial = gfile_virial(gfile)
+        except Exception:  # noqa: BLE001 - an unavailable virial refuses nothing
+            virial = None
+        try:
+            profile = gfile_profile_checks(gfile, criteria.positivity_psi_n_max)
+        except Exception as error:  # noqa: BLE001 - an unreadable profile fails positivity
+            profile = {"error": repr(error)}
+    judged = slice_acceptance(verdict=verdict, afile_scalars=scalars, mfile_variables=variables, criteria=criteria,
+                              virial=virial, profile=profile, pressure_free=efit_preset(preset).pressure_free,
+                              pressure_floor_pa=pressure_floor_pa)
+    if problems or gfile is None:
+        judged["accepted"] = False
+        judged["reasons"].extend(problems + ([] if gfile is not None else ["no g-file"]))
+    try:
+        judged["metrics"]["chisq"] = float((scalars or {})["chisq"])
+    except (KeyError, TypeError, ValueError):
+        judged["metrics"]["chisq"] = None
+    judged["outcome"] = candidate_outcome(verdict, judged)
+    judged["exit_path"] = (verdict or {}).get("exit_path")
+    judged["gfile"] = None if gfile is None else str(gfile)
+    return judged
+
+
+def _run_kfile_text(text: str, workdir: Path, kname: str, config: "KineticEFITConfig", exe: Path) -> Any:
+    """Run EFIT once on one k-file text in ``workdir``."""
+    workdir.mkdir(parents=True, exist_ok=True)
+    kpath = workdir / kname
+    kpath.write_text(text, encoding="utf-8")
+    efit_config = EFITConfig(
+        executable=str(exe), workdir=workdir, shot=config.shot,
+        args=(str(int(config.grid_size)),), env=config.env, timeout=config.timeout,
+        ordering_state=config.ordering_state,
+    )
+    return run_efit(EFITInputs(workdir=workdir, kfiles=(kpath,), files=(kpath,)), efit_config)
+
+
+def run_kinetic_basis_ladder(
+    ods: Any,
+    geq: Any,
+    time_ms: float,
+    *,
+    efit_config: "KineticEFITConfig",
+    magnetic_rout_m: Optional[float] = None,
+    criteria: Any = None,
+    twin: bool = True,
+    **profile_modes: Any,
+) -> dict:
+    """The kinetic chain with the basis chosen by the kinetic basis rule (#2583 section 2).
+
+    Builds the profiles and the pressure points once, and the base k-file once
+    with the default configuration (every candidate is the default k-file with
+    its ``&IN1`` overrides).  Each candidate in
+    :data:`vaft.code.efit.presets.KINETIC_BASIS_ORDER`, then
+    :data:`~vaft.code.efit.presets.KINETIC_BASIS_FALLBACK`, is run at the
+    measured PLASMA (scale 1.0, as the 2026-12-04 study ran them) with the
+    pressure rows and judged by :func:`judge_kinetic_solution`, the pressure
+    allowed down to -SIGPRE of the edge anchor; the first that passes is kept.
+    The magnetic preset of the slice plays no part.
+
+    When ``twin``, the selected preset is also run without the pressure rows
+    (its unconstrained twin) and judged with the magnetic acceptance, so the
+    change the pressure constraint makes can be attributed.  When
+    ``magnetic_rout_m`` is given and the kept solution's R_out differs from it
+    by more than :data:`KINETIC_ROUT_GUARD_M`, the slice is flagged ``review``.
+
+    Returns ``{'ods', 'kinetic_efit': KineticEFITResult, 'basis': record}``.
+    """
+    from dataclasses import replace
+
+    from .presets import DEFAULT_PRESET, KINETIC_BASIS_VERSION, efit_preset
+
+    profile_modes.setdefault("shot", efit_config.shot)
+    ods = build_kinetic_core_profiles(ods, geq, time_ms, **profile_modes)
+    config = replace(efit_config, time_ms=time_ms if efit_config.time_ms is None else efit_config.time_ms,
+                     efit_preset=None)
+    workdir = Path(config.workdir).expanduser()
+    record: dict = {"version": KINETIC_BASIS_VERSION, "preset": None, "flags": [], "candidates": [],
+                    "scale": 1.0, "magnetic_rout_m": magnetic_rout_m}
+    exe = _resolve_efit_executable(config)
+    if exe is None:
+        result = KineticEFITResult(returncode=None, workdir=workdir, status="skipped",
+                                   reason=_efit_unconfigured_reason())
+        return {"ods": ods, "kinetic_efit": result, "basis": record}
+    inputs = prepare_kinetic_efit_inputs(ods, geq, config)
+    if not inputs.base_kfile_text or inputs.points is None:
+        result = KineticEFITResult(returncode=None, workdir=workdir, status="error",
+                                   reason="no base kfile text or no pressure points")
+        return {"ods": ods, "kinetic_efit": result, "basis": record}
+    kname = Path(inputs.kfiles[0]).name if inputs.kfiles else f"k0{config.shot}.{int(round(config.time_ms)):05d}"
+    floor = edge_anchor_sigma(inputs.points)
+    record["pressure_floor_pa"] = floor
+    runs: dict = {}
+
+    def judge(name: str) -> dict:
+        preset = efit_preset(name)
+        if preset.scientific != efit_preset(DEFAULT_PRESET).scientific:
+            raise ValueError(f"kinetic basis {name!r} is not an &IN1 override of {DEFAULT_PRESET}")
+        text = inject_pressure_constraint(preset.kfile_text(inputs.base_kfile_text), inputs.points,
+                                          encoding=config.encoding)
+        try:
+            runs[name] = _run_kfile_text(text, workdir / name, kname, config, exe)
+        except Exception as error:  # noqa: BLE001 - a crashed candidate is rejected, the next is tried
+            return {"accepted": False, "outcome": "not_converged", "reasons": [f"EFIT run failed: {error!r}"],
+                    "metrics": {}}
+        return judge_kinetic_solution(runs[name], preset=name, pressure_floor_pa=floor, criteria=criteria)
+
+    chosen = select_kinetic_basis(judge)
+    record.update(preset=chosen["preset"], flags=list(chosen["flags"]),
+                  candidates=[{k: v for k, v in c.items() if k != "gfile"} for c in chosen["candidates"]])
+    if chosen["preset"] is None:
+        result = KineticEFITResult(returncode=None, workdir=workdir, converged=False, status="ok",
+                                   reason="no kinetic basis passed the acceptance")
+        return {"ods": ods, "kinetic_efit": result, "basis": record}
+    selected = chosen["candidates"][-1]
+    rout = selected.get("metrics", {}).get("rout_m")
+    record["rout_m"] = rout
+    if magnetic_rout_m is not None and rout is not None and abs(float(rout) - float(magnetic_rout_m)) > KINETIC_ROUT_GUARD_M:
+        record["flags"].append(KINETIC_REVIEW_FLAG)
+    if twin:
+        name = chosen["preset"]
+        try:
+            twin_run = _run_kfile_text(efit_preset(name).kfile_text(inputs.base_kfile_text),
+                                       workdir / f"{name}_twin", kname, config, exe)
+            twin_judged = judge_kinetic_solution(twin_run, preset=name, pressure_floor_pa=None, criteria=criteria)
+            record["twin"] = {"preset": name, "accepted": twin_judged["accepted"], "outcome": twin_judged["outcome"],
+                              "reasons": twin_judged["reasons"],
+                              "metrics": {k: twin_judged["metrics"].get(k)
+                                          for k in ("beta_p", "li", "rout_m", "chisq", "ip_ratio", "rcntr_m")}}
+        except Exception as error:  # noqa: BLE001 - the twin is for attribution, never a reason to fail
+            record["twin"] = {"preset": name, "accepted": False, "outcome": "not_converged",
+                              "reasons": [f"EFIT run failed: {error!r}"], "metrics": {}}
+    efit_result = runs[chosen["preset"]]
+    result = KineticEFITResult(
+        returncode=getattr(efit_result, "returncode", None), workdir=workdir / chosen["preset"],
+        gfile=Path(selected["gfile"]), scale=1.0, converged=True, chi2=selected.get("metrics", {}).get("chisq"),
+        status="ok", efit_result=efit_result,
+    )
+    return {"ods": ods, "kinetic_efit": result, "basis": record}
+
+
 __all__ = [
     "EQE",
     "PressurePoints",
@@ -1234,4 +1468,8 @@ __all__ = [
     "prepare_kinetic_efit_inputs",
     "run_kinetic_efit",
     "run_kinetic_chain",
+    "edge_anchor_sigma",
+    "judge_kinetic_solution",
+    "run_kinetic_basis_ladder",
+    "select_kinetic_basis",
 ]

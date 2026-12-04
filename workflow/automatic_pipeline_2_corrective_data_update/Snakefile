@@ -77,6 +77,16 @@ KINETIC_EFIT_PRESET = KINETIC_CONFIG.get("efit_preset") or ""
 if KINETIC_EFIT_PRESET:
     from vaft.code.efit import efit_preset as _efit_preset
     _efit_preset(KINETIC_EFIT_PRESET)
+# ladder (default, #2583): the kinetic basis rule picks each slice's current
+# model; magnetic: one run on efit_preset or the magnetic slice's kinetic base.
+KINETIC_BASIS = KINETIC_CONFIG.get("kinetic_basis", "ladder")
+if KINETIC_BASIS not in ("ladder", "magnetic"):
+    raise WorkflowError("kinetic.kinetic_basis must be 'ladder' or 'magnetic', got " + repr(KINETIC_BASIS))
+if KINETIC_BASIS == "ladder" and KINETIC_EFIT_PRESET:
+    raise WorkflowError(
+        "kinetic.efit_preset names one base preset, but kinetic.kinetic_basis 'ladder' chooses it per slice; "
+        "set kinetic_basis: magnetic to use " + repr(KINETIC_EFIT_PRESET)
+    )
 
 COMPOSITION_CONFIG = config.get("composition", {}) or {}
 COMPOSITION_IONIZATION = COMPOSITION_CONFIG.get("ionization", "transient")
@@ -422,7 +432,8 @@ for _stage in ("electron_efit", "kinetic_efit"):
             encoding=KINETIC_ENCODING,
             executable=KINETIC_EXECUTABLE,
             dilution=KINETIC_DILUTION,
-            efit_preset=KINETIC_EFIT_PRESET
+            efit_preset=KINETIC_EFIT_PRESET,
+            kinetic_basis=KINETIC_BASIS
         conda:
             CONDA if CONDA else None
         shell:
@@ -438,6 +449,7 @@ for _stage in ("electron_efit", "kinetic_efit"):
                 --dilution {params.dilution} \
                 --executable "{params.executable}" \
                 --efit-preset "{params.efit_preset}" \
+                --kinetic-basis {params.kinetic_basis} \
                 --output {output.ods} \
                 --metadata {output.manifest} \
                 > {log} 2>&1

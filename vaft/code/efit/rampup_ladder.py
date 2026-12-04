@@ -229,6 +229,7 @@ def slice_acceptance(
     virial: Mapping[str, Any] | None = None,
     profile: Mapping[str, Any] | None = None,
     pressure_free: bool = False,
+    pressure_floor_pa: float | None = None,
 ) -> dict[str, Any]:
     """Judge one ladder solution; returns ``accepted``, ``reasons`` and the metrics read.
 
@@ -239,8 +240,11 @@ def slice_acceptance(
     ``profile`` is :func:`gfile_profile_checks` of the solution's g-file; when
     given, the positivity checks apply: p (skipped when ``pressure_free``,
     a p' = 0 basis) and J_phi inside the LCFS.  A profile that cannot say
-    (no closed-region grid point) fails.  Positivity reasons start with
-    ``positivity:``.
+    (no closed-region grid point) fails.  ``pressure_floor_pa`` replaces the
+    pressure tolerance by an absolute floor: the kinetic stage admits a fitted
+    pressure down to -SIGPRE of the edge anchor [Pa] (with KPRFIT the boundary
+    pressure is fitted and lands a few Pa below zero).  Positivity reasons
+    start with ``positivity:``.
     """
     reasons: list[str] = []
     metrics: dict[str, Any] = {}
@@ -296,12 +300,12 @@ def slice_acceptance(
         if z is None or abs(z) > criteria.diamagnetic_z_max:
             reasons.append(f"diamagnetic |z| {z} above {criteria.diamagnetic_z_max}")
     if profile is not None:
-        reasons.extend(_positivity_reasons(profile, criteria, pressure_free, metrics))
+        reasons.extend(_positivity_reasons(profile, criteria, pressure_free, metrics, pressure_floor_pa))
     return {"accepted": not reasons, "reasons": reasons, "metrics": metrics}
 
 
 def _positivity_reasons(profile: Mapping[str, Any], criteria: LadderAcceptance, pressure_free: bool,
-                        metrics: dict[str, Any]) -> list[str]:
+                        metrics: dict[str, Any], pressure_floor_pa: float | None = None) -> list[str]:
     reasons = []
     for key in ("p_min_frac", "J_min_frac", "rout_m", "p_max_pa"):
         if key in profile:
@@ -310,9 +314,18 @@ def _positivity_reasons(profile: Mapping[str, Any], criteria: LadderAcceptance, 
         return [f"positivity: profile unreadable ({profile['error']})"]
     if not pressure_free:
         p_min = profile.get("p_min_frac")
-        floor = -criteria.pressure_min_frac_tol
-        if p_min is None or not np.isfinite(p_min) or p_min <= floor:
-            reasons.append(f"positivity: p min/max {p_min} <= {floor:g} at psi_N <= {criteria.positivity_psi_n_max}")
+        if pressure_floor_pa is not None:
+            p_max = profile.get("p_max_pa")
+            p_min_pa = None if p_min is None or p_max is None else float(p_min) * float(p_max)
+            metrics["p_min_pa"] = p_min_pa
+            if p_min_pa is None or not np.isfinite(p_min_pa) or p_min_pa < -abs(float(pressure_floor_pa)):
+                reasons.append(f"positivity: p min {p_min_pa} Pa below -{abs(float(pressure_floor_pa)):g} Pa "
+                               f"at psi_N <= {criteria.positivity_psi_n_max}")
+        else:
+            floor = -criteria.pressure_min_frac_tol
+            if p_min is None or not np.isfinite(p_min) or p_min <= floor:
+                reasons.append(f"positivity: p min/max {p_min} <= {floor:g} at psi_N <= "
+                               f"{criteria.positivity_psi_n_max}")
     j_min = profile.get("J_min_frac")
     floor = -criteria.current_min_frac_tol
     if j_min is None or not np.isfinite(j_min) or j_min <= floor:

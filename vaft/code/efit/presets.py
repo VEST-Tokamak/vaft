@@ -99,6 +99,15 @@ The time-monotone two-phase ladder (2026-12-04, #2582/#2583; ladder version ``tw
     studies name them) but are no longer ladder steps: 9 of FE's 20 passing
     solutions fail positivity.
 
+The kinetic basis rule (2026-12-04, #2583 section 2; ``kinetic_basis_v1``)
+    The pressure-constrained stage chooses its own basis per slice, not the
+    magnetic slice's: ``kinetic_p3f2`` -> ``rampup_h2_wide`` ->
+    ``rampup_h2_thin`` -> ``vest_standard``, then ``rampup_h1_wide`` ->
+    ``rampup_h1_thin`` as a flagged fallback
+    (:func:`vaft.code.efit.kinetic.run_kinetic_basis_ladder`).  Against the
+    virial beta_p (independent of Thomson) over 93 Tier A slices, this order
+    reaches R^2 0.980 on 58 slices; STD first reached 0.971 on the same 58.
+
 ``routine``
     The legacy production configuration, the defaults before 2026-10-01:
     legacy weights, a (2,2) basis, EFIT's own termination, no floor.  Its
@@ -410,6 +419,13 @@ def _with_pressure(table: tuple[tuple[str, Any], ...], kppcur: int) -> tuple[tup
 #: H1: the H0 FF' block with p' = beta (1 - x) (KPPCUR = 1, PCURBD = 1).
 H1_WIDE_IN1 = _with_pressure(H0_WIDE_IN1, 1)
 H1_THIN_IN1 = _with_pressure(H0_THIN_IN1, 1)
+#: H2: the H0 FF' block with the default's two-term edge-zero p' (KPPCUR = 2, PCURBD = 1).
+#: A kinetic-stage basis (#2583 section 2): without the pressure rows it rarely passes.
+H2_WIDE_IN1 = _with_pressure(H0_WIDE_IN1, 2)
+H2_THIN_IN1 = _with_pressure(H0_THIN_IN1, 2)
+#: (3,2): the default's edge-zero polynomial basis one order higher in p' and FF'.
+#: A kinetic-stage basis only; the magnetic STD stays (2,1).
+P3F2_IN1: tuple[tuple[str, Any], ...] = (("KPPCUR", 3), ("KFFCUR", 2), ("PCURBD", 1), ("FCURBD", 1))
 
 
 PRESETS: dict[str, EFITPreset] = {
@@ -451,6 +467,22 @@ PRESETS: dict[str, EFITPreset] = {
         description="ramp-up ladder phase 1 fallback: p'=beta(1-x) (KPPCUR=1, PCURBD=1) with the H0-thin FF' taper",
         in1_overrides=H1_THIN_IN1,
     ),
+    "kinetic_p3f2": EFITPreset(
+        name="kinetic_p3f2",
+        description="kinetic-stage basis (#2583): vest_standard with the edge-zero (3,2) polynomial basis "
+                    "(KPPCUR=3, KFFCUR=2, PCURBD=FCURBD=1); first kinetic candidate",
+        in1_overrides=P3F2_IN1,
+    ),
+    "rampup_h2_wide": EFITPreset(
+        name="rampup_h2_wide",
+        description="kinetic-stage basis (#2583): the default two-term edge-zero p' with the H0-wide FF' taper",
+        in1_overrides=H2_WIDE_IN1,
+    ),
+    "rampup_h2_thin": EFITPreset(
+        name="rampup_h2_thin",
+        description="kinetic-stage basis (#2583): the default two-term edge-zero p' with the H0-thin FF' taper",
+        in1_overrides=H2_THIN_IN1,
+    ),
     "rampup_kinetic": EFITPreset(
         name="rampup_kinetic",
         description="kinetic base for a rampup_force_free slice: its basis and seed with p' restored (KPPCUR=2, PCURBD=0)",
@@ -474,6 +506,16 @@ RAMPUP_PHASE1: tuple[str, ...] = (DEFAULT_PRESET, "rampup_h1_wide", "rampup_h1_t
 RAMPUP_LADDER: tuple[str, ...] = tuple(name for name in RAMPUP_PHASE0 + RAMPUP_PHASE1 if name != DEFAULT_PRESET)
 #: Recorded with every ladder run, so a backfill can select what an older rule built.
 RAMPUP_LADDER_VERSION = "two_phase_v1"
+
+#: The kinetic (pressure-constrained) stage's basis candidates, tried in order
+#: on every slice independently of the magnetic slice's preset (#2583 section 2,
+#: decided 2026-12-04): the first one that passes the acceptance is published.
+KINETIC_BASIS_ORDER: tuple[str, ...] = ("kinetic_p3f2", "rampup_h2_wide", "rampup_h2_thin", DEFAULT_PRESET)
+#: Tried after the order above passes nothing; a slice they build is flagged
+#: ``fallback`` and left out of pressure-shape and beta_p statistics.
+KINETIC_BASIS_FALLBACK: tuple[str, ...] = ("rampup_h1_wide", "rampup_h1_thin")
+#: Recorded with every kinetic basis choice.
+KINETIC_BASIS_VERSION = "kinetic_basis_v1"
 
 #: The base-k-file preset a pressure-constrained (kinetic) reconstruction uses
 #: for a slice whose magnetic reconstruction came from the key preset.  A
@@ -550,7 +592,13 @@ __all__ = [
     "H0_WIDE_IN1",
     "H1_THIN_IN1",
     "H1_WIDE_IN1",
+    "H2_THIN_IN1",
+    "H2_WIDE_IN1",
     "KINETIC_BASE_PRESET",
+    "KINETIC_BASIS_FALLBACK",
+    "KINETIC_BASIS_ORDER",
+    "KINETIC_BASIS_VERSION",
+    "P3F2_IN1",
     "RAMPUP_LADDER",
     "RAMPUP_LADDER_VERSION",
     "RAMPUP_PHASE0",
