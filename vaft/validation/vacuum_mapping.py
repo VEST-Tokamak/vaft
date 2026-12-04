@@ -27,7 +27,8 @@ plasma uses a fixed stretch after the coil onset.
 
 This module only *reports*. It never writes validity and never edits
 ``vest.yaml``: the verdicts it produces are evidence for a wiring or
-known-fault revision, which is a reviewed decision. The passive-wall currents must already be on the ODS
+known-fault revision, which is a reviewed decision (#2580 is the audit
+this check was extracted from). The passive-wall currents must already be on the ODS
 (``pf_passive``), either from the eddy stage product or from
 :func:`vaft.validation.vacuum_benchmark.benchmark_wall_currents`.
 """
