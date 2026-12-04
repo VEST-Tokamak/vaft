@@ -320,9 +320,24 @@ def test_wiring_is_identical_to_the_pre_2158_code(before, shot):
     assert json.loads(json.dumps(wiring.provenance)) == expected["provenance"]
 
 
+#: The #2580 U/L records expected on each snapshot shot (U-08=48, U-06=50,
+#: U-05=51, L-04=59); every other snapshot shot predates them.
+_UL_2580_BY_SNAPSHOT_SHOT = {46749: {50}, 47986: {48, 50}, 48039: {48, 50}, 48393: {48, 50}, 48816: {48, 50, 59}}
+
+
 def test_known_faults_are_identical_to_the_pre_2158_code(before):
+    """The snapshot predates the H3-08 record (every era) and the single U/L
+    probe records of the vacuum-mapping audit #2580 (U-08, U-06, U-05, L-04,
+    canonical indices 48/50/51/59); apart from those, the records are
+    unchanged."""
     for shot, expected in before["known_faults"].items():
-        actual = [[kind, index, reason] for (kind, index), reason in sorted(known_magnetics_faults(int(shot)).items())]
+        faults = known_magnetics_faults(int(shot))
+        assert faults.pop(("b_field_pol_probe", 25)).startswith("H3-08 (field 204)"), shot
+        added = {index for index in (48, 50, 51, 59) if ("b_field_pol_probe", index) in faults}
+        assert added == _UL_2580_BY_SNAPSHOT_SHOT.get(int(shot), set()), shot
+        for index in added:
+            assert "(#2580)" in faults.pop(("b_field_pol_probe", index)), (shot, index)
+        actual = [[kind, index, reason] for (kind, index), reason in sorted(faults.items())]
         assert actual == expected, shot
 
 
