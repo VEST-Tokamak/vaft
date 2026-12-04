@@ -38,8 +38,9 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     range, so beta_p, W and li are published as from the default.
 
 ``rampup_force_free`` -- ladder step 2
-    For slices step 1 does not converge, or reconstructs on the outboard
-    branch.  It has no pressure term (KPPCUR = 0), a two-coefficient FF' with
+    For slices step 1 does not converge or does not pass the ladder
+    acceptance (an outboard-branch step-1 solution between the limiters is
+    kept since 2026-12-04).  It has no pressure term (KPPCUR = 0), a two-coefficient FF' with
     a free edge value (KFFCUR = 2, FCURBD = 0) and a tall inboard seed (RELIP
     0.33 m, AELIP 0.18 m, EELIP 2.5, ICINIT 1).  On the fast-ramp shots a
     free p' takes the fit to the outboard branch with negative beta_p, so p'

@@ -16,6 +16,7 @@ from vaft.code.efit.applicability import kfile_manifest_not_applicable_reason, k
 from vaft.code.efit.rampup_ladder import (
     LADDER_DIR,
     LADDER_RECORD,
+    gfile_virial,
     restore_primary,
     mfile_fit_variables,
     run_rampup_ladder,
@@ -130,6 +131,7 @@ def _ladder(args, workdir: Path, kfiles: tuple[Path, ...], primary_log: str, con
         run_step=run_step,
         read_afile=lambda path: read_aeqdsk(path).scalars,
         read_mfile=lambda path: mfile_fit_variables(read_meqdsk(path)),
+        read_virial=gfile_virial,
     )
     write_ladder_record(record, args.kfile_manifest.parent / LADDER_RECORD)
     if record.get("skipped"):
@@ -212,15 +214,18 @@ def main() -> int:
         )
         return int(result.returncode or 1)
 
-    if not result.gfiles:
-        _write_outputs(args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot, "completed_no_gfiles: returncode=0; gfiles=0", seconds=seconds)
-        return 0
     gfiles = _stage_outputs(workdir, result.gfiles, "gfile")
     _stage_outputs(workdir, result.afiles, "afile")
     _stage_outputs(workdir, result.mfiles, "mfile")
+    # The ladder runs even when the default converged nowhere: those are the shots
+    # whose current ramp it exists for (its eligibility falls back to the Ip peak + 4 ms).
     if _bool(args.rampup_ladder) and (workdir / LADDER_DIR).is_dir():
         installed = _ladder(args, workdir, kfiles, output_text, config)
-        gfiles = tuple(sorted(set(gfiles) | set(installed)))
+        # A withdrawn beta_p < 0 primary (#2546) has left gfile/.
+        gfiles = tuple(sorted(path for path in set(gfiles) | set(installed) if Path(path).is_file()))
+    if not gfiles:
+        _write_outputs(args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot, "completed_no_gfiles: returncode=0; gfiles=0", seconds=seconds)
+        return 0
     parse_status = f"; parse_errors={len(result.parse_errors)}" if result.parse_errors else ""
     _write_outputs(
         args.gfile_manifest, args.status, args.artifact_manifest, workdir, args.shot,

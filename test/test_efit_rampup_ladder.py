@@ -89,9 +89,12 @@ def test_acceptance_passes_a_good_inboard_solution():
 
 
 @pytest.mark.parametrize("change, reason", [
-    ({"rcntr": 55.0}, "rcntr"),
-    ({"ipmhd": 60e3}, "Ip_EFIT"),
-    ({"li": 1.2}, "li"),
+    ({"rcntr": 80.0}, "rcntr"),
+    ({"rcntr": 9.0}, "rcntr"),
+    ({"ipmhd": 40e3}, "Ip_EFIT"),
+    ({"ipmhd": 160e3}, "Ip_EFIT"),
+    ({"li": 1.6}, "li"),
+    ({"betap": -0.05}, "beta_p"),
 ])
 def test_acceptance_rejects_each_afile_rule(change, reason):
     judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, **change}, mfile_variables=GOOD_M)
@@ -100,12 +103,30 @@ def test_acceptance_rejects_each_afile_rule(change, reason):
 
 def test_acceptance_rejects_unconverged_poor_fit_and_missing_inputs():
     judged = slice_acceptance(verdict={"converged": False, "exit_path": "exhausted"},
-                              afile_scalars=GOOD_A, mfile_variables={**GOOD_M, "saisil": [10.0, 10.0]})
+                              afile_scalars=GOOD_A, mfile_variables={**GOOD_M, "saisil": [40.0, 40.0]})
     assert not judged["accepted"]
     assert any("not converged" in r for r in judged["reasons"])
     assert any("loop chi2/N" in r for r in judged["reasons"])
     missing = slice_acceptance(verdict={"converged": True}, afile_scalars=None, mfile_variables=None)
     assert not missing["accepted"] and len(missing["reasons"]) >= 4
+
+
+def test_acceptance_admits_any_centre_between_the_limiters_and_a_wide_ip_ratio():
+    for change in ({"rcntr": 55.0}, {"rcntr": 12.0}, {"ipmhd": 55e3}, {"ipmhd": 145e3}, {"li": 1.2}):
+        judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, **change}, mfile_variables=GOOD_M)
+        assert judged["accepted"], (change, judged["reasons"])
+
+
+def test_acceptance_admits_the_rounding_of_a_force_free_beta_p():
+    judged = slice_acceptance(verdict={"converged": True}, afile_scalars={**GOOD_A, "betap": -2e-4},
+                              mfile_variables=GOOD_M)
+    assert judged["accepted"], judged["reasons"]
+
+
+def test_the_rcntr_range_is_the_vest_limiter_faces():
+    rows = [line.split() for line in (REPOSITORY / "vaft/data/efit/lim.dat").read_text().splitlines()[1:] if line.strip()]
+    radii = [float(row[0]) for row in rows]
+    assert LadderAcceptance().rcntr_range_m == (min(radii), max(radii))
 
 
 def test_acceptance_ignores_an_unfitted_diamagnetic_loop():
@@ -131,9 +152,9 @@ def _ladder_tree(tmp_path):
 def test_the_ladder_installs_the_first_accepted_step_and_records_the_rest(tmp_path):
     efit, primary = _ladder_tree(tmp_path)
     primary_log = _exhausted(328) + _exhausted(329) + _exhausted(330) + _exhausted(340)
-    # Step 1 converges 328 inboard and 329 outboard; step 2 converges 329 inboard; 330 never converges.
+    # Step 1 converges 328 inboard and 329 outside the limiters; step 2 converges 329 inboard; 330 never converges.
     outcome = {
-        "rampup_free_edge": {328: ("conv", 35.0), 329: ("conv", 55.0), 330: ("exh", 35.0)},
+        "rampup_free_edge": {328: ("conv", 35.0), 329: ("conv", 80.0), 330: ("exh", 35.0)},
         "rampup_force_free": {329: ("conv", 34.0), 330: ("exh", 35.0)},
     }
     calls = []
@@ -206,7 +227,7 @@ def test_restore_primary_undoes_an_earlier_install_so_a_rerun_starts_from_the_de
     # A second install of the same slice (no restore in between) keeps the primary's copy.
     _run(efit, primary, _always_converging_step())
     assert "primary marker" in (efit / "ladder/primary/kfile" / f"k0{SHOT}.00328").read_text()
-    assert restore_primary(efit) == 12  # k, g, a, m for 328, 329, 330
+    assert restore_primary(efit) == 24  # k, g, a, m for 328, 329, 330: 12 installs removed, 12 moved back
     assert "primary marker" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
     assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "primary"
     assert not (efit / "ladder/primary").exists()
@@ -298,3 +319,238 @@ def test_mfile_fit_variables_unwraps_the_parsed_mfile():
     assert set(out) == {"saimpi", "fwtmp2"}
     judged = slice_acceptance(verdict={"converged": True}, afile_scalars=GOOD_A, mfile_variables=out)
     assert judged["metrics"]["probe_reduced_chi2"] == 3.0
+
+
+def test_restore_primary_removes_installs_where_the_primary_wrote_nothing(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    for kind in "gam":  # the default converged nowhere: no g-, a- or m-files
+        for path in (efit / f"{kind}file").iterdir():
+            path.unlink()
+    record = _run(efit, primary, _always_converging_step())
+    assert record["reconstructed"] == 3
+    assert (efit / "gfile" / f"g0{SHOT}.00328").read_text() == "rampup_free_edge"
+    _run(efit, primary, _always_converging_step())  # a second install keeps the primary's k-files
+    assert restore_primary(efit) == 15  # 12 installs removed, the primary's 3 k-files back
+    assert sorted(p.name for p in (efit / "gfile").iterdir()) == []
+    assert sorted(p.name for p in (efit / "afile").iterdir()) == []
+    assert "PLASMA" in (efit / "kfile" / f"k0{SHOT}.00328").read_text()
+    assert not (efit / "ladder/primary").exists()
+
+
+def _run_script(monkeypatch, tmp_path, primary_gfiles, installed):
+    spec = importlib.util.spec_from_file_location(
+        "run_efit_reconstruction_ladder_test",
+        REPOSITORY / "workflow/automatic_pipeline_1_routine_data_processing/run_efit_reconstruction.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    efit = tmp_path / "efit"
+    kfile = _kfile(efit / "kfile", 328, 150e3)
+    (efit / "ladder" / "rampup_free_edge").mkdir(parents=True)
+    manifest = efit / "input" / "kfiles.txt"
+    manifest.parent.mkdir(parents=True)
+    manifest.write_text(f"{kfile}\n", encoding="utf-8")
+    executable = tmp_path / "efit.exe"
+    executable.write_text("")
+
+    class Result:
+        returncode, stdout, stderr, parse_errors = 0, _exhausted(328), "", ()
+        gfiles = tuple(primary_gfiles)
+        afiles = mfiles = ()
+
+    calls = []
+    monkeypatch.setattr(module, "run_efit", lambda inputs, config: Result())
+    def ladder(*a, **k):  # installs its g-files, as the real ladder does
+        calls.append(a)
+        for path in installed:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("installed")
+        return tuple(installed)
+
+    monkeypatch.setattr(module, "_ladder", ladder)
+    out = tmp_path / "out"
+    monkeypatch.setattr("sys.argv", [
+        "run_efit_reconstruction.py", "--shot", str(SHOT), "--kfile-manifest", str(manifest),
+        "--gfile-manifest", str(out / "gfiles.txt"), "--status", str(out / "status.txt"),
+        "--artifact-manifest", str(out / "artifacts.json"), "--run", "true",
+        "--executable", str(executable), "--rampup-ladder", "true"])
+    out.mkdir()
+    assert module.main() == 0
+    return calls, (out / "status.txt").read_text(), (out / "gfiles.txt").read_text()
+
+
+def test_the_run_stage_runs_the_ladder_when_the_default_converged_nowhere(monkeypatch, tmp_path):
+    installed = tmp_path / "efit" / "gfile" / f"g0{SHOT}.00328"
+    calls, status, gfiles = _run_script(monkeypatch, tmp_path, [], [installed])
+    assert len(calls) == 1
+    assert status.startswith("completed: returncode=0; gfiles=1")
+    assert gfiles.strip() == str(installed)
+
+
+def test_the_run_stage_reports_no_gfiles_when_the_ladder_recovers_nothing(monkeypatch, tmp_path):
+    calls, status, gfiles = _run_script(monkeypatch, tmp_path, [], [])
+    assert len(calls) == 1
+    assert status.startswith("completed_no_gfiles")
+    assert gfiles == ""
+
+
+def test_an_nc_mfile_is_installed_under_its_own_name_and_the_primary_copy_moved_aside(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    for path in (efit / "mfile").iterdir():  # the current EFIT writes m0SHOT.0TTTT.nc
+        path.rename(path.with_name(path.name + ".nc"))
+    step = _always_converging_step()
+
+    def run_step(kfiles, step_dir):
+        log, afiles, mfiles, gfiles = step(kfiles, step_dir)
+        renamed = []
+        for path in mfiles:
+            path.rename(path.with_name(path.name + ".nc"))
+            renamed.append(path.with_name(path.name + ".nc"))
+        return log, afiles, renamed, gfiles
+
+    _run(efit, primary, run_step)
+    names = sorted(p.name for p in (efit / "mfile").iterdir())
+    assert names == [f"m0{SHOT}.00{t}.nc" for t in (328, 329, 330, 340)]  # one file per case
+    assert (efit / "mfile" / f"m0{SHOT}.00328.nc").read_text() == "rampup_free_edge"
+    assert restore_primary(efit) == 24
+    assert all((efit / "mfile" / name).read_text() == "primary" for name in names)
+
+
+def test_a_converged_primary_with_negative_beta_p_goes_to_the_ladder_or_is_withdrawn(tmp_path):
+    """49302 (2026-12-04): a converged default slice with beta_p < 0 is a failure, wherever it lies."""
+    efit, primary = _ladder_tree(tmp_path)
+    for t, betap in ((328, -0.2), (329, 0.1), (330, 0.1), (340, -0.3)):
+        (efit / "afile" / f"a0{SHOT}.00{t}").write_text(json.dumps({"betap": betap}))
+    primary_log = _converged(328) + _converged(329) + _converged(330) + _converged(340)
+    calls = []
+
+    def run_step(kfiles, step_dir):
+        times = sorted(int(k.name.split(".")[-1]) for k in kfiles)
+        calls.append((step_dir.name, times))
+        log, afiles, mfiles, gfiles = "", [], [], []
+        for t in times:
+            log += _converged(t) if t == 328 else _exhausted(t)
+            for kind, bucket in (("a", afiles), ("m", mfiles), ("g", gfiles)):
+                path = step_dir / f"{kind}0{SHOT}.00{t}"
+                path.write_text(json.dumps({"betap": 0.0}) if kind == "a" else step_dir.name)
+                bucket.append(path)
+        return log, afiles, mfiles, gfiles
+
+    record = run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary, primary_log=primary_log, run_step=run_step,
+        read_afile=lambda p: {**GOOD_A, **json.loads(p.read_text())}, read_mfile=lambda p: GOOD_M,
+    )
+    # 340 is past the peak window but still eligible: its beta_p is negative.
+    assert calls == [("rampup_free_edge", [328, 340]), ("rampup_force_free", [340])]
+    assert record["negative_beta_p"] == [328, 340]
+    slices = {int(name.split(".")[-1]): entry for name, entry in record["slices"].items()}
+    assert slices[328]["primary"]["negative_beta_p"] and slices[328]["preset"] == "rampup_free_edge"
+    assert slices[340]["status"] == "withdrawn_negative_beta_p"
+    assert record["withdrawn"] == [f"k0{SHOT}.00340"]
+    # The withdrawn slice has no g-, a- or m-file for the collection; its k-file stays.
+    for kind in "gam":
+        assert not (efit / f"{kind}file" / f"{kind}0{SHOT}.00340").exists()
+        assert (efit / "ladder/primary" / f"{kind}file" / f"{kind}0{SHOT}.00340").exists()
+    assert (efit / "kfile" / f"k0{SHOT}.00340").exists()
+    assert (efit / "gfile" / f"g0{SHOT}.00329").read_text() == "primary"
+    restore_primary(efit)
+    assert json.loads((efit / "afile" / f"a0{SHOT}.00340").read_text()) == {"betap": -0.3}
+    assert (efit / "gfile" / f"g0{SHOT}.00340").read_text() == "primary"
+
+
+def test_a_negative_beta_p_slice_keeps_the_window_it_ends_and_rounding_is_not_negative(tmp_path):
+    """Cold review: marking the slice unconverged must not move the eligibility window."""
+    efit, primary = _ladder_tree(tmp_path)
+    # Peak at 330 (unconverged); 340 converged with beta_p < 0; 329 converged at rounding.
+    for t, betap in ((328, 0.1), (329, -2e-4), (330, 0.1), (340, -0.3)):
+        (efit / "afile" / f"a0{SHOT}.00{t}").write_text(json.dumps({"betap": betap}))
+    primary_log = _exhausted(328) + _converged(329) + _exhausted(330) + _converged(340)
+    calls = []
+
+    def run_step(kfiles, step_dir):
+        calls.append((step_dir.name, sorted(int(k.name.split(".")[-1]) for k in kfiles)))
+        return "", [], [], []
+
+    record = run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary, primary_log=primary_log, run_step=run_step,
+        read_afile=lambda p: {**GOOD_A, **json.loads(p.read_text())}, read_mfile=lambda p: GOOD_M,
+    )
+    # The window ends at 340, the first slice EFIT reported converged after the peak (330);
+    # 329 (beta_p -2e-4, force-free rounding) is not negative and stays converged.
+    assert calls[0] == ("rampup_free_edge", [328, 330, 340])
+    assert record["negative_beta_p"] == [340]
+
+
+def test_virial_mismatch_flags_beta_p_or_li_beyond_the_tolerances():
+    from vaft.code.efit.rampup_ladder import virial_mismatch
+
+    assert virial_mismatch({"betap": 0.2, "li": 0.4}, {"beta_p": 0.21, "li": 0.39})["reasons"] == []
+    reasons = virial_mismatch({"betap": -1.2, "li": 7.0}, {"beta_p": 0.15, "li": 0.4})["reasons"]
+    assert len(reasons) == 2 and reasons[0].startswith("beta_p") and reasons[1].startswith("li")
+    # A missing or non-finite value is not judged.
+    assert virial_mismatch({"betap": 0.2}, {"beta_p": float("nan"), "li": 0.4})["reasons"] == []
+
+
+def test_gfile_virial_reads_a_packaged_equilibrium():
+    from vaft.code.efit.rampup_ladder import gfile_virial
+
+    virial = gfile_virial(REPOSITORY / "vaft/data/efit/g039915.00319")
+    assert 0.2 < virial["beta_p"] < 0.35 and 0.6 < virial["li"] < 0.8
+
+
+def test_a_rise_slice_failing_the_virial_check_goes_to_the_ladder_or_is_withdrawn(tmp_path):
+    """2026-12-04: before the Ip peak, a converged default slice that disagrees with its own virial is unphysical."""
+    efit, primary = _ladder_tree(tmp_path)  # Ip peak at 330
+    for t in (328, 329, 330, 340):
+        (efit / "afile" / f"a0{SHOT}.00{t}").write_text(json.dumps({"betap": 0.2, "li": 0.4}))
+    # The primary g-files' virial: 328 and 329 inconsistent, 340 too (but after the peak).
+    virial_of = {"primary": {328: (0.2, 5.0), 329: (1.5, 0.4), 330: (0.2, 0.4), 340: (0.2, 5.0)}}
+    primary_log = _converged(328) + _converged(329) + _exhausted(330) + _converged(340)
+    calls = []
+
+    def run_step(kfiles, step_dir):
+        times = sorted(int(k.name.split(".")[-1]) for k in kfiles)
+        calls.append((step_dir.name, times))
+        log, afiles, mfiles, gfiles = "", [], [], []
+        for t in times:
+            log += _converged(t)
+            for kind, bucket in (("a", afiles), ("m", mfiles), ("g", gfiles)):
+                path = step_dir / f"{kind}0{SHOT}.00{t}"
+                path.write_text(json.dumps({"betap": 0.0, "li": 0.3}) if kind == "a" else step_dir.name)
+                bucket.append(path)
+        return log, afiles, mfiles, gfiles
+
+    def read_virial(gfile):
+        t = int(gfile.name.split(".")[-1])
+        source = gfile.read_text()
+        if source == "primary":
+            bp, li = virial_of["primary"][t]
+        elif source == "rampup_free_edge":
+            bp, li = (0.0, 0.3) if t in (328, 330) else (0.0, 2.0)  # 329's free-edge solution is itself inconsistent
+        else:
+            bp, li = (0.0, 2.0)
+        return {"beta_p": bp, "li": li}
+
+    record = run_rampup_ladder(
+        efit_dir=efit, primary_kfiles=primary, primary_log=primary_log, run_step=run_step,
+        read_afile=lambda p: {**GOOD_A, **json.loads(p.read_text())}, read_mfile=lambda p: GOOD_M,
+        read_virial=read_virial,
+    )
+    assert record["virial_check"] and record["virial_inconsistent"] == [328, 329]
+    assert calls == [("rampup_free_edge", [328, 329, 330]), ("rampup_force_free", [329])]
+    slices = {int(name.split(".")[-1]): entry for name, entry in record["slices"].items()}
+    assert slices[328]["primary"]["virial_inconsistent"] and slices[328]["preset"] == "rampup_free_edge"
+    assert any(r.startswith("li") for r in slices[328]["primary"]["virial_reasons"])
+    assert any("virial" in r for r in slices[329]["steps"][0]["reasons"])
+    assert slices[329]["status"] == "withdrawn_virial_inconsistent"
+    assert not (efit / "gfile" / f"g0{SHOT}.00329").exists()
+    # 330 was unconverged, not judged by the virial: undetermined, kept as before.
+    assert slices[330]["preset"] == "rampup_free_edge"
+    # 340 is after the peak: not judged, not touched.
+    assert f"k0{SHOT}.00340" not in record["slices"]
+    assert (efit / "gfile" / f"g0{SHOT}.00340").read_text() == "primary"
+
+
+def test_without_a_virial_reader_the_ladder_does_not_judge_the_virial(tmp_path):
+    efit, primary = _ladder_tree(tmp_path)
+    record = _run(efit, primary, _always_converging_step())
+    assert record["virial_check"] is False and record["virial_inconsistent"] == []

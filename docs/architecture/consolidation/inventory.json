@@ -2438,6 +2438,7 @@
    ],
    "callers": [
     "vaft.code.efit.magnetic.gfile_to_omas",
+    "vaft.code.efit.rampup_ladder.gfile_virial",
     "vaft.data.eqdsk.GEQDSK.to_omas",
     "vaft.data.eqdsk.to_imas",
     "vaft.database._local._merge_geqdsk",
@@ -7557,6 +7558,7 @@
     }
    ],
    "callers": [
+    "vaft.code.efit.rampup_ladder.gfile_virial",
     "vaft.plot.time.time_virial_equilibrium_quantities",
     "vaft.validation.equilibrium._virial_rows",
     "workflow.efit_uncertainty_calibration.weight_scan._virial",
