@@ -24,6 +24,7 @@ from vaft.process.signal_processing import SignalRepairError
 from vaft.database._local import load_ods
 from vaft.machine_mapping.barometry import barometry
 from vaft.machine_mapping.ec_launchers import ec_launchers
+from vaft.machine_mapping.gas_injection import gas_injection_static
 from vaft.machine_mapping.dataset_description import dataset_description
 from vaft.machine_mapping.em_coupling import DEFAULT_VERSIONED_COUPLING, em_coupling
 from vaft.machine_mapping.effective_config import vest_configuration_record
@@ -188,6 +189,7 @@ def build_static_ods(machine_version: str) -> tuple[ODS, dict[str, Any]]:
     # rather than copying it.
     vfit_magnetics_static(ods)
     vfit_tf_static(ods)
+    gas_injection_static(ods)
     ods["wall.ids_properties.comment"] = (
         f"VEST static wall; machine era {era.name}"
     )
@@ -223,6 +225,7 @@ def build_static_ods(machine_version: str) -> tuple[ODS, dict[str, Any]]:
             "em_coupling",
             "magnetics",
             "tf",
+            "gas_injection",
         ],
         "input": {
             "static_geometry": {
@@ -1014,6 +1017,7 @@ def build_diagnostics_ods(
     run: int = 1,
     vest_magnetics_processing: dict[str, Any] | None = None,
     time_policies: Mapping[str, Any] | None = None,
+    barometry_pig_root: str | Path | None = None,
 ) -> tuple[ODS, dict[str, Any]]:
     """Build independent diagnostic IDSs without losing valid siblings.
 
@@ -1024,6 +1028,10 @@ def build_diagnostics_ods(
     barometry, and EC power (``ec_launchers``) -- follow their own
     configured window instead, so the product carries more than one temporal
     coverage.  ``time_policies`` overrides the whole policy document.
+
+    ``barometry_pig_root`` is the FileDB ``legacy/barometry_pig`` tree.  A shot
+    archived there also gets the in-situ Penning gauge as ``barometry.gauge.1``;
+    unset, or with nothing archived for the shot, barometry is gauge.0 only.
     """
     raw_path = Path(raw_source)
     static_path = Path(static_ods)
@@ -1182,18 +1190,26 @@ def build_diagnostics_ods(
     # explicit target axis so the mapper clips their window to whatever the
     # source actually recorded instead of extrapolating past it.
     barometry_policy = policies["barometry"]
-    run_component(
-        "barometry",
-        ("barometry",),
-        lambda component: barometry(
+    # gauge.1 is the in-situ Penning gauge, archived only for the shots it was
+    # recorded on; `pig_summary` stays None when nothing is archived. Its own
+    # sample times are kept, so only gauge.0 follows the barometry grid.
+    pig_summary: dict[str, Any] | None = None
+
+    def map_barometry(component: ODS) -> None:
+        nonlocal pig_summary
+        pig_summary = barometry(
             component,
             shot,
             barometry_policy.tstart,
             barometry_policy.tend,
             barometry_policy.dt,
             raw_source=raw_path,
-        ),
-    )
+            pig_data_root=barometry_pig_root,
+        )
+
+    run_component("barometry", ("barometry",), map_barometry)
+    if pig_summary is not None and statuses["barometry"]["status"] != "unavailable":
+        statuses["barometry"]["pig"] = pig_summary
     record_realized_grid("barometry", "barometry", "barometry.gauge.0.pressure.time")
     # EC power is full-discharge for the same reason: the ECH
     # pulse precedes breakdown and outlasts the analysis window.  The component
@@ -1444,6 +1460,9 @@ def build_diagnostics_ods(
             "unavailable": unavailable,
         },
     }
+    if pig_summary is not None and pig_summary.get("status") == "success":
+        # The archived PIG file is an input of this product like the raw dump.
+        manifest["input"]["barometry_pig_sha256"] = pig_summary["sha256"]
     return ods, manifest
 
 

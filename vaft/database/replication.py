@@ -133,6 +133,10 @@ class ReplicationRecord:
     completed_at: str | None = None
     round_trip: dict[str, Any] | None = None
     error: str | None = None
+    #: The IDS a subset replication was asked for (``replicate_stage(...,
+    #: ids=...)``); ``None`` for a replication of the whole stage.  A subset
+    #: record never stands for a whole-stage replication.
+    requested_ids: tuple[str, ...] | None = None
     schema_version: int = REPLICATION_SCHEMA_VERSION
     vaft_version: str = field(default_factory=lambda: _vaft_version())
 
@@ -147,6 +151,8 @@ class ReplicationRecord:
     def to_dict(self) -> dict[str, Any]:
         payload = asdict(self)
         payload["ids"] = list(self.ids)
+        if self.requested_ids is not None:
+            payload["requested_ids"] = list(self.requested_ids)
         return payload
 
 
@@ -182,6 +188,8 @@ def read_record(path: Path) -> ReplicationRecord | None:
     known = {f for f in ReplicationRecord.__dataclass_fields__}
     payload = {key: value for key, value in payload.items() if key in known}
     payload["ids"] = tuple(payload.get("ids", ()))
+    if payload.get("requested_ids") is not None:
+        payload["requested_ids"] = tuple(payload["requested_ids"])
     try:
         return ReplicationRecord(**payload)
     except TypeError:
@@ -203,16 +211,24 @@ def is_reusable(
     *,
     product_sha256: str,
     require_validation: bool,
+    requested_ids: Iterable[str] | None = None,
 ) -> bool:
     """Whether a recorded replication still stands for the current product.
 
     Existence is not enough: the record has to describe *this* product, and to
     have reached the state the caller's contract asks for. A rebuilt product
-    with the same path is a different product.
+    with the same path is a different product. A record of a subset
+    replication (``replicate_stage(..., ids=...)``) stands only for a request
+    of the same or fewer IDS (``requested_ids``), never for a whole-stage one
+    (``requested_ids=None``).
     """
     if record is None:
         return False
     if record.product_sha256 != product_sha256:
+        return False
+    if record.requested_ids is not None and (
+        requested_ids is None or not set(requested_ids) <= set(record.requested_ids)
+    ):
         return False
     return record.validated if require_validation else record.replicated
 
@@ -721,8 +737,14 @@ def replicate_stage(
     retry_delay: float = 5.0,
     validate: bool = True,
     force: bool = False,
+    ids: Iterable[str] | None = None,
 ) -> ReplicationRecord:
     """Replicate one completed canonical FileDB stage product into HSDS.
+
+    ``ids`` publishes only those of the stage's owned IDS -- a corrective update
+    that changed one IDS of a product (``vaft.database.barometry_update``)
+    rewrites that IDS file and nothing else.  It must name IDS the stage owns;
+    the default is all of them.
 
     Returns the record that was written. Re-running is cheap: a record that
     already describes this exact product in the required state is reused rather
@@ -769,6 +791,16 @@ def replicate_stage(
     )
     # writable=True is what makes it impossible to replicate into `public`.
     source = _sources.resolve(entry.source, writable=True)
+    if ids is not None:
+        requested = tuple(dict.fromkeys(str(item) for item in ids))
+        foreign = [item for item in requested if item not in entry.ids]
+        if not requested or foreign:
+            raise ValueError(
+                f"ids must name IDS the {name} stage owns ({', '.join(entry.ids)}); "
+                f"got {list(requested)}"
+            )
+        entry = replace(entry, ids=requested)
+    requested_ids = entry.ids if ids is not None else None
 
     shot = int(shot)
     product_path = filedb.omas_product(name, shot=shot, **lineage)
@@ -778,6 +810,7 @@ def replicate_stage(
     def skipped(reason: str) -> ReplicationRecord:
         """Record why the stage published nothing, and carry on."""
         record = ReplicationRecord(
+            requested_ids=requested_ids,
             stage=name, shot=shot, source=source,
             remote_uri=f"hdf5://{source}/{shot}/", ids=entry.ids,
             occurrence=entry.occurrence,
@@ -811,6 +844,7 @@ def replicate_stage(
                     time.sleep(retry_delay)
                     continue
                 record = ReplicationRecord(
+                    requested_ids=requested_ids,
                     stage=name, shot=shot, source=source,
                     remote_uri=f"hdf5://{source}/{shot}/", ids=entry.ids,
                     occurrence=entry.occurrence,
@@ -849,7 +883,10 @@ def replicate_stage(
 
     previous = read_record(record_path)
     if not force and is_reusable(
-        previous, product_sha256=product_sha256, require_validation=validate
+        previous,
+        product_sha256=product_sha256,
+        require_validation=validate,
+        requested_ids=requested_ids,
     ):
         logger.info(
             "shot %s %s already replicated to %s; product unchanged", shot, name, source
@@ -942,6 +979,7 @@ def replicate_stage(
 
     if last_error is not None:
         record = ReplicationRecord(
+            requested_ids=requested_ids,
             stage=name, shot=shot, source=source, remote_uri=remote_uri,
             ids=present, occurrence=entry.occurrence,
             product_sha256=product_sha256, state="failed", attempts=made,
@@ -954,6 +992,7 @@ def replicate_stage(
         ) from last_error
 
     replicated = ReplicationRecord(
+        requested_ids=requested_ids,
         stage=name, shot=shot, source=source, remote_uri=remote_uri,
         ids=present, occurrence=entry.occurrence,
         product_sha256=product_sha256, state="replicated",

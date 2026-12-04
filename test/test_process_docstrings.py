@@ -712,6 +712,13 @@ CONVENTION_SENSITIVE = frozenset({
     "zero_phase_lowpass",
     "line_average_density",
     "smooth",
+    # barometry: the shrink-not-pad end rule and NaN omission decide the edge
+    # values; the window count rounds width/(2 dt); a non-positive current is
+    # NaN, not a floor; full scale is a lower bound, not a value.
+    "moving_mean_omitnan",
+    "odd_window_span",
+    "penning_pressure_from_current",
+    "screen_clipping_mask",
     "butterworth_lowpass",
     "butterworth_highpass",
     "butterworth_bandpass",

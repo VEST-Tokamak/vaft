@@ -543,7 +543,7 @@
    "pull_request": "-",
    "canonical_api": "vaft.machine_mapping.utils.calibrate_vest_signal",
    "canonical_module": "vaft.machine_mapping.utils",
-   "required_options": "a vest.yaml calibration block (linear multiply/divide, exponential_pressure, logarithmic_power)",
+   "required_options": "a vest.yaml calibration block (linear multiply/divide, exponential_pressure, logarithmic_power, penning_power_law)",
    "resolves": [
     "vaft.machine_mapping.utils.calibrate_vest_signal"
    ],
@@ -555,6 +555,7 @@
     }
    ],
    "affected_callers": [
+    "vaft.machine_mapping.barometry.barometry_pig",
     "vaft.machine_mapping.barometry.vfit_barometry_dynamic",
     "vaft.machine_mapping.ec_launchers._detector_power",
     "vaft.machine_mapping.magnetics.vest_plasma_rogowski_current",
@@ -573,6 +574,7 @@
    ],
    "regression_tests": [
     "test/test_barometry_gauge_eras.py",
+    "test/test_barometry_pig.py",
     "test/test_flux_loop_voltage.py"
    ],
    "migration_status": "not_migrated"
