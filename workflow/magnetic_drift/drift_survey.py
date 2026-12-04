@@ -252,17 +252,21 @@ def _figure(args: argparse.Namespace) -> int:
     corr = [c for c in corrections if c.name == channel.name]
     ms = 1e3
     fig, (top, bottom) = plt.subplots(2, 1, sharex=True, figsize=(8, 6.5), height_ratios=(2, 1))
+    gap_end = check.post_plasma[0] if check.post_plasma is not None else until
+    gap_label = "interpolation interval" if check.post_plasma is not None else "extrapolation interval"
     for ax in (top, bottom):
         ax.axvspan((lo - onset) * ms, (hi - onset) * ms, color="0.9", label="fit support (plasma-free)")
+        ax.axvspan((hi - onset) * ms, (gap_end - onset) * ms, color="#fde9c9", label=gap_label)
         if check.post_plasma is not None:
             a, b = check.post_plasma
             ax.axvspan((a - onset) * ms, (b - onset) * ms, color="0.9")
-        ax.axvspan((hi - onset) * ms, args.valid_for * ms, color="#fde9c9", label="extrapolation interval")
+            if b < until:
+                ax.axvspan((b - onset) * ms, args.valid_for * ms, color="#fde9c9")
     x = (t - onset) * ms
     top.plot(x, y * 1e3, color="k", lw=1.2, label="measured (stored)")
     top.plot(x, m * 1e3, color="0.5", lw=1, ls=":", label="vacuum prediction (coil + wall)")
     top.plot(x, m0 * 1e3, color="tab:blue", lw=1, label="M0 fit (vacuum terms only)")
-    top.plot(x, m1 * 1e3, color="tab:red", lw=1, ls="--", label="M1 fit (vacuum + ramp), extrapolated")
+    top.plot(x, m1 * 1e3, color="tab:red", lw=1, ls="--", label="M1 fit (vacuum + ramp)")
     if corr:
         c = corr[0]
         cx = (c.time - onset) * ms
@@ -272,8 +276,10 @@ def _figure(args: argparse.Namespace) -> int:
     top.set_ylabel("field [mT]")
     top.legend(fontsize=7, ncol=2, loc="best")
     support = (t >= lo) & (t < hi)
-    bottom.plot(x[support], (y - m0)[support] * 1e3, color="tab:blue", lw=1, label="measured − M0")
-    bottom.plot(x[support], (y - m1)[support] * 1e3, color="tab:red", lw=1, label="measured − M1")
+    if check.post_plasma is not None:
+        support |= (t >= check.post_plasma[0]) & (t < check.post_plasma[1])
+    bottom.plot(x, np.where(support, y - m0, np.nan) * 1e3, color="tab:blue", lw=1, label="measured − M0")
+    bottom.plot(x, np.where(support, y - m1, np.nan) * 1e3, color="tab:red", lw=1, label="measured − M1")
     bottom.axhline(0, color="k", lw=0.5)
     bottom.set_ylabel("residual [mT]")
     bottom.set_xlabel("time after PF onset [ms]")
