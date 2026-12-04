@@ -2789,7 +2789,8 @@ def fit_triggered_ramp(
     3. From the M1 residual take its lag-1 autocorrelation ``rho`` (clipped
        to ``[0, max_autocorrelation]``), ``n_eff = n (1 - rho) / (1 + rho)``
        and the coefficient covariance ``sigma^2 (X^T X)^-1 * n / n_eff`` with
-       ``sigma^2 = RSS1 / (n_eff - 3)``.
+       ``sigma^2 = RSS1 / (n - 3)``: the AR(1) variance inflation of a
+       regression on smooth regressors, applied once.
     4. ``delta_bic = n_eff * ln(RSS0 / RSS1) - ln(n_eff)``.
 
     Defaults
@@ -2873,8 +2874,7 @@ def fit_triggered_ramp(
     scale = float(np.sqrt(var_y / n))
     rho = min(max(_lag1_autocorrelation(res1), 0.0), float(max_autocorrelation))
     n_eff = n * (1.0 - rho) / (1.0 + rho)
-    dof = max(n_eff - 3.0, 1.0)
-    sigma2 = rss1 / dof
+    sigma2 = rss1 / max(n - 3, 1)
     covariance = sigma2 * np.linalg.inv(x1.T @ x1) * (n / n_eff)
     # Identifiability: how much of the ramp the [reference, 1] columns span.
     coef = np.linalg.lstsq(x0, ramp, rcond=None)[0]

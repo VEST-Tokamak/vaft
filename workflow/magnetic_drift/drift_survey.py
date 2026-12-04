@@ -171,6 +171,7 @@ def _holdout(args: argparse.Namespace) -> int:
 def _postplasma(args: argparse.Namespace) -> int:
     from vaft.omas.vacuum_magnetics import synthetic_vacuum_magnetics
     from vaft.validation.magnetic_drift import DriftReference, detect_magnetic_drift
+    from vaft.validation.validity import VALIDITY_INVALID
 
     reference = DriftReference.from_record(json.loads(Path(args.reference).read_text())) if args.reference else None
     with open(args.output, "w", newline="") as out:
@@ -181,7 +182,7 @@ def _postplasma(args: argparse.Namespace) -> int:
                 ods = _load_shot(args.root, shot)
                 check = detect_magnetic_drift(ods, reference=reference)
                 onset = check.onset_time
-                ip = np.asarray(ods["magnetics.ip.0.data"], float)
+                ip = np.abs(np.asarray(ods["magnetics.ip.0.data"], float))
                 ip_time = np.asarray(ods["magnetics.ip.0.time"], float)
                 peak = int(np.argmax(ip))
                 below = np.nonzero(ip[peak:] < 0.02 * ip[peak])[0]
@@ -191,7 +192,7 @@ def _postplasma(args: argparse.Namespace) -> int:
                 vacuum = {
                     ch.name: ch
                     for ch in synthetic_vacuum_magnetics(
-                        ods, per_family=None, window=(onset - 0.003, onset + args.horizon), min_validity=-99
+                        ods, per_family=None, window=(onset - 0.003, onset + args.horizon), min_validity=VALIDITY_INVALID
                     )
                 }
             except Exception as exc:  # one bad shot must not end a survey
@@ -220,15 +221,19 @@ def _figure(args: argparse.Namespace) -> int:
 
     from vaft.omas.vacuum_magnetics import synthetic_vacuum_magnetics
     from vaft.validation.magnetic_drift import DriftReference, correct_magnetic_drift, detect_magnetic_drift
+    from vaft.validation.validity import VALIDITY_INVALID
 
     ods = _load_shot(args.root, args.shot)
     reference = DriftReference.from_record(json.loads(Path(args.reference).read_text())) if args.reference else None
     check = detect_magnetic_drift(ods, reference=reference)
-    (channel,) = [ch for ch in check.channels if ch.name.endswith(args.channel) or f"_{args.channel}_" in ch.name]
+    matches = [ch for ch in check.channels if ch.name.endswith(args.channel) or f"_{args.channel}_" in ch.name]
+    if len(matches) != 1:
+        raise SystemExit(f"--channel {args.channel!r} matches {[ch.name for ch in matches]}; need exactly one")
+    (channel,) = matches
     onset, (lo, hi) = check.onset_time, check.window
     until = onset + args.valid_for
     (vac,) = [
-        ch for ch in synthetic_vacuum_magnetics(ods, per_family=None, window=(lo, until + 0.02), min_validity=-99)
+        ch for ch in synthetic_vacuum_magnetics(ods, per_family=None, window=(lo, until + 0.02), min_validity=VALIDITY_INVALID)
         if ch.name == channel.name
     ]
     fit = channel.fit

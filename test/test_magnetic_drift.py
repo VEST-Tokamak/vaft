@@ -10,6 +10,9 @@ import pytest
 from vaft.process.signal_processing import correct_triggered_ramp, fit_triggered_ramp
 from vaft.validation.magnetic_drift import (
     STATUSES,
+    DriftCheck,
+    ChannelDrift,
+    correct_magnetic_drift,
     DriftReference,
     SlopeReference,
     check_drift,
@@ -53,7 +56,7 @@ def test_fit_without_a_ramp_finds_no_slope_and_does_not_prefer_m1():
     measured = reference + _correlated_noise(rng)
     fit = fit_triggered_ramp(TIME, measured, reference, ONSET)
     assert abs(fit.slope) < 3 * fit.slope_sigma
-    assert fit.delta_bic < 10
+    assert fit.delta_bic < 0
 
 
 def test_a_physical_ramp_inside_the_reference_is_not_drift():
@@ -215,3 +218,79 @@ def test_reference_from_slopes_uses_robust_statistics_and_a_minimum_count():
     assert DriftReference.from_record(ref.record()) == ref
     floored = DriftReference.from_slopes({"c": [0.2] * 30}, min_count=20, min_spread=0.05)
     assert floored.channels["c"].spread == 0.05
+
+
+@pytest.mark.parametrize("phi", [0.0, 0.5, 0.9])
+def test_slope_sigma_is_calibrated_under_ar1_noise(phi):
+    # The reported sigma must match the empirical scatter of the slope, not
+    # inflate for autocorrelation twice.
+    rng = np.random.default_rng(10)
+    reference = _pf_response()
+    slopes, sigmas = [], []
+    for _ in range(300):
+        white = rng.normal(0.0, 2e-4, TIME.size)
+        noise = np.empty_like(white)
+        noise[0] = white[0]
+        for k in range(1, TIME.size):
+            noise[k] = phi * noise[k - 1] + white[k]
+        fit = fit_triggered_ramp(TIME, reference + noise, reference, ONSET)
+        slopes.append(fit.slope)
+        sigmas.append(fit.slope_sigma)
+    ratio = float(np.mean(sigmas) / np.std(slopes))
+    assert 0.7 < ratio < 1.5, ratio
+
+
+def test_a_weak_noisy_channel_is_undriven_not_a_step():
+    rng = np.random.default_rng(11)
+    strong = _pf_response()
+    weak_model = 0.01 * strong
+    weak = _Channel("weak", weak_model + rng.normal(0.0, 2e-4, TIME.size), weak_model, index=1)
+    check = _check([_Channel("a", strong, strong), weak], _reference(a=(0.0, 0.3), weak=(0.0, 0.3)))
+    assert {ch.name: ch.status for ch in check.channels}["weak"] == "undriven"
+
+
+def test_noise_does_not_read_as_a_step_on_a_driven_channel():
+    rng = np.random.default_rng(12)
+    model = _pf_response()
+    noisy = _Channel("a", model + rng.normal(0.0, 1e-3, TIME.size), model)
+    (ch,) = _check([noisy], _reference(a=(0.0, 0.3))).channels
+    assert ch.status != "rejected_input", ch.reason
+
+
+def test_the_drift_verdict_does_not_need_slope_zero_to_be_rejected():
+    # Reference median -1.0, fitted slope 0: the excess is +1.0 = 10 spreads.
+    model = _pf_response()
+    (ch,) = _check([_Channel("a", model, model)], _reference(a=(-1.0, 0.1))).channels
+    assert ch.status == "drift" and ch.score == pytest.approx(10.0, abs=0.2)
+
+
+class _FakeOds(dict):
+    """Just enough of an ODS for correct_magnetic_drift."""
+
+
+def test_correct_magnetic_drift_returns_copies_and_leaves_the_ods_alone(monkeypatch):
+    import vaft.validation.imas as imas
+
+    path = "magnetics.b_field_pol_probe.3.field"
+    stored = _pf_response() - 2.0 * RAMP
+    ods = _FakeOds({f"{path}.data": stored.copy()})
+    monkeypatch.setattr(imas, "resolve_signal_time", lambda _ods, _path: TIME)
+    fit = fit_triggered_ramp(TIME, stored, _pf_response(), ONSET)
+    channel = ChannelDrift(
+        kind="b_field_pol_probe", index=3, name="p", family="U", r=0.1, z=0.0,
+        status="drift", reason="", fit=fit, relative_drive=1.0, validity_fraction=1.0,
+        reference=SlopeReference(0.0, 0.1, 50),
+    )
+    other = ChannelDrift(
+        kind="b_field_pol_probe", index=4, name="q", family="U", r=0.1, z=0.0,
+        status="no_drift", reason="", fit=fit, relative_drive=1.0, validity_fraction=1.0,
+        reference=SlopeReference(0.0, 0.1, 50),
+    )
+    check = DriftCheck(onset_time=ONSET, window=(-0.003, 0.012), window_end_source="given", channels=(channel, other))
+    (corr,) = correct_magnetic_drift(ods, check, valid_for=0.010)
+    assert corr.name == "p" and corr.slope == pytest.approx(-2.0, abs=1e-6)
+    inside = TIME <= 0.010
+    np.testing.assert_allclose(corr.corrected[inside], _pf_response()[inside], atol=1e-9)
+    assert np.isnan(corr.corrected[~inside]).all()
+    corr.uncorrected[:] = 0.0
+    np.testing.assert_array_equal(ods[f"{path}.data"], stored)

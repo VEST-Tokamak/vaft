@@ -25,7 +25,9 @@ corrupt a correct measurement.
 Statuses, in triage order:
 
 * ``drift`` -- the excess slope is at least ``drift_score`` reference
-  spreads from the reference median and M1 is preferred by BIC;
+  spreads from the reference median (the score alone decides: the fit's
+  ``delta_bic`` tests slope = 0, not slope = the reference median, and is
+  only reported);
 * ``inconclusive`` -- between ``clear_score`` and ``drift_score``, or the
   slope is not identifiable, or the vacuum model does not explain the
   channel even with the ramp (a mapping fault is not a drift), or the
@@ -93,6 +95,8 @@ FLAT_RUN_FRACTION = 0.05
 #: A one-sample jump larger than this fraction of the model swing, where the
 #: model itself does not jump, is a step.
 STEP_FRACTION = 0.25
+#: ... and larger than this many robust sample-to-sample noise spreads.
+STEP_NOISE_FACTOR = 10.0
 
 
 @dataclass(frozen=True)
@@ -276,7 +280,12 @@ def _input_problem(measured: np.ndarray, model: np.ndarray) -> str:
     if swing > 0:
         jumps = np.abs(np.diff(measured))
         model_jumps = np.abs(np.diff(model))
-        step = np.isfinite(jumps) & (jumps > STEP_FRACTION * swing) & ~(model_jumps > 0.05 * swing)
+        # Noise sets a floor: on a weakly driven channel one sample of noise
+        # can exceed a quarter of the model swing without being a step.
+        finite_jumps = jumps[np.isfinite(jumps)]
+        noise = 1.4826 * float(np.median(np.abs(finite_jumps - np.median(finite_jumps)))) if finite_jumps.size else 0.0
+        threshold = max(STEP_FRACTION * swing, STEP_NOISE_FACTOR * noise)
+        step = np.isfinite(jumps) & (jumps > threshold) & ~(model_jumps > 0.05 * swing)
         if step.any():
             return f"step of {float(np.nanmax(jumps[step]) / swing):.2f} model swings in one sample"
     return ""
@@ -296,12 +305,14 @@ def judge_drift(
     min_relative_drive: float = DEFAULT_MIN_RELATIVE_DRIVE,
 ) -> tuple[str, str]:
     """``(status, reason)`` for one channel's fit; see the module docstring."""
+    if not np.isfinite(fit.gain0) and not input_problem:
+        return "no_data", f"{fit.samples} finite samples"
+    if not relative_drive >= min_relative_drive:
+        return "undriven", f"relative drive {relative_drive:.3f}"
     if input_problem:
         return "rejected_input", input_problem
     if not np.isfinite(fit.gain0):
         return "no_data", f"{fit.samples} finite samples"
-    if not relative_drive >= min_relative_drive:
-        return "undriven", f"relative drive {relative_drive:.3f}"
     if not fit.ramp_independence >= min_independence:
         return "inconclusive", f"slope not identifiable (ramp independence {fit.ramp_independence:.2f})"
     if not fit.finite:
@@ -313,7 +324,7 @@ def judge_drift(
     if reference is None or not (np.isfinite(reference.spread) and reference.spread > 0):
         return "inconclusive", "no slope reference for this channel"
     score = (fit.slope - reference.median) / reference.spread
-    if abs(score) >= drift_score and fit.delta_bic > 0:
+    if abs(score) >= drift_score:
         return "drift", f"excess slope {fit.slope - reference.median:+.3g}/s = {score:+.1f} reference spreads"
     if abs(score) < clear_score:
         return "no_drift", f"{score:+.1f} reference spreads"
@@ -495,11 +506,11 @@ def correct_magnetic_drift(
             continue
         leaf = "flux" if ch.kind == FLUX_LOOP else "field"
         path = f"magnetics.{ch.kind}.{ch.index}.{leaf}"
-        data = np.asarray(ods[f"{path}.data"], dtype=float)
+        data = np.array(ods[f"{path}.data"], dtype=float)  # a copy: the ODS is only read
         time = resolve_signal_time(ods, path)
         if time is None or np.asarray(time).size != data.size:
             continue
-        time = np.asarray(time, dtype=float)
+        time = np.array(time, dtype=float)
         until = check.onset_time + float(valid_for)
         corrected, sigma = correct_triggered_ramp(
             time, data, check.onset_time, ch.excess_slope, slope_sigma=ch.excess_sigma, valid_until=until

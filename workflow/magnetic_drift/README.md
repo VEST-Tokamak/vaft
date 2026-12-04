@@ -39,18 +39,19 @@ thread.
 - **The drift is PF1-associated and keeps its rate after PF1 switches off.**
   Among the plasma-free shots from 49197, only the PF1 shots (49267, 49286)
   drift. Over 80 ms, through PF1 switch-off at 44 ms, a linear ramp fits
-  U-04..01 (residual 0.02–0.05), and ∫I_PF1 does not (0.25–0.59).
+  U-04..01 (residual 0.02–0.05), and ∫I_PF1 does not explain U-04/03/01
+  (0.23–0.59).
 - **The vacuum-window excess overestimates the sustained rate.** After the
   plasma ends, the implied rate tracks the excess closely from shot to shot,
   but at 0.78× its size. Extrapolating the 12 ms ramp into a held-out
   30–100 ms band leaves errors of 0.3–1.2 vacuum swings. On a shot without
-  drift (49225), the same extrapolation does harm: errors reach up to 1.9
+  drift (49225), the same extrapolation does harm: errors reach up to 1.7
   swings.
 - **Detection reach and false positives:**
   - U-01/03/04 are detected on 69–80 of 81 plasma shots from 49197, while
     U-02's drift (−0.5 T/s after the plasma) is not.
   - On channels the QA keeps valid, the false-positive rate is 0.5% next to
-    the reference era and 8–10% two eras away.
+    the reference era and 10–11% two eras away.
   - Read the reference era off the PF scenario and the wiring history.
 
 The candidate correction is **not** qualified for production. See #2585 for the

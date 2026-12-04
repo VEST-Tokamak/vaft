@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 398
+  "unverified": 399
  },
  "entry_modules": {
   "pipeline1": [
@@ -7917,6 +7917,9 @@
     "vaft.validation.vacuum_benchmark.run_benchmark_case",
     "vaft.validation.vacuum_mapping.vacuum_mapping_check",
     "vaft.validation.wall_reduction.experimental_comparison.evaluate",
+    "workflow.magnetic_drift.drift_survey._figure",
+    "workflow.magnetic_drift.drift_survey._holdout_rows",
+    "workflow.magnetic_drift.drift_survey._postplasma",
     "workflow.pipeline_improvement.build_comparison_tables.onset_qa_rows",
     "workflow.pipeline_improvement.build_comparison_tables.onset_rows",
     "workflow.pipeline_improvement.build_comparison_tables.vacuum_rows"
@@ -15034,7 +15037,8 @@
     }
    ],
    "callers": [
-    "vaft.validation.magnetic_drift.estimate_magnetic_drift"
+    "vaft.validation.magnetic_drift.estimate_magnetic_drift",
+    "workflow.magnetic_drift.drift_survey._holdout_rows"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -17253,6 +17257,39 @@
    "resolved_by": "",
    "scientific_risk": "low",
    "source_file": "workflow/kinetic_state/ti_ratio_time_series.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.polyfit (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.polyfit",
+     "snippet": "np.polyfit(t[band], y[band] - m0[band], 1)"
+    }
+   ],
+   "callers": [
+    "workflow.magnetic_drift.drift_survey._holdout"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "workflow.magnetic_drift.drift_survey._holdout_rows",
+   "operation": [
+    "polynomial_fit"
+   ],
+   "owning_layer": "workflow_study",
+   "primitives": [
+    "numpy.polyfit"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "research/study script outside the production Snakefiles; not migrated unless promoted.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "low",
+   "source_file": "workflow/magnetic_drift/drift_survey.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp (not curated)",
