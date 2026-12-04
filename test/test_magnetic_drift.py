@@ -294,3 +294,58 @@ def test_correct_magnetic_drift_returns_copies_and_leaves_the_ods_alone(monkeypa
     assert np.isnan(corr.corrected[~inside]).all()
     corr.uncorrected[:] = 0.0
     np.testing.assert_array_equal(ods[f"{path}.data"], stored)
+
+
+# --------------------------------------------------------------------------- bracketed fit
+
+LONG = np.arange(-0.003, 0.080, 2.5e-5)
+LONG_RAMP = np.clip(LONG - ONSET, 0.0, None)
+
+
+def _long_response():
+    rise = np.where(LONG > ONSET, 0.05 * (1.0 - np.exp(-(LONG - ONSET) / 0.004)), 0.0)
+    return rise * np.exp(-np.clip(LONG - 0.03, 0.0, None) / 0.02)
+
+
+def _plasma_bump():
+    """A plasma contribution the vacuum model does not carry, 12-40 ms."""
+    return np.where((LONG > 0.012) & (LONG < 0.040), 0.03 * np.sin(np.pi * (LONG - 0.012) / 0.028), 0.0)
+
+
+def test_a_bracketed_support_skips_the_gap_and_recovers_the_slope():
+    model = _long_response()
+    measured = model - 1.5 * LONG_RAMP + _plasma_bump()
+    bracketed = fit_triggered_ramp(LONG, measured, model, ONSET, support=[(-0.003, 0.012), (0.050, 0.080)])
+    assert bracketed.slope == pytest.approx(-1.5, abs=1e-6)
+    assert bracketed.support == (-0.003, 0.080)
+    assert bracketed.samples == int(((LONG >= -0.003) & (LONG < 0.012)).sum() + ((LONG >= 0.050) & (LONG < 0.080)).sum())
+    # Fitting through the gap instead is biased by the plasma term.
+    through = fit_triggered_ramp(LONG, measured, model, ONSET, support=(-0.003, 0.080))
+    assert abs(through.slope + 1.5) > 0.05
+
+
+def test_a_bracketed_check_judges_the_slope_measured_across_the_plasma():
+    model = _long_response()
+    drifting = _Channel("b", model - 1.5 * LONG_RAMP + _plasma_bump(), model, index=1, time=LONG)
+    healthy = _Channel("a", model + _plasma_bump(), model, index=0, time=LONG)
+    check = check_drift(
+        [healthy, drifting], ONSET, (-0.003, 0.012), post_plasma=(0.050, 0.080),
+        reference=_reference(a=(0.0, 0.1), b=(0.0, 0.1)),
+    )
+    status = {ch.name: ch for ch in check.channels}
+    assert status["b"].status == "drift" and status["b"].excess_slope == pytest.approx(-1.5, abs=1e-6)
+    assert status["a"].status == "no_drift"
+    assert check.post_plasma == (0.050, 0.080)
+    assert check.record()["post_plasma"] == [0.050, 0.080]
+
+
+def test_plasma_free_after_takes_the_latest_end():
+    from types import SimpleNamespace
+
+    from vaft.omas.vacuum_magnetics import VacuumMagneticsError, plasma_free_after
+
+    ip = SimpleNamespace(found=True, end=0.331)
+    assert plasma_free_after(SimpleNamespace(offset=0.325, offset_source="h_alpha_primary", source="h_alpha_primary", ip=ip)) == (0.331, "ip_principal")
+    assert plasma_free_after(SimpleNamespace(offset=0.340, offset_source="h_alpha_primary", source="h_alpha_primary", ip=ip)) == (0.340, "h_alpha_primary")
+    with pytest.raises(VacuumMagneticsError):
+        plasma_free_after(SimpleNamespace(offset=None, offset_source=None, source=None, ip=None))

@@ -2739,7 +2739,7 @@ def fit_triggered_ramp(
     reference,
     onset_time: float,
     *,
-    support: tuple[float, float] | None = None,
+    support: tuple[float, float] | Sequence[tuple[float, float]] | None = None,
     min_samples: int = 10,
     max_autocorrelation: float = 0.99,
 ) -> TriggeredRampFit:
@@ -2762,9 +2762,11 @@ def fit_triggered_ramp(
         The model prediction of ``measured`` on ``time``, same unit [any].
     onset_time : float
         The trigger time the ramp starts from; the ramp is zero before it [s].
-    support : tuple of float, optional
-        Half-open ``(start, end)`` the fit runs on; ``None`` takes every
-        sample.  Samples before ``onset_time`` constrain the offset [s].
+    support : tuple of float or sequence of them, optional
+        Half-open ``(start, end)`` the fit runs on, or several such
+        intervals whose union it runs on (a plasma-free stretch before and
+        another after a plasma, say); ``None`` takes every sample.  Samples
+        before ``onset_time`` constrain the offset [s].
     min_samples : int, optional
         Fewest finite support samples a fit is attempted on [-].
     max_autocorrelation : float, optional
@@ -2834,12 +2836,20 @@ def fit_triggered_ramp(
         )
     onset = float(onset_time)
     keep = np.isfinite(t) & np.isfinite(y) & np.isfinite(v)
+    intervals = None
     if support is not None:
-        keep &= (t >= float(support[0])) & (t < float(support[1]))
+        intervals = [support] if np.ndim(support) == 1 else list(support)
+        inside = np.zeros(t.size, dtype=bool)
+        for start, end in intervals:
+            inside |= (t >= float(start)) & (t < float(end))
+        keep &= inside
     n = int(keep.sum())
     lo = float(t[keep].min()) if n else float("nan")
     hi = float(t[keep].max()) if n else float("nan")
-    window = (float(support[0]), float(support[1])) if support is not None else (lo, hi)
+    if intervals is None:
+        window = (lo, hi)
+    else:
+        window = (min(float(a) for a, _ in intervals), max(float(b) for _, b in intervals))
     nan = float("nan")
     empty = TriggeredRampFit(
         onset, window, n, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan

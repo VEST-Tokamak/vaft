@@ -75,7 +75,7 @@ def _detect(args: argparse.Namespace) -> int:
     with open(args.output, "w") as out:
         for shot in _shots(args.shots):
             try:
-                record = detect_magnetic_drift(_load_shot(args.root, shot)).record()
+                record = detect_magnetic_drift(_load_shot(args.root, shot), post_plasma=args.post_plasma).record()
             except Exception as exc:  # one bad shot must not end a survey
                 record = {"error": f"{type(exc).__name__}: {exc}"[:300]}
             record["shot"] = shot
@@ -112,7 +112,9 @@ def _reference(args: argparse.Namespace) -> int:
     return 0
 
 
-def _holdout_rows(ods: Any, shot: int, fit_s: float, horizon: float) -> list[list[Any]]:
+def _holdout_rows(
+    ods: Any, shot: int, fit_s: float, horizon: float, bracket: tuple[float, float] | None = None
+) -> list[list[Any]]:
     from vaft.omas.vacuum_magnetics import synthetic_vacuum_magnetics
     from vaft.process.signal_processing import fit_triggered_ramp
     from vaft.validation.vacuum_mapping import vacuum_mapping_window
@@ -128,7 +130,12 @@ def _holdout_rows(ods: Any, shot: int, fit_s: float, horizon: float) -> list[lis
     rows = []
     for ch in channels:
         t, y, m = ch.time, np.asarray(ch.measured, float), np.asarray(ch.coil_eddy, float)
-        fit = fit_triggered_ramp(t, y, m, onset, support=(lo, onset + fit_s))
+        # A bracket adds a late interval to the support, as the bracketed
+        # check does after a plasma; the bands between are then interpolated.
+        support = [(lo, onset + fit_s)]
+        if bracket is not None:
+            support.append((onset + bracket[0], onset + bracket[1]))
+        fit = fit_triggered_ramp(t, y, m, onset, support=support)
         whole = fit_triggered_ramp(t, y, m, onset, support=(lo, onset + horizon))
         if not fit.finite:
             continue
@@ -160,7 +167,7 @@ def _holdout(args: argparse.Namespace) -> int:
         writer.writerow(header)
         for shot in _shots(args.shots):
             try:
-                rows = _holdout_rows(_load_shot(args.root, shot), shot, args.fit, args.horizon)
+                rows = _holdout_rows(_load_shot(args.root, shot), shot, args.fit, args.horizon, args.bracket)
             except Exception as exc:  # one bad shot must not end a survey
                 print(f"{shot}: {type(exc).__name__}: {exc}", file=sys.stderr)
                 continue
@@ -180,7 +187,7 @@ def _postplasma(args: argparse.Namespace) -> int:
         for shot in _shots(args.shots):
             try:
                 ods = _load_shot(args.root, shot)
-                check = detect_magnetic_drift(ods, reference=reference)
+                check = detect_magnetic_drift(ods, reference=reference, post_plasma=args.post_plasma)
                 onset = check.onset_time
                 ip = np.abs(np.asarray(ods["magnetics.ip.0.data"], float))
                 ip_time = np.asarray(ods["magnetics.ip.0.time"], float)
@@ -225,7 +232,7 @@ def _figure(args: argparse.Namespace) -> int:
 
     ods = _load_shot(args.root, args.shot)
     reference = DriftReference.from_record(json.loads(Path(args.reference).read_text())) if args.reference else None
-    check = detect_magnetic_drift(ods, reference=reference)
+    check = detect_magnetic_drift(ods, reference=reference, post_plasma=args.post_plasma)
     matches = [ch for ch in check.channels if ch.name.endswith(args.channel) or f"_{args.channel}_" in ch.name]
     if len(matches) != 1:
         raise SystemExit(f"--channel {args.channel!r} matches {[ch.name for ch in matches]}; need exactly one")
@@ -247,6 +254,9 @@ def _figure(args: argparse.Namespace) -> int:
     fig, (top, bottom) = plt.subplots(2, 1, sharex=True, figsize=(8, 6.5), height_ratios=(2, 1))
     for ax in (top, bottom):
         ax.axvspan((lo - onset) * ms, (hi - onset) * ms, color="0.9", label="fit support (plasma-free)")
+        if check.post_plasma is not None:
+            a, b = check.post_plasma
+            ax.axvspan((a - onset) * ms, (b - onset) * ms, color="0.9")
         ax.axvspan((hi - onset) * ms, args.valid_for * ms, color="#fde9c9", label="extrapolation interval")
     x = (t - onset) * ms
     top.plot(x, y * 1e3, color="k", lw=1.2, label="measured (stored)")
@@ -278,7 +288,9 @@ def _figure(args: argparse.Namespace) -> int:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = parser.add_subparsers(dest="command", required=True)
+    post_help = "Bracket the fit: WAIT after the plasma ends, up to HORIZON after the PF onset [s]."
     p = sub.add_parser("detect")
+    p.add_argument("--post-plasma", type=float, nargs=2, metavar=("WAIT", "HORIZON"), help=post_help)
     p.add_argument("--root", type=Path, required=True)
     p.add_argument("--shots", type=Path, required=True, help="Whitespace-separated shot numbers.")
     p.add_argument("--output", type=Path, required=True)
@@ -294,8 +306,10 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--shots", type=Path, required=True)
     p.add_argument("--fit", type=float, default=0.012, help="Fit support after the onset [s].")
     p.add_argument("--horizon", type=float, default=0.2, help="Prediction horizon after the onset [s].")
+    p.add_argument("--bracket", type=float, nargs=2, metavar=("START", "END"), help="Also fit this interval after the onset [s].")
     p.add_argument("--output", type=Path, required=True)
     p = sub.add_parser("postplasma")
+    p.add_argument("--post-plasma", type=float, nargs=2, metavar=("WAIT", "HORIZON"), help=post_help)
     p.add_argument("--root", type=Path, required=True)
     p.add_argument("--shots", type=Path, required=True)
     p.add_argument("--reference", type=Path)
@@ -303,6 +317,7 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--horizon", type=float, default=0.2, help="Latest time after the onset used [s].")
     p.add_argument("--output", type=Path, required=True)
     p = sub.add_parser("figure")
+    p.add_argument("--post-plasma", type=float, nargs=2, metavar=("WAIT", "HORIZON"), help=post_help)
     p.add_argument("--root", type=Path, required=True)
     p.add_argument("--shot", type=int, required=True)
     p.add_argument("--channel", required=True, help="Probe label, e.g. U-01.")

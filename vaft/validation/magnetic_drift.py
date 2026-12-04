@@ -22,6 +22,16 @@ The correction a caller may apply is the excess, never the raw slope: the
 raw slope of a healthy channel is model error, and subtracting it would
 corrupt a correct measurement.
 
+**Bracket the fit where the record allows** (``post_plasma``).  A slope
+fitted on the window before the plasma and extrapolated through it
+overshoots the sustained rate (#2585: 0.78x on the VEST U column) and, on a
+channel without drift, turns model error into a false correction.  Adding a
+plasma-free interval *after* the plasma -- once its induced wall currents
+have decayed -- makes the slope an interpolation across the plasma; on
+plasma-free shots emulating that gap the held-out error falls from ~0.5-1.5
+to ~0.02-0.1 vacuum swings.  A reference must be built in the mode it is
+used in.
+
 Statuses, in triage order:
 
 * ``drift`` -- the excess slope is at least ``drift_score`` reference
@@ -244,6 +254,8 @@ class DriftCheck:
     channels: tuple[ChannelDrift, ...]
     settings: dict[str, float] = field(default_factory=dict)
     reference_source: str = ""
+    #: The second, post-plasma fit interval of a bracketed check, else None.
+    post_plasma: tuple[float, float] | None = None
 
     def by_status(self, status: str) -> tuple[ChannelDrift, ...]:
         return tuple(ch for ch in self.channels if ch.status == status)
@@ -256,6 +268,7 @@ class DriftCheck:
             "window_end_source": self.window_end_source,
             "settings": dict(self.settings),
             "reference_source": self.reference_source,
+            "post_plasma": list(self.post_plasma) if self.post_plasma is not None else None,
             "channels": [ch.record() for ch in self.channels],
         }
 
@@ -335,12 +348,16 @@ def estimate_magnetic_drift(
     channels: Iterable[Any],
     onset_time: float,
     window: tuple[float, float],
+    post_plasma: tuple[float, float] | None = None,
 ) -> tuple[tuple[Any, TriggeredRampFit, float], ...]:
     """``(channel, fit, relative_drive)`` for already-built vacuum channels.
 
     ``window`` is the half-open fit support, which should open a few
     milliseconds before ``onset_time`` so the offset is pinned by samples
-    the ramp does not reach.  Drive is judged as in
+    the ramp does not reach.  ``post_plasma``, a second half-open interval
+    after the plasma has ended, joins the fit support: the slope is then
+    *interpolated* across the plasma rather than extrapolated from the
+    short window before it.  Drive is judged on ``window`` alone, as in
     :func:`vaft.validation.vacuum_mapping.check_channels`: within the family,
     and against the kind's largest swing.
     """
@@ -348,7 +365,8 @@ def estimate_magnetic_drift(
     lo, hi = float(window[0]), float(window[1])
     fits, swings = [], []
     for ch in channels:
-        fits.append(fit_triggered_ramp(ch.time, ch.measured, ch.coil_eddy, onset_time, support=(lo, hi)))
+        support = [(lo, hi)] if post_plasma is None else [(lo, hi), (float(post_plasma[0]), float(post_plasma[1]))]
+        fits.append(fit_triggered_ramp(ch.time, ch.measured, ch.coil_eddy, onset_time, support=support))
         mask = (ch.time >= onset_time) & (ch.time < hi)
         swings.append(_swing(ch.coil_eddy[mask]))
     by_kind: dict[str, float] = {}
@@ -374,13 +392,23 @@ def check_drift(
     *,
     reference: DriftReference | None = None,
     window_end_source: str = "given",
+    post_plasma: tuple[float, float] | None = None,
     **thresholds: float,
 ) -> DriftCheck:
-    """Drift verdicts for already-built vacuum channels (see :func:`judge_drift`)."""
+    """Drift verdicts for already-built vacuum channels (see :func:`judge_drift`).
+
+    With ``post_plasma`` the fit is bracketed (see
+    :func:`estimate_magnetic_drift`) and the input checks cover both
+    intervals.  A reference must have been built in the same mode: a
+    bracketed slope and a 12 ms slope of the same channel are different
+    numbers.
+    """
     lo, hi = float(window[0]), float(window[1])
     built = []
-    for ch, fit, drive in estimate_magnetic_drift(channels, onset_time, (lo, hi)):
+    for ch, fit, drive in estimate_magnetic_drift(channels, onset_time, (lo, hi), post_plasma):
         mask = (ch.time >= lo) & (ch.time < hi)
+        if post_plasma is not None:
+            mask = mask | ((ch.time >= float(post_plasma[0])) & (ch.time < float(post_plasma[1])))
         ref = reference.channels.get(str(ch.name)) if reference is not None else None
         problem = _input_problem(np.asarray(ch.measured, dtype=float)[mask], np.asarray(ch.coil_eddy, dtype=float)[mask])
         status, reason = judge_drift(fit, relative_drive=drive, reference=ref, input_problem=problem, **thresholds)
@@ -417,6 +445,7 @@ def check_drift(
         channels=tuple(built),
         settings=settings,
         reference_source=reference.source if reference is not None else "",
+        post_plasma=(float(post_plasma[0]), float(post_plasma[1])) if post_plasma is not None else None,
     )
 
 
@@ -426,6 +455,7 @@ def detect_magnetic_drift(
     reference: DriftReference | None = None,
     window: tuple[float, float] | None = None,
     pre_onset: float = DEFAULT_PRE_ONSET_S,
+    post_plasma: tuple[float, float] | None = None,
     **thresholds: float,
 ) -> DriftCheck:
     """Judge every magnetic channel of one shot for PF-triggered drift.
@@ -437,10 +467,26 @@ def detect_magnetic_drift(
     the plasma-free boundary (:func:`vacuum_mapping_window`); ``window``
     overrides the ``(onset, end)`` pair.  Every channel is judged whatever
     its validity, which is reported next to the verdict.
+
+    ``post_plasma = (wait, horizon)`` brackets the fit: a second interval
+    from ``wait`` seconds after the plasma has ended
+    (:func:`~vaft.omas.vacuum_magnetics.plasma_free_after`) to ``horizon``
+    seconds after the PF onset joins the support, so the slope is measured
+    across the plasma instead of extrapolated from the window before it
+    (#2585).  ``wait`` must outlast the wall currents the plasma induced.  On
+    a shot without a plasma the second interval starts where the first
+    ends.  Raises :class:`~vaft.omas.vacuum_magnetics.VacuumMagneticsError`
+    when the second interval is empty.
     """
     from dataclasses import replace
 
-    from vaft.omas.vacuum_magnetics import FLUX_LOOP, synthetic_vacuum_magnetics
+    from vaft.omas.vacuum_magnetics import (
+        FLUX_LOOP,
+        VacuumMagneticsError,
+        plasma_free_after,
+        plasma_window,
+        synthetic_vacuum_magnetics,
+    )
     from vaft.validation.imas import validity_mask
     from vaft.validation.vacuum_mapping import vacuum_mapping_window
 
@@ -449,7 +495,22 @@ def detect_magnetic_drift(
     else:
         onset, end, source = float(window[0]), float(window[1]), "given"
     lo = onset - float(pre_onset)
-    channels = synthetic_vacuum_magnetics(ods, per_family=None, window=(lo, end), min_validity=VALIDITY_INVALID)
+    late = None
+    last = end
+    if post_plasma is not None:
+        wait, horizon = float(post_plasma[0]), float(post_plasma[1])
+        if source == "no_plasma":
+            start = end
+        else:
+            start = plasma_free_after(plasma_window(ods))[0] + wait
+        late = (start, onset + horizon)
+        if not late[1] > late[0]:
+            raise VacuumMagneticsError(
+                f"post-plasma interval is empty: it would open at {late[0]:.5f} s "
+                f"but the horizon ends at {late[1]:.5f} s"
+            )
+        last = late[1]
+    channels = synthetic_vacuum_magnetics(ods, per_family=None, window=(lo, last), min_validity=VALIDITY_INVALID)
     channels = tuple(
         replace(
             ch,
@@ -462,7 +523,9 @@ def detect_magnetic_drift(
         )
         for ch in channels
     )
-    return check_drift(channels, onset, (lo, end), reference=reference, window_end_source=source, **thresholds)
+    return check_drift(
+        channels, onset, (lo, end), reference=reference, window_end_source=source, post_plasma=late, **thresholds
+    )
 
 
 @dataclass(frozen=True)
