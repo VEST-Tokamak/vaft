@@ -1,34 +1,47 @@
-"""The current-ramp preset ladder: re-reconstruct the rise slices the default loses.
+"""The ramp-up EFIT ladder: a time-monotone two-phase choice of the current model per slice.
 
-Policy #2546.  The default configuration (``vest_standard``) forces the FF'
-edge value to zero and cannot represent the tall, low-li inboard current
-column of the current rise, so it fails there.  For each slice the primary
-pass did not converge, in the rise or the post-peak transition (until the
-default first converges after the Ip peak; see :func:`ladder_eligible`), the ladder
-tries ``RAMPUP_LADDER`` in order:
+Policy #2582/#2583 (2026-12-04; ladder version ``two_phase_v1``), replacing the
+STD -> FE -> FF fallback chain of #2546.  The default configuration
+(``vest_standard``, STD) forces the FF' edge value to zero with a peaked
+FF' and cannot represent the tall, low-li current column of the current
+rise.  The ladder offers it the edge-zero hollow-taper presets
+(:data:`vaft.code.efit.presets.H0_WIDE_IN1` and siblings) and walks the shot's
+slices in time order with phase = 0:
 
-1. ``rampup_free_edge`` -- the default with free p'/FF' edge values;
-2. ``rampup_force_free`` -- p' = 0, a free-edge two-term FF', an inboard seed;
-   tried when step 1 does not converge or does not pass the acceptance.  Since
-   2026-12-04 the acceptance admits any centre between the limiter faces, so an
-   outboard-branch step-1 solution is kept (its rcntr is recorded).
+1. **Advance.**  When any phase-1 candidate (STD, H1-wide, H1-thin) passes,
+   phase = 1, for good.
+2. **Select.**  In phase 1, STD if it passes; otherwise the passing H1 with
+   the lowest chi-square, flagged ``monotone_pressure_substitute``.  In phase 0,
+   the passing H0 (p' = 0) with the lowest chi-square.
+3. **Fallback.**  When nothing in the current phase passes, a previous-phase
+   solution is taken only if its R_out is within 0.05 m of the last selected
+   slice's (flagged ``previous_phase_fallback``); otherwise the slice is a gap
+   (flagged ``review``).  A slice where no candidate passes is
+   ``undetermined``.
 
-A step's solution is accepted only if it passes :class:`LadderAcceptance`.
-The first accepted step wins.  A slice no step reconstructs is recorded
-``undetermined`` (not GS-representable with these models), not as a solver
-error.
+A candidate passes :class:`LadderAcceptance`, which since 2026-12-04 includes
+profile positivity: p > 0 (except for p' = 0 bases) and J_phi > 0 inside the
+LCFS, both at psi_N <= 0.98, read from the solution's g-file
+(:func:`gfile_profile_checks`).  STD is the primary pass itself; the other
+candidates are run on ``ladder/<preset>/kfile/``, the primary k-files with the
+preset's ``&IN1`` overrides, which the k-file stage writes.  The runs are
+batched by preset and run only where the rule can use them: H1 where STD
+fails, H0 before the first phase-1 pass and where phase 1 has nothing.
 
-A primary slice that converged to beta_p < 0 is a failure too (2026-12-04,
-seen on 49302): it is eligible wherever it lies in the shot, and if no step
-replaces it, its g-, a- and m-file are withdrawn to ``ladder/primary/`` so the
-collection reports the slice failed (``withdrawn_negative_beta_p``).  So is a
-slice of the current rise (before the Ip peak) the default converged on whose
-beta_p or li disagrees with the virial value of its own g-file by more than
-0.1 (``withdrawn_virial_inconsistent``); ladder solutions are held to the same
-virial check.
+A selected candidate other than STD replaces the primary's k-, g-, a- and
+m-file (the primary's are kept under ``ladder/primary/``).  A slice with no
+selection is left empty: the primary's output, which failed the acceptance, is
+withdrawn to ``ladder/primary/`` so the collection reports the slice failed.
+The status names why: ``withdrawn_negative_beta_p`` (converged to beta_p < 0,
+anywhere in the shot, seen on 49302), ``withdrawn_virial_inconsistent`` (a
+current-rise slice, before the Ip peak, whose beta_p or li disagrees with the
+virial value of its own g-file by more than 0.1), otherwise
+``withdrawn_unaccepted``.  STD is judged with the virial check on every slice
+when a virial reader is given, after the peak too; only the withdrawal reason
+is limited to the rise.
 
-What this module decides is pure and EFIT-free (eligibility, acceptance, the
-record); :func:`run_rampup_ladder` runs EFIT through a caller-supplied
+What this module decides is pure and EFIT-free (acceptance, the phase rule,
+the record); :func:`run_rampup_ladder` runs EFIT through a caller-supplied
 function, so the decisions are testable without the binary.
 
 Convergence is EFIT's own exit line, ``iconvr=2`` (:func:`parse_slices`),
@@ -47,18 +60,26 @@ from typing import Any, Callable, Iterable, Mapping, Sequence
 
 import numpy as np
 
-from .presets import DEFAULT_PRESET, RAMPUP_LADDER
+from .presets import (
+    DEFAULT_PRESET,
+    RAMPUP_LADDER_VERSION,
+    RAMPUP_PHASE0,
+    RAMPUP_PHASE1,
+    efit_preset,
+)
 from .slice_name import file_name_microseconds
 from .termination import parse_slices
 
 __all__ = [
     "LADDER_RECORD",
     "LadderAcceptance",
+    "candidate_outcome",
     "converged_by_time",
+    "gfile_profile_checks",
     "kfile_plasma_current",
     "mfile_fit_variables",
-    "ladder_eligible",
     "run_rampup_ladder",
+    "select_two_phase",
     "negative_beta_p_slices",
     "virial_inconsistent_slices",
     "virial_mismatch",
@@ -110,6 +131,16 @@ class LadderAcceptance:
     #: than 0.1, li by up to 60.
     virial_beta_p_tol: float = 0.1
     virial_li_tol: float = 0.1
+    #: Profile positivity (2026-12-04): p and the closed-region J_phi are judged
+    #: at psi_N up to this value (:func:`gfile_profile_checks`).
+    positivity_psi_n_max: float = 0.98
+    #: A slice fails when min p / max |p| <= -tolerance, or min J_phi / max J_phi
+    #: <= -tolerance, inside that range.  0 is strict (any p or J_phi <= 0
+    #: fails); a tolerance of about 0.01 is an open decision (#2583).
+    pressure_min_frac_tol: float = 0.0
+    current_min_frac_tol: float = 0.0
+    #: The R_out guard of the previous-phase fallback [m].
+    rout_guard_m: float = 0.05
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
@@ -159,42 +190,6 @@ def converged_by_time(log_text: str) -> dict[int, dict[str, Any]]:
     return out
 
 
-def ladder_eligible(
-    kfiles: Sequence[str | Path],
-    verdicts: Mapping[int, Mapping[str, Any]],
-    *,
-    after_peak_ms: float = 4.0,
-) -> list[Path]:
-    """The primary k-files the ladder re-runs: the unconverged slices of the rise and the post-peak transition.
-
-    That is every unconverged slice before the first slice the primary pass
-    converges at or after the Ip peak (the largest |PLASMA| over the shot's
-    k-files); with no such slice, up to the peak + ``after_peak_ms``.  The
-    transition is shot-dependent: on 42962 the peak is at 325 ms and the
-    default converges from 332 ms, and the force-free model reconstructs 330
-    and 331.  Failures after the default has converged once past the peak are
-    ramp-down failures and are not eligible; they have other causes.  A slice
-    with no EFIT verdict (no matching log record) counts as unconverged.
-    """
-    rows = []
-    for path in kfiles:
-        time_ms = _time_ms(path)
-        ip = kfile_plasma_current(path)
-        if time_ms is None or ip is None:
-            continue
-        converged = bool(verdicts.get(int(round(time_ms)), {}).get("converged"))
-        rows.append((Path(path), time_ms, abs(ip), converged))
-    if not rows:
-        return []
-    peak_time = max(rows, key=lambda row: row[2])[1]
-    after = [time_ms for _p, time_ms, _ip, converged in rows if converged and time_ms >= peak_time]
-    if after:
-        eligible = [p for p, time_ms, _ip, converged in rows if not converged and time_ms < min(after)]
-    else:
-        eligible = [p for p, time_ms, _ip, converged in rows if not converged and time_ms <= peak_time + after_peak_ms]
-    return sorted(eligible, key=lambda p: _time_ms(p))
-
-
 #: The m-file variables :func:`slice_acceptance` reads.
 MFILE_FIT_VARIABLES = ("saimpi", "fwtmp2", "saisil", "fwtsi", "fwtdia", "diamag", "cdflux", "sigdia")
 
@@ -235,12 +230,24 @@ def slice_acceptance(
     mfile_variables: Mapping[str, Any] | None,
     criteria: LadderAcceptance = LadderAcceptance(),
     virial: Mapping[str, Any] | None = None,
+    profile: Mapping[str, Any] | None = None,
+    pressure_free: bool = False,
+    pressure_floor_pa: float | None = None,
 ) -> dict[str, Any]:
     """Judge one ladder solution; returns ``accepted``, ``reasons`` and the metrics read.
 
     ``virial`` is the solution's g-file virial (``beta_p``, ``li``); when given,
     a solution that disagrees with it beyond the tolerances is refused.  An
     unavailable virial refuses nothing.
+
+    ``profile`` is :func:`gfile_profile_checks` of the solution's g-file; when
+    given, the positivity checks apply: p (skipped when ``pressure_free``,
+    a p' = 0 basis) and J_phi inside the LCFS.  A profile that cannot say
+    (no closed-region grid point) fails.  ``pressure_floor_pa`` replaces the
+    pressure tolerance by an absolute floor: the kinetic stage admits a fitted
+    pressure down to -SIGPRE of the edge anchor [Pa] (with KPRFIT the boundary
+    pressure is fitted and lands a few Pa below zero).  Positivity reasons
+    start with ``positivity:``.
     """
     reasons: list[str] = []
     metrics: dict[str, Any] = {}
@@ -295,7 +302,99 @@ def slice_acceptance(
         metrics["diamagnetic_z"] = z
         if z is None or abs(z) > criteria.diamagnetic_z_max:
             reasons.append(f"diamagnetic |z| {z} above {criteria.diamagnetic_z_max}")
+    if profile is not None:
+        reasons.extend(_positivity_reasons(profile, criteria, pressure_free, metrics, pressure_floor_pa))
     return {"accepted": not reasons, "reasons": reasons, "metrics": metrics}
+
+
+def _positivity_reasons(profile: Mapping[str, Any], criteria: LadderAcceptance, pressure_free: bool,
+                        metrics: dict[str, Any], pressure_floor_pa: float | None = None) -> list[str]:
+    reasons = []
+    for key in ("p_min_frac", "J_min_frac", "rout_m", "p_max_pa"):
+        if key in profile:
+            metrics[key] = profile[key]
+    if profile.get("error"):
+        return [f"positivity: profile unreadable ({profile['error']})"]
+    if not pressure_free:
+        p_min = profile.get("p_min_frac")
+        if pressure_floor_pa is not None:
+            p_max = profile.get("p_max_pa")
+            p_min_pa = None if p_min is None or p_max is None else float(p_min) * float(p_max)
+            metrics["p_min_pa"] = p_min_pa
+            if p_min_pa is None or not np.isfinite(p_min_pa) or p_min_pa < -abs(float(pressure_floor_pa)):
+                reasons.append(f"positivity: p min {p_min_pa} Pa below -{abs(float(pressure_floor_pa)):g} Pa "
+                               f"at psi_N <= {criteria.positivity_psi_n_max}")
+        else:
+            floor = -criteria.pressure_min_frac_tol
+            if p_min is None or not np.isfinite(p_min) or p_min <= floor:
+                reasons.append(f"positivity: p min/max {p_min} <= {floor:g} at psi_N <= "
+                               f"{criteria.positivity_psi_n_max}")
+    j_min = profile.get("J_min_frac")
+    floor = -criteria.current_min_frac_tol
+    if j_min is None or not np.isfinite(j_min) or j_min <= floor:
+        reasons.append(f"positivity: J_phi min/max {j_min} <= {floor:g} inside the LCFS at psi_N <= "
+                       f"{criteria.positivity_psi_n_max}")
+    return reasons
+
+
+def candidate_outcome(verdict: Mapping[str, Any] | None, judged: Mapping[str, Any]) -> str:
+    """``accepted``, ``positivity_failure`` (fails only the positivity), ``rejected`` or ``not_converged``."""
+    if judged.get("accepted"):
+        return "accepted"
+    if not (verdict or {}).get("converged"):
+        return "not_converged"
+    reasons = judged.get("reasons") or []
+    return "positivity_failure" if reasons and all(r.startswith("positivity:") for r in reasons) else "rejected"
+
+
+_MU0 = 4.0e-7 * np.pi
+
+
+def gfile_profile_checks(path: str | Path, psi_n_max: float = LadderAcceptance.positivity_psi_n_max) -> dict[str, Any]:
+    """Profile positivity and R_out of one g-file's equilibrium.
+
+    ``p_min_frac`` is min p / max |p| over the ``PRES`` grid at psi_N <=
+    ``psi_n_max`` (None when p is zero everywhere).  ``J_min_frac`` is min J_phi /
+    max J_phi over the (R, Z) grid points inside the LCFS polygon (``RBBBS``,
+    ``ZBBBS``) at psi_N <= ``psi_n_max``, with J_phi = R p'(psi) + FF'(psi) /
+    (mu0 R) from the g-file profiles and its sign set by the closed-region
+    total (None without a closed-region point).  EFIT confines the current to
+    the closed region (ICUTFP = 0), where this is its own J_phi.  ``rout_m``
+    is max R of the LCFS.
+    """
+    from matplotlib.path import Path as PolygonPath
+
+    from vaft.data.eqdsk import read_geqdsk
+
+    g = read_geqdsk(path)
+    nw, nh = int(g["NW"]), int(g["NH"])
+    r = np.linspace(g["RLEFT"], g["RLEFT"] + g["RDIM"], nw)
+    z = np.linspace(g["ZMID"] - g["ZDIM"] / 2, g["ZMID"] + g["ZDIM"] / 2, nh)
+    psi = np.asarray(g["PSIRZ"], dtype=float).T  # rows z, columns R
+    x = (psi - g["SIMAG"]) / (g["SIBRY"] - g["SIMAG"])
+    grid = np.linspace(0.0, 1.0, nw)
+    pressure = np.asarray(g["PRES"], dtype=float)
+    p_max = float(np.max(np.abs(pressure))) if pressure.size else 0.0
+    p_min_frac = float(pressure[grid <= psi_n_max].min() / p_max) if p_max > 0 else None
+    rr, zz = np.meshgrid(r, z)
+    boundary = np.c_[np.asarray(g["RBBBS"], dtype=float), np.asarray(g["ZBBBS"], dtype=float)]
+    closed = PolygonPath(boundary).contains_points(np.c_[rr.ravel(), zz.ravel()]).reshape(rr.shape)
+    xc = np.clip(x, 0.0, 1.0)
+    current = rr * np.interp(xc, grid, np.asarray(g["PPRIME"], dtype=float)) + np.interp(
+        xc, grid, np.asarray(g["FFPRIM"], dtype=float)) / (_MU0 * rr)
+    inside = closed & (x <= psi_n_max)
+    j_min_frac = None
+    if inside.any():
+        sign = np.sign(current[closed].sum()) or 1.0
+        current = sign * current
+        j_max = float(current[closed].max())
+        j_min_frac = float(current[inside].min() / j_max) if j_max > 0 else -1.0
+    return {
+        "p_min_frac": p_min_frac,
+        "p_max_pa": p_max,
+        "J_min_frac": j_min_frac,
+        "rout_m": float(boundary[:, 0].max()) if boundary.size else None,
+    }
 
 
 def _outputs_by_time(paths: Iterable[str | Path]) -> dict[int, Path]:
@@ -428,6 +527,73 @@ def negative_beta_p_slices(
 #: run(kfiles, workdir) -> (log text, a-files, m-files, g-files)
 RunStep = Callable[[Sequence[Path], Path], tuple[str, Sequence[Path], Sequence[Path], Sequence[Path]]]
 
+#: Flags :func:`select_two_phase` sets.
+SUBSTITUTE_FLAG = "monotone_pressure_substitute"
+FALLBACK_FLAG = "previous_phase_fallback"
+REVIEW_FLAG = "review"
+
+
+def select_two_phase(
+    slices: Sequence[Mapping[str, Any]],
+    *,
+    phase0: Sequence[str] = RAMPUP_PHASE0,
+    phase1: Sequence[str] = RAMPUP_PHASE1,
+    preferred: str = DEFAULT_PRESET,
+    rout_guard_m: float = LadderAcceptance.rout_guard_m,
+) -> list[dict[str, Any]]:
+    """The time-monotone two-phase choice over ``slices`` (in time order).
+
+    Each slice is ``{"candidates": {preset: {"accepted", "chisq", "rout_m"}}}``;
+    a preset not listed was not run.  Returns, per slice, ``phase`` (the phase
+    after this slice), ``preset`` (the selection or None), ``status``
+    (``selected``, ``gap`` or ``undetermined``) and ``flags``.  See the module
+    docstring for the rule; it is the study's ``phase_rule(fallback=True)``
+    with STD preferred.
+    """
+    phase_of = {name: 0 for name in phase0} | {name: 1 for name in phase1}
+    phase, last_rout = 0, None
+    out = []
+    for row in slices:
+        passing = {name: c for name, c in (row.get("candidates") or {}).items()
+                   if name in phase_of and c and c.get("accepted")}
+        if not passing:
+            out.append({"phase": phase, "preset": None, "status": "undetermined", "flags": []})
+            continue
+        if phase == 0 and any(phase_of[name] == 1 for name in passing):
+            phase = 1
+        current = {name: c for name, c in passing.items() if phase_of[name] == phase}
+        flags: list[str] = []
+        if not current and phase > 0 and last_rout is not None:
+            current = {name: c for name, c in passing.items() if phase_of[name] == phase - 1
+                       and c.get("rout_m") is not None and abs(float(c["rout_m"]) - last_rout) <= rout_guard_m}
+            if current:
+                flags.append(FALLBACK_FLAG)
+        if not current:
+            out.append({"phase": phase, "preset": None, "status": "gap", "flags": [REVIEW_FLAG]})
+            continue
+        if preferred in current:
+            choice = preferred
+        else:
+            choice = min(current, key=lambda name: (_chisq(current[name]), name))
+            if phase == 1 and phase_of[choice] == 1:
+                flags.append(SUBSTITUTE_FLAG)
+        rout = current[choice].get("rout_m")
+        last_rout = None if rout is None else float(rout)
+        out.append({"phase": phase, "preset": choice, "status": "selected", "flags": flags})
+    return out
+
+
+def _chisq(candidate: Mapping[str, Any]) -> float:
+    try:
+        value = float(candidate.get("chisq"))
+    except (TypeError, ValueError):
+        return float("inf")
+    return value if np.isfinite(value) else float("inf")
+
+
+def _key(path: str | Path) -> int:
+    return int(round(_time_ms(path)))
+
 
 def run_rampup_ladder(
     *,
@@ -438,25 +604,39 @@ def run_rampup_ladder(
     read_afile: Callable[[Path], Mapping[str, Any]],
     read_mfile: Callable[[Path], Mapping[str, Any]],
     criteria: LadderAcceptance = LadderAcceptance(),
-    ladder: Sequence[str] = RAMPUP_LADDER,
     read_virial: Callable[[Path], Mapping[str, Any]] | None = None,
+    read_profile: Callable[[Path], Mapping[str, Any]] | None = None,
+    phase0: Sequence[str] = RAMPUP_PHASE0,
+    phase1: Sequence[str] = RAMPUP_PHASE1,
 ) -> dict[str, Any]:
-    """Run the ladder on the slices the primary pass lost and install what it reconstructs.
+    """Walk the shot with the two-phase rule and install what it selects.
 
-    The ladder k-files were written by the k-file stage under
-    ``<efit_dir>/ladder/<preset>/kfile/`` with the primary k-files' names.  An
-    accepted step's k-, g-, a- and m-files replace the primary's in
+    Every slice of the shot is judged; the primary pass is the STD candidate.
+    The other candidates' k-files were written by the k-file stage under
+    ``<efit_dir>/ladder/<preset>/kfile/`` with the primary k-files' names.  A
+    selected candidate's k-, g-, a- and m-files replace the primary's in
     ``<efit_dir>/{k,g,a,m}file/``; the primary's are kept under
-    ``<efit_dir>/ladder/primary/``.  Returns the record (also written by the
-    caller): per eligible slice, every step tried and the preset that won.
+    ``<efit_dir>/ladder/primary/``.  ``read_profile`` (normally
+    :func:`gfile_profile_checks`) supplies the positivity and R_out; without it
+    neither is judged and no fallback can pass the R_out guard.
+
+    Returns the record (also written by the caller): per slice, every candidate
+    judged, the phase, the selection and its flags.
     """
     efit_dir = Path(efit_dir)
+    if DEFAULT_PRESET not in phase1:
+        raise ValueError(f"phase 1 must hold the primary preset {DEFAULT_PRESET!r}")
+    candidates = [name for name in (*phase0, *phase1) if name != DEFAULT_PRESET]
     record: dict[str, Any] = {
-        "schema_version": 1,
-        "policy": "#2546",
+        "schema_version": 2,
+        "policy": "#2582/#2583",
+        "ladder_version": RAMPUP_LADDER_VERSION,
         "primary_preset": DEFAULT_PRESET,
-        "ladder": list(ladder),
+        "phases": [list(phase0), list(phase1)],
+        "ladder": candidates,
         "acceptance": criteria.to_dict(),
+        "positivity_check": read_profile is not None,
+        "virial_check": read_virial is not None,
         "eligible": 0,
         "reconstructed": 0,
         "slices": {},
@@ -467,119 +647,160 @@ def run_rampup_ladder(
         record["skipped"] = grid
         return record
     verdicts = converged_by_time(primary_log)
-    # A primary slice that converged to beta_p < 0 counts as a failure
-    # (2026-12-04): it is unconverged for the eligibility window and eligible
-    # wherever it lies in the shot.
-    # The window is drawn from EFIT's own verdicts: a negative slice that ends
-    # it still ends it (the slices before it stay eligible, ramp-down failures
-    # after it stay out); the negative slices are added on their own.
-    eligible = ladder_eligible(primary_kfiles, verdicts)
+    # Which unaccepted primaries are withdrawn when nothing replaces them.
     negative = negative_beta_p_slices(efit_dir, primary_kfiles, verdicts, read_afile,
                                       beta_p_min=criteria.beta_p_min)
-    # A rise slice the default converged on that fails the virial check is
-    # unphysical (2026-12-04): handled like a negative beta_p.
     inconsistent = (virial_inconsistent_slices(efit_dir, primary_kfiles, verdicts, read_afile,
                                                read_virial, criteria)
                     if read_virial is not None else {})
     failed = {key: "negative_beta_p" for key in negative}
     for key in inconsistent:
         failed.setdefault(key, "virial_inconsistent")
-    for key, why in failed.items():
-        extra = {"virial_reasons": inconsistent[key]} if key in inconsistent else {}
-        verdicts[key] = {**verdicts[key], "converged": False, why: True, **extra}
-    listed = {int(round(_time_ms(p))) for p in eligible}
-    eligible = sorted(
-        list(eligible) + [Path(p) for p in primary_kfiles
-                          if _time_ms(p) is not None and int(round(_time_ms(p))) in failed
-                          and int(round(_time_ms(p))) not in listed],
-        key=lambda p: _time_ms(p),
-    )
     record["negative_beta_p"] = sorted(negative)
     record["virial_inconsistent"] = sorted(inconsistent)
-    record["virial_check"] = read_virial is not None
-    record["eligible"] = len(eligible)
-    pending = {int(round(_time_ms(p))): p for p in eligible}
-    for path in eligible:
-        record["slices"][path.name] = {
-            "time_ms": _time_ms(path),
-            "primary": dict(verdicts.get(int(round(_time_ms(path))), {"exit_path": None, "converged": False})),
-            "steps": [],
-            "preset": None,
-            "status": "undetermined",
+
+    kfiles = sorted((Path(p) for p in primary_kfiles), key=_time_ms)
+    record["eligible"] = len(kfiles)
+    judged: dict[int, dict[str, dict[str, Any]]] = {_key(p): {} for p in kfiles}
+    outputs: dict[tuple[int, str], tuple[Path | None, Path | None, Path | None]] = {}
+
+    def judge(preset: str, key: int, verdict, afile, mfile, gfile, problems=()) -> None:
+        unreadable = list(problems)
+        afile_scalars = mfile_variables = virial = None
+        profile: Mapping[str, Any] | None = None
+        try:
+            afile_scalars = read_afile(afile) if afile else None
+        except Exception as error:  # noqa: BLE001 - an unreadable output rejects the slice
+            unreadable.append(f"a-file unreadable: {error!r}")
+        try:
+            mfile_variables = read_mfile(mfile) if mfile else None
+        except Exception as error:  # noqa: BLE001
+            unreadable.append(f"m-file unreadable: {error!r}")
+        if read_virial is not None and gfile is not None:
+            try:
+                virial = read_virial(gfile)
+            except Exception:  # noqa: BLE001 - an unavailable virial refuses nothing
+                virial = None
+        if read_profile is not None and gfile is not None:
+            try:
+                profile = read_profile(gfile)
+            except Exception as error:  # noqa: BLE001 - an unreadable profile fails positivity
+                profile = {"error": repr(error)}
+        result = slice_acceptance(verdict=verdict, afile_scalars=afile_scalars, mfile_variables=mfile_variables,
+                                  criteria=criteria, virial=virial, profile=profile,
+                                  pressure_free=efit_preset(preset).pressure_free)
+        if unreadable:
+            result["accepted"] = False
+            result["reasons"].extend(unreadable)
+        if gfile is None:
+            result["accepted"] = False
+            result["reasons"].append("no g-file")
+        chisq = None
+        try:
+            chisq = float((afile_scalars or {})["chisq"])
+        except (KeyError, TypeError, ValueError):
+            pass
+        result["metrics"]["chisq"] = chisq
+        judged[key][preset] = {
+            "preset": preset,
+            "exit_path": (verdict or {}).get("exit_path"),
+            "outcome": candidate_outcome(verdict, result),
+            "chisq": chisq,
+            "rout_m": result["metrics"].get("rout_m"),
+            **result,
         }
-    for preset in ladder:
-        if not pending:
-            break
+        outputs[(key, preset)] = (gfile, afile, mfile)
+
+    # STD: the primary pass's own outputs.
+    for path in kfiles:
+        key = _key(path)
+        judge(DEFAULT_PRESET, key, verdicts.get(key), _case_file(efit_dir, "a", path),
+              _case_file(efit_dir, "m", path), _case_file(efit_dir, "g", path))
+
+    def run(preset: str, keys: Iterable[int]) -> None:
+        wanted = [p for p in kfiles if _key(p) in set(keys) and preset not in judged[_key(p)]]
+        if not wanted:
+            return
         step_dir = efit_dir / LADDER_DIR / preset
-        kfiles = []
-        for key, primary in sorted(pending.items()):
+        step_kfiles = []
+        for primary in wanted:
             candidate = step_dir / "kfile" / primary.name
             if candidate.is_file():
-                kfiles.append(candidate)
+                step_kfiles.append(candidate)
             else:
-                record["slices"][primary.name]["steps"].append(
-                    {"preset": preset, "accepted": False, "reasons": [f"no ladder k-file {candidate}"]})
-        if not kfiles:
-            continue
+                judge(preset, _key(primary), None, None, None, None, [f"no ladder k-file {candidate}"])
+        if not step_kfiles:
+            return
         try:
-            log, afiles, mfiles, gfiles = run_step(kfiles, step_dir)
+            log, afiles, mfiles, gfiles = run_step(step_kfiles, step_dir)
         except Exception as error:  # noqa: BLE001 - a failed step rejects its slices, never the stage
-            for kfile in kfiles:
-                record["slices"][kfile.name]["steps"].append(
-                    {"preset": preset, "accepted": False, "reasons": [f"step failed: {error!r}"]})
-            continue
+            for kfile in step_kfiles:
+                judge(preset, _key(kfile), None, None, None, None, [f"step failed: {error!r}"])
+            return
         step_verdicts = converged_by_time(log)
         a_by, m_by, g_by = _outputs_by_time(afiles), _outputs_by_time(mfiles), _outputs_by_time(gfiles)
-        for kfile in kfiles:
-            key = int(round(_time_ms(kfile)))
-            afile, mfile, gfile = a_by.get(key), m_by.get(key), g_by.get(key)
-            unreadable = []
-            afile_scalars = mfile_variables = None
-            try:
-                afile_scalars = read_afile(afile) if afile else None
-            except Exception as error:  # noqa: BLE001 - an unreadable output rejects the slice
-                unreadable.append(f"a-file unreadable: {error!r}")
-            try:
-                mfile_variables = read_mfile(mfile) if mfile else None
-            except Exception as error:  # noqa: BLE001
-                unreadable.append(f"m-file unreadable: {error!r}")
-            step_virial = None
-            if read_virial is not None and gfile is not None:
-                try:
-                    step_virial = read_virial(gfile)
-                except Exception:  # noqa: BLE001 - an unavailable virial refuses nothing
-                    step_virial = None
-            judged = slice_acceptance(
-                verdict=step_verdicts.get(key),
-                afile_scalars=afile_scalars,
-                mfile_variables=mfile_variables,
-                criteria=criteria,
-                virial=step_virial,
-            )
-            if unreadable:
-                judged["accepted"] = False
-                judged["reasons"].extend(unreadable)
-            if gfile is None:
-                judged["accepted"] = False
-                judged["reasons"].append("no g-file")
-            entry = record["slices"][kfile.name]
-            entry["steps"].append({"preset": preset, "exit_path": (step_verdicts.get(key) or {}).get("exit_path"),
-                                   **judged})
-            if judged["accepted"]:
-                _install(efit_dir, kfile, gfile, afile, mfile)
-                entry["preset"], entry["status"] = preset, "reconstructed"
-                pending.pop(key, None)
-    for key, primary in sorted(pending.items()):
-        if key in failed:
-            # No step replaced a primary judged unphysical (beta_p < 0, or a rise
-            # slice failing the virial check): it is withdrawn, so the collection
-            # reports the slice failed (missing g-file) instead of publishing it.
-            # restore_primary puts it back on a re-run.
-            _withdraw(efit_dir, primary)
-            record["slices"][primary.name]["status"] = f"withdrawn_{failed[key]}"
-    record["withdrawn"] = sorted(n for n, e in record["slices"].items()
-                                 if e["status"].startswith("withdrawn_"))
-    record["reconstructed"] = sum(1 for s in record["slices"].values() if s["preset"])
+        for kfile in step_kfiles:
+            key = _key(kfile)
+            judge(preset, key, step_verdicts.get(key), a_by.get(key), m_by.get(key), g_by.get(key))
+
+    def accepted(key: int, names: Iterable[str]) -> bool:
+        return any((judged[key].get(name) or {}).get("accepted") for name in names)
+
+    keys = [_key(p) for p in kfiles]
+    others1 = [name for name in phase1 if name != DEFAULT_PRESET]
+    # H1 where STD fails: it can advance the phase there, or substitute for STD.
+    for name in others1:
+        run(name, [k for k in keys if not accepted(k, [DEFAULT_PRESET])])
+    # H0 before the first phase-1 pass, and where phase 1 has nothing (the fallback).
+    first1 = next((k for k in keys if accepted(k, phase1)), None)
+    need0 = [k for k in keys if (first1 is None or k < first1) or not accepted(k, phase1)]
+    for name in phase0:
+        run(name, need0)
+
+    order = [*phase0, *phase1]
+    selection = select_two_phase(
+        [{"candidates": judged[k]} for k in keys], phase0=phase0, phase1=phase1,
+        rout_guard_m=criteria.rout_guard_m)
+    for path, chosen in zip(kfiles, selection):
+        key = _key(path)
+        entry = {
+            "time_ms": _time_ms(path),
+            "primary": dict(verdicts.get(key, {"exit_path": None, "converged": False}),
+                            **({failed[key]: True} if key in failed else {}),
+                            **({"virial_reasons": inconsistent[key]} if key in inconsistent else {})),
+            "phase": chosen["phase"],
+            "selected": chosen["preset"],
+            "flags": chosen["flags"],
+            "steps": [judged[key][name] for name in order if name in judged[key]],
+            "preset": None,
+            "status": chosen["status"],
+            # The phase rule's verdict (selected / gap / undetermined), kept
+            # when the status below records what was done to the primary.
+            "selection": chosen["status"],
+        }
+        record["slices"][path.name] = entry
+        if chosen["preset"] is None:
+            # Nothing was selected, so the slice is left empty (#2583 section 1.3):
+            # the primary failed the acceptance (it is a phase-1 candidate judged
+            # on every slice), and leaving its output in place would publish what
+            # the acceptance refused.  Withdrawn, so the collection reports the
+            # slice failed; restore_primary puts it back on a re-run.
+            if _withdraw(efit_dir, path) or key in failed:
+                entry["status"] = f"withdrawn_{failed.get(key, 'unaccepted')}"
+            continue
+        if chosen["preset"] == DEFAULT_PRESET:
+            entry["status"] = "primary"
+            continue
+        gfile, afile, mfile = outputs[(key, chosen["preset"])]
+        _install(efit_dir, efit_dir / LADDER_DIR / chosen["preset"] / "kfile" / path.name, gfile, afile, mfile)
+        entry["preset"], entry["status"] = chosen["preset"], "reconstructed"
+    statuses = [e["status"] for e in record["slices"].values()]
+    record["withdrawn"] = sorted(n for n, e in record["slices"].items() if e["status"].startswith("withdrawn_"))
+    record["reconstructed"] = statuses.count("reconstructed")
+    record["selected"] = sum(1 for e in record["slices"].values() if e["selected"])
+    record["gaps"] = sorted(n for n, e in record["slices"].items() if REVIEW_FLAG in e["flags"])
+    # How many slices each candidate was judged on (STD: the primary pass, every slice).
+    record["runs"] = {name: sum(1 for k in keys if name in judged[k]) for name in order}
     return record
 
 
@@ -664,9 +885,10 @@ def _install(efit_dir: Path, kfile: Path, gfile: Path | None, afile: Path | None
         (keep / f"{kind}file" / (target.name + INSTALLED_SUFFIX)).touch()
 
 
-def _withdraw(efit_dir: Path, kfile: Path) -> None:
-    """Move the primary's g-, a- and m-file of this case aside to ``ladder/primary/``."""
+def _withdraw(efit_dir: Path, kfile: Path) -> bool:
+    """Move the primary's g-, a- and m-file of this case aside to ``ladder/primary/``; True if any moved."""
     keep = efit_dir / LADDER_DIR / "primary"
+    moved = False
     for kind in ("g", "a", "m"):
         base = f"{kind}{kfile.name[1:]}"
         for name in (base, base + ".nc"):
@@ -674,6 +896,8 @@ def _withdraw(efit_dir: Path, kfile: Path) -> None:
             if primary.exists():
                 (keep / f"{kind}file").mkdir(parents=True, exist_ok=True)
                 primary.replace(keep / f"{kind}file" / name)
+                moved = True
+    return moved
 
 
 def write_ladder_record(record: Mapping[str, Any], path: str | Path) -> None:

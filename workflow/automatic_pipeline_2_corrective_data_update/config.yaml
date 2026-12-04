@@ -29,8 +29,16 @@ kinetic:
   # `routine` the legacy one. Use the preset the magnetic EFIT product was built
   # with (efit.preset there). A slice the current-ramp ladder reconstructed
   # (its magnetic slice records its preset) ignores this and uses that preset's
-  # kinetic base, e.g. rampup_force_free -> rampup_kinetic (#2546).
+  # kinetic base, e.g. rampup_force_free -> rampup_kinetic (#2546); the
+  # two-phase ladder's rampup_h0_*/rampup_h1_* map to vest_standard (#2583).
+  # Read only with kinetic_basis: magnetic.
   efit_preset: ""
+  # ladder: each slice's current model is chosen by the kinetic basis rule
+  # (#2583): (3,2) -> H2-wide -> H2-thin -> vest_standard, then H1-wide/thin
+  # flagged `fallback`; R_out more than 0.05 m from the magnetic slice flags
+  # `review`. magnetic: the earlier single run on efit_preset / the magnetic
+  # slice's kinetic base.
+  kinetic_basis: ladder
   # species: the ion part of the pressure uses the composition stage's n_i/n_e
   # (the C/O dilution); none: the legacy n_i = n_e. Without a composed slice the
   # stage falls back to n_i = n_e whatever this says, and records why.

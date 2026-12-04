@@ -3632,7 +3632,8 @@ def _ion_density_ratio_function(
 
 
 def kinetic_efit_parameters(
-    stage: str, efit_preset: str | None, dilution: Mapping[str, Any] | None = None
+    stage: str, efit_preset: str | None, dilution: Mapping[str, Any] | None = None,
+    basis: Mapping[str, Any] | None = None,
 ) -> str:
     """The ``equilibrium.code.parameters`` payload of a kinetic EFIT product.
 
@@ -3646,6 +3647,10 @@ def kinetic_efit_parameters(
     ``dilution`` is the record of the ion-density correction the pressure
     constraint was built with (:func:`_ion_density_ratio_function`), so a
     reader can tell ``n_i = n_e`` from a diluted composition.
+
+    ``basis`` is the kinetic basis rule's summary (#2583 section 2): the
+    magnetic slice's preset, the kinetic preset chosen, its unconstrained
+    twin's verdict and the flags (``fallback``, ``review``).
     """
     from vaft.code.efit.presets import DEFAULT_PRESET
     from vaft.code.efit.presets import efit_preset as _efit_preset
@@ -3658,6 +3663,7 @@ def kinetic_efit_parameters(
             "kinetic_efit": {
                 "stage": stage, "efit_preset": record,
                 **({"dilution": dict(dilution)} if dilution is not None else {}),
+                **({"kinetic_basis": dict(basis)} if basis is not None else {}),
             },
             "uncertainty_model": scientific.constraints.uncertainty_mode,
         },
@@ -3713,6 +3719,22 @@ def magnetic_slice_preset(solution: Any, time_ms: float, tolerance_ms: float = 0
     except AttributeError:  # a provenance that is not a mapping records no preset
         return None
     return str(name) if isinstance(name, str) and name else None
+
+
+#: How the kinetic stage chooses its base k-file's current model: ``ladder``
+#: (default since 2026-12-04, #2583) tries the kinetic basis rule per slice;
+#: ``magnetic`` runs once on the stage preset or the magnetic slice's kinetic base.
+KINETIC_BASES = ("ladder", "magnetic")
+
+
+def _boundary_rout_m(geq: Any) -> float | None:
+    """max R of the LCFS of a g-file mapping, or None."""
+    try:
+        values = np.asarray(geq["RBBBS"], dtype=float)
+    except Exception:  # noqa: BLE001 - no boundary, no guard
+        return None
+    values = values[np.isfinite(values)]
+    return float(values.max()) if values.size else None
 
 
 def kinetic_base_for_slice(configured: str | None, magnetic: str | None) -> tuple[str | None, str]:
@@ -3818,6 +3840,7 @@ def build_kinetic_efit_ods(
     run: int = 1,
     efit_preset: str | None = None,
     dilution: str = "species",
+    kinetic_basis: str = "ladder",
 ) -> tuple[ODS, dict[str, Any]]:
     """Reconstruct a kinetic-pressure equilibrium from products already on disk.
 
@@ -3848,8 +3871,18 @@ def build_kinetic_efit_ods(
     composition falls back to ``n_i = n_e`` and the manifest says why.
     ``"none"`` is the legacy pressure.  Read the composed product
     (``composition``) to get the dilution; the measured one has none to apply.
+
+    ``kinetic_basis="ladder"`` (default, #2583 section 2) chooses the current
+    model per slice by the kinetic basis rule
+    (:func:`vaft.code.efit.kinetic.run_kinetic_basis_ladder`): (3,2) -> H2-wide
+    -> H2-thin -> STD, then H1-wide -> H1-thin flagged ``fallback``, each judged
+    with the ramp-up ladder's acceptance, independently of the magnetic slice's
+    preset.  ``"magnetic"`` is the earlier behaviour: one run on ``efit_preset``
+    (or the magnetic slice's kinetic base, :func:`kinetic_base_for_slice`).
+    ``efit_preset`` is only read with ``"magnetic"``.
     """
-    from vaft.code.efit.kinetic import KineticEFITConfig, run_kinetic_chain
+    from vaft.code.efit import kinetic as _kinetic
+    from vaft.code.efit.kinetic import KineticEFITConfig
     from vaft.data.eqdsk import from_equilibrium, to_omas
     from vaft.process.equilibrium import as_equilibrium
 
@@ -3857,6 +3890,17 @@ def build_kinetic_efit_ods(
         raise ValueError(f"stage must be electron_efit or kinetic_efit; got {stage!r}")
     if dilution not in KINETIC_DILUTIONS:
         raise ValueError(f"dilution must be one of {KINETIC_DILUTIONS}, got {dilution!r}")
+    if kinetic_basis not in KINETIC_BASES:
+        raise ValueError(f"kinetic_basis must be one of {KINETIC_BASES}, got {kinetic_basis!r}")
+    if kinetic_basis == "ladder" and encoding != "raw6":
+        # The rule's pressure floor is the raw6 edge anchor's SIGPRE; it was
+        # decided on raw6 only (#2583 section 2.3).
+        raise ValueError(f"kinetic_basis='ladder' needs encoding='raw6' (its edge anchor sets the pressure floor), "
+                         f"got {encoding!r}; use kinetic_basis='magnetic' for other encodings")
+    if kinetic_basis == "ladder" and efit_preset:
+        raise ValueError(
+            f"efit_preset {efit_preset!r} names one base preset, but kinetic_basis='ladder' chooses the basis "
+            "per slice; use kinetic_basis='magnetic' to run on a named preset")
 
     shot = int(shot)
     era = machine_era_for_shot(shot)
@@ -3868,6 +3912,7 @@ def build_kinetic_efit_ods(
     }
     manifest["configuration"]["encoding"] = encoding
     manifest["configuration"]["dilution"] = dilution
+    manifest["configuration"]["kinetic_basis_rule"] = kinetic_basis
     # Always: a product names the configuration that built it, the default
     # included (DEFAULT_PRESET when none was named).
     from vaft.code.efit.presets import DEFAULT_PRESET
@@ -3992,7 +4037,7 @@ def build_kinetic_efit_ods(
             # Nothing from a previous attempt may describe this one.
             for key in ("reconstruction", "traceback", "error"):
                 manifest.pop(key, None)
-            for key in ("magnetic_efit_preset", "efit_preset_reason"):
+            for key in ("magnetic_efit_preset", "efit_preset_reason", "kinetic_basis"):
                 manifest["configuration"].pop(key, None)
             manifest["configuration"]["efit_preset"] = stage_preset_record
             time_index = int(np.argmin(np.abs(eq_times - float(time_ms))))
@@ -4025,20 +4070,24 @@ def build_kinetic_efit_ods(
                 record(time_ms, status="unavailable", reason=message)
                 continue
 
-            # The base k-file's current model follows the magnetic slice (#2546 §7b).
             magnetic_preset = magnetic_slice_preset(
                 solution, float(eq_times[time_index]), equilibrium_tolerance_ms)
             manifest["configuration"]["magnetic_efit_preset"] = magnetic_preset
-            try:
-                base_preset, base_reason = kinetic_base_for_slice(efit_preset, magnetic_preset)
-                manifest["configuration"]["efit_preset"] = _efit_preset(base_preset or DEFAULT_PRESET).record()
-            except ValueError as error:  # a preset this vaft does not know: the slice's, not the stage's
-                message = f"no kinetic base for the magnetic slice: {error}"
-                if not retry:
-                    return unavailable(message)
-                manifest["status"], manifest["error"] = "unavailable", message
-                record(time_ms, status="unavailable", reason=message)
-                continue
+            if kinetic_basis == "ladder":
+                # The basis is chosen per slice below (#2583 section 2), not inherited.
+                base_preset, base_reason = None, "kinetic basis rule"
+            else:
+                # The base k-file's current model follows the magnetic slice (#2546 §7b).
+                try:
+                    base_preset, base_reason = kinetic_base_for_slice(efit_preset, magnetic_preset)
+                    manifest["configuration"]["efit_preset"] = _efit_preset(base_preset or DEFAULT_PRESET).record()
+                except ValueError as error:  # a preset this vaft does not know: the slice's, not the stage's
+                    message = f"no kinetic base for the magnetic slice: {error}"
+                    if not retry:
+                        return unavailable(message)
+                    manifest["status"], manifest["error"] = "unavailable", message
+                    record(time_ms, status="unavailable", reason=message)
+                    continue
             manifest["configuration"]["efit_preset_reason"] = base_reason
 
             if dilution == "species":
@@ -4058,8 +4107,29 @@ def build_kinetic_efit_ods(
                 efit_preset=base_preset,
                 ion_density_ratio=ion_density_ratio,
             )
+            basis_summary = None
             try:
-                chain = run_kinetic_chain(ods, geq, float(time_ms), efit_config=config)
+                if kinetic_basis == "ladder":
+                    chain = _kinetic.run_kinetic_basis_ladder(
+                        ods, geq, float(time_ms), efit_config=config, magnetic_rout_m=_boundary_rout_m(geq))
+                    basis = chain["basis"]
+                    base_preset = basis.get("preset")
+                    basis_summary = {
+                        "version": basis.get("version"),
+                        # None: the magnetic slice records no preset (not "it was the default").
+                        "magnetic_preset": magnetic_preset,
+                        "kinetic_preset": base_preset,
+                        "twin": basis.get("twin"),
+                        "flags": list(basis.get("flags", [])),
+                        "rout_m": basis.get("rout_m"),
+                        "magnetic_rout_m": basis.get("magnetic_rout_m"),
+                        "pressure_floor_pa": basis.get("pressure_floor_pa"),
+                    }
+                    manifest["configuration"]["kinetic_basis"] = basis
+                    manifest["configuration"]["efit_preset"] = (
+                        _efit_preset(base_preset).record() if base_preset else None)
+                else:
+                    chain = _kinetic.run_kinetic_chain(ods, geq, float(time_ms), efit_config=config)
             except Exception as error:  # noqa: BLE001 - recorded, one shot cannot fail a run
                 manifest["status"] = "failed"
                 manifest["error"] = f"{type(error).__name__}: {error}"
@@ -4087,7 +4157,8 @@ def build_kinetic_efit_ods(
             else:
                 verdict = "success"
             record(time_ms, **{**manifest["reconstruction"], "status": verdict,
-                               "efit_preset": base_preset or DEFAULT_PRESET})
+                               "efit_preset": base_preset or (None if kinetic_basis == "ladder" else DEFAULT_PRESET),
+                               **({"kinetic_basis_flags": basis_summary["flags"]} if basis_summary else {})})
             if result.status == "skipped":
                 return unavailable(result.reason or "EFIT executable is not configured")
             if not result.converged or result.gfile is None:
@@ -4101,7 +4172,7 @@ def build_kinetic_efit_ods(
             # the preset (or its absence) does.  Serialized, as `code.parameters`
             # is a STR_0D that a nested tree does not survive replication.
             out["equilibrium.code.parameters"] = kinetic_efit_parameters(
-                stage, base_preset, manifest.get("dilution")
+                stage, base_preset, manifest.get("dilution"), basis=basis_summary
             )
             manifest["status"] = "success"
             manifest["quality_summary"]["unavailable"] = []

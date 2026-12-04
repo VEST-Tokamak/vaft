@@ -123,11 +123,12 @@ efit:
   # pressure far below force balance under legacy weighting).
   # Every EFIT product names the configuration in code.parameters.
   preset: ""
-  # Current-ramp ladder (#2546): slices the default does not converge in the
-  # current rise and the post-peak transition (until the default first converges
-  # after the Ip peak, or the peak + 4 ms) are re-run with rampup_free_edge,
-  # then rampup_force_free; an accepted solution replaces the primary's and
-  # its preset is recorded per slice in code.parameters. Default preset only.
+  # Ramp-up ladder (#2582/#2583, two_phase_v1): every slice is judged (with
+  # p and J_phi positivity) and the shot is walked in time order, phase 0 =
+  # rampup_h0_wide/thin (p'=0, edge-zero hollow FF'), phase 1 = the default
+  # (preferred) or rampup_h1_wide/thin; once phase 1 passes it never goes back.
+  # A selected solution replaces the primary's and its preset, phase and flags
+  # are recorded per slice in code.parameters. Default preset only.
   rampup_ladder: true
   executable: ${EFIT}
   # The base Green table. A Green table is valid for one machine era only,
