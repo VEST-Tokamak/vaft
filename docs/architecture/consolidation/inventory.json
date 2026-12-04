@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 394
+  "unverified": 397
  },
  "entry_modules": {
   "pipeline1": [
@@ -2943,6 +2943,111 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/diagram/_current_diffusion.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.gradient (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.gradient",
+     "snippet": "np.gradient(r)"
+    },
+    {
+     "call": "numpy.gradient",
+     "snippet": "np.gradient(z)"
+    }
+   ],
+   "callers": [
+    "vaft.diagram._current_filaments.current_filament_magnetic_response",
+    "vaft.diagram._current_filaments.equivalent_filaments",
+    "vaft.diagram._current_filaments.toroidal_current_filament"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.diagram._current_filaments.distributed_current",
+   "operation": [
+    "differentiation"
+   ],
+   "owning_layer": "diagram",
+   "primitives": [
+    "numpy.gradient"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/diagram/_current_filaments.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(-1.0, m['x'], m['ring_psi'])"
+    }
+   ],
+   "callers": [],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.diagram._current_filaments.filament_singularity_regularization",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "diagram",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/diagram/_current_filaments.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(0.5 * (lo + hi), truth['r'], j_all)"
+    },
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(strips, truth['r'], j_all)"
+    }
+   ],
+   "callers": [],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.diagram._current_filaments.toroidal_current_filament",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "diagram",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/diagram/_current_filaments.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp, scipy.interpolate.RegularGridInterpolator (not curated)",
@@ -8911,6 +9016,7 @@
     }
    ],
    "callers": [
+    "vaft.diagram._current_filaments.distributed_current",
     "vaft.process._equilibrium_moments.derive_current_moments",
     "vaft.process._equilibrium_toroidal_moments.derive_toroidal_current_moments"
    ],
@@ -10741,6 +10847,8 @@
     }
    ],
    "callers": [
+    "vaft.diagram._current_filaments._lattice_weights",
+    "vaft.diagram._current_filaments.distributed_current",
     "vaft.omas.process_wrapper.compute_magnetic_energy",
     "vaft.omas.process_wrapper.compute_virial_equilibrium_quantities_ods",
     "vaft.process._equilibrium_coil_fit._plasma_filaments",
@@ -13483,6 +13591,7 @@
    ],
    "callers": [
     "vaft.diagram._particle_references.recompute_row",
+    "vaft.diagram._particle_replay.case_replay",
     "vaft.plot.particle.ParticleOrbitView.from_comparison",
     "vaft.process.particle.compare_particle_orbits"
    ],

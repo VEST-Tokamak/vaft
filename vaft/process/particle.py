@@ -28,6 +28,7 @@ from vaft.formula.particle import (
 __all__ = [
     "trace_particle_orbit",
     "trace_guiding_center",
+    "sample_guiding_center",
     "analyze_particle_orbit",
     "compare_particle_orbits",
     "particle_to_guiding_center",
@@ -230,6 +231,46 @@ def trace_guiding_center(
     ----------
     .. [1] J. R. Cary and A. J. Brizard, Rev. Mod. Phys. 81 (2009) 693.
     """
+    times, states, termination, scale = _integrate_guiding_center(
+        q, m, X0, p_parallel0, mu, field, duration=duration, dt=dt, t0=t0,
+        rtol=rtol, atol=atol,
+    )
+    return _gc_trajectory(
+        q, m, mu, field, np.array(times), np.array(states), termination,
+        _record(
+            field,
+            method="DOP853",
+            max_step_s=dt,
+            rtol=rtol,
+            atol=atol,
+            state_scale=scale.tolist(),
+            requested_end_s=t0 + duration,
+            approximation="static Hamiltonian GC, weak flow",
+            mu_status="fixed model parameter; not independent evidence",
+        ),
+    )
+
+
+def _gc_trajectory(q, m, mu, field, times, states, termination, metadata):
+    return ParticleTrajectory(
+        times,
+        states[:, :3],
+        q,
+        m,
+        field,
+        "guiding_center",
+        p_parallel=states[:, 3],
+        mu=float(mu),
+        termination=termination,
+        metadata=metadata,
+    )
+
+
+def _integrate_guiding_center(
+    q, m, X0, p_parallel0, mu, field, *, duration, dt, t0, rtol, atol, on_step=None
+):
+    """Shared DOP853 GC integration; ``on_step(solver, origin, scale)`` sees
+    every accepted step that passed the validity checks, before it is stored."""
     from scipy.integrate import DOP853
 
     X = _initial(q, m, X0, duration, dt, t0)
@@ -295,29 +336,120 @@ def trace_guiding_center(
                 termination = "gc_singularity"
                 break
             previous_star = current_star
+            if on_step is not None:
+                on_step(solver, origin, scale)
             times.append(float(solver.t))
             states.append(state.copy())
     except FieldEvaluationError as error:
         termination = error.reason
-    states = np.array(states)
-    return ParticleTrajectory(
-        np.array(times),
-        states[:, :3],
-        q,
-        m,
-        field,
-        "guiding_center",
-        p_parallel=states[:, 3],
-        mu=float(mu),
-        termination=termination,
-        metadata=_record(
+    return times, states, termination, scale
+
+
+def sample_guiding_center(
+    q, m, X0, p_parallel0, mu, field, *, time, dt, rtol=1e-9, atol=1e-11
+):
+    """Evaluate the integrated GC at requested times from the solver's own steps.
+
+    Parameters
+    ----------
+    q : float
+        Signed nonzero charge [C].
+    m : float
+        Positive mass [kg].
+    X0 : array_like
+        Guiding-center Cartesian position at ``time[0]`` [m].
+    p_parallel0 : float
+        Signed parallel kinetic momentum at ``time[0]`` [kg m/s].
+    mu : float
+        Nonnegative magnetic moment, held constant by the model [J/T].
+    field : ParticleField
+        Static field with Jacobian or explicit numerical derivative step [-].
+    time : array_like
+        Strictly increasing sample times; ``time[0]`` is the initial time [s].
+    dt : float
+        Maximum accepted integration step [s].
+    rtol : float, optional
+        Relative numerical tolerance, a numerical convenience [-].
+    atol : float, optional
+        Absolute tolerance on dimensionless scaled state, a numerical convenience [-].
+
+    Returns
+    -------
+    ParticleTrajectory
+        GC states exactly at ``time`` (a prefix if the trace terminates early),
+        with the native accepted step times recorded in metadata [-].
+
+    Processing steps
+    ----------------
+    Run the same integration as :func:`trace_guiding_center` from ``time[0]``
+    to ``time[-1]``. After each accepted, validity-checked step, evaluate that
+    step's DOP853 dense output at the requested times it covers. No linear
+    interpolation between accepted steps occurs. Dense output never changes
+    step control, so the accepted steps equal :func:`trace_guiding_center`'s.
+
+    Applicability
+    -------------
+    Machine-independent. Presentation or comparison grids, such as the native
+    Boris times of a matched full orbit, in smooth static fields.
+
+    Limitations
+    -----------
+    Dense output is the solver's order-7 continuous extension, not an extra
+    accuracy guarantee. Requested times after a termination are not returned.
+    Dense output evaluates the field at extra stage points; a field error
+    there ends the run, a termination the native trace alone may not meet.
+
+    Provenance
+    ----------
+    .. [1] E. Hairer, S. P. Norsett and G. Wanner, Solving Ordinary
+       Differential Equations I, 2nd ed. (1993), Sec. II.6 (dense output).
+    """
+    requested = np.asarray(time, float)
+    if (
+        requested.ndim != 1
+        or len(requested) < 2
+        or not np.all(np.isfinite(requested))
+        or np.any(np.diff(requested) <= 0)
+    ):
+        raise ValueError("time must hold at least two finite strictly increasing values")
+    t0 = float(requested[0])
+    sampled = [np.r_[np.asarray(X0, float), float(p_parallel0)]]
+    cursor = [1]
+
+    def collect(solver, origin, scale):
+        dense = None
+        # Float rounding of t0 + duration may end the run one spacing short.
+        limit = solver.t if solver.status != "finished" else max(
+            solver.t, requested[-1] if requested[-1] - solver.t <= 4 * np.spacing(requested[-1]) else solver.t
+        )
+        while cursor[0] < len(requested) and requested[cursor[0]] <= limit:
+            if dense is None:
+                dense = solver.dense_output()
+            t = requested[cursor[0]]
+            # The step's end node is the accepted state itself.
+            y = solver.y if t == solver.t else dense(t)
+            sampled.append(origin + y * scale)
+            cursor[0] += 1
+
+    native, _, termination, scale = _integrate_guiding_center(
+        q, m, X0, p_parallel0, mu, field, duration=float(requested[-1] - t0),
+        dt=dt, t0=t0, rtol=rtol, atol=atol, on_step=collect,
+    )
+    states = np.array(sampled)
+    if termination == "completed" and len(states) != len(requested):
+        raise ValueError("completed GC run did not reach every requested time")
+    return _gc_trajectory(
+        q, m, mu, field, requested[: len(states)], states, termination,
+        _record(
             field,
             method="DOP853",
+            sampling="dense_output",
             max_step_s=dt,
             rtol=rtol,
             atol=atol,
             state_scale=scale.tolist(),
-            requested_end_s=t0 + duration,
+            requested_end_s=float(requested[-1]),
+            native_step_time_s=native,
             approximation="static Hamiltonian GC, weak flow",
             mu_status="fixed model parameter; not independent evidence",
         ),

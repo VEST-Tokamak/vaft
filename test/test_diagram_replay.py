@@ -97,7 +97,7 @@ def test_malformed_scientific_states_refused(corrupt):
 
 def test_committed_artifacts_and_manifest_integrity(tmp_path):
     rows = catalog_rows()
-    assert len(rows) == 2 and all(r["gzip_bytes"] <= 300 * 1024 for r in rows)
+    assert len(rows) == len(RECIPES) and all(r["gzip_bytes"] <= 300 * 1024 for r in rows)
     shutil.copytree(
         ROOT / "docs/assets/animations", tmp_path / "docs/assets/animations"
     )
@@ -139,7 +139,7 @@ def test_valid_compressor_size_variation_is_accepted(monkeypatch):
         return alternate
 
     monkeypatch.setattr(gzip, "compress", with_extra_header)
-    assert len(catalog_rows()) == 2
+    assert len(catalog_rows()) == len(RECIPES)
 
 
 def test_locally_measured_size_still_enforces_budget(monkeypatch):

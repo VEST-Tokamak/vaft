@@ -677,6 +677,8 @@ CONVENTION_SENSITIVE = frozenset({
     "current_covariance",
     "current_moment",
     "derive_current_moments",
+    "discrete_current_moments",
+    "filament_flux_and_field",
     "evaluate_mxh_chebyshev",
     "fit_mxh_chebyshev",
     "fit_solovev",

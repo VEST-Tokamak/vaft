@@ -12,8 +12,11 @@ test.beforeEach(async ({request}, testInfo) => {
 
 test('gallery is lazy, filters without transfer, and seeks authoritative SVG states',async({page})=>{
   const requests=[];page.on('request',r=>{if(/animations\/.*(?:\.json|player\.js)/.test(r.url()))requests.push(r.url());});
+  // The unfiltered gallery shows one card per manifest entry; read the count
+  // from the published manifest (API request, outside the page's request log).
+  const manifest=await (await page.request.get('assets/animations/manifest.json')).json();
   await page.goto('reference/animation/');
-  await expect(page.locator('[data-animation-card]')).toHaveCount(2);expect(requests).toEqual([]);
+  await expect(page.locator('[data-animation-card]')).toHaveCount(manifest.animations.length);expect(requests).toEqual([]);
   await page.locator('[data-animation-search]').fill('nonsense');await expect(page.locator('[data-animation-empty]')).toBeVisible();expect(requests).toEqual([]);
   await page.locator('[data-animation-search]').fill('');await page.locator('[data-animation-driver]').selectOption('phase');
   const root=page.locator('[data-animation="magnetic_island--phase_scan"]');await root.locator('[data-activate]').click();await expect(root.locator('.va-player')).toBeVisible();
