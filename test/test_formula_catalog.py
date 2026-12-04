@@ -81,7 +81,7 @@ def test_the_catalog_counts_the_known_public_surface():
         "equilibrium": 122,  # +4 separatrix q asymptotics, +3 dRsep: separatrix_radial_separation, xpoint_flux_imbalance, its linearised flux form (#2325), +4 closed-form diamagnetic beta_p / W_dia, circular and elliptic, +li_1_from_Bp2_volume_integral, Strait's l_i(1), +volume-radius shear and Miller alpha, +thermal_energy_from_p_V (W_th = 3/2 int p dV), +volume beta and its normalized form, +estimated_q95, q_star_cylindrical, q_star_kink, +SFL toroidal shift nu, +miller_surface, vacuum_toroidal_field, +shafranov_shift, +generalized SFL angle, +GS source and J_phi(p', FF'), +flux freezing
         "virial": 33,
         "stability": 43,  # -power_limit_from_beta, -power_limit_from_q, not powers, +ggj_resistive_interchange_index_from_ideal, +Suydam, circular Mercier, GGJ D_I/D_R, magnetic well, Bussac beta_p1/delta W, +s-alpha ballooning eigenmode and k_x(theta), +shear Alfven frequency, magnetosonic speeds, +kadomtsev_mixing_radius
-        "green": 16,
+        "green": 17,  # +straight_filament_core_field (#2468)
         "atomic": 11,  # +mean charge and Z_eff, +single-impurity inversion, +hydrogenic levels and wavelengths, +mean square charge, transient abundances, coronal relaxation time
         "statistics": 22,
         "magnetics": 2,

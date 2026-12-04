@@ -118,6 +118,9 @@ _MOMENT_EXPORTS = (
     "derive_current_moments",
 )
 
+#: Toroidal current filaments (#2468), implemented in ``._equilibrium_filaments``.
+_FILAMENT_EXPORTS = ("discrete_current_moments", "filament_flux_and_field")
+
 _COIL_FIT_EXPORTS = ("CoilFitResult", "fit_free_boundary_coils")
 
 #: The divertor-balance history, implemented in ``._separatrix_balance``.
@@ -187,6 +190,7 @@ __all__ = [
     *_COMPACT_EXPORTS,
     *_GF_EXPORTS,
     *_MOMENT_EXPORTS,
+    *_FILAMENT_EXPORTS,
     *_COIL_FIT_EXPORTS,
     *_SEPARATRIX_BALANCE_EXPORTS,
 ]
@@ -3996,6 +4000,10 @@ try:  # pragma: no branch - normal package import takes this path
     from ._equilibrium_moments import *  # noqa: E402,F401,F403
 except ImportError:  # direct ``spec_from_file_location`` loading
     from vaft.process._equilibrium_moments import *  # noqa: E402,F401,F403
+try:  # pragma: no branch - normal package import takes this path
+    from ._equilibrium_filaments import *  # noqa: E402,F401,F403
+except ImportError:  # direct ``spec_from_file_location`` loading
+    from vaft.process._equilibrium_filaments import *  # noqa: E402,F401,F403
 
 
 def make_vacuum_field_interpolator(
