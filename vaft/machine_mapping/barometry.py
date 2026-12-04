@@ -57,9 +57,12 @@ def gauge_type(index: int) -> tuple[str, str]:
     Raises :class:`VestConfigurationError` for an index outside
     :data:`GAUGE_TYPES`, so an unknown gauge is never silently classified.
     """
+    # A YAML float or bool must not be coerced into a type (true -> 1 Penning).
+    if isinstance(index, bool) or not isinstance(index, (int, np.integer)):
+        raise VestConfigurationError(f"barometry gauge type index {index!r} is not an integer")
     try:
         return GAUGE_TYPES[int(index)]
-    except (KeyError, TypeError, ValueError) as exc:
+    except KeyError as exc:
         raise VestConfigurationError(
             f"barometry gauge type index {index!r} is not one of {sorted(GAUGE_TYPES)}"
         ) from exc

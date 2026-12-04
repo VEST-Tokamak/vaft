@@ -141,9 +141,10 @@ def test_missing_or_unknown_gauge_metadata_is_refused_not_called_penning(gauge, 
         resolve_gauge_identity(gauge, context="test")
 
 
-def test_an_unknown_index_is_refused():
+@pytest.mark.parametrize("index", [-99, True, -3.7, "-3"])
+def test_an_unknown_or_mistyped_index_is_refused(index):
     with pytest.raises(VestConfigurationError):
-        gauge_type(-99)
+        gauge_type(index)
 
 
 @pytest.mark.parametrize("suffix", [".json", ".h5"])
