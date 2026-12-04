@@ -118,7 +118,9 @@ def test_no_documentation_links_the_old_deployment_path():
 # ---------------------------------------------------------------------------
 
 STUDIES = ROOT / "vaft" / "validation" / "studies"
-STUDY_FOLDERS = ("ec_launcher_cad_266", "fixed_free_1608", "nice_issue_666", "nice_issue_666_superseded")
+STUDY_FOLDERS = (
+    "ec_launcher_cad_266", "fixed_free_1608", "nice_issue_666", "nice_issue_666_superseded", "vest_cad_mesh_1100",
+)
 
 
 def test_the_issue_studies_moved_under_the_validation_package():

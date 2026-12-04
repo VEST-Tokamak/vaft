@@ -73,7 +73,7 @@ _ALLOWED_DATA_SUFFIXES = {
 
 # Issue studies under vaft/validation/studies: the folders whose
 # scripts ship, and only their ``.py`` files.  Notes, run records and the
-# repository-only folders (ec_launcher_cad_266, nice_issue_666*) never ship;
+# repository-only folders (ec_launcher_cad_266, nice_issue_666*, vest_cad_mesh_1100) never ship;
 # ``[tool.setuptools.packages.find] exclude`` and MANIFEST.in make the same
 # decision, and ``_allowed_study_file`` catches either one drifting.
 _STUDIES = "vaft/validation/studies/"

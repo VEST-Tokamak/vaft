@@ -36,6 +36,8 @@ WITH_HELP = (
     f"{PACKAGE}.fixed_free_1608.vfixed_fit",
     f"{PACKAGE}.fixed_free_1608.vacuum_response",
     f"{PACKAGE}.nice_issue_666.synthetic_equilibria.plot_overviews",
+    f"{PACKAGE}.vest_cad_mesh_1100.build_mesh",
+    f"{PACKAGE}.vest_cad_mesh_1100.validate_mesh",
 )
 
 
