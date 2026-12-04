@@ -1,0 +1,35 @@
+{%- comment -%}
+Searchable, faceted discovery gallery over one family of the generated
+discovery projection (#2486).
+
+  include.kind    "plot" or "diagram": which rows of _data/gallery_projection.yml
+  include.noun    plural noun for counts, e.g. "plots"
+  include.hint    what the search matches, for the placeholder
+
+The cards, facets and dialog are drawn by assets/gallery/gallery.js from
+assets/gallery/<kind>.json, which it fetches only on this page.  Every card
+links to the full generated entry below (#<id>), which stays in the page, so
+without JavaScript the reference is still complete and every anchor resolves.
+Gallery state lives in the query string (?search=&<facet>=a,b&item=), never
+in the hash, which the GitBook theme uses for scrolling; ?q= belongs to the
+theme's site-wide search.
+{%- endcomment -%}
+{%- assign g = site.data.gallery_projection[include.kind] -%}
+<div class="vgal" data-vaft-gallery="{{ include.kind }}" data-src="{{ site.baseurl }}/assets/gallery/{{ include.kind }}.json" data-baseurl="{{ site.baseurl }}" data-noun="{{ include.noun }}">
+<div class="vgal-bar">
+<input class="vgal-search" type="search" data-vgal-search placeholder="Search {{ g.items.size }} {{ include.noun }} by {{ include.hint | default: 'name or description' }}" aria-label="Search {{ include.noun }}" autocomplete="off" disabled>
+<span class="vgal-count" data-vgal-count aria-live="polite">{{ g.items.size }} {{ include.noun }}</span>
+<button type="button" class="vgal-reset" data-vgal-reset hidden>Reset</button>
+<span class="vgal-layout" role="group" aria-label="Layout"><button type="button" data-vgal-layout="grid" aria-pressed="true">Grid</button><button type="button" data-vgal-layout="list" aria-pressed="false">List</button></span>
+</div>
+<div class="vgal-facets" data-vgal-facets></div>
+<p class="vgal-status" data-vgal-status>Loading the gallery…</p>
+<ul class="vgal-grid" data-vgal-grid data-layout="grid"></ul>
+<button type="button" class="vgal-more" data-vgal-more hidden>Show more</button>
+<p class="vgal-empty" data-vgal-empty hidden>No {{ include.noun }} match. <button type="button" data-vgal-reset>Clear search and filters</button></p>
+<noscript><p class="vgal-status">The searchable gallery needs JavaScript. Every entry is listed in full below.</p></noscript>
+<dialog class="vgal-dialog" data-vgal-dialog aria-labelledby="vgal-dialog-title-{{ include.kind }}">
+<form method="dialog" class="vgal-dialog-close"><button type="submit" aria-label="Close">×</button></form>
+<div data-vgal-detail></div>
+</dialog>
+</div>

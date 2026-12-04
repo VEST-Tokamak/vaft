@@ -16,6 +16,9 @@ generators:
     output: _data/plot_catalog.yml
   - module: vaft.diagram.docs_catalog
     output: _data/diagram_catalog.yml
+  # reads the two catalogs above from the same _data directory, so it must follow them
+  - module: vaft._gallery_projection
+    output: _data/gallery_projection.yml
   - module: vaft._api_catalog
     output: _data/api_catalog.yml
   - module: vaft._dependency_graph
