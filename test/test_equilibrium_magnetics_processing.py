@@ -184,11 +184,15 @@ def test_physical_time_flux_baseline_is_sample_rate_independent():
         (39437, "pre-39438", (170, 0.004539265), (225, -0.00452284)),
         (39438, "2409", (225, 0.004543389), (170, -0.00452284)),
         (48000, "2409", (225, 0.004543389), (170, -0.00452284)),
+        (49196, "2409", (225, 0.004543389), (170, -0.00452284)),
+        (49197, "pre-39438", (170, 0.004539265), (225, -0.00452284)),
+        (49304, "pre-39438", (170, 0.004539265), (225, -0.00452284)),
     ],
 )
 def test_the_outboard_wiring_switches_overnight_to_39438(shot, layout, plus_006, minus_042):
     """Z=+0.06 and Z=-0.42 trade fields 170 and 225 (with their signs)
-    between 2023-05-29 (39437) and 2023-05-30 (39438); see vest.yaml."""
+    between 2023-05-29 (39437) and 2023-05-30 (39438), and trade them back
+    from 49197 (vacuum-model gain -1.00 on both); see vest.yaml."""
     wiring = magnetics_wiring_for_shot(shot)
     channels = wiring.channels
 

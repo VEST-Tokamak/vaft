@@ -1014,6 +1014,22 @@
               probe_overrides:
                 - {id: bpol_C_z+0.060, r: 0.796, z: 0.06, field_code: 170, calibration: 0.004539265}
                 - {id: bpol_C_z-0.420, r: 0.796, z: -0.42, field_code: 225, calibration: -0.00452284}
+            # The same two cables are crossed back from 49197 (vacuum-mapping
+            # audit, 2026-12): processed with the 2409 layout, Z=+0.06 and
+            # Z=-0.42 both read gain -1.00 against the coil+eddy vacuum model
+            # on every judgeable shot 49197-49304, while the other 19 probes
+            # of the R = 0.796 m column read 0.75-1.34. In the plasma phase
+            # Z=+0.06 matches -1.0x the Z=-0.42 extrapolation of its array
+            # neighbours (residual 0.02-0.06) and Z=-0.42 matches -1.0x the
+            # Z=+0.06 interpolation (0.01-0.05): the pre-39438 assignment,
+            # signs included. 49197 is the first shot the check can judge:
+            # the column is crosswise with the Mirnov arrays through 49166
+            # (see known_faults) and 49167-49196 carry no usable PF drive.
+            - from_shot: 49197
+              layout: "pre-39438"
+              probe_overrides:
+                - {id: bpol_C_z+0.060, r: 0.796, z: 0.06, field_code: 170, calibration: 0.004539265}
+                - {id: bpol_C_z-0.420, r: 0.796, z: -0.42, field_code: 225, calibration: -0.00452284}
         # Probe positions whose acquisition is known to be broken for a range
         # of shots. The magnetics validation marks the whole
         # record invalid with this reason; data is kept, not dropped, and EFIT

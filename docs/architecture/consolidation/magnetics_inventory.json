@@ -1116,6 +1116,14 @@
      "layout": "pre-39438",
      "name": "MagneticFieldProbe_C2-04_Bz",
      "to_shot": 39437
+    },
+    {
+     "calibration": 0.004539265,
+     "field_code": 170,
+     "from_shot": 49197,
+     "layout": "pre-39438",
+     "name": "MagneticFieldProbe_C2-04_Bz",
+     "to_shot": null
     }
    ],
    "z": 0.06
@@ -1601,6 +1609,14 @@
      "layout": "pre-39438",
      "name": "MagneticFieldProbe_C4-05",
      "to_shot": 39437
+    },
+    {
+     "calibration": -0.00452284,
+     "field_code": 225,
+     "from_shot": 49197,
+     "layout": "pre-39438",
+     "name": "MagneticFieldProbe_C4-05",
+     "to_shot": null
     }
    ],
    "z": -0.42
