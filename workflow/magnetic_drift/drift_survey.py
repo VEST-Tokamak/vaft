@@ -146,7 +146,9 @@ def _holdout_rows(
         row = [shot, ch.name, ch.kind, round(float(t[-1] - onset), 4), fit.slope, whole.slope, fit.gain, fit.relative_residual0, fit.relative_residual, whole.relative_residual0, whole.relative_residual, swing]
         for a, b in HOLDOUT_BANDS:
             band = (t >= onset + a) & (t < onset + b) & np.isfinite(y)
-            if band.sum() < 10 or not swing > 0:
+            # A band the fit saw is not held out: leave it blank.
+            in_sample = any(a < end - onset and start - onset < b for start, end in support)
+            if in_sample or band.sum() < 10 or not swing > 0:
                 row += [float("nan")] * 3
                 continue
             e0 = float(np.sqrt(np.mean((y[band] - m0[band]) ** 2)) / swing)
@@ -181,6 +183,12 @@ def _postplasma(args: argparse.Namespace) -> int:
     from vaft.validation.validity import VALIDITY_INVALID
 
     reference = DriftReference.from_record(json.loads(Path(args.reference).read_text())) if args.reference else None
+    if args.post_plasma is not None:
+        print(
+            "warning: --post-plasma fits the late interval the late_rate is measured on; "
+            "late_rate is then in-sample, not an independent check",
+            file=sys.stderr,
+        )
     with open(args.output, "w", newline="") as out:
         writer = csv.writer(out)
         writer.writerow(["shot", "name", "status", "slope", "excess_slope", "late_rate", "late_start", "late_end", "late_rms_over_model_rms"])
@@ -239,8 +247,9 @@ def _figure(args: argparse.Namespace) -> int:
     (channel,) = matches
     onset, (lo, hi) = check.onset_time, check.window
     until = onset + args.valid_for
+    last = max(until, check.post_plasma[1]) if check.post_plasma is not None else until
     (vac,) = [
-        ch for ch in synthetic_vacuum_magnetics(ods, per_family=None, window=(lo, until + 0.02), min_validity=VALIDITY_INVALID)
+        ch for ch in synthetic_vacuum_magnetics(ods, per_family=None, window=(lo, last + 0.02), min_validity=VALIDITY_INVALID)
         if ch.name == channel.name
     ]
     fit = channel.fit
@@ -252,7 +261,7 @@ def _figure(args: argparse.Namespace) -> int:
     corr = [c for c in corrections if c.name == channel.name]
     ms = 1e3
     fig, (top, bottom) = plt.subplots(2, 1, sharex=True, figsize=(8, 6.5), height_ratios=(2, 1))
-    gap_end = check.post_plasma[0] if check.post_plasma is not None else until
+    gap_end = min(check.post_plasma[0], until) if check.post_plasma is not None else until
     gap_label = "interpolation interval" if check.post_plasma is not None else "extrapolation interval"
     for ax in (top, bottom):
         ax.axvspan((lo - onset) * ms, (hi - onset) * ms, color="0.9", label="fit support (plasma-free)")

@@ -2683,7 +2683,10 @@ class TriggeredRampFit:
     there and the slope is not identifiable, 1 when the two are orthogonal.
     ``delta_bic`` is ``BIC(M0) - BIC(M1)`` on the effective sample count:
     positive favours the ramp.  ``ramp_amplitude`` is ``slope * (t_last -
-    onset)`` at the last support sample, in the unit of ``measured``.
+    onset)`` at the last support sample, in the unit of ``measured``; with a
+    bracketing late interval that is the late interval's last sample, so
+    amplitudes from bracketed and single-window fits are not comparable.
+    ``support`` is the envelope of the intervals, gaps included.
     """
 
     onset_time: float
@@ -2838,9 +2841,13 @@ def fit_triggered_ramp(
     keep = np.isfinite(t) & np.isfinite(y) & np.isfinite(v)
     intervals = None
     if support is not None:
-        intervals = [support] if np.ndim(support) == 1 else list(support)
+        intervals = [support] if np.ndim(support) == 1 and len(support) == 2 else list(support)
+        if not intervals:
+            raise ValueError("support must hold at least one (start, end) interval")
         inside = np.zeros(t.size, dtype=bool)
         for start, end in intervals:
+            if not float(end) > float(start):
+                raise ValueError(f"support interval ({start}, {end}) is empty")
             inside |= (t >= float(start)) & (t < float(end))
         keep &= inside
     n = int(keep.sum())

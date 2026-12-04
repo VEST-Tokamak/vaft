@@ -117,6 +117,7 @@ class _Channel:
     r: float = 0.1
     z: float = 0.0
     time: np.ndarray = field(default_factory=lambda: TIME)
+    valid: np.ndarray | None = None
 
     @property
     def usable(self):
@@ -349,3 +350,78 @@ def test_plasma_free_after_takes_the_latest_end():
     assert plasma_free_after(SimpleNamespace(offset=0.340, offset_source="h_alpha_primary", source="h_alpha_primary", ip=ip)) == (0.340, "h_alpha_primary")
     with pytest.raises(VacuumMagneticsError):
         plasma_free_after(SimpleNamespace(offset=None, offset_source=None, source=None, ip=None))
+
+
+def test_fit_rejects_empty_support():
+    y = _pf_response()
+    with pytest.raises(ValueError):
+        fit_triggered_ramp(TIME, y, y, ONSET, support=[])
+    with pytest.raises(ValueError):
+        fit_triggered_ramp(TIME, y, y, ONSET, support=[(-0.003, 0.012), (0.05, 0.05)])
+
+
+def _patch_detect(monkeypatch, *, end_source, plasma_end=None, timing_found=False, record_end=0.080):
+    """Wire detect_magnetic_drift to synthetic channels and a stub plasma timing."""
+    from types import SimpleNamespace
+
+    import vaft.omas.plasma_timing as timing_module
+    import vaft.omas.vacuum_magnetics as vm
+    import vaft.validation.imas as imas
+    import vaft.validation.vacuum_mapping as mapping
+
+    model = _long_response()
+    measured = model - 1.5 * LONG_RAMP + _plasma_bump()
+    keep = LONG < record_end
+    end = 0.012 if end_source != "no_plasma" else 0.012
+
+    def windowed(_ods, *, per_family=None, window=None, min_validity=None):
+        mask = keep & (LONG >= window[0]) & (LONG < window[1])
+        return [_Channel("b", measured[mask], model[mask], index=1, time=LONG[mask])]
+
+    def plasma_window(_ods):
+        if plasma_end is None:
+            raise vm.VacuumMagneticsError("no plasma")
+        return SimpleNamespace(offset=plasma_end, offset_source="h_alpha_primary", source="h_alpha_primary", ip=None)
+
+    monkeypatch.setattr(mapping, "vacuum_mapping_window", lambda _ods: (ONSET, end, end_source))
+    monkeypatch.setattr(vm, "plasma_window", plasma_window)
+    monkeypatch.setattr(vm, "synthetic_vacuum_magnetics", windowed)
+    monkeypatch.setattr(timing_module, "plasma_timing", lambda _ods: SimpleNamespace(found=timing_found))
+    monkeypatch.setattr(imas, "validity_mask", lambda _ods, _path, *, times, min_validity: np.ones(times.size, bool))
+    return _reference(b=(0.0, 0.1))
+
+
+def test_detect_brackets_after_the_plasma_end(monkeypatch):
+    from vaft.validation.magnetic_drift import detect_magnetic_drift
+
+    reference = _patch_detect(monkeypatch, end_source="h_alpha_primary", plasma_end=0.040)
+    check = detect_magnetic_drift(object(), reference=reference, post_plasma=(0.010, 0.080))
+    assert check.post_plasma == pytest.approx((0.050, 0.080))
+    (channel,) = check.channels
+    assert channel.status == "drift" and channel.excess_slope == pytest.approx(-1.5, abs=1e-6)
+
+
+def test_detect_refuses_a_post_plasma_interval_without_samples(monkeypatch):
+    from vaft.omas.vacuum_magnetics import VacuumMagneticsError
+    from vaft.validation.magnetic_drift import detect_magnetic_drift
+
+    # The common record ends before the requested interval opens.
+    reference = _patch_detect(monkeypatch, end_source="h_alpha_primary", plasma_end=0.040, record_end=0.045)
+    with pytest.raises(VacuumMagneticsError, match="holds 0 samples"):
+        detect_magnetic_drift(object(), reference=reference, post_plasma=(0.010, 0.080))
+
+
+def test_detect_extends_without_a_plasma_only_when_timing_finds_none(monkeypatch):
+    from vaft.omas.vacuum_magnetics import VacuumMagneticsError
+    from vaft.validation.magnetic_drift import detect_magnetic_drift
+
+    reference = _patch_detect(monkeypatch, end_source="no_plasma", timing_found=False)
+    check = detect_magnetic_drift(object(), reference=reference, post_plasma=(0.010, 0.080))
+    assert check.post_plasma == pytest.approx((0.012, 0.080))
+    # A given window on a plasma-free shot takes the same path.
+    check = detect_magnetic_drift(object(), reference=reference, window=(ONSET, 0.012), post_plasma=(0.010, 0.080))
+    assert check.post_plasma == pytest.approx((0.012, 0.080))
+    # A timing that saw a plasma it could not bound must not be bracketed through.
+    _patch_detect(monkeypatch, end_source="no_plasma", timing_found=True)
+    with pytest.raises(VacuumMagneticsError, match="plasma end is unknown"):
+        detect_magnetic_drift(object(), reference=reference, post_plasma=(0.010, 0.080))

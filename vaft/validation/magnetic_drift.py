@@ -99,6 +99,10 @@ DEFAULT_MAX_RESIDUAL = 0.25
 DEFAULT_MIN_REFERENCE = 20
 #: Samples before the PF onset kept in the fit; they pin the offset.
 DEFAULT_PRE_ONSET_S = 0.003
+#: Fewest common-grid samples a post-plasma interval must hold to bracket
+#: the fit; fewer and the check raises rather than fall back to the
+#: pre-plasma window alone.
+MIN_POST_PLASMA_SAMPLES = 10
 #: A run of identical samples this long (as a fraction of the window) is a
 #: flat or saturated stretch, not a measurement.
 FLAT_RUN_FRACTION = 0.05
@@ -475,11 +479,14 @@ def detect_magnetic_drift(
     across the plasma instead of extrapolated from the window before it
     (#2585).  ``wait`` must outlast the wall currents the plasma induced.  On
     a shot without a plasma the second interval starts where the first
-    ends.  Raises :class:`~vaft.omas.vacuum_magnetics.VacuumMagneticsError`
-    when the second interval is empty.
+    ends, but only when the plasma timing positively finds no plasma.
+    Raises :class:`~vaft.omas.vacuum_magnetics.VacuumMagneticsError` when the
+    plasma end cannot be located or the second interval holds fewer than
+    :data:`MIN_POST_PLASMA_SAMPLES` samples of the common record.
     """
     from dataclasses import replace
 
+    from vaft.omas.plasma_timing import PlasmaTimingError, plasma_timing
     from vaft.omas.vacuum_magnetics import (
         FLUX_LOOP,
         VacuumMagneticsError,
@@ -499,10 +506,21 @@ def detect_magnetic_drift(
     last = end
     if post_plasma is not None:
         wait, horizon = float(post_plasma[0]), float(post_plasma[1])
-        if source == "no_plasma":
-            start = end
-        else:
+        try:
             start = plasma_free_after(plasma_window(ods))[0] + wait
+        except VacuumMagneticsError as exc:
+            # Extend straight on only when the timing positively finds no
+            # plasma: a timing *failure* on a plasma shot would otherwise
+            # bracket the fit straight through a plasma nobody located.
+            try:
+                found = bool(plasma_timing(ods).found)
+            except (PlasmaTimingError, ValueError, TypeError):
+                found = True
+            if found:
+                raise VacuumMagneticsError(
+                    f"cannot bracket the drift fit: the plasma end is unknown ({exc})"
+                ) from exc
+            start = end
         late = (start, onset + horizon)
         if not late[1] > late[0]:
             raise VacuumMagneticsError(
@@ -511,6 +529,18 @@ def detect_magnetic_drift(
             )
         last = late[1]
     channels = synthetic_vacuum_magnetics(ods, per_family=None, window=(lo, last), min_validity=VALIDITY_INVALID)
+    if late is not None:
+        # The synthetic grid stops at the shortest channel record, so the
+        # requested interval can hold no sample at all; a "bracketed" check
+        # would then silently be the pre-plasma fit alone.
+        grid = channels[0].time if channels else np.empty(0)
+        held = int(np.count_nonzero((grid >= late[0]) & (grid < late[1])))
+        if held < MIN_POST_PLASMA_SAMPLES:
+            raise VacuumMagneticsError(
+                f"post-plasma interval [{late[0]:.5f}, {late[1]:.5f}) s holds {held} samples "
+                f"(the records end at {float(grid[-1]) if grid.size else float('nan'):.5f} s); "
+                f"at least {MIN_POST_PLASMA_SAMPLES} are needed to bracket the fit"
+            )
     channels = tuple(
         replace(
             ch,
@@ -598,6 +628,7 @@ def correct_magnetic_drift(
 
 __all__ = [
     "DRIFT_CHECK_SCHEMA",
+    "MIN_POST_PLASMA_SAMPLES",
     "STATUSES",
     "ChannelDrift",
     "DriftCheck",
