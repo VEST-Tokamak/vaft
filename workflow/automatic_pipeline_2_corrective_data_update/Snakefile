@@ -82,6 +82,11 @@ if KINETIC_EFIT_PRESET:
 KINETIC_BASIS = KINETIC_CONFIG.get("kinetic_basis", "ladder")
 if KINETIC_BASIS not in ("ladder", "magnetic"):
     raise WorkflowError("kinetic.kinetic_basis must be 'ladder' or 'magnetic', got " + repr(KINETIC_BASIS))
+if KINETIC_BASIS == "ladder" and KINETIC_ENCODING != "raw6":
+    raise WorkflowError(
+        "kinetic.kinetic_basis 'ladder' needs kinetic.encoding raw6 (its edge anchor sets the pressure floor), got "
+        + repr(KINETIC_ENCODING) + "; set kinetic_basis: magnetic for other encodings"
+    )
 if KINETIC_BASIS == "ladder" and KINETIC_EFIT_PRESET:
     raise WorkflowError(
         "kinetic.efit_preset names one base preset, but kinetic.kinetic_basis 'ladder' chooses it per slice; "

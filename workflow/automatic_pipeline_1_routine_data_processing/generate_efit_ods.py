@@ -116,8 +116,9 @@ def apply_ladder_provenance(slice_statuses, ladder):
 
     A slice the ladder reconstructed carries that preset's name and its
     scientific configuration (sha) in ``provenance["configuration"]``, not the
-    primary's; every eligible slice carries ``provenance["rampup_ladder"]``
-    (steps tried, ``reconstructed`` or ``undetermined``).  Slices the ladder
+    primary's; every slice the ladder judged carries ``provenance["rampup_ladder"]``
+    (steps tried, the status -- ``primary``, ``reconstructed``, ``gap``,
+    ``undetermined`` or ``withdrawn_*`` -- and the phase rule's ``selection``).  Slices the ladder
     did not touch are returned unchanged.
     """
     from dataclasses import replace
@@ -136,7 +137,7 @@ def apply_ladder_provenance(slice_statuses, ladder):
         provenance = dict(status.provenance)
         provenance["rampup_ladder"] = {"status": entry["status"], "preset": entry["preset"],
                                        "primary": entry.get("primary"), "steps": entry.get("steps", [])}
-        for key in ("phase", "selected", "flags"):
+        for key in ("phase", "selected", "selection", "flags"):
             if key in entry:
                 provenance["rampup_ladder"][key] = entry[key]
         if ladder.get("ladder_version"):

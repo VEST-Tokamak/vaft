@@ -331,6 +331,7 @@ def test_a_candidate_whose_kfile_cannot_be_built_is_rejected_not_raised(tmp_path
     basis = kinetic.run_kinetic_basis_ladder(ODS(), {}, 315.0, efit_config=config)["basis"]
     assert basis["preset"] == "rampup_h2_wide"
     assert "k-file not built" in basis["candidates"][0]["reasons"][0]
+    assert basis["candidates"][0]["outcome"] == "kfile_failed"
 
 
 def test_the_magnetic_rout_is_the_boundary_s_max_r():

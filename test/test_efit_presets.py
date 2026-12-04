@@ -590,6 +590,9 @@ def test_patch_in1_replaces_only_the_named_keys():
     # A removed multi-line assignment takes its continuation lines with it; comments stay.
     text = " &IN1\n KPPCUR = 2\n FWTSI = 1.0, 1.0,\n  1.0, 1.0\n ! note\n FCURBD = 1\n /\n"
     assert patch_in1(text, {"FWTSI": 0.5}) == " &IN1\n FWTSI = 0.5\n KPPCUR = 2\n ! note\n FCURBD = 1\n /\n"
+    # A line after a removed assignment that assigns something is not dropped unseen.
+    with pytest.raises(ValueError, match="not a plain continuation"):
+        patch_in1(" &IN1\n KPPCUR = 1,\n  2, 3\n FWTSI(1:3) = 1,1,1\n /\n", {"KPPCUR": 2})
 
 
 def test_rampup_force_free_changes_only_the_current_model_and_seed(tmp_path):

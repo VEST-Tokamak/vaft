@@ -1408,14 +1408,16 @@ def run_kinetic_basis_ladder(
     runs: dict = {}
 
     def judge(name: str) -> dict:
+        # A preset that is not an &IN1 override of the default is a registry
+        # error, not a property of the slice: raised, not recorded as a reject.
+        preset = efit_preset(name)
+        if preset.scientific != efit_preset(DEFAULT_PRESET).scientific:
+            raise ValueError(f"kinetic basis {name!r} is not an &IN1 override of {DEFAULT_PRESET}")
         try:
-            preset = efit_preset(name)
-            if preset.scientific != efit_preset(DEFAULT_PRESET).scientific:
-                raise ValueError(f"kinetic basis {name!r} is not an &IN1 override of {DEFAULT_PRESET}")
             text = inject_pressure_constraint(preset.kfile_text(inputs.base_kfile_text), inputs.points,
                                               encoding=config.encoding)
-        except Exception as error:  # noqa: BLE001 - a candidate whose k-file cannot be built is rejected
-            return {"accepted": False, "outcome": "not_converged", "reasons": [f"k-file not built: {error!r}"],
+        except (ValueError, RuntimeError) as error:  # this slice's k-file refuses the patch: rejected
+            return {"accepted": False, "outcome": "kfile_failed", "reasons": [f"k-file not built: {error!r}"],
                     "metrics": {}}
         try:
             runs[name] = _run_kfile_text(text, workdir / name, kname, config, exe)

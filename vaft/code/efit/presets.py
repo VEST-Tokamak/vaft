@@ -360,6 +360,9 @@ def patch_in1(kfile_text: str, overrides: Mapping[str, Any]) -> str:
             if dropping:
                 continue
         elif dropping and line.strip() and not line.strip().startswith("!"):
+            if "=" in line:  # not a bare continuation: refuse rather than drop an assignment unseen
+                raise ValueError(f"&IN1 line {line.strip()!r} follows an overridden assignment and is not "
+                                 "a plain continuation; refusing to patch it")
             continue  # a continuation line of the assignment just removed
         body.append(line)
     for line in body:
