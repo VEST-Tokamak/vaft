@@ -7,7 +7,7 @@ constant except where the function's name says so (``vest_*``) and its
 and processing windows that decide *which* waveform to condition, and with
 what numbers, live in :mod:`vaft.machine_mapping` and ``vest.yaml``.
 
-Four kinds of operation:
+Five kinds of operation:
 
 * **Filtering** -- :func:`smooth`, :func:`butterworth_lowpass`,
   :func:`butterworth_highpass`, :func:`butterworth_bandpass`,
@@ -19,6 +19,9 @@ Four kinds of operation:
   and removes it.
 * **Saturation repair** -- :func:`detect_clipped_samples`,
   :func:`repair_clipped_interval`.
+* **Triggered drift** -- :func:`fit_triggered_ramp` compares a reference
+  model with and without an additive ramp from a trigger time, and
+  :func:`correct_triggered_ramp` removes a ramp up to a validity bound.
 * **Timebase and activity** -- :func:`describe_time_grid`,
   :func:`resample_to_time`, :func:`detect_active_window`,
   :func:`signal_on_offset`, :func:`is_signal_active`,
@@ -76,11 +79,13 @@ __all__ = [
     "SignalOrientation",
     "SignalRepairError",
     "TimeGrid",
+    "TriggeredRampFit",
     "anti_alias_filter",
     "apply_fir_filter",
     "butterworth_bandpass",
     "butterworth_highpass",
     "butterworth_lowpass",
+    "correct_triggered_ramp",
     "describe_time_grid",
     "detect_active_window",
     "infer_signal_orientation",
@@ -90,6 +95,7 @@ __all__ = [
     "exp_baseline",
     "fir_filter",
     "fir_filter_coefficients",
+    "fit_triggered_ramp",
     "is_signal_active",
     "line_average_density",
     "linear_baseline",
@@ -2660,3 +2666,320 @@ def infer_signal_orientation(
         return SignalOrientation(1, statistic, int(chosen.size), False,
                                  f"only {share:.0%} of the active samples share the median's sign")
     return SignalOrientation(sign, statistic, int(chosen.size), True)
+
+
+@dataclass(frozen=True)
+class TriggeredRampFit:
+    """Least-squares comparison of a reference model with and without a ramp.
+
+    ``M0``: ``measured = gain0 * reference + offset0``.
+    ``M1``: ``measured = gain * reference + offset + slope * max(0, t - onset)``.
+
+    ``slope_sigma`` and ``gain_sigma`` are one-sigma, inflated for the lag-1
+    autocorrelation of the M1 residual; ``effective_samples`` is the matching
+    ``n (1 - rho) / (1 + rho)``.  ``ramp_independence`` is
+    ``sqrt(1 - R^2)`` of the ramp regressed on ``[reference, 1]`` over the
+    support: 0 when the reference (or a constant) already reproduces a ramp
+    there and the slope is not identifiable, 1 when the two are orthogonal.
+    ``delta_bic`` is ``BIC(M0) - BIC(M1)`` on the effective sample count:
+    positive favours the ramp.  ``ramp_amplitude`` is ``slope * (t_last -
+    onset)`` at the last support sample, in the unit of ``measured``.
+    """
+
+    onset_time: float
+    support: tuple[float, float]
+    samples: int
+    effective_samples: float
+    residual_autocorrelation: float
+    gain0: float
+    offset0: float
+    relative_residual0: float
+    gain: float
+    offset: float
+    slope: float
+    gain_sigma: float
+    slope_sigma: float
+    relative_residual: float
+    ramp_independence: float
+    delta_bic: float
+    ramp_amplitude: float
+    scale: float
+
+    @property
+    def finite(self) -> bool:
+        return bool(np.isfinite(self.slope) and np.isfinite(self.slope_sigma))
+
+    @property
+    def slope_significance(self) -> float:
+        """``|slope| / slope_sigma``; NaN when either is undefined."""
+        if not (np.isfinite(self.slope) and np.isfinite(self.slope_sigma)) or self.slope_sigma <= 0:
+            return float("nan")
+        return float(abs(self.slope) / self.slope_sigma)
+
+    @property
+    def residual_improvement(self) -> float:
+        """``1 - relative_residual / relative_residual0``: the share of M0's
+        residual the ramp removes (0 = none, 1 = all)."""
+        if not (np.isfinite(self.relative_residual0) and self.relative_residual0 > 0):
+            return float("nan")
+        return float(1.0 - self.relative_residual / self.relative_residual0)
+
+
+def _lag1_autocorrelation(residual: np.ndarray) -> float:
+    centred = residual - residual.mean()
+    denominator = float(centred @ centred)
+    if denominator <= 0.0 or centred.size < 3:
+        return 0.0
+    return float(centred[1:] @ centred[:-1]) / denominator
+
+
+def fit_triggered_ramp(
+    time,
+    measured,
+    reference,
+    onset_time: float,
+    *,
+    support: tuple[float, float] | None = None,
+    min_samples: int = 10,
+    max_autocorrelation: float = 0.99,
+) -> TriggeredRampFit:
+    """Fit a reference model with and without an additive ramp from a trigger.
+
+    Compares, by least squares over the ``support`` samples,
+    ``M0: measured = g0 * reference + c0`` with
+    ``M1: measured = g * reference + c + s * max(0, t - onset_time)``, and
+    reports both fits, the slope ``s`` with an autocorrelation-inflated
+    uncertainty, an identifiability measure and a BIC difference.  The
+    caller decides what counts as a drift; this only measures.
+
+    Parameters
+    ----------
+    time : array_like
+        Sample times, one-dimensional, the same length as ``measured`` [s].
+    measured : array_like
+        The measured waveform, calibrated [any].
+    reference : array_like
+        The model prediction of ``measured`` on ``time``, same unit [any].
+    onset_time : float
+        The trigger time the ramp starts from; the ramp is zero before it [s].
+    support : tuple of float, optional
+        Half-open ``(start, end)`` the fit runs on; ``None`` takes every
+        sample.  Samples before ``onset_time`` constrain the offset [s].
+    min_samples : int, optional
+        Fewest finite support samples a fit is attempted on [-].
+    max_autocorrelation : float, optional
+        Ceiling on the lag-1 residual autocorrelation used for the
+        uncertainty inflation, so a near-unit-root residual gives a large
+        but finite ``slope_sigma`` [-].
+
+    Returns
+    -------
+    TriggeredRampFit
+        Both fits and their comparison; every number is NaN when fewer than
+        ``min_samples`` finite samples remain, and only M0 with
+        ``ramp_independence = 0`` when the ramp is a combination of the
+        reference and a constant on the support [-].
+
+    Processing steps
+    ----------------
+    1. Keep the finite samples of ``measured`` and ``reference`` inside
+       ``support``.
+    2. Solve M0 (``[reference, 1]``) and M1 (``[reference, 1, ramp]``) by
+       least squares.
+    3. From the M1 residual take its lag-1 autocorrelation ``rho`` (clipped
+       to ``[0, max_autocorrelation]``), ``n_eff = n (1 - rho) / (1 + rho)``
+       and the coefficient covariance ``sigma^2 (X^T X)^-1 * n / n_eff`` with
+       ``sigma^2 = RSS1 / (n_eff - 3)``.
+    4. ``delta_bic = n_eff * ln(RSS0 / RSS1) - ln(n_eff)``.
+
+    Defaults
+    --------
+    Both defaults are a numerical convenience: ``min_samples = 10`` and
+    ``max_autocorrelation = 0.99``.
+
+    Assumptions
+    -----------
+    The residual is approximately an AR(1) process.  Residual structure
+    from a wrong ``reference`` shape (a missing eddy current, a wrong wall
+    time constant) is *not* noise: it can project onto the ramp, and the
+    population of channels known to be healthy is what bounds how large an
+    apparent slope a model error makes.
+
+    Applicability
+    -------------
+    Machine-independent.
+    Written for a magnetic sensor against its vacuum coil+wall prediction
+    on the plasma-free window, but nothing in it knows that.
+
+    Limitations
+    -----------
+    The ramp is linear in time by construction; a drift of another shape
+    leaves structured residual that ``relative_residual`` shows.  A short
+    support, or a reference that is itself nearly linear there, makes the
+    slope unidentifiable -- ``ramp_independence`` near 0 says so.
+
+    Provenance
+    ----------
+    .. [1] VAFT issues #2580 and #2585: the VEST outboard probes' additive
+       ramp from the PF onset, from shot 49197, and the observation models
+       M0/M1 this function compares.
+    """
+    t = np.asarray(time, dtype=float).ravel()
+    y = np.asarray(measured, dtype=float).ravel()
+    v = np.asarray(reference, dtype=float).ravel()
+    if not (t.size == y.size == v.size):
+        raise ValueError(
+            f"time, measured and reference must have one length; got {t.size}, {y.size}, {v.size}"
+        )
+    onset = float(onset_time)
+    keep = np.isfinite(t) & np.isfinite(y) & np.isfinite(v)
+    if support is not None:
+        keep &= (t >= float(support[0])) & (t < float(support[1]))
+    n = int(keep.sum())
+    lo = float(t[keep].min()) if n else float("nan")
+    hi = float(t[keep].max()) if n else float("nan")
+    window = (float(support[0]), float(support[1])) if support is not None else (lo, hi)
+    nan = float("nan")
+    empty = TriggeredRampFit(
+        onset, window, n, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan, nan
+    )
+    if n < max(int(min_samples), 5):
+        return empty
+    tt, yy, vv = t[keep], y[keep], v[keep]
+    ramp = np.clip(tt - onset, 0.0, None)
+    ones = np.ones_like(tt)
+    x0 = np.column_stack([vv, ones])
+    x1 = np.column_stack([vv, ones, ramp])
+    if np.linalg.matrix_rank(x0) < 2:
+        return empty
+    beta0 = np.linalg.lstsq(x0, yy, rcond=None)[0]
+    res0 = yy - x0 @ beta0
+    centred = yy - yy.mean()
+    var_y = float(centred @ centred)
+    if np.linalg.matrix_rank(x1) < 3:
+        # The ramp lies in the span of [reference, 1]: M0 stands, the slope
+        # is not identifiable.
+        return dataclasses.replace(
+            empty,
+            gain0=float(beta0[0]),
+            offset0=float(beta0[1]),
+            relative_residual0=float(np.sqrt((res0 @ res0) / var_y)) if var_y > 0 else nan,
+            ramp_independence=0.0,
+            scale=float(np.sqrt(var_y / n)),
+        )
+    beta1 = np.linalg.lstsq(x1, yy, rcond=None)[0]
+    res1 = yy - x1 @ beta1
+    rss0, rss1 = float(res0 @ res0), float(res1 @ res1)
+    scale = float(np.sqrt(var_y / n))
+    rho = min(max(_lag1_autocorrelation(res1), 0.0), float(max_autocorrelation))
+    n_eff = n * (1.0 - rho) / (1.0 + rho)
+    dof = max(n_eff - 3.0, 1.0)
+    sigma2 = rss1 / dof
+    covariance = sigma2 * np.linalg.inv(x1.T @ x1) * (n / n_eff)
+    # Identifiability: how much of the ramp the [reference, 1] columns span.
+    coef = np.linalg.lstsq(x0, ramp, rcond=None)[0]
+    ramp_left = ramp - x0 @ coef
+    ramp_centred = ramp - ramp.mean()
+    ramp_var = float(ramp_centred @ ramp_centred)
+    independence = float(np.sqrt((ramp_left @ ramp_left) / ramp_var)) if ramp_var > 0 else 0.0
+    if rss1 > 0 and rss0 > 0:
+        delta_bic = float(n_eff * np.log(rss0 / rss1) - np.log(n_eff))
+    else:
+        delta_bic = nan
+    return TriggeredRampFit(
+        onset_time=onset,
+        support=window,
+        samples=n,
+        effective_samples=float(n_eff),
+        residual_autocorrelation=float(rho),
+        gain0=float(beta0[0]),
+        offset0=float(beta0[1]),
+        relative_residual0=float(np.sqrt(rss0 / var_y)) if var_y > 0 else nan,
+        gain=float(beta1[0]),
+        offset=float(beta1[1]),
+        slope=float(beta1[2]),
+        gain_sigma=float(np.sqrt(covariance[0, 0])),
+        slope_sigma=float(np.sqrt(covariance[2, 2])),
+        relative_residual=float(np.sqrt(rss1 / var_y)) if var_y > 0 else nan,
+        ramp_independence=independence,
+        delta_bic=delta_bic,
+        ramp_amplitude=float(beta1[2] * max(hi - onset, 0.0)),
+        scale=scale,
+    )
+
+
+def correct_triggered_ramp(
+    time,
+    data,
+    onset_time: float,
+    slope: float,
+    *,
+    slope_sigma: float = 0.0,
+    valid_until: float = float("inf"),
+) -> tuple[np.ndarray, np.ndarray]:
+    """Remove an additive ramp ``slope * max(0, t - onset_time)`` from a waveform.
+
+    Returns the corrected waveform and the one-sigma uncertainty the slope's
+    own uncertainty puts on it; past ``valid_until`` both are NaN, because
+    the ramp model was not validated there and an extrapolated correction is
+    not data.
+
+    Parameters
+    ----------
+    time : array_like
+        Sample times, one-dimensional, the same length as ``data`` [s].
+    data : array_like
+        The waveform to correct [any].
+    onset_time : float
+        The trigger time the ramp starts from [s].
+    slope : float
+        The ramp rate, in the unit of ``data`` per second [any].
+    slope_sigma : float, optional
+        One-sigma uncertainty of ``slope``, in the unit of ``data`` per
+        second [any].
+    valid_until : float, optional
+        Last time the correction is trusted; later samples become NaN [s].
+
+    Returns
+    -------
+    tuple of np.ndarray
+        ``(corrected, sigma)``: ``data - slope * max(0, t - onset_time)`` and
+        ``slope_sigma * max(0, t - onset_time)``, both NaN after
+        ``valid_until`` [any].
+
+    Output semantics
+    ----------------
+    Corrected for one estimated additive term only.  Gain, polarity and
+    every other processing step of ``data`` are left as they were.
+
+    Defaults
+    --------
+    Both defaults are a numerical convenience: ``slope_sigma = 0`` and an
+    unbounded ``valid_until``.  Callers that have them must pass both.
+
+    Applicability
+    -------------
+    Machine-independent.
+
+    Limitations
+    -----------
+    ``sigma`` covers the slope estimate only, not whether a linear ramp is
+    the right model beyond the window it was fitted on; ``valid_until`` is
+    where that question is answered.
+
+    Provenance
+    ----------
+    .. [1] VAFT issue #2585: the correction removes only the estimated
+       additive term, inside the interval its held-out validation supports.
+    """
+    t = np.asarray(time, dtype=float).ravel()
+    values = np.asarray(data, dtype=float).ravel()
+    if t.size != values.size:
+        raise ValueError(f"time and data must have one length; got {t.size} and {values.size}")
+    ramp = np.clip(t - float(onset_time), 0.0, None)
+    corrected = values - float(slope) * ramp
+    sigma = abs(float(slope_sigma)) * ramp
+    beyond = t > float(valid_until)
+    corrected[beyond] = np.nan
+    sigma[beyond] = np.nan
+    return corrected, sigma

@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 397
+  "unverified": 398
  },
  "entry_modules": {
   "pipeline1": [
@@ -15012,6 +15012,45 @@
    "related_issue": "#2162",
    "resolved_by": "",
    "scientific_risk": "medium",
+   "source_file": "vaft/process/signal_processing.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.linalg.lstsq (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.linalg.lstsq",
+     "snippet": "np.linalg.lstsq(x0, ramp, rcond=None)"
+    },
+    {
+     "call": "numpy.linalg.lstsq",
+     "snippet": "np.linalg.lstsq(x0, yy, rcond=None)"
+    },
+    {
+     "call": "numpy.linalg.lstsq",
+     "snippet": "np.linalg.lstsq(x1, yy, rcond=None)"
+    }
+   ],
+   "callers": [],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.signal_processing.fit_triggered_ramp",
+   "operation": [
+    "least_squares_fit"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "numpy.linalg.lstsq"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
    "source_file": "vaft/process/signal_processing.py"
   },
   {

@@ -1,0 +1,216 @@
+"""PF-triggered additive drift: the ramp-fit kernel and the vacuum-window verdicts (#2585)."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pytest
+
+from vaft.process.signal_processing import correct_triggered_ramp, fit_triggered_ramp
+from vaft.validation.magnetic_drift import (
+    STATUSES,
+    DriftReference,
+    SlopeReference,
+    check_drift,
+    judge_drift,
+)
+
+ONSET = 0.0
+TIME = np.arange(-0.003, 0.012, 2.5e-5)
+RAMP = np.clip(TIME - ONSET, 0.0, None)
+
+
+def _pf_response(tau: float = 0.004, amplitude: float = 0.05) -> np.ndarray:
+    """A vacuum-like response: zero before the onset, a saturating rise after."""
+    return np.where(TIME > ONSET, amplitude * (1.0 - np.exp(-(TIME - ONSET) / tau)), 0.0)
+
+
+def _correlated_noise(rng, sigma: float = 2e-4) -> np.ndarray:
+    return np.convolve(rng.normal(0.0, sigma, TIME.size), np.ones(5) / 5, mode="same")
+
+
+# --------------------------------------------------------------------------- kernel
+
+
+@pytest.mark.parametrize("slope", [1.5, -2.5])
+def test_fit_recovers_an_injected_slope_of_either_sign(slope):
+    rng = np.random.default_rng(1)
+    reference = _pf_response()
+    measured = 1.05 * reference + 1e-4 + slope * RAMP + _correlated_noise(rng)
+    fit = fit_triggered_ramp(TIME, measured, reference, ONSET)
+    assert fit.slope == pytest.approx(slope, abs=0.1)
+    assert fit.gain == pytest.approx(1.05, abs=0.02)
+    assert fit.delta_bic > 0
+    assert fit.residual_improvement > 0.5
+    # The slope is well separated from its (autocorrelation-inflated) sigma.
+    assert fit.slope_significance > 10
+
+
+def test_fit_without_a_ramp_finds_no_slope_and_does_not_prefer_m1():
+    rng = np.random.default_rng(2)
+    reference = _pf_response()
+    measured = reference + _correlated_noise(rng)
+    fit = fit_triggered_ramp(TIME, measured, reference, ONSET)
+    assert abs(fit.slope) < 3 * fit.slope_sigma
+    assert fit.delta_bic < 10
+
+
+def test_a_physical_ramp_inside_the_reference_is_not_drift():
+    # The PF drive itself ramps: the vacuum model carries it, so the measured
+    # ramp is explained by the gain and no additive slope is left.
+    reference = _pf_response() + 0.8 * RAMP
+    fit = fit_triggered_ramp(TIME, 0.97 * reference, reference, ONSET)
+    assert fit.slope == pytest.approx(0.0, abs=1e-9)
+    assert fit.gain == pytest.approx(0.97)
+    assert fit.ramp_independence > 0.1
+
+
+def test_a_linear_reference_makes_the_slope_unidentifiable():
+    fit = fit_triggered_ramp(TIME, 0.3 * RAMP + 1.0, RAMP, ONSET)
+    assert fit.ramp_independence == 0.0
+    assert np.isnan(fit.slope)
+    assert fit.gain0 == pytest.approx(0.3)
+
+
+def test_support_and_min_samples_bound_the_fit():
+    reference = _pf_response()
+    measured = reference + 2.0 * RAMP
+    narrow = fit_triggered_ramp(TIME, measured, reference, ONSET, support=(-0.003, 0.006))
+    assert narrow.support == (-0.003, 0.006)
+    assert narrow.slope == pytest.approx(2.0, rel=1e-6)
+    empty = fit_triggered_ramp(TIME, measured, reference, ONSET, support=(0.0, 1e-4))
+    assert not empty.finite and np.isnan(empty.gain0)
+
+
+def test_fit_rejects_mismatched_lengths():
+    with pytest.raises(ValueError, match="one length"):
+        fit_triggered_ramp(TIME, TIME[:-1], TIME, ONSET)
+
+
+def test_correction_removes_the_ramp_and_stops_at_its_validity_bound():
+    data = _pf_response() + 2.0 * RAMP
+    corrected, sigma = correct_triggered_ramp(TIME, data, ONSET, 2.0, slope_sigma=0.1, valid_until=0.008)
+    inside = TIME <= 0.008
+    np.testing.assert_allclose(corrected[inside], _pf_response()[inside], atol=1e-12)
+    np.testing.assert_allclose(sigma[inside], 0.1 * RAMP[inside])
+    assert np.isnan(corrected[~inside]).all() and np.isnan(sigma[~inside]).all()
+    # Before the onset nothing changes.
+    before = TIME < ONSET
+    np.testing.assert_array_equal(corrected[before], data[before])
+
+
+# --------------------------------------------------------------------------- verdicts
+
+
+@dataclass
+class _Channel:
+    name: str
+    measured: np.ndarray
+    coil_eddy: np.ndarray
+    family: str = "U"
+    kind: str = "b_field_pol_probe"
+    index: int = 0
+    r: float = 0.1
+    z: float = 0.0
+    time: np.ndarray = field(default_factory=lambda: TIME)
+
+    @property
+    def usable(self):
+        return np.ones(self.time.size, dtype=bool)
+
+
+def _reference(**slopes):
+    return DriftReference(
+        channels={name: SlopeReference(median=m, spread=s, count=50) for name, (m, s) in slopes.items()},
+        source="synthetic",
+    )
+
+
+def _check(channels, reference=None, **thresholds):
+    return check_drift(channels, ONSET, (-0.003, 0.012), reference=reference, **thresholds)
+
+
+def test_excess_slope_over_the_reference_is_drift_and_the_reference_slope_is_not():
+    rng = np.random.default_rng(3)
+    model = _pf_response()
+    # Both channels fit a ramp; only "b" exceeds its own reference.  "a"'s
+    # slope equals its reference median: model error, not drift.
+    a = _Channel("a", model - 0.5 * RAMP + _correlated_noise(rng), model, index=0)
+    b = _Channel("b", model - 3.0 * RAMP + _correlated_noise(rng), model, index=1)
+    reference = _reference(a=(-0.5, 0.3), b=(-0.5, 0.3))
+    check = _check([a, b], reference)
+    status = {ch.name: ch for ch in check.channels}
+    assert status["a"].status == "no_drift"
+    assert status["b"].status == "drift"
+    assert status["b"].excess_slope == pytest.approx(-2.5, abs=0.15)
+    assert status["b"].excess_sigma == 0.3
+    assert check.reference_source == "synthetic"
+    record = check.record()
+    assert record["channels"][1]["status"] == "drift"
+    assert {c["status"] for c in record["channels"]} <= set(STATUSES)
+
+
+def test_without_a_reference_a_slope_is_never_called_drift_or_clean():
+    model = _pf_response()
+    check = _check([_Channel("a", model - 3.0 * RAMP, model), _Channel("b", model, model, index=1)])
+    assert {ch.status for ch in check.channels} == {"inconclusive"}
+    assert all("no slope reference" in ch.reason for ch in check.channels)
+
+
+def test_between_the_clear_and_drift_scores_is_inconclusive():
+    model = _pf_response()
+    check = _check([_Channel("a", model - 1.0 * RAMP, model)], _reference(a=(0.0, 0.3)))
+    (ch,) = check.channels
+    assert ch.status == "inconclusive"
+    assert ch.score == pytest.approx(-1.0 / 0.3, rel=0.05)
+
+
+def test_a_wrong_mapping_is_not_judged_as_drift():
+    model = _pf_response()
+    flipped = _Channel("a", -model - 3.0 * RAMP, model)
+    garbage = _Channel("b", np.sin(TIME * 2e3) * 0.05, model, index=1)
+    check = _check([flipped, garbage], _reference(a=(0.0, 0.3), b=(0.0, 0.3)))
+    status = {ch.name: ch for ch in check.channels}
+    assert status["a"].status == "inconclusive" and "mapping" in status["a"].reason
+    assert status["b"].status == "inconclusive" and "does not explain" in status["b"].reason
+
+
+def test_clipped_and_stepped_inputs_are_rejected():
+    model = _pf_response()
+    clipped = np.minimum(model - 3.0 * RAMP, -0.01)
+    stepped = model - 3.0 * RAMP + np.where(TIME > 0.006, 0.03, 0.0)
+    check = _check(
+        [_Channel("clip", clipped, model), _Channel("step", stepped, model, index=1)],
+        _reference(clip=(0.0, 0.3), step=(0.0, 0.3)),
+    )
+    status = {ch.name: ch for ch in check.channels}
+    assert status["clip"].status == "rejected_input" and "flat or saturated" in status["clip"].reason
+    assert status["step"].status == "rejected_input" and "step" in status["step"].reason
+
+
+def test_an_undriven_channel_and_missing_data_are_separated():
+    model = _pf_response()
+    weak = _Channel("weak", model * 1e-3, model * 1e-3, index=1)
+    empty = _Channel("empty", np.full(TIME.size, np.nan), model, index=2)
+    check = _check([_Channel("a", model, model), weak, empty], _reference(a=(0.0, 0.3)))
+    status = {ch.name: ch.status for ch in check.channels}
+    assert status == {"a": "no_drift", "weak": "undriven", "empty": "no_data"}
+
+
+def test_an_unidentifiable_slope_is_inconclusive_not_missing():
+    fit = fit_triggered_ramp(TIME, 0.3 * RAMP + 1.0, RAMP, ONSET)
+    status, reason = judge_drift(fit, relative_drive=1.0, reference=SlopeReference(0.0, 0.3, 50))
+    assert status == "inconclusive" and "not identifiable" in reason
+
+
+def test_reference_from_slopes_uses_robust_statistics_and_a_minimum_count():
+    rng = np.random.default_rng(4)
+    slopes = {"a": list(rng.normal(-0.5, 0.2, 200)) + [50.0, -80.0], "b": [0.1] * 5}
+    ref = DriftReference.from_slopes(slopes, source="test", min_count=20, min_spread=0.05)
+    assert set(ref.channels) == {"a"}
+    assert ref.channels["a"].median == pytest.approx(-0.5, abs=0.05)
+    assert ref.channels["a"].spread == pytest.approx(0.2, abs=0.04)
+    assert ref.record()["channels"]["a"]["count"] == 202
+    floored = DriftReference.from_slopes({"c": [0.2] * 30}, min_count=20, min_spread=0.05)
+    assert floored.channels["c"].spread == 0.05
