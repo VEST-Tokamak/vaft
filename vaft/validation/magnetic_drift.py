@@ -142,6 +142,17 @@ class DriftReference:
             built[str(name)] = SlopeReference(centre, max(spread, float(min_spread)), int(arr.size))
         return cls(channels=built, source=str(source))
 
+    @classmethod
+    def from_record(cls, record: Mapping[str, Any]) -> "DriftReference":
+        """Inverse of :meth:`record`."""
+        return cls(
+            channels={
+                str(name): SlopeReference(float(v["median"]), float(v["spread"]), int(v["count"]))
+                for name, v in record.get("channels", {}).items()
+            },
+            source=str(record.get("source", "")),
+        )
+
     def record(self) -> dict[str, Any]:
         return {
             "source": self.source,

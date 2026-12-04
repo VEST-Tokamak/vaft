@@ -212,5 +212,6 @@ def test_reference_from_slopes_uses_robust_statistics_and_a_minimum_count():
     assert ref.channels["a"].median == pytest.approx(-0.5, abs=0.05)
     assert ref.channels["a"].spread == pytest.approx(0.2, abs=0.04)
     assert ref.record()["channels"]["a"]["count"] == 202
+    assert DriftReference.from_record(ref.record()) == ref
     floored = DriftReference.from_slopes({"c": [0.2] * 30}, min_count=20, min_spread=0.05)
     assert floored.channels["c"].spread == 0.05

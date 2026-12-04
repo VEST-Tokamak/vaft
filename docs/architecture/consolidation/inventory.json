@@ -7912,6 +7912,7 @@
    ],
    "callers": [
     "vaft.plot.backend.recipes._vacuum_channels",
+    "vaft.validation.magnetic_drift.detect_magnetic_drift",
     "vaft.validation.stage_evidence._eddy_metrics",
     "vaft.validation.vacuum_benchmark.run_benchmark_case",
     "vaft.validation.vacuum_mapping.vacuum_mapping_check",
@@ -15032,7 +15033,9 @@
      "snippet": "np.linalg.lstsq(x1, yy, rcond=None)"
     }
    ],
-   "callers": [],
+   "callers": [
+    "vaft.validation.magnetic_drift.estimate_magnetic_drift"
+   ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": false,

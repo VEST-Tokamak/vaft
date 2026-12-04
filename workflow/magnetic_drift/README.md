@@ -1,0 +1,57 @@
+# PF-triggered magnetic drift survey (#2585)
+
+Offline, report-only evaluation of the additive ramp some magnetic sensors pick
+up from the PF onset (first seen on the outboard U-04..U-01 probes from shot
+49197, #2580). Nothing here changes a production signal or validity.
+
+`drift_survey.py` drives `vaft.validation.magnetic_drift` and
+`vaft.process.signal_processing.fit_triggered_ramp`:
+
+| subcommand | what it measures |
+|---|---|
+| `detect` | per shot, every channel's M0/M1 fit on the vacuum window (no reference) |
+| `reference` | per-channel slope median and spread from a shot range of `detect` lines |
+| `holdout` | plasma-free shots: fit the first 12 ms, predict 12–30/30–60/60–100/100–200 ms |
+| `postplasma` | plasma shots: ramp rate implied by measured − fitted vacuum model after Ip has ended |
+| `figure` | one channel: measured, M0/M1, residual, fit support, extrapolation interval, correction ±1σ |
+
+```bash
+python drift_survey.py detect --root /srv/vest.filedb/omas --shots shots.txt --output detect.jsonl
+python drift_survey.py reference detect.jsonl --first 48000 --last 49166 --output reference.json
+python drift_survey.py holdout --root /srv/vest.filedb/omas --shots noplasma.txt --output holdout.csv
+python drift_survey.py postplasma --root /srv/vest.filedb/omas --shots plasma.txt --reference reference.json --output late.csv
+python drift_survey.py figure --root /srv/vest.filedb/omas --shot 49302 --channel U-01 --reference reference.json --output 49302_U-01.png
+```
+
+The shot lists are arguments, not committed tables. Record the invocation with
+the output. The results of the first survey (2026-12-04) are in the #2585 comment
+thread.
+
+## What the first survey found
+
+- **On the 12 ms vacuum window of a plasma shot, a slope alone is not
+  evidence of drift.** Healthy channels fit ramp slopes of order 1 T/s with
+  heavy tails, because the coil+wall model's error projects onto the ramp
+  regressor. The within-shot slope uncertainty is dominated by that structured
+  residual (lag-1 autocorrelation ≈ 0.97). The check therefore judges a slope
+  against the same channel's slopes on reference shots, and only the excess
+  over that reference counts.
+- **The drift is PF1-associated and keeps its rate after PF1 switches off.**
+  Among the plasma-free shots from 49197, only the PF1 shots (49267, 49286)
+  drift. Over 80 ms, through PF1 switch-off at 44 ms, a linear ramp fits
+  U-04..01 (residual 0.02–0.05), and ∫I_PF1 does not (0.25–0.59).
+- **The vacuum-window excess overestimates the sustained rate.** After the
+  plasma ends, the implied rate tracks the excess closely from shot to shot,
+  but at 0.78× its size. Extrapolating the 12 ms ramp into a held-out
+  30–100 ms band leaves errors of 0.3–1.2 vacuum swings. On a shot without
+  drift (49225), the same extrapolation does harm: errors reach up to 1.9
+  swings.
+- **Detection reach and false positives:**
+  - U-01/03/04 are detected on 69–80 of 81 plasma shots from 49197, while
+    U-02's drift (−0.5 T/s after the plasma) is not.
+  - On channels the QA keeps valid, the false-positive rate is 0.5% next to
+    the reference era and 8–10% two eras away.
+  - Read the reference era off the PF scenario and the wiring history.
+
+The candidate correction is **not** qualified for production. See #2585 for the
+recommendation.
