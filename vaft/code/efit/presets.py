@@ -72,6 +72,33 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
     to it, and pipeline 2's kinetic stage uses that mapping per slice
     (:func:`vaft.omas.vest_upstream.kinetic_base_for_slice`, #2546).
 
+The time-monotone two-phase ladder (2026-12-04, #2582/#2583; ladder version ``two_phase_v1``)
+    Replaces the STD -> FE -> FF fallback chain.  Each slice is judged with the
+    profile positivity added to the acceptance (p > 0 and closed-region
+    J_phi > 0 at psi_N <= 0.98), and the shot is walked in time order:
+
+    * phase 0 = ``rampup_h0_wide`` / ``rampup_h0_thin`` (p' = 0);
+    * phase 1 = ``vest_standard`` (preferred) / ``rampup_h1_wide`` /
+      ``rampup_h1_thin`` (p' = beta (1 - x));
+
+    the walk moves to phase 1 once any phase-1 candidate passes and never goes
+    back.  On the four-shot detailed set this accepts 45 of 87 slices with no
+    gap (the current standard re-run: 37); on the 62-shot sample 495 of 1135
+    against 414 for production.  :mod:`vaft.code.efit.rampup_ladder` applies it.
+
+    The H presets keep FF' zero at the edge with a hollow taper,
+    FF' = C (1 + h x^k) (1 - x^m) with x = psi_N: ``wide`` is (k, m) = (1, 8),
+    ``thin`` (2, 16).  EFIT's FF' basis is the power series x^(i-1) when the
+    edge is free (FCURBD = 0), and the taper is imposed as KCGAMA equality
+    constraints (CGAMA/XGAMA) on that series, weighted FWTXX = 100: EFIT's
+    default FWTXX (0.2) ignores them.  Only C and h are fitted.  The H presets
+    are not :class:`EFITScientificConfig` values: they are ``&IN1`` overrides
+    of the ``vest_standard`` k-file (:attr:`EFITPreset.in1_overrides`), so a
+    ladder candidate differs from the primary only in its current model.
+    ``rampup_free_edge`` and ``rampup_force_free`` stay defined (products and
+    studies name them) but are no longer ladder steps: 9 of FE's 20 passing
+    solutions fail positivity.
+
 ``routine``
     The legacy production configuration, the defaults before 2026-10-01:
     legacy weights, a (2,2) basis, EFIT's own termination, no floor.  Its
@@ -82,8 +109,9 @@ The current-ramp ladder (2026-12-03 ramp-up study, #1027)
 from __future__ import annotations
 
 import copy
+import re
 from dataclasses import dataclass, field
-from typing import Any, Iterable
+from typing import Any, Iterable, Mapping
 
 import numpy as np
 
@@ -127,6 +155,31 @@ class EFITPreset:
     name: str
     description: str
     scientific: EFITScientificConfig = field(default_factory=EFITScientificConfig)
+    #: ``&IN1`` assignments written over the k-file ``scientific`` builds
+    #: (:func:`patch_in1`), as ``(key, value)`` pairs in order.  Empty for a
+    #: preset that is its scientific configuration alone.  Used for what
+    #: :class:`EFITScientificConfig` cannot express (the CGAMA taper of the
+    #: H presets).
+    in1_overrides: tuple[tuple[str, Any], ...] = ()
+
+    @property
+    def overrides(self) -> dict[str, Any]:
+        """:attr:`in1_overrides` as an ordered mapping."""
+        return dict(self.in1_overrides)
+
+    @property
+    def kppcur(self) -> int:
+        """The number of p' coefficients the k-file ends up with (0: p' = 0 by construction)."""
+        return int(self.overrides.get("KPPCUR", self.scientific.profile.kppcur))
+
+    @property
+    def pressure_free(self) -> bool:
+        """True when p' = 0 by construction (KPPCUR = 0): its pressure is zero, not measured."""
+        return self.kppcur == 0
+
+    def kfile_text(self, base_text: str) -> str:
+        """The k-file this preset runs: ``base_text`` (written from :attr:`scientific`) with the overrides."""
+        return patch_in1(base_text, self.overrides) if self.in1_overrides else base_text
 
     @property
     def sigma_floor(self) -> float:
@@ -155,6 +208,7 @@ class EFITPreset:
             "floor_families": list(self.floor_families),
             "scientific": self.scientific.to_dict(),
             "scientific_sha256": self.scientific.sha256,
+            **({"in1_overrides": self.overrides} if self.in1_overrides else {}),
         }
 
 
@@ -246,6 +300,118 @@ def rampup_kinetic_scientific_config() -> EFITScientificConfig:
     )
 
 
+#: Every &IN1 assignment of a key at the start of a line: ``KEY =`` or ``KEY(i,j) =``.
+_IN1_ASSIGNMENT = re.compile(r"(?i)^\s*([A-Z][A-Z0-9_]*(?:\(\s*\d+\s*(?:,\s*\d+\s*)?\))?)\s*=")
+
+
+def _namelist_key(key: str) -> str:
+    return re.sub(r"\s+", "", key).upper()
+
+
+def _namelist_value(value: Any) -> str:
+    if isinstance(value, bool):
+        return ".true." if value else ".false."
+    if isinstance(value, (list, tuple)):
+        return ", ".join(_namelist_value(v) for v in value)
+    return repr(float(value)) if isinstance(value, float) else str(value)
+
+
+def patch_in1(kfile_text: str, overrides: Mapping[str, Any]) -> str:
+    """``kfile_text`` with each ``&IN1`` key of ``overrides`` set to its value.
+
+    A line that assigns one of the keys is removed and the assignments are
+    written right after the ``&IN1`` line, in the order given.  An override key
+    that is assigned anywhere else in ``&IN1`` (not at the start of a line, as
+    ``generate_kfile`` writes every key) is refused rather than left to
+    Fortran's last-assignment rule.
+    """
+    if not overrides:
+        return kfile_text
+    lines = kfile_text.split("\n")
+    try:
+        start = next(i for i, line in enumerate(lines) if line.strip().upper().startswith("&IN1"))
+    except StopIteration:
+        raise ValueError("the k-file has no &IN1 namelist") from None
+    end = next((i for i in range(start + 1, len(lines))
+                if lines[i].strip() == "/" or lines[i].strip().startswith("&")), len(lines))
+    keys = {_namelist_key(k) for k in overrides}
+    body = []
+    for line in lines[start + 1:end]:
+        match = _IN1_ASSIGNMENT.match(line)
+        if match and _namelist_key(match.group(1)) in keys:
+            continue
+        body.append(line)
+    for line in body:
+        for key in keys:
+            if re.search(rf"(?i)(?<![A-Z0-9_]){re.escape(key)}\s*=", re.sub(r"\s+", "", line)):
+                raise ValueError(f"&IN1 assigns {key} inside a line: {line.strip()!r}; refusing to patch it")
+    written = [f" {_namelist_key(k)} = {_namelist_value(v)}" for k, v in overrides.items()]
+    return "\n".join(lines[: start + 1] + written + body + lines[end:])
+
+
+def _taper_overrides(k: int, m: int) -> tuple[tuple[str, Any], ...]:
+    """The edge-zero hollow FF' taper C (1 + h x^k)(1 - x^m) as KCGAMA rows on the free-edge power series.
+
+    The coefficient of x^n is FF' coefficient n + 1 (FCURBD = 0).  The taper's
+    nonzero powers are 0, k, m and k + m, with c_m = -c_0 and c_(k+m) = -c_k;
+    every other power up to k + m is zero.  Kept for the test that rebuilds the
+    verbatim tables below; the presets carry the tables as the study ran them.
+    """
+    rows = []
+    for n in range(k + m + 1):
+        if n in (0, k):
+            continue
+        if n == m:
+            rows.append({m + 1: 1.0, 1: 1.0})
+        elif n == k + m:
+            rows.append({k + m + 1: 1.0, k + 1: 1.0})
+        else:
+            rows.append({n + 1: 1.0})
+    out: list[tuple[str, Any]] = [("KPPCUR", 0), ("KFFCUR", k + m + 1), ("FCURBD", 0), ("FWTXX", 100.0),
+                                  ("KCGAMA", len(rows))]
+    for j, row in enumerate(rows, 1):
+        for i, value in row.items():
+            out.append((f"CGAMA({i},{j})", value))
+        out.append((f"XGAMA({j})", 0.0))
+    return tuple(out)
+
+
+#: H0-wide: p' = 0, FF' = C (1 + h x)(1 - x^8); the table the 2026-12-04 study ran, verbatim.
+H0_WIDE_IN1: tuple[tuple[str, Any], ...] = (
+    ("KPPCUR", 0), ("KFFCUR", 10), ("FCURBD", 0), ("FWTXX", 100.0), ("KCGAMA", 8),
+    ("CGAMA(3,1)", 1.0), ("XGAMA(1)", 0.0), ("CGAMA(4,2)", 1.0), ("XGAMA(2)", 0.0),
+    ("CGAMA(5,3)", 1.0), ("XGAMA(3)", 0.0), ("CGAMA(6,4)", 1.0), ("XGAMA(4)", 0.0),
+    ("CGAMA(7,5)", 1.0), ("XGAMA(5)", 0.0), ("CGAMA(8,6)", 1.0), ("XGAMA(6)", 0.0),
+    ("CGAMA(9,7)", 1.0), ("CGAMA(1,7)", 1.0), ("XGAMA(7)", 0.0),
+    ("CGAMA(10,8)", 1.0), ("CGAMA(2,8)", 1.0), ("XGAMA(8)", 0.0),
+)
+
+#: H0-thin: p' = 0, FF' = C (1 + h x^2)(1 - x^16); verbatim as run.
+H0_THIN_IN1: tuple[tuple[str, Any], ...] = (
+    ("KPPCUR", 0), ("KFFCUR", 19), ("FCURBD", 0), ("FWTXX", 100.0), ("KCGAMA", 17),
+    ("CGAMA(2,1)", 1.0), ("XGAMA(1)", 0.0), ("CGAMA(4,2)", 1.0), ("XGAMA(2)", 0.0),
+    ("CGAMA(5,3)", 1.0), ("XGAMA(3)", 0.0), ("CGAMA(6,4)", 1.0), ("XGAMA(4)", 0.0),
+    ("CGAMA(7,5)", 1.0), ("XGAMA(5)", 0.0), ("CGAMA(8,6)", 1.0), ("XGAMA(6)", 0.0),
+    ("CGAMA(9,7)", 1.0), ("XGAMA(7)", 0.0), ("CGAMA(10,8)", 1.0), ("XGAMA(8)", 0.0),
+    ("CGAMA(11,9)", 1.0), ("XGAMA(9)", 0.0), ("CGAMA(12,10)", 1.0), ("XGAMA(10)", 0.0),
+    ("CGAMA(13,11)", 1.0), ("XGAMA(11)", 0.0), ("CGAMA(14,12)", 1.0), ("XGAMA(12)", 0.0),
+    ("CGAMA(15,13)", 1.0), ("XGAMA(13)", 0.0), ("CGAMA(16,14)", 1.0), ("XGAMA(14)", 0.0),
+    ("CGAMA(17,15)", 1.0), ("CGAMA(1,15)", 1.0), ("XGAMA(15)", 0.0),
+    ("CGAMA(18,16)", 1.0), ("XGAMA(16)", 0.0),
+    ("CGAMA(19,17)", 1.0), ("CGAMA(3,17)", 1.0), ("XGAMA(17)", 0.0),
+)
+
+
+def _with_pressure(table: tuple[tuple[str, Any], ...], kppcur: int) -> tuple[tuple[str, Any], ...]:
+    """``table`` with a p' basis of ``kppcur`` terms and its edge value held at zero (PCURBD = 1)."""
+    return tuple(("KPPCUR", kppcur) if key == "KPPCUR" else (key, value) for key, value in table) + (("PCURBD", 1),)
+
+
+#: H1: the H0 FF' block with p' = beta (1 - x) (KPPCUR = 1, PCURBD = 1).
+H1_WIDE_IN1 = _with_pressure(H0_WIDE_IN1, 1)
+H1_THIN_IN1 = _with_pressure(H0_THIN_IN1, 1)
+
+
 PRESETS: dict[str, EFITPreset] = {
     "vest_standard": EFITPreset(
         name="vest_standard",
@@ -263,6 +429,28 @@ PRESETS: dict[str, EFITPreset] = {
         description="current-ramp ladder step 2: p'=0, 2-term free-edge FF', tall inboard seed; beta_p = W = 0 by construction",
         scientific=rampup_force_free_scientific_config(),
     ),
+    "rampup_h0_wide": EFITPreset(
+        name="rampup_h0_wide",
+        description="ramp-up ladder phase 0: p'=0, edge-zero hollow FF' C(1+h x)(1-x^8) as CGAMA rows (FWTXX=100) "
+                    "over the vest_standard k-file",
+        in1_overrides=H0_WIDE_IN1,
+    ),
+    "rampup_h0_thin": EFITPreset(
+        name="rampup_h0_thin",
+        description="ramp-up ladder phase 0: p'=0, edge-zero hollow FF' C(1+h x^2)(1-x^16) as CGAMA rows (FWTXX=100) "
+                    "over the vest_standard k-file",
+        in1_overrides=H0_THIN_IN1,
+    ),
+    "rampup_h1_wide": EFITPreset(
+        name="rampup_h1_wide",
+        description="ramp-up ladder phase 1 fallback: p'=beta(1-x) (KPPCUR=1, PCURBD=1) with the H0-wide FF' taper",
+        in1_overrides=H1_WIDE_IN1,
+    ),
+    "rampup_h1_thin": EFITPreset(
+        name="rampup_h1_thin",
+        description="ramp-up ladder phase 1 fallback: p'=beta(1-x) (KPPCUR=1, PCURBD=1) with the H0-thin FF' taper",
+        in1_overrides=H1_THIN_IN1,
+    ),
     "rampup_kinetic": EFITPreset(
         name="rampup_kinetic",
         description="kinetic base for a rampup_force_free slice: its basis and seed with p' restored (KPPCUR=2, PCURBD=0)",
@@ -276,15 +464,30 @@ PRESETS: dict[str, EFITPreset] = {
 }
 
 
-#: The current-ramp fallback presets, in the order they are tried on the slices
-#: the default leaves unreconstructed (see the module docstring).
-RAMPUP_LADDER: tuple[str, ...] = ("rampup_free_edge", "rampup_force_free")
+#: The ramp-up ladder's phase-0 candidates (p' = 0); see the module docstring.
+RAMPUP_PHASE0: tuple[str, ...] = ("rampup_h0_wide", "rampup_h0_thin")
+#: Its phase-1 candidates, the preferred first: the default (the primary pass
+#: itself), then the H1 fallbacks.
+RAMPUP_PHASE1: tuple[str, ...] = (DEFAULT_PRESET, "rampup_h1_wide", "rampup_h1_thin")
+#: The presets the k-file stage writes ladder k-files for: every candidate but
+#: the default, whose k-file is the primary's.
+RAMPUP_LADDER: tuple[str, ...] = tuple(name for name in RAMPUP_PHASE0 + RAMPUP_PHASE1 if name != DEFAULT_PRESET)
+#: Recorded with every ladder run, so a backfill can select what an older rule built.
+RAMPUP_LADDER_VERSION = "two_phase_v1"
 
 #: The base-k-file preset a pressure-constrained (kinetic) reconstruction uses
 #: for a slice whose magnetic reconstruction came from the key preset.  A
 #: preset not listed is its own kinetic base.  ``rampup_force_free`` has no p'
-#: for the pressure rows to act on (the kinetic path refuses it).
-KINETIC_BASE_PRESET: dict[str, str] = {"rampup_force_free": "rampup_kinetic"}
+#: for the pressure rows to act on (the kinetic path refuses it).  The H presets
+#: of the two-phase ladder map to the default: their taper is a magnetic-stage
+#: model, and H0 has no p'.
+KINETIC_BASE_PRESET: dict[str, str] = {
+    "rampup_force_free": "rampup_kinetic",
+    "rampup_h0_wide": DEFAULT_PRESET,
+    "rampup_h0_thin": DEFAULT_PRESET,
+    "rampup_h1_wide": DEFAULT_PRESET,
+    "rampup_h1_thin": DEFAULT_PRESET,
+}
 
 
 def kinetic_base_preset(magnetic_preset: str | None) -> str:
@@ -300,11 +503,13 @@ def preset_of(scientific: EFITScientificConfig) -> EFITPreset | None:
     What a stage that resolved a configuration from a payload (``--config``)
     rather than from a name should record: a payload that resolves to a
     preset is that preset, and a product built from it must not be
-    ``unrecorded``.  Matched on the configuration hash.
+    ``unrecorded``.  Matched on the configuration hash; a preset with
+    ``&IN1`` overrides is never the match (a configuration alone does not
+    carry them).
     """
     sha = scientific.sha256
     for preset in PRESETS.values():
-        if preset.scientific.sha256 == sha:
+        if not preset.in1_overrides and preset.scientific.sha256 == sha:
             return preset
     return None
 
@@ -341,8 +546,16 @@ __all__ = [
     "canonical_preset_name",
     "efit_preset",
     "preset_of",
+    "H0_THIN_IN1",
+    "H0_WIDE_IN1",
+    "H1_THIN_IN1",
+    "H1_WIDE_IN1",
     "KINETIC_BASE_PRESET",
     "RAMPUP_LADDER",
+    "RAMPUP_LADDER_VERSION",
+    "RAMPUP_PHASE0",
+    "RAMPUP_PHASE1",
+    "patch_in1",
     "kinetic_base_preset",
     "rampup_kinetic_scientific_config",
     "rampup_force_free_scientific_config",

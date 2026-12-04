@@ -69,8 +69,9 @@ EFIT_PRESET = EFIT_CONFIG.get("preset") or None
 if EFIT_PRESET:
     from vaft.code.efit import efit_preset as _efit_preset
     _efit_preset(EFIT_PRESET)
-# Current-ramp ladder (#2546): re-reconstruct the rise slices the default
-# loses with the RAMPUP_LADDER presets, per slice, and record which built each.
+# Ramp-up ladder (#2582/#2583): choose each slice's current model by the
+# time-monotone two-phase rule over the RAMPUP_LADDER presets and the default,
+# and record which built each.
 # Applies only when the primary configuration is the default.
 EFIT_RAMPUP_LADDER = bool(EFIT_CONFIG.get("rampup_ladder", False))
 # Per-era Green tables. `efit.table_dir` is the base table, and a shot of its

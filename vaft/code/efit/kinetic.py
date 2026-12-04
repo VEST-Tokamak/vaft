@@ -1034,19 +1034,23 @@ def prepare_kinetic_efit_inputs(
         kfiles = (base_kfile,)
     else:
         # Base magnetic kfile via generate_kfile (needs magnetics in the ODS).
+        preset = None
         if config.efit_preset:
             from .presets import efit_preset
 
-            scientific = efit_preset(config.efit_preset).scientific
-            if scientific.profile.kppcur == 0:
+            preset = efit_preset(config.efit_preset)
+            if preset.pressure_free:
                 # Refuse before building every slice's base k-file.
                 _refuse_pressure_free_base(" KPPCUR = 0", f"preset {config.efit_preset!r}")
-            generate_kfile(ods, shot, save_dir=str(workdir), config=scientific)
+            generate_kfile(ods, shot, save_dir=str(workdir), config=preset.scientific)
         else:
             generate_kfile(ods, shot, save_dir=str(workdir))
         kfiles = _find_outputs(workdir, "k", shot)
         base_kfile = _select_kfile(kfiles, config.time_ms)
         base_text = Path(base_kfile).read_text(encoding="utf-8") if base_kfile is not None else ""
+        if preset is not None and base_text:
+            # A preset's &IN1 overrides (the H tapers, #2583) are part of its k-file.
+            base_text = preset.kfile_text(base_text)
     _refuse_pressure_free_base(base_text, base_kfile)
 
     points = kinetic_pressure_points(

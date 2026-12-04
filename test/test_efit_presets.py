@@ -391,6 +391,19 @@ def test_the_kinetic_base_kfile_follows_the_preset(tmp_path, monkeypatch, preset
     assert ("SAICON" in inputs.base_kfile_text) == (preset != "routine")
 
 
+def test_a_kinetic_base_built_from_an_override_preset_carries_its_overrides(tmp_path, monkeypatch):
+    from vaft.code.efit import kinetic
+
+    monkeypatch.setattr(kinetic, "kinetic_pressure_points", lambda *a, **k: None)
+    config = kinetic.KineticEFITConfig(workdir=tmp_path / "h1", shot=39915, time_ms=319.0,
+                                       efit_preset="rampup_h1_wide")
+    inputs = kinetic.prepare_kinetic_efit_inputs(_constraints_ods(tmp_path), None, config)
+    assert int(_key(inputs.base_kfile_text, "KPPCUR")) == 1 and int(_key(inputs.base_kfile_text, "KCGAMA")) == 8
+    with pytest.raises(ValueError, match="KPPCUR = 0"):
+        kinetic.prepare_kinetic_efit_inputs(_constraints_ods(tmp_path), None, kinetic.KineticEFITConfig(
+            workdir=tmp_path / "h0", shot=39915, time_ms=319.0, efit_preset="rampup_h0_wide"))
+
+
 #: `EFITScientificConfig().sha256` on develop before 2026-10-01: the routine
 #: configuration keeps it, so records that name it still match.
 ROUTINE_SHA256 = "9bbb69a6a858bede8184c72e3ad4436d952215ca6f71710ed2fa6433cb6812ee"
@@ -473,11 +486,104 @@ def test_rampup_free_edge_frees_only_the_edge_values(tmp_path):
     assert int(_key(text, "KFFCUR")) == default.profile.kffcur and int(_key(text, "FCURBD")) == 0
 
 
-def test_rampup_ladder_order():
-    from vaft.code.efit.presets import RAMPUP_LADDER
+def test_rampup_ladder_phases():
+    """#2582/#2583: phase 0 = H0 (p' = 0), phase 1 = STD preferred, then H1; FE/FF are no longer steps."""
+    from vaft.code.efit.presets import RAMPUP_LADDER, RAMPUP_LADDER_VERSION, RAMPUP_PHASE0, RAMPUP_PHASE1
 
-    assert RAMPUP_LADDER == ("rampup_free_edge", "rampup_force_free")
+    assert RAMPUP_PHASE0 == ("rampup_h0_wide", "rampup_h0_thin")
+    assert RAMPUP_PHASE1 == ("vest_standard", "rampup_h1_wide", "rampup_h1_thin")
+    assert RAMPUP_LADDER == ("rampup_h0_wide", "rampup_h0_thin", "rampup_h1_wide", "rampup_h1_thin")
+    assert RAMPUP_LADDER_VERSION == "two_phase_v1"
     assert all(name in PRESETS for name in RAMPUP_LADDER)
+    assert "rampup_free_edge" in PRESETS and "rampup_force_free" in PRESETS  # still named by products
+
+
+#: The spec's tables (2026-12-04), as the study ran them.
+SPEC_H0_WIDE = ("KPPCUR=0, KFFCUR=10, FCURBD=0, FWTXX=100.0, KCGAMA=8, CGAMA(3,1)=1, XGAMA(1)=0, CGAMA(4,2)=1, "
+                "XGAMA(2)=0, CGAMA(5,3)=1, XGAMA(3)=0, CGAMA(6,4)=1, XGAMA(4)=0, CGAMA(7,5)=1, XGAMA(5)=0, "
+                "CGAMA(8,6)=1, XGAMA(6)=0, CGAMA(9,7)=1, CGAMA(1,7)=1, XGAMA(7)=0, CGAMA(10,8)=1, CGAMA(2,8)=1, "
+                "XGAMA(8)=0")
+SPEC_H0_THIN = ("KPPCUR=0, KFFCUR=19, FCURBD=0, FWTXX=100.0, KCGAMA=17, CGAMA(2,1)=1, XGAMA(1)=0, CGAMA(4,2)=1, "
+                "XGAMA(2)=0, CGAMA(5,3)=1, XGAMA(3)=0, CGAMA(6,4)=1, XGAMA(4)=0, CGAMA(7,5)=1, XGAMA(5)=0, "
+                "CGAMA(8,6)=1, XGAMA(6)=0, CGAMA(9,7)=1, XGAMA(7)=0, CGAMA(10,8)=1, XGAMA(8)=0, CGAMA(11,9)=1, "
+                "XGAMA(9)=0, CGAMA(12,10)=1, XGAMA(10)=0, CGAMA(13,11)=1, XGAMA(11)=0, CGAMA(14,12)=1, XGAMA(12)=0, "
+                "CGAMA(15,13)=1, XGAMA(13)=0, CGAMA(16,14)=1, XGAMA(14)=0, CGAMA(17,15)=1, CGAMA(1,15)=1, "
+                "XGAMA(15)=0, CGAMA(18,16)=1, XGAMA(16)=0, CGAMA(19,17)=1, CGAMA(3,17)=1, XGAMA(17)=0")
+
+
+def _spec_table(text):
+    return {key.strip(): float(value) for key, value in
+            (item.split("=") for item in re.split(r",\s*(?=[A-Z])", text))}
+
+
+@pytest.mark.parametrize("name, spec, k, m", [("rampup_h0_wide", SPEC_H0_WIDE, 1, 8),
+                                              ("rampup_h0_thin", SPEC_H0_THIN, 2, 16)])
+def test_the_h0_tables_are_the_spec_and_impose_the_edge_zero_taper(name, spec, k, m):
+    """Every FF' the constraints admit is C (1 + h x^k)(1 - x^m): zero at the edge, two free parameters."""
+    import numpy as np
+
+    from vaft.code.efit.presets import _taper_overrides
+
+    preset = efit_preset(name)
+    assert {key: float(value) for key, value in preset.in1_overrides} == _spec_table(spec)
+    assert preset.in1_overrides == _taper_overrides(k, m)
+    assert preset.pressure_free and preset.scientific == EFITScientificConfig()
+    table = preset.overrides
+    n, rows = table["KFFCUR"], table["KCGAMA"]
+    gamma = np.zeros((rows, n))
+    for key, value in table.items():
+        found = re.fullmatch(r"CGAMA\((\d+),(\d+)\)", key)
+        if found:
+            gamma[int(found.group(2)) - 1, int(found.group(1)) - 1] = value
+    assert all(table[f"XGAMA({j})"] == 0.0 for j in range(1, rows + 1))
+    # The admitted coefficient vectors: the null space of the constraint rows.
+    _, singular, vt = np.linalg.svd(gamma)
+    assert np.sum(singular > 1e-12) == rows and n - rows == 2
+    null = vt[rows:]
+    x = np.linspace(0.0, 1.0, 201)
+    powers = np.vander(x, n, increasing=True)  # coefficient i multiplies x^(i-1) with FCURBD = 0
+    taper = np.c_[1 - x ** m, x ** k * (1 - x ** m)]
+    for coefficients in null:
+        ffprime = powers @ coefficients
+        assert abs(ffprime[-1]) < 1e-12  # FF'(1) = 0
+        fit, *_ = np.linalg.lstsq(taper, ffprime, rcond=None)
+        assert np.max(np.abs(taper @ fit - ffprime)) < 1e-10 * max(1.0, np.max(np.abs(ffprime)))
+
+
+def test_the_h1_presets_add_a_linear_edge_zero_pressure_to_the_h0_taper():
+    for width in ("wide", "thin"):
+        h0, h1 = efit_preset(f"rampup_h0_{width}").overrides, efit_preset(f"rampup_h1_{width}").overrides
+        assert h1 == {**h0, "KPPCUR": 1, "PCURBD": 1}
+        assert efit_preset(f"rampup_h1_{width}").kppcur == 1 and not efit_preset(f"rampup_h1_{width}").pressure_free
+        record = efit_preset(f"rampup_h1_{width}").record()
+        assert record["in1_overrides"]["KPPCUR"] == 1 and record["scientific_sha256"] == EFITScientificConfig().sha256
+    # A configuration alone is never an override preset.
+    assert preset_of(EFITScientificConfig()) is efit_preset("vest_standard")
+
+
+def test_patch_in1_replaces_only_the_named_keys():
+    from vaft.code.efit.presets import patch_in1
+
+    golden = (GOLDEN / "vest_standard.k").read_text(encoding="utf-8")
+    preset = efit_preset("rampup_h1_thin")
+    patched = preset.kfile_text(golden)
+    for key, value in preset.in1_overrides:
+        assert len(re.findall(rf"(?m)^\s*{re.escape(key)}\s*=", patched)) == 1, key
+        assert float(_key(patched, re.escape(key))) == float(value)
+    assert int(_key(patched, "KCGAMA")) == 17  # the default's KCGAMA = 0 line is gone
+    # Every other line is the default's, in order.
+    keys = {key for key, _ in preset.in1_overrides}
+    def rest(text):
+        return [line for line in text.splitlines()
+                if not re.match(r"\s*([A-Z][A-Z0-9_]*(\(\d+(,\d+)?\))?)\s*=", line)
+                or re.match(r"\s*([A-Z][A-Z0-9_]*(\(\d+(,\d+)?\))?)\s*=", line).group(1) not in keys]
+    assert rest(patched) == rest(golden)
+    assert patched.index("&INWANT") > patched.index("KCGAMA")
+    assert patch_in1(golden, {}) == golden
+    with pytest.raises(ValueError, match="inside a line"):
+        patch_in1(" &IN1\n FOO = 1, KPPCUR = 2\n /\n", {"KPPCUR": 0})
+    with pytest.raises(ValueError, match="no &IN1"):
+        patch_in1(" &INWANT\n /\n", {"KPPCUR": 0})
 
 
 def test_rampup_force_free_changes_only_the_current_model_and_seed(tmp_path):
@@ -527,14 +633,16 @@ def test_rampup_kinetic_restores_p_prime_on_the_force_free_model(tmp_path):
     assert int(_key(text, "ICINIT")) == 1
 
 
-def test_kinetic_base_preset_maps_only_the_pressure_free_preset():
-    from vaft.code.efit.presets import KINETIC_BASE_PRESET, kinetic_base_preset
+def test_kinetic_base_preset_maps_the_ladder_presets_to_a_pressure_basis():
+    from vaft.code.efit.presets import KINETIC_BASE_PRESET, RAMPUP_LADDER, kinetic_base_preset
 
     assert kinetic_base_preset("rampup_force_free") == "rampup_kinetic"
     assert kinetic_base_preset(None) == DEFAULT_PRESET
+    # #2583 section 1.4: every two-phase ladder preset has the default as its kinetic base.
+    assert {name: kinetic_base_preset(name) for name in RAMPUP_LADDER} == dict.fromkeys(RAMPUP_LADDER, DEFAULT_PRESET)
     for name in PRESETS:
         base = kinetic_base_preset(name)
-        assert efit_preset(base).scientific.profile.kppcur > 0, name
+        assert efit_preset(base).kppcur > 0, name
     assert set(KINETIC_BASE_PRESET) <= set(PRESETS)
     with pytest.raises(ValueError, match="unknown EFIT preset"):
         kinetic_base_preset("no_such_preset")
@@ -552,12 +660,16 @@ def test_generate_kfile_writes_the_rampup_ladder_beside_the_default(tmp_path):
         assert json.loads((step / PRESET_RECORD).read_text())["name"] == name
         kfile = (step / "kfile" / primary[0]).read_text()
         assert int(_key(kfile, "FCURBD")) == 0
+        # The primary k-file with only the preset's &IN1 keys replaced.
+        primary_text = (manifest.parent.parent / "kfile" / primary[0]).read_text()
+        assert kfile == efit_preset(name).kfile_text(primary_text)
+        assert json.loads((step / PRESET_RECORD).read_text())["in1_overrides"] == efit_preset(name).overrides
 
 
 def test_the_rampup_ladder_runs_when_the_default_is_named_by_its_old_name(tmp_path):
     manifest, result = _run_generate_kfile(tmp_path, "--preset", "statistical_891", "--rampup-ladder")
     assert result.returncode == 0, result.stderr[-2000:]
-    assert (manifest.parent.parent / "ladder" / "rampup_force_free" / "kfile").is_dir()
+    assert (manifest.parent.parent / "ladder" / "rampup_h0_wide" / "kfile").is_dir()
 
 
 def test_the_rampup_ladder_is_skipped_for_a_non_default_primary(tmp_path):
