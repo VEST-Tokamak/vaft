@@ -642,7 +642,104 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 25,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": null,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "base (shots outside every revision)",
+     "to_shot": null
+    },
+    {
+     "from_shot": null,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 36480
+    },
+    {
+     "from_shot": 36822,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 36905
+    },
+    {
+     "from_shot": 37586,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 37800
+    },
+    {
+     "from_shot": 38126,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 38252
+    },
+    {
+     "from_shot": 38254,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 38622
+    },
+    {
+     "from_shot": 38692,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 38740
+    },
+    {
+     "from_shot": 39040,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 39098
+    },
+    {
+     "from_shot": 44394,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 44922
+    },
+    {
+     "from_shot": 44928,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 45027
+    },
+    {
+     "from_shot": 46749,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 47985
+    },
+    {
+     "from_shot": 47986,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 48038
+    },
+    {
+     "from_shot": 48039,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 48392
+    },
+    {
+     "from_shot": 48393,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 48815
+    },
+    {
+     "from_shot": 48816,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 49165
+    },
+    {
+     "from_shot": 49166,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 204,
    "md_kind": "b_field_pol_probe",

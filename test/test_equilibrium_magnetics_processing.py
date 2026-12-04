@@ -251,7 +251,7 @@ def test_an_override_names_the_position_it_rewires():
 def test_the_z_plus_006_probe_is_recorded_broken_where_the_scan_found_it(shot, faulted):
     faults = known_magnetics_faults(shot)
     assert (("b_field_pol_probe", 35) in faults) is faulted
-    assert set(faults) <= {("b_field_pol_probe", 35), ("b_field_pol_probe", 45)}
+    assert set(faults) <= {("b_field_pol_probe", 25), ("b_field_pol_probe", 35), ("b_field_pol_probe", 45)}
 
 
 @pytest.mark.parametrize("shot", [29350, 36480, 36481, 36822, 36905, 36906, 37586, 38126, 38254, 38692, 39040, 39437, 39915, 41524, 41672, 48000])
