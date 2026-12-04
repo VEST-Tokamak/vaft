@@ -173,6 +173,8 @@ def test_magnetics_and_plasma_current_boundaries_differ_by_one_shot():
         43684, 43685, 43760, 43761, 45895, 45896, 45964, 45965, 46402, 46403, 46404, 47116, 47117,
         48371, 48372, 48861, 48862, 48865, 48866, 48916, 48917, 49076, 49077,
         49165, 49166, 49196, 49197, 49220, 49221, 60000,
+        46095, 46096, 46748, 46749, 46790, 46791, 48812, 48813, 48875, 48876,
+        48901, 48902, 49129, 49130, 49211, 49212,
     ],
 )
 def test_no_revision_overlap_across_declared_boundaries(shot):
@@ -221,3 +223,38 @@ def test_the_md_lift_at_49197_keeps_c4_04_and_h3_08_recorded(shot):
         assert md <= probes
     else:
         assert not md & probes
+
+
+#: Single U/L probe faults (vacuum-mapping audit #2580): shot -> recorded set.
+_UL_FAULTS = {
+    46095: set(),
+    46096: {"U-06"},
+    46790: {"U-06"},
+    46791: {"U-06", "U-08"},
+    48812: {"U-06", "U-08"},
+    48813: {"U-06", "U-08", "L-04"},
+    48875: {"U-06", "U-08", "L-04"},
+    48876: {"L-04"},
+    48901: {"L-04"},
+    48902: {"U-08", "L-04"},
+    49129: {"U-08", "L-04"},
+    49130: {"U-06", "U-08", "L-04"},
+    49211: {"U-06", "U-08", "L-04"},
+    49212: {"U-05", "U-06", "U-08", "L-04"},
+    49304: {"U-05", "U-06", "U-08", "L-04"},
+}
+
+
+@pytest.mark.parametrize("shot", sorted(_UL_FAULTS))
+def test_single_u_l_probe_faults_follow_their_scanned_windows(shot):
+    """Each broken U/L probe is recorded exactly over its scanned window, the
+    healthy ones (U-07, U-04..U-01, L-01..L-03) never, and C4-04 and H3-08
+    stay recorded in every one of the split revisions."""
+    from vaft.machine_mapping.magnetics import known_magnetics_faults
+    from vaft.machine_mapping.magnetics_registry import resolve_equilibrium_magnetics_registry
+
+    index = {record.id: record.index for record in resolve_equilibrium_magnetics_registry(shot).records}
+    probes = {i for (kind, i) in known_magnetics_faults(shot) if kind == "b_field_pol_probe"}
+    u_l = [f"U-0{k}" for k in range(1, 9)] + [f"L-0{k}" for k in range(1, 5)]
+    assert {name for name in u_l if index[f"bpol_{name}"] in probes} == _UL_FAULTS[shot]
+    assert {index["bpol_C4-04"], index["bpol_H3-08"]} <= probes

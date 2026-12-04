@@ -704,7 +704,19 @@
      "to_shot": 45027
     },
     {
+     "from_shot": 46096,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 46748
+    },
+    {
      "from_shot": 46749,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 46790
+    },
+    {
+     "from_shot": 46791,
      "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
      "scope": "revision",
      "to_shot": 47985
@@ -725,6 +737,12 @@
      "from_shot": 48393,
      "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
      "scope": "revision",
+     "to_shot": 48812
+    },
+    {
+     "from_shot": 48813,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
      "to_shot": 48815
     },
     {
@@ -737,10 +755,34 @@
      "from_shot": 48862,
      "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
      "to_shot": 49196
     },
     {
      "from_shot": 49197,
+     "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
      "reason": "H3-08 (field 204) broken in both wiring layouts: its least-squares gain against the mean of H3-07/H3-09 during plasma scatters from -50 to +150 (never near 1) over a sampled scan of 37892-49303, with tesla-scale spikes (6.0 T on 49290); the per-shot QA condemns it on most shots but passed it, and condemned H3-09 instead, on 49135/49273/49283/49293, sending a probe of wrong sign and magnitude to EFIT; recorded on shots before 37892 by extension (not scanned)",
      "scope": "revision",
      "to_shot": null
@@ -800,6 +842,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -830,6 +890,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -864,6 +942,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -894,6 +990,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -928,6 +1042,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -958,6 +1090,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -992,6 +1142,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -1022,6 +1190,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -1100,6 +1286,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -1149,6 +1353,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -1179,6 +1401,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -1213,6 +1453,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -1243,6 +1501,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -1277,6 +1553,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -1307,6 +1601,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -1341,6 +1653,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -1373,6 +1703,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -1403,6 +1751,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -1494,7 +1860,19 @@
      "to_shot": 45027
     },
     {
+     "from_shot": 46096,
+     "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977)",
+     "scope": "revision",
+     "to_shot": 46748
+    },
+    {
      "from_shot": 46749,
+     "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977)",
+     "scope": "revision",
+     "to_shot": 46790
+    },
+    {
+     "from_shot": 46791,
      "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977)",
      "scope": "revision",
      "to_shot": 47985
@@ -1515,6 +1893,12 @@
      "from_shot": 48393,
      "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977)",
      "scope": "revision",
+     "to_shot": 48812
+    },
+    {
+     "from_shot": 48813,
+     "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977)",
+     "scope": "revision",
      "to_shot": 48815
     },
     {
@@ -1527,10 +1911,34 @@
      "from_shot": 48862,
      "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977); also cabled crosswise with the outer Mirnov arrays 48866-49166",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977); also cabled crosswise with the outer Mirnov arrays 48866-49166",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977); also cabled crosswise with the outer Mirnov arrays 48866-49166",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977); also cabled crosswise with the outer Mirnov arrays 48866-49166",
+     "scope": "revision",
      "to_shot": 49196
     },
     {
      "from_shot": 49197,
+     "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977)",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
      "reason": "C4-04 contradicts its array and the vacuum model (PF-only wall model correlation -0.44/-0.63/-0.84 on 39915/41524/41672; EFIT residual 42-270%); excluded on every shot pending sensor diagnosis (issue #977)",
      "scope": "revision",
      "to_shot": null
@@ -1565,6 +1973,24 @@
      "from_shot": 48862,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
      "to_shot": 49196
     }
    ],
@@ -1597,6 +2023,24 @@
    "known_faults": [
     {
      "from_shot": 48862,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
      "reason": "Outboard MD column (R=0.796) cabled crosswise with the 135/225-degree outer Mirnov arrays 48866-49166: vacuum-model gain +0.1..+0.5 or far from 1 with mixed signs while the 135/225-degree Mirnov read 16-22 mV s/T; flat zero 48862-48865; 49167-49196 not clearable (no PF drive); restored from 49197 (#2580). One-to-one pairing not identifiable (degenerate n=0 waveforms along R=0.796)",
      "scope": "revision",
      "to_shot": 49196
@@ -1643,7 +2087,74 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 48,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 46791,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 47985
+    },
+    {
+     "from_shot": 47986,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48038
+    },
+    {
+     "from_shot": 48039,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48392
+    },
+    {
+     "from_shot": 48393,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48812
+    },
+    {
+     "from_shot": 48813,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48815
+    },
+    {
+     "from_shot": 48816,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48861
+    },
+    {
+     "from_shot": 48862,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48902,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 49196
+    },
+    {
+     "from_shot": 49197,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
+     "reason": "U-08 (Z=+0.833, field 81) broken: least-squares gain against the coil+eddy vacuum model -380 to +270 with correlation -0.9..+0.7 while its array reads ~1 (#2580); 46790 is the last good shot and 46903 the first judgeable bad one (46791-46902 carry no PF drive); it reads ~1 again only over 48876-48901; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 81,
    "md_kind": "b_field_pol_probe",
@@ -1693,7 +2204,80 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 50,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 46096,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 46748
+    },
+    {
+     "from_shot": 46749,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 46790
+    },
+    {
+     "from_shot": 46791,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 47985
+    },
+    {
+     "from_shot": 47986,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48038
+    },
+    {
+     "from_shot": 48039,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48392
+    },
+    {
+     "from_shot": 48393,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48812
+    },
+    {
+     "from_shot": 48813,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48815
+    },
+    {
+     "from_shot": 48816,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48861
+    },
+    {
+     "from_shot": 48862,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 49130,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 49196
+    },
+    {
+     "from_shot": 49197,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
+     "reason": "U-06 (Z=+0.913, field 79) broken: vacuum-model gain -1490 to +100 or correlation below 0.8 while its array reads ~1 (#2580), over 46096-48875 (46095 last good, 46100 first bad) and again from 49130 (49129 last good, 49131 first bad; 49130 has no usable window); healthy 48876-49129; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 79,
    "md_kind": "b_field_pol_probe",
@@ -1718,7 +2302,14 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 51,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 49212,
+     "reason": "U-05 (Z=+0.953, field 78) broken from 49212 (49211 last good): vacuum-model gain -345 to +343, correlation -0.6..+0.5, while its array reads ~1 (#2580); it reads ~1 again only over 49249-49261; its garbage makes the healthy U probes fail array_contradiction",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 78,
    "md_kind": "b_field_pol_probe",
@@ -1918,7 +2509,56 @@
    "id_basis": "table",
    "kind": "b_field_pol_probe",
    "kind_index": 59,
-   "known_faults": [],
+   "known_faults": [
+    {
+     "from_shot": 48813,
+     "reason": "L-04 (Z=-0.953, field 69) broken from 48813 (48812 last good, 48834 the first judgeable bad shot): vacuum-model gain 7x its array over 48834-48861, then ~0 with correlation ~0.4, and -300 or worse on the latest shots (#2580)",
+     "scope": "revision",
+     "to_shot": 48815
+    },
+    {
+     "from_shot": 48816,
+     "reason": "L-04 (Z=-0.953, field 69) broken from 48813 (48812 last good, 48834 the first judgeable bad shot): vacuum-model gain 7x its array over 48834-48861, then ~0 with correlation ~0.4, and -300 or worse on the latest shots (#2580)",
+     "scope": "revision",
+     "to_shot": 48861
+    },
+    {
+     "from_shot": 48862,
+     "reason": "L-04 (Z=-0.953, field 69) broken from 48813 (48812 last good, 48834 the first judgeable bad shot): vacuum-model gain 7x its array over 48834-48861, then ~0 with correlation ~0.4, and -300 or worse on the latest shots (#2580)",
+     "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "L-04 (Z=-0.953, field 69) broken from 48813 (48812 last good, 48834 the first judgeable bad shot): vacuum-model gain 7x its array over 48834-48861, then ~0 with correlation ~0.4, and -300 or worse on the latest shots (#2580)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "L-04 (Z=-0.953, field 69) broken from 48813 (48812 last good, 48834 the first judgeable bad shot): vacuum-model gain 7x its array over 48834-48861, then ~0 with correlation ~0.4, and -300 or worse on the latest shots (#2580)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "L-04 (Z=-0.953, field 69) broken from 48813 (48812 last good, 48834 the first judgeable bad shot): vacuum-model gain 7x its array over 48834-48861, then ~0 with correlation ~0.4, and -300 or worse on the latest shots (#2580)",
+     "scope": "revision",
+     "to_shot": 49196
+    },
+    {
+     "from_shot": 49197,
+     "reason": "L-04 (Z=-0.953, field 69) broken from 48813 (48812 last good, 48834 the first judgeable bad shot): vacuum-model gain 7x its array over 48834-48861, then ~0 with correlation ~0.4, and -300 or worse on the latest shots (#2580)",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
+     "reason": "L-04 (Z=-0.953, field 69) broken from 48813 (48812 last good, 48834 the first judgeable bad shot): vacuum-model gain 7x its array over 48834-48861, then ~0 with correlation ~0.4, and -300 or worse on the latest shots (#2580)",
+     "scope": "revision",
+     "to_shot": null
+    }
+   ],
    "ladder_candidate": null,
    "md_field_code": 69,
    "md_kind": "b_field_pol_probe",
@@ -2135,6 +2775,12 @@
      "from_shot": 48393,
      "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
      "scope": "revision",
+     "to_shot": 48812
+    },
+    {
+     "from_shot": 48813,
+     "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
+     "scope": "revision",
      "to_shot": 48815
     },
     {
@@ -2147,10 +2793,34 @@
      "from_shot": 48862,
      "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
+     "scope": "revision",
      "to_shot": 49196
     },
     {
      "from_shot": 49197,
+     "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
      "reason": "Flux loop #6 (field 21) dead from 47986 (47985 is the last good shot): reads ~2e-4 Wb/rad, measured/vacuum-model slope -0.006 on 48224 where its siblings give 0.93-1.10",
      "scope": "revision",
      "to_shot": null
@@ -2278,10 +2948,34 @@
      "from_shot": 48862,
      "reason": "Flux loop #12 (field 243) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Flux loop #12 (field 243) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Flux loop #12 (field 243) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Flux loop #12 (field 243) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
      "to_shot": 49196
     },
     {
      "from_shot": 49197,
+     "reason": "Flux loop #12 (field 243) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
      "reason": "Flux loop #12 (field 243) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
      "to_shot": null
@@ -2328,10 +3022,34 @@
      "from_shot": 48862,
      "reason": "Flux loop #13 (field 244) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Flux loop #13 (field 244) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Flux loop #13 (field 244) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Flux loop #13 (field 244) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
      "to_shot": 49196
     },
     {
      "from_shot": 49197,
+     "reason": "Flux loop #13 (field 244) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
      "reason": "Flux loop #13 (field 244) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
      "to_shot": null
@@ -2370,6 +3088,12 @@
     },
     {
      "from_shot": 46749,
+     "reason": "Flux loop #14 (field 245) off its up-down mirror #12 during plasma: -8 to -37 mWb per 100 kA beyond the Z=+-0.805 control pair, 46976-48392 (46748 last clean, no plasma shot 46749-46975; 48435 clean again); plasma-free baseline agrees, so a local current at the lower inboard limiter corner or a pickup, not a dead sensor (issue #1793)",
+     "scope": "revision",
+     "to_shot": 46790
+    },
+    {
+     "from_shot": 46791,
      "reason": "Flux loop #14 (field 245) off its up-down mirror #12 during plasma: -8 to -37 mWb per 100 kA beyond the Z=+-0.805 control pair, 46976-48392 (46748 last clean, no plasma shot 46749-46975; 48435 clean again); plasma-free baseline agrees, so a local current at the lower inboard limiter corner or a pickup, not a dead sensor (issue #1793)",
      "scope": "revision",
      "to_shot": 47985
@@ -2422,6 +3146,12 @@
      "from_shot": 46749,
      "reason": "Flux loop #15 (field 246) off its up-down mirror #13 during plasma: -15 to -45 mWb per 100 kA, 46976-48038 (46748 last clean, no plasma shot 46749-46975; 48224 clean again); plasma-free baseline agrees (issue #1793)",
      "scope": "revision",
+     "to_shot": 46790
+    },
+    {
+     "from_shot": 46791,
+     "reason": "Flux loop #15 (field 246) off its up-down mirror #13 during plasma: -15 to -45 mWb per 100 kA, 46976-48038 (46748 last clean, no plasma shot 46749-46975; 48224 clean again); plasma-free baseline agrees (issue #1793)",
+     "scope": "revision",
      "to_shot": 47985
     },
     {
@@ -2440,10 +3170,34 @@
      "from_shot": 48862,
      "reason": "Flux loop #15 (field 246) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
+     "to_shot": 48875
+    },
+    {
+     "from_shot": 48876,
+     "reason": "Flux loop #15 (field 246) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 48901
+    },
+    {
+     "from_shot": 48902,
+     "reason": "Flux loop #15 (field 246) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 49129
+    },
+    {
+     "from_shot": 49130,
+     "reason": "Flux loop #15 (field 246) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
      "to_shot": 49196
     },
     {
      "from_shot": 49197,
+     "reason": "Flux loop #15 (field 246) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
+     "scope": "revision",
+     "to_shot": 49211
+    },
+    {
+     "from_shot": 49212,
      "reason": "Flux loop #15 (field 246) reads flat zero (|flux| < 0.3 mWb at the Ip peak while #9 and the Z=+-0.805 pair swing 10-46 mWb) from 48866 on; 48815 is the last live shot, 48816-48865 drove no PF current (issue #1793)",
      "scope": "revision",
      "to_shot": null
