@@ -184,9 +184,11 @@ def register_external_archive(archive: ExternalArchive, *, replace: bool = False
 def _load_defaults() -> None:
     global _DEFAULTS_LOADED
     if not _DEFAULTS_LOADED:
-        _DEFAULTS_LOADED = True
         for module in DEFAULT_REGISTRATIONS:
             importlib.import_module(module)
+        # Only once every import succeeded: a failure must surface again, not
+        # leave an empty registry that hides its cause.
+        _DEFAULTS_LOADED = True
 
 
 def external_archives() -> dict[str, ExternalArchive]:
@@ -224,18 +226,15 @@ def sha256_file(path: str | os.PathLike[str], *, block_size: int = 1 << 22) -> s
 
 
 def fsync_path(path: str | os.PathLike[str]) -> None:
-    """fsync a file or (where the platform allows it) a directory."""
-    flags = os.O_RDONLY | getattr(os, "O_DIRECTORY", 0) if Path(path).is_dir() else os.O_RDONLY
-    try:
-        descriptor = os.open(path, flags)
-    except OSError:
-        return  # directories cannot be opened on Windows; nothing to sync
-    try:
-        os.fsync(descriptor)
-    except OSError:
-        pass
-    finally:
-        os.close(descriptor)
+    """Force a file (or directory) to stable storage before anything depends on it.
+
+    The digitizer container module's implementation (``F_FULLFSYNC`` on macOS,
+    read-write descriptors on Windows, directories skipped there): a source is
+    unlinked only after its digest record is durable.
+    """
+    from vaft.database.digitizer_hdf5 import fsync_path as _fsync
+
+    _fsync(path)
 
 
 def verified_copy(source: Path, destination: Path, expected_sha256: str, *, keep: Path | None = None) -> None:
@@ -560,7 +559,7 @@ def convert_shot(
             else:
                 result = converter.convert(source, target)
                 digest, size = result.source_sha256, result.source_size
-                record.update(status="packed", **dict(result.details))
+                record.update({**dict(result.details), "status": "packed"})
             record.update(csv_size=size, h5_size=target.stat().st_size, sha256=digest)
             entries[source.name] = {
                 "container": target.name,
@@ -740,6 +739,10 @@ def update_shots(
 ) -> Iterator[dict[str, Any]]:
     """:func:`update_shot` for ``shots`` (default: every archived shot), lazily."""
     spec = external_archive(archive)
+    if spec.updater is None:
+        raise ExternalArchiveError(f"{spec.name} has no updater")
+    if replicate and not dry_run and spec.replicate is None:
+        raise ExternalArchiveError(f"{spec.name} declares no replication target")
     for shot in (list(shots) if shots else archived_shots(filedb, spec)):
         yield update_shot(filedb, spec, shot, dry_run=dry_run, replicate=replicate)
 

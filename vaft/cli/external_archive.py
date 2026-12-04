@@ -139,6 +139,8 @@ def main(argv: Iterable[str] | None = None) -> int:
 
     if spec.updater is None:
         raise SystemExit(f"{spec.name} has no updater")
+    if args.replicate and not args.dry_run and spec.replicate is None:
+        raise SystemExit(f"{spec.name} declares no replication target")
     failed = 0
     for result in ea.update_shots(_filedb(args.filedb), spec, args.shot,
                                   dry_run=args.dry_run, replicate=args.replicate):
