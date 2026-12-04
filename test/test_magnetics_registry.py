@@ -321,8 +321,12 @@ def test_wiring_is_identical_to_the_pre_2158_code(before, shot):
 
 
 def test_known_faults_are_identical_to_the_pre_2158_code(before):
+    """The snapshot predates the H3-08 record (every era, added later); apart
+    from that one probe, the records are unchanged."""
     for shot, expected in before["known_faults"].items():
-        actual = [[kind, index, reason] for (kind, index), reason in sorted(known_magnetics_faults(int(shot)).items())]
+        faults = known_magnetics_faults(int(shot))
+        assert faults.pop(("b_field_pol_probe", 25)).startswith("H3-08 (field 204)"), shot
+        actual = [[kind, index, reason] for (kind, index), reason in sorted(faults.items())]
         assert actual == expected, shot
 
 
