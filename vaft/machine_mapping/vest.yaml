@@ -327,9 +327,15 @@
         field: 12
         raw_unit: V
         daq_type: slow
+      # type_index: the VAFT barometry gauge-type contract
+      # (vaft.machine_mapping.barometry.GAUGE_TYPES, issue #2589). IMAS DD 3.41
+      # has only 1 Penning and 2 Baratron; -3 (Pirani-inverted magnetron hybrid)
+      # and -1 (inverted magnetron) are VAFT-private. Neither gauge is a Penning.
+      # Refs: Pfeiffer PKR 251 / IKR 251 operating instructions (product
+      # description / product function).
       gauge:
         name: PKR-251 Main Gauge
-        type_name: Penning
+        type_index: -3
         description: Pfeiffer PKR 251 full-range (Pirani + cold cathode) main-chamber gauge
       calibration:
         type: exponential_pressure
@@ -357,7 +363,7 @@
         - from_shot: 46993
           gauge:
             name: IKR-251 Main Gauge
-            type_name: Penning
+            type_index: -1
             description: Pfeiffer IKR 251 cold-cathode (inverted magnetron) main-chamber gauge
           calibration:
             type: exponential_pressure
