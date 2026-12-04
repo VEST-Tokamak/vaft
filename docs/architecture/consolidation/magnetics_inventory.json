@@ -2305,7 +2305,7 @@
    "known_faults": [
     {
      "from_shot": 49212,
-     "reason": "U-05 (Z=+0.953, field 78) broken from 49212 (49211 last good): vacuum-model gain -345 to +343, correlation -0.6..+0.5, while its array reads ~1 (#2580); it reads ~1 again only over 49249-49261; its garbage makes the healthy U probes fail array_contradiction",
+     "reason": "U-05 (Z=+0.953, field 78) broken from 49212 (49211 last good): vacuum-model gain -345 to +343, correlation -0.6..+0.5, while its array reads ~1 (#2580); it reads ~1 again over 49249-49261, which is not carved out (13 shots between two bad runs); its garbage makes the healthy U probes fail array_contradiction",
      "scope": "revision",
      "to_shot": null
     }
