@@ -172,7 +172,7 @@ def test_magnetics_and_plasma_current_boundaries_differ_by_one_shot():
         38400, 38401, 41445, 41446, 41451, 41452, 41659, 41660, 42850, 42851,
         43684, 43685, 43760, 43761, 45895, 45896, 45964, 45965, 46402, 46403, 46404, 47116, 47117,
         48371, 48372, 48861, 48862, 48865, 48866, 48916, 48917, 49076, 49077,
-        49165, 49166, 49220, 49221, 60000,
+        49165, 49166, 49196, 49197, 49220, 49221, 60000,
     ],
 )
 def test_no_revision_overlap_across_declared_boundaries(shot):
@@ -191,11 +191,33 @@ def test_no_revision_overlap_across_declared_boundaries(shot):
 
 
 def test_outboard_md_column_condemned_while_cabled_with_the_outer_mirnov():
+    """Condemned 48862-49196 (crosswise 48866-49166, flat zero before, no PF
+    drive after), restored from 49197 (vacuum-mapping audit #2580)."""
     from vaft.machine_mapping.magnetics import known_magnetics_faults
 
-    before = known_magnetics_faults(49165)
-    after = known_magnetics_faults(49166)
-    assert len(after) - len(before) == 20
-    # The whole R=0.796 column (canonical probe indices 27-47) is condemned.
-    assert {index for (_kind, index) in after if 27 <= index <= 47} == set(range(27, 48))
-    assert {index for (_kind, index) in before if 27 <= index <= 47} == {45}
+    column = set(range(27, 48))  # canonical probe indices of the R=0.796 column
+    for before_shot, inside_shot in ((48861, 48862), (49197, 49196)):
+        before = known_magnetics_faults(before_shot)
+        inside = known_magnetics_faults(inside_shot)
+        assert len(inside) - len(before) == 20
+        assert {index for (_kind, index) in inside if index in column} == column
+        assert {index for (_kind, index) in before if index in column} == {45}
+
+
+@pytest.mark.parametrize("shot", [49196, 49197])
+def test_the_md_lift_at_49197_keeps_c4_04_and_h3_08_recorded(shot):
+    """The boundary of the MD lift: 49196 records the whole column, 49197 does
+    not, and both still record C4-04 (#977) and H3-08 (#2579)."""
+    from vaft.machine_mapping.magnetics import known_magnetics_faults
+    from vaft.machine_mapping.magnetics_registry import resolve_equilibrium_magnetics_registry
+
+    faults = known_magnetics_faults(shot)
+    index = {record.id: record.index for record in resolve_equilibrium_magnetics_registry(shot).records}
+    probes = {i for (kind, i) in faults if kind == "b_field_pol_probe"}
+    assert index["bpol_C4-04"] in probes
+    assert index["bpol_H3-08"] in probes
+    md = {index[name] for name in ("bpol_C1-06", "bpol_C3-03", "bpol_C_z+0.060", "bpol_C_z-0.420")}
+    if shot == 49196:
+        assert md <= probes
+    else:
+        assert not md & probes
