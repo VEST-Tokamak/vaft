@@ -361,6 +361,41 @@ time, currents = vfit_pf(39915)   # currents: list of 10 arrays, A
 Per-coil gains and noise reduction are applied while building the waveforms, so `vfit_pf` output is already
 calibrated.
 
+## barometry
+
+`gauge.0` is the main-chamber gauge on raw field 12. The hardware changed with the shot era, and
+`vest.yaml` `barometry_main` records each era's name, calibration and gauge type:
+
+| shots | gauge | `type.index` | `type.name` |
+| --- | --- | ---: | --- |
+| up to 46992 | Pfeiffer PKR 251 (Pirani + cold cathode, one output) | -3 | Pirani-inverted magnetron hybrid |
+| from 46993 (2025-10-29) | Pfeiffer IKR 251 (cold-cathode inverted magnetron) | -1 | Inverted magnetron |
+
+IMAS DD 3.41 defines only `1` (Penning) and `2` (Baratron) for `barometry.gauge.type.index` and
+leaves negative indices for private identifiers. `vaft.machine_mapping.barometry.GAUGE_TYPES` is the
+single VAFT contract:
+
+| index | name | scope |
+| ---: | --- | --- |
+| 1 | Penning | IMAS DD (the in-house Penning gauge, #894) |
+| 2 | Baratron | IMAS DD |
+| -1 | Inverted magnetron | VAFT-private |
+| -2 | Pirani | VAFT-private, reserved |
+| -3 | Pirani-inverted magnetron hybrid | VAFT-private |
+
+The negative indices are provisional and scoped to this enumeration only. A negative index from
+another source is not a VAFT type unless that source says so. A gauge with no configured
+`type_index`, or one outside the table, is refused rather than written as Penning. The PKR 251 stays
+one gauge with one pressure series. It is not split into Pirani and cold-cathode channels.
+
+**Legacy products.** Products written before issue #2589 carry `type.index = 0` and `type.name =
+Penning` on both eras. Index 0 is not a DD gauge type, so read it as "unspecified" and take the era from
+`gauge.0.name`. Pressure, time axis, calibration and field are unchanged, so a metadata-only refresh
+(or the next regeneration) corrects them. No production product is rewritten by this change.
+
+References: [IMAS DD 3.41 barometry](https://imas-data-dictionary.readthedocs.io/en/3.41.0-doc/generated/ids/barometry.html);
+Pfeiffer PKR 251 and IKR 251 operating instructions (product description / product function).
+
 ## soft_x_rays
 
 SXR does not come from the SQL DAQ — it comes from **digitizer CSV files** named

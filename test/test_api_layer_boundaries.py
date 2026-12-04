@@ -194,7 +194,7 @@ def test_machine_mapping_public_surface_is_canonical_but_legacy_imports_work():
         legacy_builder = machine_mapping.vfit_barometry_static
 
     payload = {}
-    legacy_builder(payload)
+    legacy_builder(payload, 46992)
     assert payload["barometry"]["gauge"][0]["name"] == "PKR-251 Main Gauge"
     assert any(item.category is DeprecationWarning for item in caught)
     assert "diagnostic module" in str(caught[0].message)
