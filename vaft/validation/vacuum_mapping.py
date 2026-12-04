@@ -10,15 +10,20 @@ equilibrium reconstruction:
 
 * a correctly wired, calibrated channel reads ``gain ~ 1`` with ``|r| ~ 1``;
 * a sign flip reads ``gain ~ -1`` with ``r ~ -1``;
-* a wrong calibration or a crosswise cable reads ``|r| ~ 1`` but a gain far
-  from 1;
-* a dead, drifting or disconnected channel does not correlate at all.
+* a wrong calibration reads ``|r| ~ 1`` but a gain far from 1;
+* a dead, drifting or disconnected channel -- or one fed by a sensor at a
+  different place -- does not correlate with its own model.
 
-When a channel fails, the check also asks whether *another* position's model
-explains its waveform -- a swapped field code -- but only reports a candidate
-when it wins by a margin, since sensors sharing a radius see almost the same
-waveform in vacuum (the outboard midplane column is degenerate to ~1 % in
-correlation) and an unconditional "best match" would invent swaps.
+For a channel whose own model does not explain it, the check also asks
+whether *another* position's model does -- a swapped field code -- but only
+reports a candidate when it wins by a margin over both the channel's own fit
+and the runner-up, since sensors sharing a radius see almost the same waveform
+in vacuum (the outboard midplane column is degenerate to ~1 % in correlation)
+and an unconditional "best match" would invent swaps. A consequence: a cable
+crossed between two such near-degenerate positions fits its own model with
+``|r| ~ 1`` and is reported as ``sign_inverted`` or ``gain_off`` with no swap
+candidate (VEST's Z=+0.06/Z=-0.42 pair from 49197 is the worked case); naming
+the partner then takes the plasma-phase neighbour test.
 
 The window starts at the earliest onset among the driven PF coils (before it
 there is nothing to fit) and ends at the plasma-free boundary of
@@ -60,8 +65,11 @@ DEFAULT_MIN_CORRELATION = 0.85
 #: ``|gain - 1|`` (or ``|gain + 1|`` for a sign flip) a mapping still passes.
 DEFAULT_GAIN_TOLERANCE = 0.3
 #: A channel whose model swing is below this fraction of the largest swing
-#: of its kind is not driven well enough in this window to be judged.
+#: in its family is not driven well enough in this window to be judged.
 DEFAULT_MIN_RELATIVE_DRIVE = 0.05
+#: ... nor is one below this fraction of the largest swing of its kind: a
+#: whole family can sit far from the coils that a shot drives.
+MIN_KIND_RELATIVE_DRIVE = 0.005
 #: A swap candidate must beat both the channel's own fit and the runner-up
 #: by this much in relative residual.
 DEFAULT_SWAP_MARGIN = 0.10
@@ -164,7 +172,8 @@ def vacuum_mapping_window(ods: Any, *, min_coil_fraction: float = 0.05) -> tuple
     for index in range(path_count(ods, "pf_active.coil")):
         try:
             data = np.asarray(ods[f"pf_active.coil.{index}.current.data"], dtype=float)
-            peaks.append(float(np.nanmax(np.abs(data))) if data.size else 0.0)
+            finite = np.abs(data[np.isfinite(data)])
+            peaks.append(float(finite.max()) if finite.size else 0.0)
         except (KeyError, LookupError, ValueError, TypeError):
             peaks.append(0.0)
     if not peaks or max(peaks) <= 0.0:
@@ -220,6 +229,8 @@ class ChannelMapping:
     #: gain_off neighbours in the same family -- separates "this channel" from
     #: "this whole array reads low" (an array-wide calibration or model gap).
     family_relative_gain: float
+    #: ``relative_drive``: model swing over the largest in the family (0 when
+    #: below :data:`MIN_KIND_RELATIVE_DRIVE` of the kind's largest).
     #: Fraction of window samples the diagnostics stage marks usable.
     validity_fraction: float
     swap: SwapCandidate | None = None
@@ -371,12 +382,21 @@ def check_channels(
         masks.append(mask)
         fits.append(fit_gain(ch.measured[mask], ch.coil_eddy[mask]))
         swings.append(_swing(ch.coil_eddy[mask]))
-    largest = {}
+    # Drive is judged within the family: the outboard column sits far from
+    # the coils that dominate a kind-wide maximum (it reads ~0.08 of the
+    # largest probe swing on 39915) and would otherwise sit at the cutoff.
+    by_kind: dict[str, float] = {}
+    by_family: dict[tuple[str, str], float] = {}
     for ch, swing in zip(channels, swings):
-        largest[ch.kind] = max(largest.get(ch.kind, 0.0), swing)
+        by_kind[ch.kind] = max(by_kind.get(ch.kind, 0.0), swing)
+        key = (ch.kind, ch.family)
+        by_family[key] = max(by_family.get(key, 0.0), swing)
     statuses = []
     for ch, fit, swing in zip(channels, fits, swings):
-        drive = swing / largest[ch.kind] if largest[ch.kind] > 0 else 0.0
+        family_max, kind_max = by_family[(ch.kind, ch.family)], by_kind[ch.kind]
+        drive = swing / family_max if family_max > 0 else 0.0
+        if kind_max > 0 and swing / kind_max < MIN_KIND_RELATIVE_DRIVE:
+            drive = 0.0
         statuses.append(
             (drive, classify(
                 fit,

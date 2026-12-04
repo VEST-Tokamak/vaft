@@ -56,6 +56,18 @@ def test_fit_of_a_constant_model_or_measurement_is_nan_not_a_warning():
         assert not fit_gain(np.full(TIME.size, np.nan), _shape(0)).finite
 
 
+def test_drive_is_judged_within_the_family_with_a_kind_wide_floor():
+    """A weakly driven family is still judged; a channel the shot barely
+    reaches at all is not."""
+    strong = [_channel(k, 10.0 * _shape(k), 10.0 * _shape(k), family="side") for k in range(3)]
+    weak = [_channel(k, 0.5 * _shape(k), 0.5 * _shape(k), family="outboard") for k in range(3, 6)]
+    faint = [_channel(6, 0.001 * _shape(6), 0.001 * _shape(6), family="inboard")]
+    result = check_channels(strong + weak + faint, WINDOW)
+    status = {ch.index: ch.status for ch in result.channels}
+    assert all(status[k] == "consistent" for k in range(6))
+    assert status[6] == "undriven"
+
+
 @pytest.mark.parametrize(
     ("gain", "noise", "drive", "status"),
     [
@@ -133,7 +145,7 @@ def test_swaps_are_only_searched_within_the_same_kind():
     probe_model, loop_model = _shape(0), _shape(3)
     channels = [
         _channel(0, probe_model, loop_model),
-        _channel(0, loop_model, loop_model, kind=FLUX_LOOP, family="flux_loop"),
+        _channel(1, loop_model, loop_model, kind=FLUX_LOOP, family="flux_loop"),
     ]
     result = check_channels(channels, WINDOW)
     assert result.channels[0].swap is None
