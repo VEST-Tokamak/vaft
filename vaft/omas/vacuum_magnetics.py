@@ -69,6 +69,7 @@ __all__ = [
     "plasma_free_residual",
     "QualityGate",
     "quality_gate",
+    "plasma_free_after",
     "plasma_free_boundary",
     "plasma_onset_time",
     "plasma_window",
@@ -266,6 +267,26 @@ def plasma_free_boundary(timing: PlasmaTiming) -> tuple[float, str]:
     if timing.ip is not None and timing.ip.found and float(timing.ip.start) < boundary:
         boundary, source = float(timing.ip.start), "ip_principal"
     return boundary, source
+
+
+def plasma_free_after(timing: PlasmaTiming) -> tuple[float, str]:
+    """After which time no plasma is present any more, and which source says so.
+
+    The mirror of :func:`plasma_free_boundary`: the *latest* evidence of
+    plasma from any source -- the window's offset, or the plasma current's
+    principal-pulse end when that is later.  Wall currents the plasma induced
+    still decay after it; a caller fitting the vacuum response there must add
+    its own wait.  Raises :class:`VacuumMagneticsError` when no source gives
+    an end.
+    """
+    candidates: list[tuple[float, str]] = []
+    if timing.offset is not None:
+        candidates.append((float(timing.offset), str(timing.offset_source or timing.source)))
+    if timing.ip is not None and timing.ip.found and timing.ip.end is not None:
+        candidates.append((float(timing.ip.end), "ip_principal"))
+    if not candidates:
+        raise VacuumMagneticsError("no source gives the end of the plasma")
+    return max(candidates)
 
 
 def plasma_onset_time(ods: Any) -> float:
