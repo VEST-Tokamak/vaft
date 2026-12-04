@@ -141,34 +141,59 @@ class CameraHeaderInfo:
     exposure_source: str = f"header ShutterSpeed line {_SHUTTER_SPEED_LINE_INDEX + 1}"
 
 
-#: VEST's two camera-viewing ports, as the visible-camera calibration uses
-#: them: a rectangular aperture on the vessel's outer wall, given by its major
-#: radius, its chord width, and the top and bottom of its opening. The two
-#: ports sit 120 degrees apart, the first centred on 30 degrees. Machine
-#: geometry, kept here rather than in the notebooks that project it.
-#:
-#: PROVISIONAL / UNRECONCILED with the port table (Open: #746, no installation
-#: record confirms these placements). The rectangular
-#: main-chamber
-#: ports are 2MR, 6MR and 10MR, which *are* 120 degrees apart, and the camera
-#: itself looks through 6MR -- but 2MR and 10MR are at 300 and 60 degrees of
-#: IMAS phi (60 and 300 of VEST clock angle), and neither pair is the 30/150
-#: below. So these two angles are in some third frame, plausibly one centred on
-#: the camera. They are left untouched because they feed a projection in
-#: vaft.process.camera_geometry that is calibrated against real images;
-#: changing them to match the port table without redoing that calibration would
-#: break a working result to satisfy a naming convention.
-PORT_MAJOR_RADIUS_M = 0.803
-PORT_CHORD_WIDTH_M = 0.24
-PORT_TOP_M = 0.57 - 0.2355
-PORT_HEIGHT_M = 0.692
-PORT_FIRST_CENTRE_RAD = np.deg2rad(30.0)
-PORT_SEPARATION_RAD = np.deg2rad(120.0)
+# ---------------------------------------------------------------------------
+# The camera-viewing ports, measured from the VEST CAD
+# ---------------------------------------------------------------------------
+#
+# The calibration landmarks are the inner apertures of the two rectangular
+# main-chamber ports the camera looks across, 2MR and 10MR; the camera itself
+# sits behind the third, 6MR.  The aperture is measured from the original VEST
+# Inventor model (CHAMBER PART, saved July 2019), read with the open-source
+# cadmpeg 0.6.12 converter:
+#
+# * ``MIDDLE RECTANGLE FLANGE TUBE.ipt`` -- the port tube's bore is a
+#   242 x 692 mm rectangle (side walls 121 mm either side of the port axis,
+#   346 mm above and below its centre), and the tube's inner end is cut by a
+#   0.800 m cylinder about the machine axis: the vessel wall it opens into.
+# * ``MIDDLE CHAMBER ASSY.iam`` -- the three rectangular ports are 120 degrees
+#   apart and vertically centred on the middle chamber, which
+#   ``MIDDLE SHIELD.ipt`` and its two flanges make symmetric about that same
+#   height.  The packaged vessel outline (``vest_wallgeo``) is symmetric about
+#   ``Z = 0`` at the same wall, so the aperture is centred on ``Z = 0``.
+#
+# A corner of the aperture is where a side wall of the bore meets the vessel
+# cylinder: 0.121 m across the port and ``sqrt(0.800**2 - 0.121**2)`` = 0.791 m
+# along it.  The top and bottom mid-width markers lie on the cylinder itself.
+
+PORT_APERTURE_HALF_WIDTH_M = 0.121
+"""Half-width of the rectangular port bore, across the port axis [m]."""
+
+PORT_APERTURE_HALF_HEIGHT_M = 0.346
+"""Half-height of the rectangular port bore [m]."""
+
+PORT_APERTURE_CENTRE_Z_M = 0.0
+"""Height of the bore's centre: the middle chamber's mid-height [m]."""
+
+PORT_VESSEL_WALL_RADIUS_M = 0.800
+"""Radius of the vessel wall the port tube opens into (its cut cylinder) [m]."""
+
+#: The ports whose apertures are the calibration landmarks, in the order the
+#: clicked points list them: the port seen on the right of the image, then the
+#: one on the left.  Which physical port is on the right assumes the camera
+#: records a direct, unmirrored view.  Open: #746 (no record of the camera's
+#: optics confirms that).  The two ports are mirror images of each other about
+#: the plane through the camera and the machine axis, so the fit cannot decide
+#: it; a mirrored view would leave every axisymmetric overlay (wall, LCFS,
+#: flux surfaces) unchanged and reverse non-axisymmetric ones such as traced
+#: field lines.
+CAMERA_LANDMARK_PORTS = ("2MR", "10MR")
 
 #: The port the fast camera itself looks through.  The port-status document
 #: states this outright -- ``6MR : Entrance``, with the fast camera, the
-#: H-alpha / O I filterscope and the hard X-ray detector all listed there -- so
-#: unlike the two landmark angles above this is not an inference.
+#: H-alpha / O I filterscope and the hard X-ray detector all listed there --
+#: and the calibrated pose agrees: solved against the landmarks above, the
+#: camera centre of every calibrated shot falls within a few degrees of the
+#: 6MR toroidal angle.
 CAMERA_PORT = "6MR"
 
 # ---------------------------------------------------------------------------
@@ -179,14 +204,6 @@ CAMERA_PORT = "6MR"
 # view draws a fan from the camera optics that grazes the machine at an inner
 # tangency of 0.13-0.22 m and reaches the outboard side at 0.65-0.75 m, and it
 # labels the 50 kHz frame a "tangential view".
-#
-# That matters beyond documentation: it is why PORT_FIRST_CENTRE_RAD and
-# PORT_SEPARATION_RAD above sit in a frame that matches neither the VEST clock
-# angles nor IMAS phi. A tangential camera does not see the
-# rectangular ports at their port-table angles -- it sees them projected along
-# its own sightline -- so a camera-centred frame is the expected shape of that
-# discrepancy rather than evidence of a mistake. Reconciling it means redoing
-# the projection with the tangency geometry below, not renumbering two angles.
 #
 # Recorded, not yet written into the IDS: turning these radii into
 # `viewing_angle_alpha_bounds` needs the camera's own position along its
@@ -202,9 +219,9 @@ VIEWING_OUTBOARD_RANGE_M = (0.65, 0.75)
 VESSEL_OUTBOARD_RADIUS_M = 0.88
 """The vessel outboard radius the slide marks (``R_outboard``).
 
-Distinct from :data:`PORT_MAJOR_RADIUS_M` (0.803, the port flange this module
-projects from) and from the packaged limiter outline, which reaches 0.760 m.
-Three different surfaces; none is a substitute for another.
+Distinct from :data:`PORT_VESSEL_WALL_RADIUS_M` (0.800, the middle-chamber wall
+the camera ports open into) and from the packaged limiter outline, which
+reaches 0.760 m.  Three different surfaces; none is a substitute for another.
 """
 
 VIEWING_RADIUS_RANGE_M = (0.1, 0.7)
@@ -213,44 +230,122 @@ VIEWING_RADIUS_RANGE_M = (0.1, 0.7)
 PIXEL_SCALE_AT_TANGENCY_M = (0.0025, 0.0028)
 """What one pixel subtends at the point of tangency, in metres."""
 
+#: Shots whose clicked calibration points are packaged with the geometry.
+CAMERA_CALIBRATION_SHOTS = (34764, 39915, 47518)
+
 
 def vest_port_corner_points() -> np.ndarray:
-    """The camera ports' corner and edge-midpoint markers, in world centimeters.
+    """The camera ports' aperture markers, in world centimeters.
 
-    Eight markers per port -- four corners, then the mid-height points of the
-    two vertical edges and the mid-width points of the top and bottom edges --
-    for both ports, in the ``(X, Y, Z)`` centimeter frame
-    :func:`vaft.process.camera_geometry.project_points` expects, matching
-    :func:`vaft.process.camera_geometry.sweep_toroidal`.
+    Eight markers per port, for :data:`CAMERA_LANDMARK_PORTS` in order: the
+    four corners -- higher-``phi`` side top and bottom, then lower-``phi`` side
+    bottom and top -- then the mid-height points of the higher- and
+    lower-``phi`` side walls and the mid-width points of the bottom and top
+    edges, in the order higher-``phi`` mid-height, bottom, lower-``phi``
+    mid-height, top.  The frame is the machine frame of IMAS ``phi`` (each
+    port at :func:`vaft.machine_mapping.registry.port_phi`), in the
+    ``(X, Y, Z)`` centimeter convention of
+    :func:`vaft.process.camera_geometry.project_points`.
 
-    The aperture's angular half-width follows from its chord across the port
-    circle, ``cos(w) = 1 - c^2 / (2 R^2)``.
+    A side-wall marker sits where the bore wall meets the vessel cylinder
+    (:data:`PORT_VESSEL_WALL_RADIUS_M`), at :data:`PORT_APERTURE_HALF_WIDTH_M`
+    across the port axis; a mid-width marker sits on the cylinder itself.
     """
-    z_top = PORT_TOP_M
-    z_bottom = z_top - PORT_HEIGHT_M
-    z_middle = 0.5 * (z_top + z_bottom)
-    radius = PORT_MAJOR_RADIUS_M
-    width_rad = np.arccos(1.0 - PORT_CHORD_WIDTH_M ** 2 / (2.0 * radius ** 2))
+    half_width = PORT_APERTURE_HALF_WIDTH_M
+    half_height = PORT_APERTURE_HALF_HEIGHT_M
+    centre_z = PORT_APERTURE_CENTRE_Z_M
+    wall = PORT_VESSEL_WALL_RADIUS_M
+    along = float(np.sqrt(wall ** 2 - half_width ** 2))
 
-    def corners(base_angle: float) -> np.ndarray:
-        left, right = base_angle, base_angle + width_rad
-        centre = base_angle + width_rad / 2.0
-        x_left, y_left = radius * np.cos(left), radius * np.sin(left)
-        x_right, y_right = radius * np.cos(right), radius * np.sin(right)
-        x_centre, y_centre = radius * np.cos(centre), radius * np.sin(centre)
+    def markers(phi: float) -> np.ndarray:
+        radial = np.array([np.cos(phi), np.sin(phi), 0.0])
+        toroidal = np.array([-np.sin(phi), np.cos(phi), 0.0])
+
+        def at(distance: float, across: float, height: float) -> np.ndarray:
+            return distance * radial + across * toroidal + np.array([0.0, 0.0, centre_z + height])
+
         return np.array([
-            [x_right, y_right, z_top],
-            [x_right, y_right, z_bottom],
-            [x_left, y_left, z_bottom],
-            [x_left, y_left, z_top],
-            [x_right, y_right, z_middle],
-            [x_centre, y_centre, z_bottom],
-            [x_left, y_left, z_middle],
-            [x_centre, y_centre, z_top],
-        ]) * 100.0
+            at(along, half_width, half_height),
+            at(along, half_width, -half_height),
+            at(along, -half_width, -half_height),
+            at(along, -half_width, half_height),
+            at(along, half_width, 0.0),
+            at(wall, 0.0, -half_height),
+            at(along, -half_width, 0.0),
+            at(wall, 0.0, half_height),
+        ])
 
-    first = PORT_FIRST_CENTRE_RAD - width_rad / 2.0
-    return np.vstack([corners(first), corners(first + PORT_SEPARATION_RAD)])
+    return np.vstack([markers(port_phi(name)) for name in CAMERA_LANDMARK_PORTS]) * 100.0
+
+
+def camera_calibration_clicks(shot: int) -> dict[str, Any]:
+    """The packaged clicked calibration points of ``shot``.
+
+    The record holds ``image_uv`` (16 pixel positions, column then row, in the
+    landmark order of :func:`vest_port_corner_points`), the click
+    ``convention`` that :func:`vaft.process.camera_geometry.solve_camera_pose`
+    takes, the ``frame`` they were clicked on and where they came from.
+    """
+    import json
+
+    from .pf_active import resolve_geometry_asset
+
+    if int(shot) not in CAMERA_CALIBRATION_SHOTS:
+        raise FileNotFoundError(
+            f"No clicked calibration points are packaged for shot {shot}. "
+            f"Calibrated shots: {CAMERA_CALIBRATION_SHOTS}."
+        )
+    path = resolve_geometry_asset(f"camera_visible/calib_points_{int(shot)}.json")
+    return json.loads(Path(path).read_text(encoding="utf-8"))
+
+
+def calibrated_pose_from_clicks(shot: int) -> dict[str, Any]:
+    """Solve the camera pose of ``shot`` from its packaged clicks and the CAD landmarks.
+
+    Returns the record that ``camera_visible/pose_{shot}.json`` packages: the
+    pose (``rvec`` [rad], ``tvec`` [cm]), its reprojection residual, the camera
+    centre in the IMAS-``phi`` machine frame and the toroidal angle it sits at.
+    """
+    import json
+
+    from vaft.process.camera_geometry import solve_camera_pose
+
+    from .pf_active import resolve_geometry_asset
+
+    clicks = camera_calibration_clicks(shot)
+    intrinsics = json.loads(
+        Path(resolve_geometry_asset("camera_visible/intrinsics.json")).read_text(encoding="utf-8")
+    )
+    camera_matrix = np.array([
+        [intrinsics["fx"], 0.0, intrinsics["cx"]],
+        [0.0, intrinsics["fy"], intrinsics["cy"]],
+        [0.0, 0.0, 1.0],
+    ])
+    dist_coeffs = np.array([intrinsics[key] for key in ("k1", "k2", "p1", "p2", "k3")])
+    fit = solve_camera_pose(
+        vest_port_corner_points(), clicks["image_uv"], camera_matrix, dist_coeffs,
+        convention=clicks["convention"],
+    )
+    centre_m = fit.camera_centre_cm / 100.0
+    record: dict[str, Any] = {
+        "shot": int(shot),
+        "world_frame": "IMAS phi, Z up, centimetres",
+        "landmarks": f"CAD port apertures of {' and '.join(CAMERA_LANDMARK_PORTS)} (vest_port_corner_points)",
+        "intrinsics_source": "camera_visible/intrinsics.json",
+        "convention": clicks["convention"],
+        "frame": clicks["frame"],
+        "rvec": [float(v) for v in fit.rvec],
+        "tvec": [float(v) for v in fit.tvec],
+        "reproj_mean_px": float(np.mean(fit.residual_px)),
+        "reproj_max_px": float(np.max(fit.residual_px)),
+        "camera_center_m": [float(v) for v in centre_m],
+        "camera_phi_deg": float(np.degrees(np.arctan2(centre_m[1], centre_m[0])) % 360.0),
+        "R_standoff_m": float(np.hypot(centre_m[0], centre_m[1])),
+        "Z_height_m": float(centre_m[2]),
+    }
+    if fit.new_origin is not None:
+        record["newOrigin"] = [float(v) for v in fit.new_origin]
+    return record
 
 
 def _parse_gx8_header(path: Path, lines: Sequence[str]) -> CameraHeaderInfo:
@@ -808,16 +903,11 @@ def vfit_camera_visible_static(
         set_path(ods, "camera_visible.ids_properties.source", str(source))
 
     set_path(ods, "camera_visible.channel.0.name", channel_name)
-    # Where the camera views from. The two landmark angles above are a separate,
-    # still-unreconciled frame; this one comes straight from the
-    # port document.
-    set_path(ods, "camera_visible.channel.0.aperture.0.centre.r", PORT_MAJOR_RADIUS_M)
+    # Where the camera views from: the centre of the 6MR port opening, which the
+    # port document names and the CAD places like the two landmark ports.
+    set_path(ods, "camera_visible.channel.0.aperture.0.centre.r", PORT_VESSEL_WALL_RADIUS_M)
     set_path(ods, "camera_visible.channel.0.aperture.0.centre.phi", port_phi(CAMERA_PORT))
-    set_path(
-        ods,
-        "camera_visible.channel.0.aperture.0.centre.z",
-        PORT_TOP_M - 0.5 * PORT_HEIGHT_M,
-    )
+    set_path(ods, "camera_visible.channel.0.aperture.0.centre.z", PORT_APERTURE_CENTRE_Z_M)
     set_path(ods, "camera_visible.channel.0.detector.0.lines_n", int(lines_n))
     set_path(ods, "camera_visible.channel.0.detector.0.columns_n", int(columns_n))
     if exposure_time_s is not None:

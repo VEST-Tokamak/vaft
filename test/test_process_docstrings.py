@@ -126,6 +126,8 @@ DEFINITIONAL = frozenset({
 
 #: Multi-stage routines: the order of operations decides what the output means.
 PIPELINE = frozenset({
+    # camera_geometry: PnP (+ LM refine), or offset-and-pose joint fit
+    "solve_camera_pose",
     # gyrokinetics: peaks -> periods -> peak lag -> correlation lag -> verdict;
     # initial guess -> integrate -> log residual -> least squares
     "predator_prey_cycle_metrics",
@@ -376,6 +378,8 @@ STATEFUL = frozenset({
 
 #: Sign, phase, coordinate or normalisation choices change the number.
 CONVENTION_SENSITIVE = frozenset({
+    # camera_geometry: which frame the clicked points were taken in
+    "solve_camera_pose",
     # Hamada harmonics are not a fixed-phi section until zeta is shifted by q(theta_H - theta_PEST)
     "spectral_field_on_mesh",
     # profile: rho_tor_norm is never sqrt(psi_N); psi_N normalised by the

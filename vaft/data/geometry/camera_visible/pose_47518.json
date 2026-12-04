@@ -1,27 +1,29 @@
 {
   "shot": 47518,
-  "created": "2026-07-25T00:50:25",
-  "intrinsics_source": "CameraParams3.mat",
+  "world_frame": "IMAS phi, Z up, centimetres",
+  "landmarks": "CAD port apertures of 2MR and 10MR (vest_port_corner_points)",
+  "intrinsics_source": "camera_visible/intrinsics.json",
   "convention": "distorted",
+  "frame": "47518_00000037.bmp",
   "rvec": [
-    1.567229445355201,
-    -0.004863840324749567,
-    -0.011690504833477175
+    1.2008336904316144,
+    -1.2083587320041154,
+    1.1999535962302676
   ],
   "tvec": [
-    -0.19493210483660944,
-    -1.8113162207735296,
-    59.82667322626256
+    -0.1786839592937231,
+    -0.6612385409380347,
+    59.68460541448098
   ],
-  "newOrigin": null,
-  "reproj_mean_px": 3.7970786101663734,
-  "reproj_max_px": 6.829446316200413,
+  "reproj_mean_px": 3.9389770100000896,
+  "reproj_max_px": 7.000452494041067,
   "camera_center_m": [
-    0.0043481457093779655,
-    -0.5981849438289525,
-    -0.020269090634668755
+    -0.596805397530797,
+    -0.004279183520997977,
+    -0.008782644889982216
   ],
-  "R_standoff_m": 0.5982007467353723,
-  "Z_height_m": -0.020269090634668755,
-  "intrinsics_reusable": true
+  "camera_phi_deg": 180.41081222626522,
+  "R_standoff_m": 0.596820738524977,
+  "Z_height_m": -0.008782644889982216,
+  "created": "2026-12-04"
 }

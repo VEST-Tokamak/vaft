@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 39,
   "legacy": 8,
-  "unverified": 397
+  "unverified": 398
  },
  "entry_modules": {
   "pipeline1": [
@@ -9998,6 +9998,39 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/process/camera_fluctuation.py"
+  },
+  {
+   "algorithm_semantics": "calls scipy.optimize.least_squares (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "scipy.optimize.least_squares",
+     "snippet": "least_squares(residuals, np.concatenate([rvec0.ravel(), tvec0.ravel(), offset0]), method='lm', max_nfev=20000)"
+    }
+   ],
+   "callers": [
+    "vaft.machine_mapping.camera_visible.calibrated_pose_from_clicks"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.process.camera_geometry.solve_camera_pose",
+   "operation": [
+    "least_squares_fit"
+   ],
+   "owning_layer": "process",
+   "primitives": [
+    "scipy.optimize.least_squares"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/process/camera_geometry.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp (not curated)",

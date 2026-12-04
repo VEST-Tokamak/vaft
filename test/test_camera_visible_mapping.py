@@ -752,8 +752,8 @@ def test_camera_hardware_metadata_and_acquisition_are_distinct(tmp_path):
     ods = camera_visible_from_frame_dir(SHOT, frame_dir=shot_dir, consistency_check=True)
     assert ods["camera_visible.channel.0.detector.0.lines_n"] == IMAGE_SHAPE[0]
     assert ods["camera_visible.channel.0.detector.0.columns_n"] == IMAGE_SHAPE[1]
-    assert ods["camera_visible.channel.0.aperture.0.centre.r"] == pytest.approx(0.803)
-    assert ods["camera_visible.channel.0.aperture.0.centre.z"] == pytest.approx(-0.0115)
+    assert ods["camera_visible.channel.0.aperture.0.centre.r"] == pytest.approx(0.800)
+    assert ods["camera_visible.channel.0.aperture.0.centre.z"] == pytest.approx(0.0)
     assert ods["camera_visible.channel.0.aperture.0.centre.phi"] == pytest.approx(np.pi)
     comment = ods["camera_visible.ids_properties.comment"]
     assert "MEMRECAM GX-8" in comment
