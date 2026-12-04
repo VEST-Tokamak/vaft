@@ -88,6 +88,7 @@ def test_the_probe_wiring_and_recorded_faults_are_in_provenance():
     assert {entry["index"] for entry in record["wiring"]["probe_overrides"]} == {35, 47}
     assert record["wiring"]["revision"]["revision_bounds"] == {"from_shot": None, "to_shot": 39437}
     assert [(f["kind"], f["index"]) for f in record["known_faults"]] == [
+        ("b_field_pol_probe", 25),
         ("b_field_pol_probe", 35),
         ("b_field_pol_probe", 45),
     ]
@@ -98,8 +99,11 @@ def test_the_probe_wiring_and_recorded_faults_are_in_provenance():
         "probe_overrides": [],
         "revision": {"context": "VEST equilibrium_magnetics wiring", "revision_index": None, "revision_bounds": None},
     }
-    # C4-04 is recorded on every shot.
-    assert [(f["kind"], f["index"]) for f in modern["known_faults"]] == [("b_field_pol_probe", 45)]
+    # C4-04 and H3-08 are recorded on every shot.
+    assert [(f["kind"], f["index"]) for f in modern["known_faults"]] == [
+        ("b_field_pol_probe", 25),
+        ("b_field_pol_probe", 45),
+    ]
     assert vest_processing_provenance(39204)["equilibrium_magnetics"]["geometry_supported"] is True
 
 
