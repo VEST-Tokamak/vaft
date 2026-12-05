@@ -1,3 +1,4 @@
+import hashlib
 import json
 from dataclasses import asdict, replace
 from importlib.util import module_from_spec, spec_from_file_location
@@ -105,13 +106,19 @@ def test_schema_checked_round_trip_preserves_power_and_provenance(power_input, t
     )
 
 
-def test_corrective_ingest_is_explicit_and_preserves_diagnostics(power_input, tmp_path):
+@pytest.fixture
+def corrective_ingest():
     script = Path(__file__).resolve().parents[1] / (
         "workflow/automatic_pipeline_2_corrective_data_update/ingest_external_diagnostics.py"
     )
     spec = spec_from_file_location("test_lhfw_ingest", script)
     ingest = module_from_spec(spec)
     spec.loader.exec_module(ingest)
+    return ingest
+
+
+def test_corrective_ingest_is_explicit_and_preserves_diagnostics(power_input, tmp_path, corrective_ingest):
+    ingest = corrective_ingest
     db = FileDB(tmp_path)
     baseline_path = db.omas_product("diagnostics", shot=1)
     baseline_path.parent.mkdir(parents=True)
@@ -146,3 +153,59 @@ def test_corrective_ingest_is_explicit_and_preserves_diagnostics(power_input, tm
     assert publication.ids == ("lh_antennas",)
     assert publication.source == "main"
     assert "magnetics" in replication_for_stage("diagnostics").ids
+
+
+@pytest.mark.parametrize("layout", ["separate_headers", "shared_header", "five_column"])
+def test_corrective_scope_ingest_rebuilds_missing_power_and_checks_raw_hashes(
+    tmp_path, corrective_ingest, layout,
+):
+    capture = tmp_path / "legacy/lhfw_500mhz/monitor_scope/18610"
+    capture.mkdir(parents=True)
+    sides = {}
+    for field, channel in (("power_forward", "CH3"), ("power_reflected", "CH4")):
+        csv_layout = "tektronix_header"
+        if layout == "shared_header":
+            raw = capture / "18610.csv"
+            rows = "Horizontal Units,s\nVertical Units,V,V\nTIME,CH3,CH4\n0,-1,3\n0.00005,1,4\n"
+        elif layout == "five_column":
+            raw = capture / f"18610_{channel}.csv"
+            csv_layout = "tektronix_five_column"
+            rows = '"Record Length",2,"Points",0,-1\n"Sample Interval",0.00005,s,0.00005,1\n'
+        else:
+            raw = capture / f"18610_{channel}.csv"
+            rows = f"Horizontal Units,s\nVertical Units,V\nTIME,{channel}\n0,-1\n0.00005,1\n"
+        raw.write_bytes(rows.encode("ascii"))
+        sides[field] = {
+            "scope_channel": f"MSO58 {channel}", "scope_units": "V", "validity": "invalid",
+            "scope_csv_layout": csv_layout,
+            "raw_filedb_path": raw.relative_to(tmp_path).as_posix(),
+            "source_sha256": hashlib.sha256(raw.read_bytes()).hexdigest(),
+        }
+    record = {
+        "schema_version": 1, "antenna_name": "VEST LHFW", "antenna_identifier": "lhfw",
+        "provenance": {
+            "shot": 18610, "frequency_hz": 500e6, "power_status": "unavailable",
+            "absolute_power_blockers": ["Feed calibration unavailable"],
+            "timebase": {"units": "s", "offset_s": 0.28186},
+            "channels": sides,
+        },
+    }
+    (capture / "monitor_scope.json").write_text(json.dumps(record), encoding="utf-8")
+    run = corrective_ingest.ingest
+    assert corrective_ingest.main(["--root", str(tmp_path)]) == 0
+    db = FileDB(tmp_path)
+    product = db.omas_product("lh_antennas", shot=18610)
+    assert not product.exists()
+    assert run(tmp_path, ["lh_antennas"])["succeeded"] == 1
+    ods = load(product, imas_version="3.41.0")
+    for field in sides:
+        base = f"lh_antennas.antenna.0.{field}"
+        np.testing.assert_allclose(ods[base + ".time"], [0.28186, 0.28191])
+        assert np.isnan(ods[base + ".data"]).all()
+    assert json.loads(ods["lh_antennas.ids_properties.comment"]) == record["provenance"]
+    assert run(tmp_path, ["lh_antennas"])["skipped"] == 1
+    before = product.read_bytes()
+    raw.write_bytes(raw.read_bytes() + b"\n")
+    failed = run(tmp_path, ["lh_antennas"])
+    assert failed["failed"] == 1 and "SHA-256 mismatch" in failed["failures"][0]["reason"]
+    assert product.read_bytes() == before
