@@ -118,6 +118,49 @@ def test_the_pressure_is_unchanged_by_the_identity(monkeypatch, shot):
     np.testing.assert_allclose(data, expected, rtol=1e-12)
 
 
+@pytest.mark.parametrize(("shot", "field", "rail_v"), [(47175, 12, -5.0), (47176, 218, 4.999847)])
+def test_a_main_gauge_stuck_at_an_adc_rail_is_rejected(monkeypatch, shot, field, rail_v):
+    from vaft.omas.process_wrapper import compute_prefill_pressure_ods
+    from vaft.omas.shot_class import pressure_response
+
+    _fake_raw(monkeypatch, volts=rail_v)
+    ods = ODS(consistency_check=False)
+    quality = {}
+    assert barometry_module.barometry(
+        ods, shot, 0.26, 0.36, 4e-5, main_gauge_quality=quality
+    ) is None
+    time = ods["barometry.gauge.0.pressure.time"]
+    data = ods["barometry.gauge.0.pressure.data"]
+    assert time.size == data.size > 0
+    assert np.isnan(data).all()
+    assert pressure_response(ods) is None
+    with pytest.raises(ValueError, match="no finite sample"):
+        compute_prefill_pressure_ods(ods, before=0.35)
+    assert quality == {
+        "status": "invalid",
+        "reason": "adc_rail_stuck",
+        "field": field,
+        "rail_v": rail_v,
+        "raw_samples": 501,
+        "finite_samples": 501,
+    }
+
+
+def test_a_main_gauge_with_isolated_rail_samples_keeps_its_measurement(monkeypatch):
+    time = np.linspace(0.0, 0.5, 501)
+    voltage = np.full_like(time, 3.0)
+    voltage[290] = -5.0
+    voltage[310] = 4.999847
+    monkeypatch.setattr(barometry_module, "_safe_vest_load", lambda *args: (time, voltage))
+    ods = ODS(consistency_check=False)
+    quality = {}
+    vfit_barometry_dynamic(ods, 47175, 0.26, 0.36, 4e-5, main_gauge_quality=quality)
+    assert quality == {}
+    np.testing.assert_allclose(
+        ods["barometry.gauge.0.pressure.data"], _pressure(47175, 3.0) * 133.3223684211
+    )
+
+
 def test_static_without_a_shot_names_no_gauge():
     ods = ODS(consistency_check=False)
     vfit_barometry_static(ods)

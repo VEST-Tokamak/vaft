@@ -177,10 +177,12 @@ def _write_raw_dump(path, shot, fields, pulse_datetime=None):
         json.dump(payload, handle)
 
 
-def test_unavailable_diagnostic_does_not_corrupt_valid_sibling(tmp_path):
+@pytest.mark.parametrize("stuck_at_rail", [False, True])
+def test_unavailable_diagnostic_does_not_corrupt_barometry_sibling(tmp_path, stuck_at_rail):
     shot = 43017
     raw = tmp_path / "raw.json.gz"
-    _write_raw_dump(raw, shot, {12: np.linspace(1.0, 2.0, 200).tolist()})
+    voltage = np.full(200, -5.0) if stuck_at_rail else np.linspace(1.0, 2.0, 200)
+    _write_raw_dump(raw, shot, {12: voltage.tolist()})
     static_path = tmp_path / "static.json.gz"
     static_manifest = tmp_path / "static-manifest.json"
     static, manifest = build_static_ods(machine_era_for_shot(shot).name)
@@ -201,7 +203,20 @@ def test_unavailable_diagnostic_does_not_corrupt_valid_sibling(tmp_path):
     )
 
     assert diagnostics_manifest["status"] == "partial"
-    assert diagnostics_manifest["channel_status"]["barometry"]["status"] == "success"
+    barometry = diagnostics_manifest["channel_status"]["barometry"]
+    rejected = diagnostics_manifest["quality_summary"]["rejected"]
+    pressure = np.asarray(ods["barometry.gauge.0.pressure.data"])
+    if stuck_at_rail:
+        assert barometry["status"] == "partial"
+        assert barometry["main_gauge"]["status"] == "invalid"
+        assert barometry["main_gauge"]["reason"] == "adc_rail_stuck"
+        assert rejected == ["barometry:gauge.0"]
+        assert pressure.size and np.isnan(pressure).all()
+    else:
+        assert barometry["status"] == "success"
+        assert "main_gauge" not in barometry
+        assert rejected == []
+        assert np.all(pressure > 0)
     for name in ("pf_active", "spectrometer_uv", "tf", "magnetics"):
         assert diagnostics_manifest["channel_status"][name]["status"] == "unavailable"
     # IMPA is not part of this product at all: it has its own
@@ -220,7 +235,6 @@ def test_unavailable_diagnostic_does_not_corrupt_valid_sibling(tmp_path):
     }.issubset(diagnostics_manifest["quality_summary"]["missing"])
     assert "barometry" in ods
     assert "tf" not in ods
-    assert np.all(np.asarray(ods["barometry.gauge.0.pressure.data"]) > 0)
     # No ECH detector fields (27/28) in the dump: EC power is unavailable, not
     # zero, and leaves no realized grid behind.
     ec_status = diagnostics_manifest["channel_status"]["ec_launchers"]
