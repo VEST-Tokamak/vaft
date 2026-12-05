@@ -138,7 +138,7 @@ _REFLECTED_LOS = {"interferometer"}
 MACHINE_GEOMETRY_FAMILIES = (*_POINTS, *_LOS, "coils_non_axisymmetric", "ec_launchers", "nbi",
                              *_MAGNETIC_RINGS, *_MAGNETIC_POINTS, "camera_visible",
                              "helicity_injection", "movable_limiter", "ec_launcher_hypotheses",
-                             "gas_injection", "nbi_see")
+                             "gas_injection", "nbi_see", "mach_probe")
 _FAMILY_LABELS = {
     "thomson_scattering": "Thomson channel sites",
     "charge_exchange": "CX measurement sites",
@@ -160,6 +160,7 @@ _FAMILY_LABELS = {
     "ec_launcher_hypotheses": "EC launcher hypotheses",
     "gas_injection": "Gas injection pipe exits",
     "nbi_see": "NBI SEE detector",
+    "mach_probe": "Mach probe",
 }
 
 
@@ -484,7 +485,7 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
     if composite or vest_shot:
         from vaft.machine_mapping.engineering_geometry import resolve_engineering_positions
 
-        for family in ("helicity_injection", "movable_limiter"):
+        for family in ("helicity_injection", "movable_limiter", "mach_probe"):
             if family not in selected:
                 continue
             for position in resolve_engineering_positions(family, None if composite else int(shot)):
@@ -499,7 +500,9 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                     "point", [(r, z, phi)], label, extra={
                         **extra, "sources": {"installation": position["source"]},
                         "mount_port": port, "reference_date": reference,
-                        "value_kind": "installation reference" if reference else "shot-reported position",
+                        "value_kind": position.get(
+                            "value_kind", "installation reference" if reference else "shot-reported position",
+                        ),
                         "source_shot": None if composite else int(shot),
                     })
         if "ec_launcher_hypotheses" in selected:
@@ -748,7 +751,7 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
         elif record.family == "nbi":
             name = ("NBI model beam axis" if record.semantic in {"trajectory", "directed_axis"}
                     else "NBI model source")
-        elif record.family in {"helicity_injection", "movable_limiter", "gas_injection", "nbi_see",
+        elif record.family in {"helicity_injection", "movable_limiter", "gas_injection", "nbi_see", "mach_probe",
                               "ec_launcher_hypotheses"}:
             key = (record.family, record.label, False)
             name = record.label

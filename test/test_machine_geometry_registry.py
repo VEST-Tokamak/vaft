@@ -136,7 +136,7 @@ def test_small_fixture_sources_and_reflected_chord():
     assert set(data.flat()) == before
     assert {record.family for record in records} == {"thomson_scattering", "charge_exchange", "langmuir_probes", "interferometer", "soft_x_rays", "coils_non_axisymmetric", "ec_launchers", "nbi",
                                                     "flux_loop", "b_field_pol_probe", "camera_visible", "spectrometer_uv",
-                                                    "helicity_injection", "movable_limiter", "nbi_see"}
+                                                    "helicity_injection", "movable_limiter", "nbi_see", "mach_probe"}
     chords = [record for record in records if record.family == "interferometer"]
     assert [record.r.size for record in chords] == [3, 2]
     assert [next(iter(json.loads(record.provenance_json)["sources"])) for record in chords] == [
@@ -652,3 +652,24 @@ def test_see_schematic_axis_and_cad_feedthrough_are_distinct_references():
     assert all(project_machine_geometry(record, "3d") is not None for record in (detector, axis, feedthrough))
     assert all(json.loads(record.provenance_json)["internal_cable_route"] is None
                for record in (detector, axis, feedthrough))
+
+
+def test_mach_probe_mount_and_shot_settings_do_not_invent_tip_coordinates():
+    from vaft.data import unified_diagnostics_fixture, unified_diagnostics_manifest
+    from vaft.machine_mapping.engineering_geometry import resolve_mach_probe_settings
+
+    data = unified_diagnostics_fixture()
+    mount, = machine_geometry_registry(
+        data, families=("mach_probe",), manifest=unified_diagnostics_manifest(),
+    )
+    np.testing.assert_allclose([mount.r[0], mount.z[0], np.rad2deg(mount.phi[0])], [.8364, .360, 240])
+    assert project_machine_geometry(mount, "3d").kind == "points"
+    assert machine_geometry_registry(data, families=("mach_probe",)) == ()
+    setting = resolve_mach_probe_settings(10391)
+    assert setting["insertion_m"] == .10
+    assert setting["reported_rotation_deg"] == 60
+    assert setting["daq"]["channels"] == {"upstream": 221, "downstream": 222}
+    assert setting["distance_datum"] is None and setting["rotation_frame"] is None
+    assert setting["instrument"]["tip_directions_xyz"] is None
+    assert resolve_mach_probe_settings(10410)["reported_pitch_deg"] == 30
+    assert resolve_mach_probe_settings(10390) is None

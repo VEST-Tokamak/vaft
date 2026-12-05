@@ -77,6 +77,81 @@
           shots: [44353]
           rz_m: [0.27, -0.89]
           source: *hi_november_2024
+    mach_probe_geometry:
+      # Only the mounting-port CAD origin is an absolute position.
+      records:
+        - label: Mach probe mount, 2014
+          reference_date: "2014-10-20"
+          value_kind: documented port assignment with nominal CAD origin
+          ports: [{mount: 4MU10}]
+          rz_m: [0.8364, 0.360]
+          source:
+            port_table:
+              artifact: 20141024_PortAssignment.pptx
+              locator: slide 1, Present Status dated 2014-10-20. The 8MM10 assignment on slide 7 is a proposal.
+              sha256: 63b9467647df0ebcda2bbad697602dbae9e9c1b0ab989c1e8c587255dbf35f98
+            vessel_cad:
+              artifact: ALL_ASSY.stp
+              locator: 2019 MIDDLE ASSY / CF10 ASSY:20, ITEM_DEFINED_TRANSFORMATION #102, local X/Y/Z=(-418.2, 227, -724.344) mm
+              sha256: 39e6d3d272dbd534179258f3ab04b11b33ed45a6e8b7af6e7e9a30f99780176f
+      instrument:
+        source:
+          artifact: Development of Mach probe for the ion flow measurement in VEST, KNS 2014
+          url: https://www.kns.org/files/pre_paper/32/14A-211%EC%96%91%EC%84%B1%EB%AC%B4.pdf
+          locator: figure 1 and sections 2.1 and 3.3
+          sha256: 2e99b887d81c307da7bc43201205a9cb7e866c6e75852fced07c998875917ce8
+        tip_material: tungsten
+        tip_diameter_m: 0.001
+        tip_directions_xyz: null
+      daq:
+        source: vaft/data/legacy/sql_table.txt
+        source_sha256: 62baeacf18db34b7c95d7efdd3e69aa0fae355c8217550f8b370fa3d00ddab42
+        channels: {upstream: 221, downstream: 222}
+      insertion_settings:
+        source:
+          artifact: "ShotLog_2014_10 #10221-10434.xlsx"
+          locator: "20141022 and 20141024, column R"
+          sha256: ba2db1d7f4d9f41d70279df17f805ccf189b3480a55981e66494e65434b98ed2
+        # As reported by the operators. The mechanical zero and positive
+        # rotation convention do not appear in the recovered sources.
+        distance_datum: null
+        rotation_frame: null
+        shots:
+          10373: {insertion_m: 0.07, cell: "20141022!R130"}
+          10374: {insertion_m: 0.08, cell: "20141022!R136"}
+          10375: {insertion_m: 0.09, cell: "20141022!R142"}
+          10376: {insertion_m: 0.10, cell: "20141022!R148"}
+          10377: {insertion_m: 0.10, cell: "20141022!R154"}
+          10378: {insertion_m: 0.10, cell: "20141022!R160"}
+          10379: {insertion_m: 0.11, cell: "20141022!R166"}
+          10380: {insertion_m: 0.12, cell: "20141022!R172"}
+          10381: {insertion_m: 0.13, cell: "20141022!R178"}
+          10382: {insertion_m: 0.23, cell: "20141022!R184"}
+          10383: {insertion_m: 0.25, cell: "20141022!R190"}
+          10384: {insertion_m: 0.25, cell: "20141022!R196"}
+          10385: {insertion_m: 0.35, cell: "20141022!R202"}
+          10386: {insertion_m: 0.35, cell: "20141022!R208"}
+          10387: {insertion_m: 0.10, reported_rotation_deg: 30, cell: "20141022!R214", note: Voltage follower failed}
+          10388: {insertion_m: 0.10, reported_rotation_deg: 30, cell: "20141022!R220", note: Voltage follower replaced}
+          10391: {insertion_m: 0.10, reported_rotation_deg: 60, cell: "20141022!R238"}
+          10392: {insertion_m: 0.10, reported_rotation_deg: 90, cell: "20141022!R244"}
+          10394: {insertion_m: 0.10, cell: "20141024!R8"}
+          10395: {insertion_m: 0.10, cell: "20141024!R14", note: DAQ signal problem}
+          10396: {insertion_m: 0.10, cell: "20141024!R20", note: Oscilloscope measurement}
+          10397: {insertion_m: 0.10, cell: "20141024!R26", note: Oscilloscope measurement}
+          10398: {insertion_m: 0.10, cell: "20141024!R32"}
+          10399: {insertion_m: 0.11, cell: "20141024!R38"}
+          10400: {insertion_m: 0.11, cell: "20141024!R44"}
+          10401: {insertion_m: 0.12, cell: "20141024!R50"}
+          10402: {insertion_m: 0.12, cell: "20141024!R56"}
+          10403: {insertion_m: 0.20, cell: "20141024!R62"}
+          10404: {insertion_m: 0.20, cell: "20141024!R68"}
+          10405: {insertion_m: 0.25, cell: "20141024!R74"}
+          10406: {insertion_m: 0.30, cell: "20141024!R80", note: Voltage follower failed}
+          10407: {insertion_m: 0.30, cell: "20141024!R86"}
+          10408: {insertion_m: 0.30, cell: "20141024!R92"}
+          10409: {insertion_m: 0.30, cell: "20141024!R98"}
+          10410: {insertion_m: 0.10, reported_pitch_deg: 30, cell: "20141024!R104"}
     nbi_see_geometry:
       # Dated geometry reference only. The published detector position is a
       # digitized schematic, and the feed-through origin comes from vessel CAD.

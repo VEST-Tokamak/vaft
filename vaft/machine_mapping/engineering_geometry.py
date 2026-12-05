@@ -34,6 +34,22 @@ def resolve_engineering_positions(family: str, shot: int | None, *, info_file: s
     return tuple(positions)
 
 
+def resolve_mach_probe_settings(shot: int, *, info_file: str | None = None) -> dict | None:
+    """Return a documented 2014 insertion setting without assigning a tip position."""
+    content = load_yaml(_resolve_info_file_path(info_file))
+    defaults = content.get(0) or content.get("0")
+    config = defaults["diagnostics"]["mach_probe_geometry"]
+    settings = config["insertion_settings"]
+    observation = settings["shots"].get(shot)
+    if observation is None:
+        return None
+    return {
+        **observation, "source": settings["source"], "distance_datum": settings["distance_datum"],
+        "rotation_frame": settings["rotation_frame"], "daq": config["daq"],
+        "instrument": config["instrument"],
+    }
+
+
 def resolve_see_detector_geometry(*, info_file: str | None = None) -> dict:
     """Return the schematic SEE aperture and axis and nominal CAD feed-through.
 
