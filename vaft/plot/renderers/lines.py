@@ -1344,6 +1344,73 @@ def ec_launchers_time_power(
 
 
 @renderer(
+    domain="nbi", subject="nbi", view="time", quantity="energy", model=LineSeries,
+    description="Time history of the full-energy component of each NBI unit.",
+    ids=("nbi",),
+    required_paths=("nbi.unit.{i}.energy.data",),
+    optional_paths=("nbi.unit.{i}.energy.time", "nbi.time", "nbi.unit.{i}.name"),
+)
+def nbi_time_energy(
+    model: LineSeries, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw the full-energy component of the NBI pulse.
+
+    Interpretation
+    --------------
+    Compare the energy of the full component across beams and pulses.
+    For the VEST scope mapping it is estimated from extraction voltage.
+
+    Limitations
+    -----------
+    The trace carries the time and energy convention of the input IDS.
+    Beam energy alone does not determine neutral beam power.
+    """
+    return render_line_series(model, ax=ax, show=show, **style)
+
+
+@renderer(
+    domain="nbi", subject="nbi", view="time", quantity="scope", model=LineSeries,
+    description="Native-rate NBI extraction power and other archived scope signals.",
+    ids=("nbi",), required_paths=("nbi.code.parameters",), optional_paths=("nbi.code.name",),
+)
+def nbi_time_scope(
+    model: LineSeries, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw a selected NBI scope signal through the extraction pulse.
+
+    Interpretation
+    --------------
+    Compare the turn-on, plateau and cutoff of extraction across shots.
+    The power trace shows the electrical extraction proxy from MATH4.
+
+    Options
+    -------
+    The data adapter selects the signal with `field` and the clock with
+    `time_reference`. It can window the trace with `time_range` in seconds.
+
+    Limitations
+    -----------
+    The default discharge alignment uses logged timing. Delivered neutral
+    beam power and the scope-to-DAQ hardware delay remain unmeasured here.
+    """
+    return render_line_series(model, ax=ax, show=show, **style)
+
+
+@renderer(
+    domain="nbi", subject="nbi", view="time", quantity="daq", model=LineSeries,
+    description="Audited legacy NBI DAQ channel on the VEST timebase.",
+    ids=("nbi", "dataset_description"),
+    optional_paths=("nbi.code.name", "nbi.code.parameters", "dataset_description.data_entry.pulse",
+                    "dataset_description.data_entry.machine"),
+)
+def nbi_time_daq(
+    model: LineSeries, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw one DAQ channel in the extracted model's physical or raw units."""
+    return render_line_series(model, ax=ax, show=show, **style)
+
+
+@renderer(
     domain="magnetics",
     subject="rogowski_coil",
     view="time",
@@ -1658,6 +1725,9 @@ __all__ = [
     "b_field_probe_time_field",
     "diamagnetic_flux_time",
     "ec_launchers_time_power",
+    "nbi_time_energy",
+    "nbi_time_daq",
+    "nbi_time_scope",
     "flux_loop_time_flux",
     "flux_loop_time_voltage",
     "impa_time_field",
