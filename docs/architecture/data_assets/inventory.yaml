@@ -12,6 +12,8 @@ categories:
   public: External public dataset (upstream registry + cache)
   docs_media: Documentation media (#2117 policy)
   undecided: 'Decision backlog: not classified, must not be treated as disposable'
+  classified_per_file: 'Mixed roles, classified file by file in a registry (vaft/data/legacy: legacy_registry.yaml,
+    #2598)'
 limitations:
 - consumers are a text search for path fragments and API names; run-time built paths are missed and broad
   patterns over-count
@@ -23,10 +25,11 @@ limitations:
 excluded_audit_paths:
 - workflow/data_asset_audit/**
 - test/test_data_asset_audit.py
+- test/test_legacy_registry.py
 - docs/architecture/data_assets/**
 totals:
-  files: 3497
-  bytes: 940791647
+  files: 3664
+  bytes: 945370233
 groups:
 - id: samples.shot.manifests
   paths:
@@ -42,14 +45,14 @@ groups:
   history_only: false
   tree:
     files: 7
-    bytes: 87700
+    bytes: 87736
     largest:
     - path: vaft/data/samples/41672/manifest.yaml
       bytes: 19185
     - path: vaft/data/samples/41524/manifest.yaml
       bytes: 17839
     - path: vaft/data/samples/39915/manifest.yaml
-      bytes: 16239
+      bytes: 16275
     - path: vaft/data/samples/48224/manifest.yaml
       bytes: 14399
     - path: vaft/data/samples/42962/manifest.yaml
@@ -96,9 +99,9 @@ groups:
     wheel_bytes: 0
   consumers:
     by_area:
-      docs: 14
-      notebooks: 14
-      test: 162
+      docs: 15
+      notebooks: 12
+      test: 165
       tutorial: 7
       vaft: 10
       workflow: 3
@@ -114,6 +117,7 @@ groups:
     - docs/_guide/Plot_reference.md
     - docs/_guide/Processing.md
     - docs/_guide/Profiles.md
+    - docs/_guide/Reference_samples.md
     - docs/_guide/Stability.md
     - docs/_guide/Wall_modes.md
     - docs/machine_geometry.md
@@ -124,8 +128,6 @@ groups:
     - notebooks/forward_equilibrium_using_TokaMaker.ipynb
     - notebooks/free_boundary_pf_coil_scan.ipynb
     - notebooks/imas_omas_data_conversion.ipynb
-    - notebooks/multi_machine_operation_space_database.ipynb
-    - notebooks/multiple_tokamak_comparison.ipynb
     - notebooks/plotting_sample_using_vaft_plot_module.ipynb
     - notebooks/publication_figures.ipynb
     - notebooks/read_and_convert_data_structure.ipynb
@@ -266,8 +268,10 @@ groups:
     - test/test_startup_plots.py
     - test/test_startup_proxies.py
     - test/test_summary_preset_contract.py
+    - test/test_summary_run_record.py
     - test/test_tau_e_engineering_parameters_reads.py
     - test/test_tes_inputs.py
+    - test/test_tokamaker_negative_f0_integration.py
     - test/test_transients.py
     - test/test_tutorial_session_01.py
     - test/test_tutorial_session_02.py
@@ -282,6 +286,7 @@ groups:
     - test/test_vacuum_field_map.py
     - test/test_vacuum_field_plot.py
     - test/test_vacuum_field_wrappers.py
+    - test/test_vacuum_mapping_check.py
     - test/test_validation_credibility.py
     - test/test_validation_plots.py
     - test/test_validation_verdict_table.py
@@ -349,7 +354,7 @@ groups:
     by_area:
       docs: 3
       notebooks: 1
-      test: 31
+      test: 32
       vaft: 7
       workflow: 16
     files:
@@ -386,6 +391,7 @@ groups:
     - test/test_raw_redump_cli.py
     - test/test_raw_upgrade_cli.py
     - test/test_rogowski_coil_mapping.py
+    - test/test_sample_release.py
     - test/test_vest_upstream.py
     - test/test_wall_resistance.py
     - vaft/cli/raw_legacy_import.py
@@ -570,23 +576,24 @@ groups:
   history_only: false
   tree:
     files: 3
-    bytes: 20786701
+    bytes: 20786747
     largest:
     - path: vaft/data/wheel_samples/39915/imas.nc
       bytes: 10699347
     - path: vaft/data/wheel_samples/39915/omas.json.gz
       bytes: 10071144
     - path: vaft/data/wheel_samples/39915/manifest.yaml
-      bytes: 16210
+      bytes: 16256
     lfs_pointers: 0
     lfs_object_bytes: 0
     wheel_files: 2
-    wheel_bytes: 10087354
+    wheel_bytes: 10087400
   consumers:
     by_area:
-      test: 3
+      test: 4
     files:
     - test/test_packaging_issue45.py
+    - test/test_sample_release.py
     - test/test_verify_dist.py
     - test/verify_dist.py
   notes: setup.py copies wheel_samples/39915/{manifest.yaml,omas.json.gz} over samples/39915 at build
@@ -831,8 +838,8 @@ groups:
   consumers:
     by_area:
       docs: 9
-      notebooks: 20
-      test: 93
+      notebooks: 19
+      test: 98
       vaft: 9
       workflow: 7
     files:
@@ -859,7 +866,6 @@ groups:
     - notebooks/linear_ideal_stability_analysis_with_dcon.ipynb
     - notebooks/linear_resistive_stability_analysis_with_rdcon.ipynb
     - notebooks/mhd_equilibrium_analysis.ipynb
-    - notebooks/multiple_tokamak_comparison.ipynb
     - notebooks/parametric_equilibrium_descriptors.ipynb
     - notebooks/profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb
     - notebooks/synthetic_kinetic_profiles_from_equilibrium.ipynb
@@ -898,6 +904,7 @@ groups:
     - test/test_efit_iteration_history.py
     - test/test_efit_km_mapping.py
     - test/test_efit_presets.py
+    - test/test_efit_rampup_ladder.py
     - test/test_efit_status.py
     - test/test_efit_temporal_harness.py
     - test/test_efit_verification_plot.py
@@ -914,6 +921,7 @@ groups:
     - test/test_gpec_adapter.py
     - test/test_gpec_coil_input.py
     - test/test_gpec_dcon_staging.py
+    - test/test_gpec_dcon_zero_crossing.py
     - test/test_gpec_ordering_passthrough.py
     - test/test_gpec_output.py
     - test/test_gpec_penetration_thresholds.py
@@ -922,6 +930,7 @@ groups:
     - test/test_grad_shafranov_residual.py
     - test/test_gs_residual_modes.py
     - test/test_gui_app.py
+    - test/test_kinetic_basis_rule.py
     - test/test_kinetic_chain_data.py
     - test/test_kinetic_profile_coordinates.py
     - test/test_local_importers.py
@@ -941,6 +950,8 @@ groups:
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
     - test/test_scientific_compatibility.py
+    - test/test_scientific_provenance.py
+    - test/test_separatrix_balance_imas.py
     - test/test_shafranov_integral.py
     - test/test_slurm_backend.py
     - test/test_soft_x_rays_synthetic.py
@@ -1038,14 +1049,18 @@ groups:
 - id: legacy.raw_fixtures
   paths:
   - vaft/data/legacy/**
-  category: undecided
+  category: classified_per_file
   current_placement: git
-  proposed_placement: decision backlog (likely github-release for the files above 5 MB)
+  proposed_placement: 'per file in docs/architecture/data_assets/legacy_registry.yaml: 4 runtime text
+    resources stay; raw/processed/reference payloads go to Release references'
   retrieval: checkout
   migration:
+  - '#2598'
   - '#2328'
+  - '#2329'
+  - '#2331'
   - '#207'
-  decision: open
+  decision: proposed
   history_only: false
   tree:
     files: 83
@@ -1069,7 +1084,7 @@ groups:
     by_area:
       docs: 7
       notebooks: 6
-      test: 11
+      test: 12
       vaft: 2
       workflow: 2
     files:
@@ -1091,6 +1106,7 @@ groups:
     - test/test_digitizer_hdf5.py
     - test/test_external_diagnostic_inventory.py
     - test/test_interferometer_mapping.py
+    - test/test_legacy_registry.py
     - test/test_mirnov_pipeline.py
     - test/test_packaging_issue45.py
     - test/test_plot_machine_overview.py
@@ -1101,9 +1117,9 @@ groups:
     - vaft/process/soft_x_rays.py
     - workflow/reference_validation/audit/server_scan_20261011.json
     - workflow/reference_validation/build_unified_diagnostics.py
-  notes: '193 MB: SXR digitizer CSVs for 45531 (pinned by the 45531 manifest), 41514.h5, shot_44740/45531
-    JSON, camera PNGs, IMPA .mat files. Several files have no textual consumer (e.g. 41514.h5) and may
-    be read through run-time paths; resolve before any move.'
+  notes: '193 MB: 45531 SXR digitizer CSVs and shot_44740/45531 DAQ JSON (raw acquisition), 41514.h5 (VFIT-era
+    HSDS image, no reader), 39915 camera frames, Thomson/CES/IDS, interferometer and Langmuir products.
+    Per-file roles, consumers (dynamic paths included) and destinations: legacy_registry.yaml (#2598).'
 - id: data.small_fixtures
   paths:
   - vaft/data/sample/**
@@ -1145,8 +1161,8 @@ groups:
   decision: decided
   history_only: false
   tree:
-    files: 85
-    bytes: 4749743
+    files: 89
+    bytes: 4821760
     largest:
     - path: vaft/data/geometry/VEST_em_coupling_pf_versions.npz
       bytes: 2434568
@@ -1160,8 +1176,8 @@ groups:
       bytes: 100823
     lfs_pointers: 0
     lfs_object_bytes: 0
-    wheel_files: 68
-    wheel_bytes: 4554386
+    wheel_files: 72
+    wheel_bytes: 4626163
   consumers: not searched
   notes: Machine geometry, code inputs, small registries, vaft/data Python modules and the public-data
     source registry (bytes are fetched to the public cache).
@@ -1208,12 +1224,12 @@ groups:
   history_only: false
   tree:
     files: 61
-    bytes: 53501316
+    bytes: 52937469
     largest:
     - path: notebooks/conference_operational_space_atlas.ipynb
       bytes: 10210237
     - path: notebooks/multi_machine_operation_space_database.ipynb
-      bytes: 5471592
+      bytes: 4918564
     - path: notebooks/plotting_sample_using_vaft_plot_module.ipynb
       bytes: 3961371
     - path: notebooks/soft_x_ray_signal_analysis.ipynb
@@ -1239,8 +1255,8 @@ groups:
   decision: decided
   history_only: false
   tree:
-    files: 566
-    bytes: 51647071
+    files: 588
+    bytes: 54986476
     largest:
     - path: docs/assets/diagrams/disruption_timeline.svg
       bytes: 631022
@@ -1304,8 +1320,8 @@ groups:
   decision: decided
   history_only: false
   tree:
-    files: 308
-    bytes: 13549729
+    files: 309
+    bytes: 13557311
     largest:
     - path: test/data/efit_profile_model_study.json
       bytes: 4039749
@@ -1378,7 +1394,7 @@ samples:
   directory: vaft/data/samples/39915
   reference_id: vest-39915-until-efit-v5
   imas_dd_version: 3.41.0
-  source_kind: not recorded
+  source_kind: pipeline-until-efit
   source_git_commit: not recorded
   authority: not recorded
   canonical_source: vaft/data/samples/39915/source/pipeline-until-efit.json.gz
@@ -1407,6 +1423,7 @@ samples:
   - schema_version
   - semantic_comparison
   - shot
+  - source
   representations:
   - name: imas
     path: vaft/data/samples/39915/imas.nc
@@ -1453,12 +1470,12 @@ samples:
     match: 7
     not in tree: 1
   directory_files: 23
-  directory_bytes: 77469160
+  directory_bytes: 77469196
   consumers:
     by_area:
-      docs: 6
-      notebooks: 10
-      test: 107
+      docs: 7
+      notebooks: 8
+      test: 110
       tutorial: 2
       vaft: 1
       workflow: 4
@@ -1467,14 +1484,13 @@ samples:
     - docs/_guide/Examples.md
     - docs/_guide/Installation.md
     - docs/_guide/Magnetics.md
+    - docs/_guide/Reference_samples.md
     - docs/architecture/consolidation/qualification_results.json
     - docs/machine_geometry.md
     - notebooks/_plotting_revision_review.py
     - notebooks/database_initialization_and_load.ipynb
     - notebooks/fast_camera_video_analysis.ipynb
     - notebooks/imas_omas_data_conversion.ipynb
-    - notebooks/multi_machine_operation_space_database.ipynb
-    - notebooks/multiple_tokamak_comparison.ipynb
     - notebooks/plotting_sample_using_vaft_plot_module.ipynb
     - notebooks/publication_figures.ipynb
     - notebooks/read_and_convert_data_structure.ipynb
@@ -1569,10 +1585,12 @@ samples:
     - test/test_resistive_zeff_ods.py
     - test/test_romero_balance_plot.py
     - test/test_romero_flux_balance_ods.py
+    - test/test_sample_release.py
     - test/test_selection_validity.py
     - test/test_sequence_navigation.py
     - test/test_signal_orientation.py
     - test/test_spectrogram_methods.py
+    - test/test_summary_run_record.py
     - test/test_synthetic_overlay.py
     - test/test_table_text_views.py
     - test/test_tau_e_engineering_parameters_reads.py
@@ -1583,6 +1601,7 @@ samples:
     - test/test_uncertainty_and_validity.py
     - test/test_vacuum_benchmark_negative_controls.py
     - test/test_vacuum_benchmark_plots.py
+    - test/test_vacuum_mapping_check.py
     - test/test_validation_verdict_table.py
     - test/test_verify_dist.py
     - test/verify_dist.py
@@ -1736,12 +1755,11 @@ samples:
   consumers:
     by_area:
       docs: 1
-      notebooks: 2
+      notebooks: 1
       test: 16
       workflow: 1
     files:
     - docs/_guide/API_reference.md
-    - notebooks/multiple_tokamak_comparison.ipynb
     - notebooks/plotting_sample_using_vaft_plot_module.ipynb
     - test/_sample_fixtures.py
     - test/data/consolidation/baseline_75b154e31.json
@@ -1839,12 +1857,10 @@ samples:
   directory_bytes: 114932972
   consumers:
     by_area:
-      notebooks: 1
       test: 14
       vaft: 1
       workflow: 1
     files:
-    - notebooks/multiple_tokamak_comparison.ipynb
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
@@ -2112,7 +2128,7 @@ samples:
   consumers:
     by_area:
       docs: 2
-      test: 18
+      test: 19
       vaft: 1
       workflow: 1
     files:
@@ -2135,13 +2151,14 @@ samples:
     - test/test_resistive_zeff.py
     - test/test_resistive_zeff_ods.py
     - test/test_selection_validity.py
+    - test/test_summary_run_record.py
     - test/verify_dist.py
     - vaft/diagram/_density_semantics.py
     - workflow/reference_validation/build_unified_diagnostics.py
 - shot: 39915
   kind: wheel_projection
   directory: vaft/data/wheel_samples/39915
-  reference_id: vest-39915-until-efit-v5
+  reference_id: vest-39915-until-efit-v5-wheel
   imas_dd_version: 3.41.0
   source_kind: not recorded
   source_git_commit: not recorded
@@ -2167,6 +2184,7 @@ samples:
   - machine
   - packaging_policy
   - pipeline
+  - projection_of
   - reference_id
   - representations
   - schema_version
@@ -2218,12 +2236,12 @@ samples:
     match: 2
     not in tree: 6
   directory_files: 3
-  directory_bytes: 20786701
+  directory_bytes: 20786747
   consumers:
     by_area:
-      docs: 6
-      notebooks: 10
-      test: 107
+      docs: 7
+      notebooks: 8
+      test: 110
       tutorial: 2
       vaft: 1
       workflow: 4
@@ -2232,14 +2250,13 @@ samples:
     - docs/_guide/Examples.md
     - docs/_guide/Installation.md
     - docs/_guide/Magnetics.md
+    - docs/_guide/Reference_samples.md
     - docs/architecture/consolidation/qualification_results.json
     - docs/machine_geometry.md
     - notebooks/_plotting_revision_review.py
     - notebooks/database_initialization_and_load.ipynb
     - notebooks/fast_camera_video_analysis.ipynb
     - notebooks/imas_omas_data_conversion.ipynb
-    - notebooks/multi_machine_operation_space_database.ipynb
-    - notebooks/multiple_tokamak_comparison.ipynb
     - notebooks/plotting_sample_using_vaft_plot_module.ipynb
     - notebooks/publication_figures.ipynb
     - notebooks/read_and_convert_data_structure.ipynb
@@ -2334,10 +2351,12 @@ samples:
     - test/test_resistive_zeff_ods.py
     - test/test_romero_balance_plot.py
     - test/test_romero_flux_balance_ods.py
+    - test/test_sample_release.py
     - test/test_selection_validity.py
     - test/test_sequence_navigation.py
     - test/test_signal_orientation.py
     - test/test_spectrogram_methods.py
+    - test/test_summary_run_record.py
     - test/test_synthetic_overlay.py
     - test/test_table_text_views.py
     - test/test_tau_e_engineering_parameters_reads.py
@@ -2348,6 +2367,7 @@ samples:
     - test/test_uncertainty_and_validity.py
     - test/test_vacuum_benchmark_negative_controls.py
     - test/test_vacuum_benchmark_plots.py
+    - test/test_vacuum_mapping_check.py
     - test/test_validation_verdict_table.py
     - test/test_verify_dist.py
     - test/verify_dist.py
@@ -2358,11 +2378,7 @@ samples:
     - workflow/efit_reference_set/build_reference_set.py
     - workflow/reference_validation/build_unified_diagnostics.py
     - workflow/tutorial_05_mhd_samples/build_mhd_stability_sample.py
-reference_ids_shared_by_different_bytes:
-- reference_id: vest-39915-until-efit-v5
-  directories:
-  - vaft/data/samples/39915
-  - vaft/data/wheel_samples/39915
+reference_ids_shared_by_different_bytes: []
 pinned_manifests:
 - manifest: test/data/consolidation/case_manifest.yaml
   reference_id: not recorded
