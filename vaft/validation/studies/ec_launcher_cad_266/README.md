@@ -61,7 +61,26 @@ analog monitor outputs. The net power at the upstream reference plane
 excludes downstream losses. Absolute calibration still needs the
 individual forward/reflected coupling and loss budgets.
 
-The first and last shots with this exact installation are unverified.
-The geometry revision begins at shot 29500 as a provisional boundary.
+## Installation history
+
+| Date | Evidence | What it establishes |
+| --- | --- | --- |
+| 2019-07-10 to 2019-07-18 | Operations minutes (July 10 and 19, `안건1!E17`), July ShotLog sheets `190711` and `190715`, and the July 18 ECH system report (slides 4–6). | The relocation appears in the minutes. Shot 23106 on July 11 has both detector fields at the −5 V rail. Shot 23107 on July 15 is the first recorded 6 kW power test in the relocation session and has forward and reflected RF pulses. Shot 23120 on July 16 has both recorded and plotted power traces. The test records give no flange or quartz revision. |
+| 2019-07-26 | July 19 operations minutes, `회의내용!C15`, and July 26 minutes, `안건1!E17`. | The announced vent concerned the electron gun orientation and was scheduled after the first ECH test. The July 26 minutes list the 6 kW source as available. |
+| 2019-12-17 drawing revision | Mid-chamber port assignment, slide 1. | Explicitly assigns 6 kW / 2.45 GHz to 5ML10. |
+| 2020-01-03 to 2020-02 | January operations minutes (`회의내용!C23:D28` on January 3, `C23:D28` on January 9, and `B20:H27` on January 31). February ShotLog, sheets `200204` and `200218`. | The proposed window moved from January 16–17 to after January 20 and then the first week of February. The January 31 work list includes the 6 kW window. The February 4 shot 24917 and February 18 shot 24918 bound a gap in the surviving shot log. The work list and gap do not establish a completion date or installed part revision. |
+| 2021-11-05 and July 2024 | Vacuum-work Operations Meeting (slides 2–4) and the July 12 port assignment and July 26 ECH presentations (slides 4 and 13, respectively). | The vacuum-work before/after tables retain 2.45 GHz at the 5 o'clock lower mid-chamber port. The July 2024 records identify 5ML10 and the mid X-mode launch at Z = −0.36 m. |
+
+The 2019 full-vessel CAD and its Inventor placement export place the 5ML10
+bore at the expected azimuth and height. Its generic CF10 exit is at
+R = 0.8000 m. The dedicated MidECH STEP has an exit at R = 0.8021 m
+and an export timestamp of 2026-09-21. An export timestamp cannot date
+the as-built hardware.
+
+Use shot 23107 as the earliest observed 6 kW test in the relocation session.
+The first and last shots with the exact assembly represented by the dedicated
+STEP are unverified. The geometry revision begins at shot 29500 as a
+provisional mapping boundary.
+
 See [CAD review #266](https://github.com/VEST-Tokamak/vaft/issues/266#issuecomment-5856634275)
 and [power-chain review #165](https://github.com/VEST-Tokamak/vaft/issues/165#issuecomment-5856634419).
