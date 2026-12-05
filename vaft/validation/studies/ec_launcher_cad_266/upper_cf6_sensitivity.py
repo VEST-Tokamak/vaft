@@ -11,8 +11,7 @@ from vaft.code.genray import GENRAYConfig, run
 from vaft.code.genray.vest import prepare_vest_ec_scenario
 from vaft.data import sample
 from vaft.machine_mapping.ec_scenarios import ec_scenario_catalog
-from vaft.omas import load
-from vaft.plot.genray import plot_ray_trajectories
+from vaft.omas import load, plot_waves_geometry_poloidal, plot_waves_geometry_topview
 
 
 def _compare_rays(rays):
@@ -27,22 +26,26 @@ def _compare_rays(rays):
     }
 
 
-def _plot_ports(directory, cases, plasma):
+def _plot_ports(directory, cases):
     from matplotlib import pyplot as plt
 
     fig, (rz, xy) = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
-    boundary = tuple(plasma[f"equilibrium.time_slice.0.boundary.outline.{component}"] for component in ("r", "z"))
-    rz.plot(*boundary, color="0.45", linestyle="--", label="Translated plasma boundary")
-    for i, (port, phi_deg, path) in enumerate(cases):
-        plot_ray_trajectories(
-            path, ax=rz, color="tab:blue", label="CF6 traces" if i == 0 else None,
-        )
-        plot_ray_trajectories(path, ax=xy, projection="xy", label=f"{port} ({phi_deg:g}°)")
+    mapped = {f"{port} ({phi_deg:g}°)": ods for port, phi_deg, ods in cases}
+    reference = cases[0][2]
+    outline = "equilibrium.time_slice.0.boundary.outline"
+    rz.plot(reference[f"{outline}.r"], reference[f"{outline}.z"],
+            color="0.45", linestyle="--", label="Translated plasma boundary")
+    plot_waves_geometry_poloidal(mapped, ax=rz, legend=False)
+    plot_waves_geometry_topview(mapped, ax=xy, legend=False)
+    for line in rz.lines[1:]:
+        line.set_color("tab:blue")
+    for (_, phi_deg, _), line in zip(cases, list(xy.lines), strict=True):
         phi = np.deg2rad(phi_deg)
         xy.plot(0.600 * np.cos(phi), 0.600 * np.sin(phi), marker="o", linestyle="none",
-                color=xy.lines[-1].get_color(), markersize=4)
+                color=line.get_color(), markersize=4)
     rz.set_title("Poloidal projection")
-    rz.legend(loc="lower center", fontsize=8)
+    rz.legend(rz.lines[:2], ("Translated plasma boundary", "CF6 traces"),
+              loc="lower center", fontsize=8)
     xy.set_title("Machine top view")
     xy.set(xlim=(-0.66, 0.66), ylim=(-0.66, 0.66))
     xy.legend(loc="center", fontsize=8, title="Port azimuth")
@@ -108,7 +111,7 @@ def main(directory: Path) -> None:
         if result.ok:
             case.save(str(directory / port / "waves_with_inputs.json"))
             rays.append(valid)
-            cases.append((port, row["phi_deg"], result.netcdf))
+            cases.append((port, row["phi_deg"], case))
         else:
             row.update(stderr=result.stderr[-300:], stdout=result.stdout[-300:])
         print(json.dumps(row), flush=True)
@@ -121,7 +124,7 @@ def main(directory: Path) -> None:
     }
     (directory / "summary.json").write_text(json.dumps(summary, indent=2) + "\n", encoding="utf-8")
     if cases:
-        _plot_ports(directory, cases, plasma)
+        _plot_ports(directory, cases)
     if len(cases) != len(ports):
         raise RuntimeError("Some CF6 candidates did not produce complete ray output; see summary.json")
 

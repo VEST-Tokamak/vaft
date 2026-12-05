@@ -107,33 +107,31 @@ in this mode. Each run retains its `sensitivity` provenance in the
 NetCDF sidecar and in `waves`. The summary and the comparison plot are
 written under `OUTPUT_DIR`. [Upper launcher evidence in #2615](https://github.com/VEST-Tokamak/vaft/issues/2615#issuecomment-7440893727).
 
-## Plotting raw GENRAY or mapped IMAS results
+## Plotting mapped waves
 
-The API in `vaft.plot.genray` accepts a `genray.nc` path, parsed output,
-a `GENRAYResult`, or an ODS/VAFT IMAS entry with `waves`. Each call
-returns `(figure, axes)`. Supply an existing `ax` to overlay cases.
+Load the ODS saved by the run and pass it to `vaft.omas.plot_waves_*`.
+These adapters read the mapped `waves` IDS and return `(figure, axes)`.
+Use `vaft.omas.extract_waves_*` to collect the view model for a renderer in
+`vaft.plot`, or `vaft.omas.dd_waves_*` to inspect the paths the plot reads.
 
 ```python
-from vaft.omas import load
-from vaft.plot.genray import (
-    plot_ray_power,
-    plot_ray_trajectories,
-    plot_ray_wavevector,
-    plot_wave_power_budget,
-)
+from vaft import omas, plot
 
-native = "OUTPUT_DIR/4U6/genray.nc"
-mapped = load("OUTPUT_DIR/4U6/waves_with_inputs.json")
-fig, ax = plot_ray_trajectories(mapped, projection="xy")
-fig, ax = plot_ray_trajectories(native, projection="3d")
-fig, ax = plot_ray_power(native, quantity="remaining")
-fig, ax = plot_ray_wavevector(mapped, component="n_parallel")
-fig, ax = plot_wave_power_budget(mapped)
+ods = omas.load("OUTPUT_DIR/4U6/waves_with_inputs.json")
+fig, ax = omas.plot_waves_geometry_poloidal(ods)
+fig, ax = omas.plot_waves_geometry_topview(ods)
+fig, ax = omas.plot_waves_geometry3d(ods)
+fig, ax = omas.plot_waves_profile_wavevector(ods, component="n_parallel")
+fig, ax = omas.plot_waves_overview_power_budget(ods)
+
+model = omas.extract_waves_geometry_topview(ods)
+fig, ax = plot.waves_geometry_topview(model)
 ```
 
-Trajectory projections are `rz`, `xy`, and `3d`. Ray profiles use arc
-length inside the plasma. The native remaining-power trace can include
-reflection losses, so cumulative electron absorption is offered only
-when the output supports that interpretation. Budget bars are limited
-to available totals. For the IMAS representation, the input bar sums
-the initial powers of the traced rays in the selected beam-tracing entry.
+Ray profiles use arc length inside the plasma. Use
+`plot_waves_profile_electron_absorption(ods)` when the selected beams
+store cumulative electron absorption. Budget bars show the sum of the
+selected traced beams' initial powers and any stored global absorption
+totals. The CF6 ray-only output has the traced input available.
+Use zero-based `wave_index` and `tracing_index` to select the wave and
+tracing, and `global_index` for the budget's global quantities.

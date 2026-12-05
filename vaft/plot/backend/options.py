@@ -66,6 +66,10 @@ def _specs() -> tuple[OptionSpec, ...]:
         OptionSpec("yunit", "str", description="display unit of the y axis"),
         OptionSpec("xunit", "str", description="display unit of the x axis"),
         OptionSpec("time_slice", "int", description="stored equilibrium slice index"),
+        OptionSpec("wave_index", "int", description="stored coherent wave index"),
+        OptionSpec("tracing_index", "int", description="stored ray tracing index"),
+        OptionSpec("global_index", "int", description="stored wave global quantities index"),
+        OptionSpec("component", "choice", description="wave-vector or refractive-index component"),
         OptionSpec("comparison_intent", "str", description="matched_baseline, controlled_sensitivity or exploratory_overlay"),
         OptionSpec("controlled_differences", "any", description="explicit axis.key scientific variations"),
         OptionSpec("time_tolerance", "float", description="maximum radial transport experimental-time mismatch [s]"),
@@ -300,6 +304,7 @@ EXTRACTION_OPTIONS: frozenset[str] = frozenset(OPTION_SCHEMA)
 #: Options only a computed view that declares them takes.  Any
 #: other plot refuses them by name, exactly as it refuses an unknown option.
 DECLARED_ONLY_OPTIONS: frozenset[str] = frozenset({
+    "wave_index", "tracing_index", "global_index", "component",
     "gradient_coordinate", "reference_length", "convention", "rational_q", "resonances",
     # The edge-q views' choices.
     "estimate_from", "q95_scaling", "start_configuration",

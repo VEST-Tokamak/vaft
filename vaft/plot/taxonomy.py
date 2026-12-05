@@ -147,6 +147,7 @@ _SUBJECTS = (
     Subject("impurity", "model", ("impurities",)),
     Subject("nbi", "machine", ("neutral_beam", "nubeam")),
     Subject("ec_launchers", "machine", ("ech", "ecrh", "electron_cyclotron")),
+    Subject("waves", "model"),
     Subject("chease", "code"),
     # Purpose-driven composites
     Subject("current", "composite"),

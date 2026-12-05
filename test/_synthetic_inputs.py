@@ -746,3 +746,25 @@ for _name in ("turbulent_transport_profile_energy_flux", "turbulent_transport_pr
               "turbulent_transport_overview"):
     SYNTHETIC[_name] = make_turbulent_transport
 del _name
+
+
+def make_waves(_sample: ODS) -> ODS:
+    out = ODS()
+    wave = "waves.coherent_wave.0"
+    beam = f"{wave}.beam_tracing.0.beam.0"
+    out[f"{beam}.position.r"] = np.array([0.8, 0.7])
+    out[f"{beam}.position.z"] = np.array([0.0, 0.05])
+    out[f"{beam}.position.phi"] = np.array([0.0, 0.2])
+    out[f"{beam}.length"] = np.array([0.0, 0.2])
+    out[f"{beam}.wave_vector.n_parallel"] = np.array([0.1, 0.2])
+    out[f"{beam}.electrons.power"] = np.array([0.0, 1500.0])
+    out[f"{beam}.power_initial"] = 3000.0
+    out[f"{wave}.global_quantities.0.power"] = 1500.0
+    out[f"{wave}.global_quantities.0.electrons.power_thermal"] = 1500.0
+    return out
+
+
+for _name in ("waves_geometry_poloidal", "waves_geometry_topview", "waves_geometry3d",
+              "waves_profile_electron_absorption", "waves_profile_wavevector", "waves_overview_power_budget"):
+    SYNTHETIC[_name] = make_waves
+del _name

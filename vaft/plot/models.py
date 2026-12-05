@@ -47,6 +47,7 @@ __all__ = [
     "TextSection",
     "TextSummary",
     "ViewModel",
+    "WavePowerBudget",
     "as_model_array",
 ]
 
@@ -1434,3 +1435,30 @@ class TextSummary(ViewModel):
         from ._xarray import text_summary_dataset
 
         return text_summary_dataset(self, **attrs)
+
+
+@dataclass(frozen=True)
+class WavePowerBudget(ViewModel):
+    """Named wave-power terms, in watts."""
+
+    terms: tuple[str, ...]
+    power: np.ndarray
+
+    def __post_init__(self) -> None:
+        _reject_data_objects(self.terms, where="WavePowerBudget.terms")
+        terms = tuple(self.terms)
+        power = as_model_array(self.power, where="WavePowerBudget.power")
+        if power.shape != (len(terms),):
+            raise ValueError("WavePowerBudget requires one power value per term")
+        object.__setattr__(self, "terms", terms)
+        object.__setattr__(self, "power", power)
+
+    def to_xarray(self, **attrs: Any) -> Any:
+        """Return the stored terms and powers in watts."""
+        import xarray as xr
+
+        return xr.Dataset(
+            {"power": ("term", self.power, {"units": "W"})},
+            coords={"term": list(self.terms)},
+            attrs=attrs,
+        )

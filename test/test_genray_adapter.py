@@ -503,45 +503,69 @@ def test_ray_only_output_still_requires_ray_stop_status(tmp_path):
     assert not read_genray_netcdf(path, ray_only=True)["complete"]
 
 
-def test_genray_plot_apis_agree_for_netcdf_and_mapped_waves(tmp_path):
+def test_standard_waves_plots_use_mapped_ods(tmp_path):
     from matplotlib import pyplot as plt
 
-    from vaft.plot.genray import (
-        plot_ray_power, plot_ray_trajectories, plot_ray_wavevector, plot_wave_power_budget,
-    )
+    from vaft import omas, plot
 
     path = _write_genray_nc(tmp_path / "genray.nc", refl_loss=0.0)
-    ods = genray_to_waves(read_genray_netcdf(path), ODS(), time=0.3)
+    parsed = read_genray_netcdf(path)
+    ods = genray_to_waves(parsed, ODS(), time=0.3)
+    saved = tmp_path / "mapped.json"
+    ods.save(str(saved))
+    path.unlink()
+    ods = omas.load(saved)
+    beam = "waves.coherent_wave.0.beam_tracing.0.beam.0"
+    ods[f"{beam}.position.phi"] = np.full(3, np.pi / 2)
 
-    for plot, kwargs in (
-        (plot_ray_trajectories, {}),
-        (plot_ray_trajectories, {"projection": "xy"}),
-        (plot_ray_trajectories, {"projection": "3d"}),
-        (plot_ray_power, {}),
-        (plot_ray_wavevector, {"component": "k_tor"}),
+    for name, options, expected in (
+        ("waves_geometry_poloidal", {}, ([0.8, 0.7, 0.6], [-0.36] * 3)),
+        ("waves_geometry_topview", {}, ([0.0] * 3, [0.8, 0.7, 0.6])),
+        ("waves_geometry3d", {}, ([0.0] * 3, [0.8, 0.7, 0.6], [-0.36] * 3)),
+        ("waves_profile_electron_absorption", {}, ([0.0, 0.1, 0.2], [0.0, 1000.0, 1500.0])),
+        ("waves_profile_wavevector", {"component": "k_tor"}, ([0.0, 0.1, 0.2], ods[f"{beam}.wave_vector.k_tor"])),
     ):
-        fig_raw, raw_ax = plot(path, **kwargs)
-        fig_imas, imas_ax = plot(ods, **kwargs)
-        if kwargs.get("projection") == "3d":
-            np.testing.assert_allclose(raw_ax.lines[0].get_data_3d(), imas_ax.lines[0].get_data_3d())
-        else:
-            np.testing.assert_allclose(raw_ax.lines[0].get_xydata(), imas_ax.lines[0].get_xydata())
-        plt.close(fig_raw)
-        plt.close(fig_imas)
+        adapter = getattr(omas, f"plot_{name}")
+        model = getattr(omas, f"extract_{name}")(ods, **options)
+        renderer = getattr(plot, name)
+        for figure, axes in (adapter(ods, **options), renderer(model)):
+            line = axes.lines[0]
+            values = line.get_data_3d() if name.endswith("3d") else line.get_data()
+            np.testing.assert_allclose(values, expected, atol=1e-12)
+            plt.close(figure)
+        for raw in (path, str(path), parsed):
+            with pytest.raises(TypeError, match="omas ODS"):
+                adapter(raw)
+        with pytest.raises(TypeError, match="vaft.plot.models"):
+            renderer(ods)
 
-    fig, ax = plot_wave_power_budget(ods)
+    model = omas.extract_waves_overview_power_budget(ods)
+    assert model.terms == ("Traced input", "Total absorbed", "Electron absorbed")
+    fig, ax = omas.plot_waves_overview_power_budget(ods)
     assert [bar.get_height() for bar in ax.patches] == pytest.approx([3000, 1500, 1500])
     plt.close(fig)
 
 
-def test_genray_power_plots_keep_reflection_loss_distinct(tmp_path):
-    from matplotlib import pyplot as plt
-
-    from vaft.plot.genray import plot_ray_power
+def test_waves_plots_keep_missing_power_distinct_from_zero(tmp_path):
+    from vaft import omas
 
     path = _write_genray_nc(tmp_path / "genray.nc", refl_loss=0.1)
-    fig, ax = plot_ray_power(path, quantity="remaining")
-    assert ax.lines[0].get_ydata() == pytest.approx([3000, 2000, 1500])
-    plt.close(fig)
-    with pytest.raises(ValueError, match="no absorbed data"):
-        plot_ray_power(path)
+    ods = genray_to_waves(read_genray_netcdf(path), ODS(), time=0.3)
+    wave = "waves.coherent_wave.0"
+    with pytest.raises(ValueError, match=r"electrons\.power"):
+        omas.extract_waves_profile_electron_absorption(ods)
+    with pytest.raises(ValueError, match="has no beams"):
+        omas.plot_waves_geometry_poloidal(ODS())
+    del ods[f"{wave}.global_quantities.0.power"]
+    ods[f"{wave}.global_quantities.0.electrons.power_thermal"] = 0.0
+    model = omas.extract_waves_overview_power_budget(ods)
+    assert model.terms == ("Traced input", "Electron absorbed")
+    assert model.power == pytest.approx([3000.0, 0.0])
+    with pytest.raises(ValueError, match="no beams"):
+        omas.extract_waves_geometry_poloidal(ods, wave_index=1)
+    ods["waves.coherent_wave.1.beam_tracing.0.time"] = 0.2
+    beam = "waves.coherent_wave.1.beam_tracing.1.beam.0"
+    ods[f"{beam}.position.r"] = np.array([0.7, 0.6])
+    ods[f"{beam}.position.z"] = np.array([0.36, 0.35])
+    selected = omas.extract_waves_geometry_poloidal(ods, wave_index=1, tracing_index=1)
+    assert selected.layers[0].z == pytest.approx([0.36, 0.35])
