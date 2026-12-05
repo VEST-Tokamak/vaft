@@ -102,6 +102,133 @@ sources:
         sha256: 2796a12d8f5509ada5865d83ec6d0cf7110a36ce0a7c27c8bd10e71de5c925ba
       - name: kineticEfit/IDS_48224.mat
         sha256: a1d9198b7025874824c6b5e6fa739833338de344b3c04540a68d58449471ca7b
+    optical_calibration:
+      source_date: '2025-11-14'
+      optical_channel_order:
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      - 6
+      - 7
+      - 8
+      - 9
+      - 10
+      four_oclock_ids:
+        port: 4MM10
+        phi_deg_imas: 240
+        quantity: plan-view perpendicular distance r_perp
+        previous_mm:
+        - 578.029
+        - 548.778
+        - 519.484
+        - 488.366
+        - 457.495
+        - 424.371
+        - 391.227
+        - 359.091
+        - 322.061
+        - 290.293
+        present_mm:
+        - 569.548
+        - 542.421
+        - 511.126
+        - 481.246
+        - 449.794
+        - 413.878
+        - 379.179
+        - 345.066
+        - 309.529
+        - 271.464
+      four_oclock_ces:
+        port: 4MM10
+        phi_deg_imas: 240
+        quantity: tabulated CES viewing radius; distinct from the IDS perpendicular
+          distance
+        previous_mm:
+        - 582.63
+        - 550.038
+        - 519.49
+        - 489.446
+        - 461.243
+        - 433.038
+        - 407.676
+        - 382.495
+        - 357.851
+        - 334.867
+        present_mm:
+        - 748.943
+        - 678.535
+        - 604.578
+        - 546.067
+        - 492.559
+        - 435.596
+        - 388.332
+        - 346.956
+        - 309.628
+        - 275.713
+        processed_radius_match:
+          order: Ch 10 through Ch 1, ascending radius in the MAT variable LOS
+          artifacts:
+          - name: CES_47514.mat
+            sha256: 0085e71fd4690bd7feaa9d87a881ecb27a4a52bc7505a3d45756158507086283
+          - name: CES_48388_300ms.mat
+            sha256: 937a41ea91fc88cec11fb47ec01e423e20cd368c62fcd46dc6031e9bf8e5aac0
+          - name: CES_48390_300ms.mat
+            sha256: b891539f9c37c552682245a981fcd0695e91070f03ce6eac95d18a6b212390da
+      ten_oclock_ids:
+        port: 10MR
+        phi_deg_imas: 60
+        quantity: documented viewing port; no confirmed numerical channel geometry
+      historical_2024_ces:
+        source_date: '2024-08-09'
+        optical_path:
+          collecting_paths:
+            CES: 4 o'clock (LOS 1)
+            IDS: 10 o'clock (LOS 2)
+          spectrometer_input: collection lens, fiber bundle, incident lens, dichroic
+            splitter
+          dichroic_crossover_nm: 550
+          transmitted_branch: VPG 656.3 nm to Andor iXon Ultra 888
+          reflected_branch: HDG 468.6 nm to Princeton Instruments PI-MAX4
+        viewing_radius_m:
+        - 0.407
+        - 0.423
+        - 0.451
+        - 0.474
+        - 0.499
+        - 0.517
+        - 0.537
+        - 0.555
+        - 0.581
+        - 0.616
+        viewing_angle_deg:
+        - 148.85
+        - 151.85
+        - 153.01
+        - 154.76
+        - 155.93
+        - 156.37
+        - 156.54
+        - 157.37
+        - 156.26
+        - 154.91
+        angle_reference: Local angle theta as drawn in the slide; no IMAS azimuth
+          implied
+      los_status: Calibration values and port identities only. The archived tables
+        omit surveyed chord endpoints and the 40-point IDS_48224 product has no fiber-channel
+        correspondence.
+      evidence:
+      - name: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+        sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+        locator: slides 2, 4, and 6
+      - name: 2025-11-14 IDS/CES calibration
+        locator: slides 3–4, Previous and Present tables
+        sha256: 2796a12d8f5509ada5865d83ec6d0cf7110a36ce0a7c27c8bd10e71de5c925ba
+      - name: 2024-08-09 Development of CES
+        locator: PPTX slides 9, 11 and 12, optics photograph and two-position alignment
+        sha256: e2bfb8bcd8a1a71f88c0a618aac8a46d07f8d07cdeb25da46ea129991aeb7a67
   core_profiles:
     source_shot: 48224
     source_artifact: samples/48224/omas.json.gz
@@ -206,6 +333,23 @@ sources:
     - path: vaft/machine_mapping/registry.py
       sha256: d3c9ae94b428bc694ab31d8b203a9fba25fa11ecb7571d4819cd3a80bcacd3a4
 geometry_sources:
+  fast_camera_pose:
+    source_artifact: geometry/camera_visible/pose_39915.json
+    source_sha256: 3e5c5357eb442e3a034eba801337910c6c26b2072f7e9d4972ed2d419da5909c
+    model_reference_shot: 39915
+    ids:
+    - camera_visible
+    source_time: shot-specific calibration
+    processing: calibrated_optical_axis(39915); legacy 2MR/10MR landmark azimuths
+      aligned to the VEST clock by the CAD comparison in PR 2592
+    value_kind: principal optical ray of the effective pinhole; display axis only
+    geometry_compatibility: 6MR entrance, shot 39915 reference; inherits the Z/scale
+      of the packaged image fit
+    mapping_sources:
+    - path: vaft/machine_mapping/camera_visible.py
+      sha256: 8073cd5560d44176875fc3f756fb0f334e9cdd884dfe788ae12d3d8ecd1d4e5a
+    - path: vaft/machine_mapping/vest.yaml
+      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
   coil_filament_model:
     source_artifact: gpec/vest_MID.dat
     source_sha256: e718d7025b097daa155fa0d23e881299b8a02533cfd44596ba5ad09657ef5671
@@ -257,6 +401,24 @@ geometry_records:
   value_kind: derived geometry; not surveyed as-built trajectory
   derivation: thomson_scattering.py entry/dump ports, vest port map, 0.803 m port-flange
     radius; midplane path
+- family: camera_visible
+  semantic: directed_axis
+  label: FAST camera 6MR principal optical axis (#39915)
+  r_m:
+  - 0.9660138061624237
+  z_m:
+  - -0.0154578247906905
+  phi_rad:
+  - 3.1163698989069766
+  direction_xyz:
+  - 0.9996848366443088
+  - -0.020622685858686613
+  - 0.014315453587516128
+  source_keys:
+  - fast_camera_pose
+  value_kind: calibration-derived effective pinhole and principal ray
+  derivation: Inverse OpenCV extrinsic and +Z camera direction. Legacy poses are rotated
+    from 6MR at 270 deg to IMAS 180 deg. Display length is configurable.
 - family: ec_launchers
   semantic: point
   label: EC 6 kW launch position (provisional CAD)

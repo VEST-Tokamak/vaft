@@ -135,7 +135,7 @@ def test_small_fixture_sources_and_reflected_chord():
     records = machine_geometry_registry(data, manifest=manifest)
     assert set(data.flat()) == before
     assert {record.family for record in records} == {"thomson_scattering", "charge_exchange", "langmuir_probes", "interferometer", "soft_x_rays", "coils_non_axisymmetric", "ec_launchers", "nbi",
-                                                    "flux_loop", "b_field_pol_probe"}  # magnetics included
+                                                    "flux_loop", "b_field_pol_probe", "camera_visible"}
     chords = [record for record in records if record.family == "interferometer"]
     assert [record.r.size for record in chords] == [3, 2]
     assert [next(iter(json.loads(record.provenance_json)["sources"])) for record in chords] == [
@@ -223,6 +223,11 @@ def test_fixture_derived_paths_and_sources_are_numerically_consistent():
     projected = project_machine_geometry(nbi_axis, "top", axis_length=0.25, samples_per_segment=2)
     np.testing.assert_allclose([projected.r[-1], projected.z[-1]], tangent[:2], atol=1e-10)
     assert manifest["camera_calibration_reference"]["camera_shot"] == 39915
+    from vaft.machine_mapping.camera_visible import calibrated_optical_axis
+    axis, = (record for record in records if record.family == "camera_visible")
+    center, direction = calibrated_optical_axis(39915)
+    np.testing.assert_allclose(axis.xyz[0], center, atol=1e-14)
+    np.testing.assert_allclose(axis.direction_xyz, direction, atol=1e-14)
     from vaft.omas.process_wrapper import camera_projection_for
     camera = camera_projection_for(39915)
     site = sites[0]
@@ -428,3 +433,34 @@ def test_shared_machine_topview_projects_the_3d_pf_coil_rings():
                  for layer in top.layers if layer.style.get("color") == "feature:coil"}
     assert expected
     assert expected == projected
+
+@pytest.mark.parametrize("shot", [34764, 39915])
+def test_fast_camera_axis_is_shot_scoped_and_reprojects_to_principal_point(shot):
+    from omas import ODS
+
+    from vaft.data import data_path
+    from vaft.omas.process_wrapper import camera_projection_for
+
+    data = ODS()
+    data["dataset_description.data_entry.machine"] = "VEST"
+    data["dataset_description.data_entry.pulse"] = shot
+    family = ("camera_visible",)
+    axis, = machine_geometry_registry(data, families=family)
+    assert axis.semantic == "directed_axis"
+    assert json.loads(axis.provenance_json)["source_shot"] == shot
+    assert axis.xyz[0, 0] < -0.8
+    assert axis.direction_xyz[0] > 0.99
+    depths = np.array([0.3, 0.6, 1.2])
+    points = axis.xyz + depths[:, None] * axis.direction_xyz
+    # Project through the shipped calibration, whose horizontal frame is
+    # still the legacy one, i.e. (x, y)_native = (-y, x)_IMAS.
+    camera = camera_projection_for(shot)
+    pose = json.loads(data_path(f"geometry/camera_visible/pose_{shot}.json").read_text(encoding="utf-8"))
+    if "world_frame" not in pose:
+        points = points[:, [1, 0, 2]] * [-1, 1, 1]
+    pixels, valid = camera.project(points * 100.0)
+    assert valid.all()
+    np.testing.assert_allclose(pixels, np.tile(camera.camera_matrix[:2, 2], (3, 1)), atol=1e-9)
+    assert all(machine_geometry_view(data, view, families=family).layers for view in ("rz", "top", "3d"))
+    data["dataset_description.data_entry.pulse"] = 47518
+    assert machine_geometry_registry(data, families=family) == ()

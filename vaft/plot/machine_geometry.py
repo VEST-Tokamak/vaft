@@ -131,7 +131,7 @@ _FAMILY_IDS = {family: "magnetics" for family in (*_MAGNETIC_RINGS, *_MAGNETIC_P
 # Only the interferometer line of sight has a reflection point in the DD.
 _REFLECTED_LOS = {"interferometer"}
 MACHINE_GEOMETRY_FAMILIES = (*_POINTS, *_LOS, "coils_non_axisymmetric", "ec_launchers", "nbi",
-                             *_MAGNETIC_RINGS, *_MAGNETIC_POINTS)
+                             *_MAGNETIC_RINGS, *_MAGNETIC_POINTS, "camera_visible")
 _FAMILY_LABELS = {
     "thomson_scattering": "Thomson channel sites",
     "charge_exchange": "CX measurement sites",
@@ -147,6 +147,7 @@ _FAMILY_LABELS = {
     "barometry": "Pressure gauges",
     "bolometer": "Bolometer LOS",
     "spectrometer_uv": "UV spectrometer LOS",
+    "camera_visible": "FAST camera principal optical axis",
 }
 
 
@@ -197,7 +198,8 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
     ``manifest`` carries fixture provenance and explicit mapper-derived
     geometry for paths that DD 3.41 cannot represent.
     Unknown families raise; mapped families with absent coordinates yield no
-    record. Gas injection and CES LOS are intentionally not registered.
+    record. The FAST camera axis uses a packaged calibration for the data shot
+    or the explicit cross-shot geometry reference.
     """
     selected = MACHINE_GEOMETRY_FAMILIES if families is None else families
     unknown = set(selected) - set(MACHINE_GEOMETRY_FAMILIES)
@@ -422,6 +424,32 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
             provenance_json=json.dumps(source, sort_keys=True),
             direction_xyz=entry.get("direction_xyz"),
         ))
+    if "camera_visible" in selected and not any(record.family == "camera_visible" for record in records):
+        from vaft.machine_mapping.camera_visible import (
+            CAMERA_OPTICAL_AXIS_SHOTS, CAMERA_PORT, calibrated_optical_axis,
+        )
+        from vaft.machine_mapping.pf_active import resolve_geometry_asset
+
+        machine = get(data, "dataset_description.data_entry.machine")
+        shot = get(data, "dataset_description.data_entry.pulse")
+        if str(machine).upper() == "VEST" and shot in CAMERA_OPTICAL_AXIS_SHOTS:
+            import hashlib
+
+            shot = int(shot)
+            center, direction = calibrated_optical_axis(shot)
+            x, y, z = center
+            asset = f"camera_visible/pose_{shot}.json"
+            digest = hashlib.sha256(resolve_geometry_asset(asset).read_bytes()).hexdigest()
+            records.append(MachineGeometry(
+                "camera_visible", "directed_axis", [np.hypot(x, y)], [z],
+                [np.arctan2(y, x) % (2 * np.pi)], f"FAST camera {CAMERA_PORT} principal optical axis",
+                "vaft.machine_mapping.camera_visible.calibrated_optical_axis",
+                json.dumps({"source_shot": shot, "port": CAMERA_PORT,
+                            "source_artifact": f"geometry/{asset}", "source_sha256": digest,
+                            "value_kind": "calibration-derived effective pinhole and principal ray"},
+                           sort_keys=True),
+                direction_xyz=direction,
+            ))
     return tuple(records)
 
 
@@ -508,6 +536,9 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
     layers = []
     labelled: set[tuple[str, str, bool]] = set()
     for index, record in enumerate(records):
+        if view == "camera" and record.family == "camera_visible":
+            # The principal ray collapses to its own camera's principal pixel.
+            continue
         layer = project_machine_geometry(
             record, view, projection=projection, axis_length=axis_length,
             samples_per_segment=samples_per_segment,
@@ -516,6 +547,8 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
             continue
         position = MACHINE_GEOMETRY_FAMILIES.index(record.family)
         style = {"color": f"C{position}"}
+        if record.family == "camera_visible":
+            style.update(color="#7040a0", lw=2.0)
         if record.family == "soft_x_rays":
             style.update(lw=0.8, alpha=0.45)
         if record.family in _POINT_MARKERS:

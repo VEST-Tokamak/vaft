@@ -18,6 +18,7 @@ import numpy as np
 import yaml
 from omas import ODS
 
+from vaft.machine_mapping.camera_visible import CAMERA_PORT, calibrated_optical_axis
 from vaft.machine_mapping.coils_non_axisymmetric import coils_non_axisymmetric
 from vaft.machine_mapping.ec_launchers import resolve_ec_launcher_geometry
 from vaft.machine_mapping.interferometer import interferometer
@@ -92,6 +93,17 @@ def _geometry_records() -> list[dict]:
         "source_keys": ["thomson_scattering"],
         "value_kind": "derived geometry; not surveyed as-built trajectory",
         "derivation": "thomson_scattering.py entry/dump ports, vest port map, 0.803 m port-flange radius; midplane path",
+    })
+    center, direction = calibrated_optical_axis(39915)
+    x, y, z = center
+    records.append({
+        "family": "camera_visible", "semantic": "directed_axis",
+        "label": f"FAST camera {CAMERA_PORT} principal optical axis (#39915)",
+        "r_m": [float(np.hypot(x, y))], "z_m": [float(z)],
+        "phi_rad": [float(np.arctan2(y, x) % (2 * np.pi))],
+        "direction_xyz": direction.tolist(), "source_keys": ["fast_camera_pose"],
+        "value_kind": "calibration-derived effective pinhole and principal ray",
+        "derivation": "Inverse OpenCV extrinsic and +Z camera direction. Legacy poses are rotated from 6MR at 270 deg to IMAS 180 deg. Display length is configurable.",
     })
     ec = resolve_ec_launcher_geometry(39915)
     if ec is None:
@@ -300,6 +312,15 @@ def main() -> None:
         },
     }
     manifest["geometry_sources"] = {
+        "fast_camera_pose": {
+            "source_artifact": "geometry/camera_visible/pose_39915.json",
+            "source_sha256": _hash("geometry/camera_visible/pose_39915.json"),
+            "model_reference_shot": 39915, "ids": ["camera_visible"],
+            "source_time": "shot-specific calibration",
+            "processing": "calibrated_optical_axis(39915); legacy 2MR/10MR landmark azimuths aligned to the VEST clock by the CAD comparison in PR 2592",
+            "value_kind": "principal optical ray of the effective pinhole; display axis only",
+            "geometry_compatibility": "6MR entrance, shot 39915 reference; inherits the Z/scale of the packaged image fit",
+        },
         "coil_filament_model": {
             "source_artifact": "gpec/vest_MID.dat", "source_sha256": _hash("gpec/vest_MID.dat"),
             "model_reference_shot": 48226,
@@ -355,6 +376,54 @@ def main() -> None:
             {"name": "kineticEfit/IDS_48224.mat", "sha256": _hash("kineticEfit/IDS_48224.mat")},
         ],
     }
+    manifest["sources"]["charge_exchange"]["optical_calibration"] = {
+        "source_date": "2025-11-14",
+        "optical_channel_order": list(range(1, 11)),
+        "four_oclock_ids": {
+            "port": "4MM10", "phi_deg_imas": 240, "quantity": "plan-view perpendicular distance r_perp",
+            "previous_mm": [578.029, 548.778, 519.484, 488.366, 457.495, 424.371, 391.227, 359.091, 322.061, 290.293],
+            "present_mm": [569.548, 542.421, 511.126, 481.246, 449.794, 413.878, 379.179, 345.066, 309.529, 271.464],
+        },
+        "four_oclock_ces": {
+            "port": "4MM10", "phi_deg_imas": 240,
+            "quantity": "tabulated CES viewing radius; distinct from the IDS perpendicular distance",
+            "previous_mm": [582.630, 550.038, 519.490, 489.446, 461.243, 433.038, 407.676, 382.495, 357.851, 334.867],
+            "present_mm": [748.943, 678.535, 604.578, 546.067, 492.559, 435.596, 388.332, 346.956, 309.628, 275.713],
+            "processed_radius_match": {
+                "order": "Ch 10 through Ch 1, ascending radius in the MAT variable LOS",
+                "artifacts": [
+                    {"name": "CES_47514.mat", "sha256": "0085e71fd4690bd7feaa9d87a881ecb27a4a52bc7505a3d45756158507086283"},
+                    {"name": "CES_48388_300ms.mat", "sha256": "937a41ea91fc88cec11fb47ec01e423e20cd368c62fcd46dc6031e9bf8e5aac0"},
+                    {"name": "CES_48390_300ms.mat", "sha256": "b891539f9c37c552682245a981fcd0695e91070f03ce6eac95d18a6b212390da"},
+                ],
+            },
+        },
+        "ten_oclock_ids": {
+            "port": "10MR", "phi_deg_imas": 60,
+            "quantity": "documented viewing port; no confirmed numerical channel geometry",
+        },
+        "historical_2024_ces": {
+            "source_date": "2024-08-09",
+            "optical_path": {
+                "collecting_paths": {"CES": "4 o'clock (LOS 1)", "IDS": "10 o'clock (LOS 2)"},
+                "spectrometer_input": "collection lens, fiber bundle, incident lens, dichroic splitter",
+                "dichroic_crossover_nm": 550,
+                "transmitted_branch": "VPG 656.3 nm to Andor iXon Ultra 888",
+                "reflected_branch": "HDG 468.6 nm to Princeton Instruments PI-MAX4",
+            },
+            "viewing_radius_m": [0.407, 0.423, 0.451, 0.474, 0.499, 0.517, 0.537, 0.555, 0.581, 0.616],
+            "viewing_angle_deg": [148.85, 151.85, 153.01, 154.76, 155.93, 156.37, 156.54, 157.37, 156.26, 154.91],
+            "angle_reference": "Local angle theta as drawn in the slide; no IMAS azimuth implied",
+        },
+        "los_status": "Calibration values and port identities only. The archived tables omit surveyed chord endpoints and the 40-point IDS_48224 product has no fiber-channel correspondence.",
+        "evidence": [
+            {**port_drawing, "locator": "slides 2, 4, and 6"},
+            {"name": "2025-11-14 IDS/CES calibration", "locator": "slides 3–4, Previous and Present tables",
+             "sha256": "2796a12d8f5509ada5865d83ec6d0cf7110a36ce0a7c27c8bd10e71de5c925ba"},
+            {"name": "2024-08-09 Development of CES", "locator": "PPTX slides 9, 11 and 12, optics photograph and two-position alignment",
+             "sha256": "e2bfb8bcd8a1a71f88c0a618aac8a46d07f8d07cdeb25da46ea129991aeb7a67"},
+        ],
+    }
     for family in ("interferometer_94ghz", "interferometer_282ghz"):
         manifest["sources"][family]["mapping_sources"] = [
             {"path": path, "sha256": hashlib.sha256(
@@ -371,6 +440,7 @@ def main() -> None:
         "ec_launcher_geometry": ("vaft/machine_mapping/ec_launchers.py", "vaft/machine_mapping/registry.py"),
         "nbi_model": ("vaft/machine_mapping/nbi.py", "vaft/machine_mapping/vest.yaml", "vaft/machine_mapping/registry.py"),
         "coil_filament_model": ("vaft/machine_mapping/coils_non_axisymmetric.py",),
+        "fast_camera_pose": ("vaft/machine_mapping/camera_visible.py", "vaft/machine_mapping/vest.yaml"),
     }
     for source_key, paths in mapping_sources.items():
         (manifest["sources"].get(source_key) or manifest["geometry_sources"][source_key])["mapping_sources"] = [
