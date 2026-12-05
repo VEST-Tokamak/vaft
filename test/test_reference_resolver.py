@@ -161,11 +161,40 @@ def test_corrupt_download_is_rejected_and_nothing_is_cached(env):
     assert not [p for p in namespace.iterdir() if not p.name.startswith(".")]
 
 
-def test_truncated_or_oversized_download_is_rejected(env):
+@pytest.mark.parametrize("payload", [OMAS + b"extra", OMAS[:-10]], ids=["oversized", "truncated"])
+def test_truncated_or_oversized_download_is_rejected(env, payload):
     _write_root(env["root"], checkout=False)
-    env["served"][sample_release.asset_name(REF, "omas.json.gz")] = OMAS + b"extra"
+    env["served"][sample_release.asset_name(REF, "omas.json.gz")] = payload
     with pytest.raises(resolver.ReferenceIntegrityError):
         resolver.resolve(SHOT, "omas.json.gz")
+
+
+def test_missing_release_asset_is_unavailable_not_corrupt(env):
+    _write_root(env["root"], checkout=False)
+    del env["served"][sample_release.asset_name(REF, "omas.json.gz")]
+    with pytest.raises(resolver.ReferenceUnavailableError, match="404") as excinfo:
+        resources.sample(SHOT)
+    assert excinfo.value.reason == "network"
+    assert "Clone the VAFT" not in str(excinfo.value)  # not mislabelled as repository-only
+
+
+def test_unwritable_cache_is_a_file_not_found_with_guidance(env, monkeypatch):
+    _write_root(env["root"], checkout=False)
+
+    def refuse(*args, **kwargs):
+        raise PermissionError("read-only file system")
+
+    monkeypatch.setattr(storage, "publish_entry", refuse)
+    with pytest.raises(FileNotFoundError, match="VAFT_CACHE_DIR to a writable") as excinfo:
+        resources.sample(SHOT)
+    assert excinfo.value.reason == "cache"
+
+
+def test_windows_style_paths_are_refused(env):
+    _write_root(env["root"])
+    for bad in ("..\\..\\x", "C:/x", "source\\big.json.gz"):
+        with pytest.raises(ValueError, match="relative"):
+            resolver.resolve(SHOT, bad)
 
 
 def test_corrupt_cache_entry_is_reported_not_redownloaded(env):
@@ -185,6 +214,7 @@ def test_offline_mode_raises_the_explicit_error(env, monkeypatch):
         resolver.resolve(SHOT, "omas.json.gz")
     message = str(excinfo.value)
     assert isinstance(excinfo.value, resolver.ReferenceUnavailableError)
+    assert excinfo.value.reason == "offline"
     for needle in (str(SHOT), REF, _sha(OMAS), "VAFT_OFFLINE", f"vaft data fetch {SHOT}"):
         assert needle in message
     assert env["requests"] == []
@@ -206,6 +236,7 @@ def test_unpublished_asset_keeps_the_repository_only_message(env):
 
 
 def test_concurrent_fetches_publish_one_complete_entry(env):
+    """Threads here; cross-process atomicity is storage.publish_entry's rename under its flock."""
     _write_root(env["root"], checkout=False)
     with ThreadPoolExecutor(max_workers=6) as pool:
         paths = list(pool.map(lambda _: resolver.resolve(SHOT, "source/big.json.gz").path, range(6)))
@@ -283,7 +314,7 @@ def test_cli_fetch_verify_where(env):
 
     out = io.StringIO()
     assert cli.main(["verify", str(SHOT)], out=out) == 0
-    assert "2 verified" in out.getvalue() or "3 verified" in out.getvalue()
+    assert "3 verified, 0 missing, 0 corrupt" in out.getvalue()  # 2 cached + small record
 
     # corrupt a cached copy: verify reports it and fails
     entry = env["cache"] / "references" / "samples" / sample_release.asset_name(REF, "omas.json.gz")
@@ -321,3 +352,13 @@ def test_real_samples_resolve_from_the_checkout_and_match_the_lock(monkeypatch):
                 checked += 1
     if resources.data_path("samples/39915/imas.nc").is_file():  # full checkout, not the wheel
         assert checked >= 10
+
+
+def test_mcp_list_samples_never_downloads(env):
+    """Listing samples is a probe: published-but-absent files stay absent."""
+    from vaft.mcp import _tools
+
+    _write_root(env["root"], checkout=False)
+    rows = json.loads(json.dumps(_tools.list_samples()))
+    assert env["requests"] == []
+    assert next(r for r in rows["items"] if r["shot"] == SHOT)["installed"] is False

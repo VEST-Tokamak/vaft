@@ -4,7 +4,9 @@
 samples (default: all) local, downloading into the shared cache only what is
 neither in the checkout nor already cached; run it before going offline, on a
 cluster login node, or in CI. ``vaft data verify [SHOT ...]`` re-hashes every
-local copy (checkout and cache) against the Release lock and the manifests.
+local copy (checkout and cache) against the Release lock and the manifests; it
+fails only on corrupt copies, since a file that is simply not local yet is
+what ``fetch`` is for.
 ``vaft data where SHOT`` prints where each registered file of one sample
 resolves (checkout, cache or missing) without touching the network.
 

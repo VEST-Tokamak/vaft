@@ -72,8 +72,15 @@ class ReferenceUnavailableError(FileNotFoundError):
     """A registered sample file is neither local nor downloadable right now.
 
     A :class:`FileNotFoundError`, so callers that handled a missing checkout
-    file before #2329 keep working.
+    file before #2329 keep working. ``reason`` says why: ``"not_released"``
+    (the file is never a Release asset), ``"unpublished"`` (its asset is not
+    uploaded yet), ``"offline"`` (downloads disabled), ``"network"`` (the
+    download failed) or ``"cache"`` (the cache cannot be written).
     """
+
+    def __init__(self, message: str, reason: str = "network") -> None:
+        super().__init__(message)
+        self.reason = reason
 
 
 class ReferenceIntegrityError(ValueError):
@@ -143,8 +150,9 @@ def _lock() -> dict[str, Any]:
 
 
 def _clean_relative(path: str) -> str:
-    pure = PurePosixPath(str(path))
-    if pure.is_absolute() or ".." in pure.parts or not pure.parts:
+    text = str(path)
+    pure = PurePosixPath(text)
+    if "\\" in text or ":" in text or pure.is_absolute() or ".." in pure.parts or not pure.parts:
         raise ValueError(f"Sample file path must be relative to the sample directory: {path!r}")
     return pure.as_posix()
 
@@ -308,6 +316,8 @@ def _cache(expected: Expected, cache: str | os.PathLike[str] | None) -> Path | N
         return None
     path = entry / PurePosixPath(expected.path).name
     if not path.is_file():
+        if not entry.is_dir():  # removed by `vaft cache clear` meanwhile: a plain miss
+            return None
         raise ReferenceIntegrityError(
             f"Cache entry {entry} has no {path.name}. " + _repair_hint(expected, "cache")
         )
@@ -353,7 +363,24 @@ def _download(expected: Expected, cache: str | os.PathLike[str] | None, timeout:
                 f"{expected.size} bytes with {expected.sha256}. Nothing was cached."
             )
 
-    entry = storage.publish_entry(
+    try:
+        entry = _publish(storage, expected, populate, cache)
+    except (ReferenceUnavailableError, ReferenceIntegrityError):
+        raise
+    except (OSError, ValueError) as exc:
+        raise ReferenceUnavailableError(
+            f"Could not write sample {expected.shot} ({expected.reference_id}) {expected.path} "
+            f"into the cache {_namespace_dir(cache)}: {exc}. Set VAFT_CACHE_DIR to a writable "
+            "directory.",
+            "cache",
+        ) from exc
+    path = entry / name
+    _check(path, expected, "cache")
+    return path
+
+
+def _publish(storage, expected: Expected, populate, cache) -> Path:
+    return storage.publish_entry(
         NAMESPACE,
         expected.asset,
         populate,
@@ -367,16 +394,14 @@ def _download(expected: Expected, cache: str | os.PathLike[str] | None, timeout:
         },
         override=cache,
     )
-    path = entry / name
-    _check(path, expected, "cache")
-    return path
 
 
-def _unavailable(expected: Expected, reason: str) -> ReferenceUnavailableError:
+def _unavailable(expected: Expected, why: str, reason: str) -> ReferenceUnavailableError:
     sha = expected.sha256 or "not pinned"
     return ReferenceUnavailableError(
         f"VAFT sample {expected.shot} file {expected.path} (reference_id "
-        f"{expected.reference_id or 'unregistered'}, SHA-256 {sha}) is not available: {reason}"
+        f"{expected.reference_id or 'unregistered'}, SHA-256 {sha}) is not available: {why}",
+        reason,
     )
 
 
@@ -426,12 +451,20 @@ def resolve(
             expected,
             "it is not in this checkout or installation and is not a Release asset. "
             "Clone the VAFT GitHub repository to access it.",
+            "not_released",
         )
     if expected.status != "published":
         raise _unavailable(
             expected,
             f"its Release asset {expected.asset} is {expected.status or 'not recorded'}, "
             "not published yet. Clone the VAFT GitHub repository to access it.",
+            "unpublished",
+        )
+    if expected.url is None:
+        raise _unavailable(
+            expected,
+            "the Release lock records it as published but names no repository or release tag.",
+            "unpublished",
         )
     if offline() or not download:
         why = f"{OFFLINE_ENV} is set" if offline() else "downloading was disabled"
@@ -439,6 +472,7 @@ def resolve(
             expected,
             f"it is not in the cache and {why}. Run `{hint}` on a machine with network "
             f"access (cache: {_namespace_dir(cache)}).",
+            "offline",
         )
     found = _download(expected, cache, timeout)
     return Resolved(found, "download", expected.shot, expected.path, expected.reference_id, expected.sha256)

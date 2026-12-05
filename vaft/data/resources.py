@@ -157,14 +157,17 @@ def sample(shot: int, representation: str = "omas") -> Path:
     try:
         return reference_resolver.resolve(int(shot), str(record["path"])).path
     except reference_resolver.ReferenceUnavailableError as exc:
+        if exc.reason not in {"unpublished", "not_released"}:
+            raise  # offline, network or cache failure: its own message says what to do
         path = data_path(f"samples/{int(shot)}/{record['path']}")
         if record.get("package") == "repository-only":
             raise reference_resolver.ReferenceUnavailableError(
                 _repository_only_message(int(shot), storage_name, path, representations)
-                + f" ({exc})"
+                + f" ({exc})",
+                exc.reason,
             ) from exc
         raise reference_resolver.ReferenceUnavailableError(
-            f"Registered VAFT sample artifact is missing: {path} ({exc})"
+            f"Registered VAFT sample artifact is missing: {path} ({exc})", exc.reason
         ) from exc
 
 
