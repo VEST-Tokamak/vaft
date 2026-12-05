@@ -355,6 +355,11 @@ class GuazzottoFreidbergEquilibrium:
 class CurrentMomentRepresentation:
     """Toroidal current density reduced to its total, centroid and central moments.
 
+    ``centroid_r`` and ``centroid_z`` are the *geometric current centroid*
+    ``(<R>_J, <Z>_J)``, also available as :attr:`geometric_current_centroid`.
+    It is not the toroidal *magnetic current centre*, which weights the
+    current by ``R**2`` (:class:`ToroidalCurrentMomentRepresentation`).
+
     ``central_moments[(p, q)]`` is the *normalized central* moment
     ``mu_pq = (1/I_p) * integral (R - R_c)**p (Z - Z_c)**q J_phi dA`` in
     m**(p+q), for ``2 <= p + q <= max_order``; ``mu_10 = mu_01 = 0`` by the
@@ -376,6 +381,56 @@ class CurrentMomentRepresentation:
         """The second-order tensor ``[[mu_20, mu_11], [mu_11, mu_02]]`` [m^2]."""
         m = self.central_moments
         return np.array([[m[(2, 0)], m[(1, 1)]], [m[(1, 1)], m[(0, 2)]]], dtype=float)
+
+    @property
+    def geometric_current_centroid(self) -> tuple[float, float]:
+        """``(<R>_J, <Z>_J)``, the explicitly named geometric current centroid [m]."""
+        return (self.centroid_r, self.centroid_z)
+
+
+@dataclass(frozen=True)
+class ToroidalCurrentMomentRepresentation:
+    """Raw toroidal magnetic current moments about a fixed, explicit reference origin.
+
+    ``moments[k]`` is ``Q_alpha = integral f_alpha J_phi dA`` for the
+    Delta*-homogeneous weight ``labels[k]`` (``f0s, f1s, f1a, f2s, f2a, ...``)
+    of ``vaft.formula.equilibrium.toroidal_current_moment_basis`` about
+    ``(reference_r, reference_z)``, unnormalized, order m in A m**m. Linear in
+    the current, so defined for mixed-sign current and zero net current.
+
+    Two centres are carried under distinct names:
+
+    - ``geometric_current_centroid``: ``(<R>_J, <Z>_J)``;
+    - ``magnetic_current_centre``: ``(sqrt(<R**2>_J), <Z R**2>_J/<R**2>_J)``,
+      where the first magnetic moments vanish.
+
+    Either is ``None`` where the net current is too small to define it.
+    Weights for m <= 2 are the Zakharov-Shafranov functions as tabulated by
+    Wootton (a secondary source); m >= 3 is the extension proposed in #943,
+    not a verified historical basis.
+    """
+
+    moments: np.ndarray
+    labels: tuple[str, ...]
+    reference_r: float
+    reference_z: float
+    max_order: int
+    total_current: float
+    absolute_current: float
+    geometric_current_centroid: tuple[float, float] | None
+    magnetic_current_centre: tuple[float, float] | None
+    current_density_source: str
+    provenance: DerivationProvenance
+
+    def __post_init__(self) -> None:
+        q = np.asarray(self.moments, dtype=float).reshape(-1)
+        if q.size != 2*int(self.max_order) + 1 or len(self.labels) != q.size:
+            raise ValueError("moments and labels must both have 2 * max_order + 1 entries")
+        object.__setattr__(self, "moments", q)
+
+    def moment(self, label: str) -> float:
+        """The raw moment named *label*, such as ``"f1a"`` [A m**m]."""
+        return float(self.moments[self.labels.index(label)])
 
 
 @dataclass(frozen=True)
@@ -779,7 +834,8 @@ __all__ = [
     "EquilibriumConvention", "EquilibriumData", "Gap", "GlobalEquilibriumDescriptors",
     "MillerFitResult", "MillerSequenceResult", "MillerSurface", "SolovevConstraint",
     "SolovevEquilibrium", "StationaryPoint", "StrikePoint", "Topology", "ValidationIssue",
-    "ValidationReport", "XPoint", "CurrentMomentRepresentation", "GradShafranovResidualModes", "FourierFitResult",
+    "ValidationReport", "XPoint", "CurrentMomentRepresentation", "ToroidalCurrentMomentRepresentation",
+    "GradShafranovResidualModes", "FourierFitResult",
     "GuazzottoFreidbergEquilibrium", "FourierSequenceResult", "FourierSurface", "MXHChebyshevRepresentation",
     "SolovevFit", "SOLOVEV_BASIS_SIZES", "SOLOVEV_CONSTRAINT_KINDS",
     "SeparatrixBalanceSeries", "SEPARATRIX_BALANCE_STATES",
