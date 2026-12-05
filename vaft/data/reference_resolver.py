@@ -168,18 +168,30 @@ def expected_files(shot: int) -> list[Expected]:
     tag = lock.get("release_tag")
     repository = lock.get("repository")
 
+    # Each record carries the status and reference of the lock entry it comes
+    # from: an installed package's projection releases nothing itself, but the
+    # files it does not ship (e.g. ``source/`` raw dumps) are still assets of
+    # the reference it projects.
     recorded: dict[str, dict[str, Any]] = {}
-    status = None
-    for entry in lock["references"]:
-        if entry.get("reference_id") == reference_id:
-            status = entry.get("status")
-            for asset in entry.get("assets", []):
-                recorded[_clean_relative(asset["path"])] = dict(asset)
+
+    def record(entry: dict[str, Any], items: list[dict[str, Any]], status: Any, *, fill: bool = False) -> None:
+        for item in items:
+            relative = _clean_relative(item["path"])
+            if fill and relative in recorded:
+                continue
+            recorded[relative] = {**item, "_status": status, "_reference_id": entry.get("reference_id")}
+
+    references = {entry.get("reference_id"): entry for entry in lock["references"]}
+    if reference_id in references:
+        entry = references[reference_id]
+        record(entry, entry.get("assets", []), entry.get("status"))
     for entry in lock["projections"]:
         if entry.get("reference_id") == reference_id:
-            status = None  # a projection ships in the wheel and is never released
-            for item in entry.get("files", []):
-                recorded[_clean_relative(item["path"])] = dict(item)
+            # a projection ships in the wheel and is never released
+            record(entry, entry.get("files", []), None)
+            parent = references.get(entry.get("projection_of"))
+            if parent is not None:
+                record(parent, parent.get("assets", []), parent.get("status"), fill=True)
 
     # Manifests also pin files outside the sample directory (FileDB inputs,
     # executables, other package data); only pins of files that belong to the
@@ -215,11 +227,11 @@ def expected_files(shot: int) -> list[Expected]:
             Expected(
                 shot=shot,
                 path=path,
-                reference_id=reference_id,
+                reference_id=str(lock_record.get("_reference_id") or reference_id),
                 sha256=lock_sha or pin_sha,
                 size=lock_record.get("size"),
                 asset=asset,
-                status=status if asset else None,
+                status=lock_record.get("_status") if asset else None,
                 url=url,
             )
         )
