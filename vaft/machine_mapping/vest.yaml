@@ -3062,18 +3062,21 @@ plasma_features:
 #   location2: M(middle) U(upper) L(lower)  -- main chamber only
 #   size     : 4, 4.5, 6, 10, 12 inch, or R (rectangular)
 #
-# `use: Available` and `use: No port` are recorded rather than omitted: an empty
-# port is a fact about the machine, and dropping it loses the distinction
-# between "nothing is installed" and "we did not look".
+# Keep the assignment document's Available and No port labels distinct from
+# unrecorded slots. They describe the cited revision's inventory.
 port_map:
   reference:
     documents:
       - file: 20230112_PresentPortStatus_ForUpdate_rev7.pptx
         author: 정원익
         date: 2023-01-11
-        defines: port clock positions and per-port assignments
+        defines: port clock positions and earlier per-port assignments
         clock_zero: 12 o'clock (large main door)
         clock_sense: clockwise-positive, 30 degrees per hour
+      - file: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+        filename_date: 2023-11-24
+        embedded_date: 2023-01-11
+        defines: revised port assignments on slides 2, 4, 5, 8, 16 and 18
       - source: "Yang thesis, Tearing Modes during Tokamak Plasma Current Ramp Up, Fig. 2.4"
         defines: VEST physical +B_phi is counter-clockwise in a labelled top view
       - source: VEST magnetic diagnostic layout figure (top view and toroidal/poloidal plane)
@@ -3081,6 +3084,46 @@ port_map:
     note: >-
       clock is a clockwise-positive hardware coordinate, NOT IMAS phi; convert
       with vaft.machine_mapping.conventions.port_toroidal_angle
+
+  # Dated evidence supplements the rev8 assignment labels below. Each event
+  # has its own scope, for example cable service versus a vessel port assignment.
+  history:
+    - date: '2024-04-05'
+      device: Helicity injection electron guns
+      action: installation_confirmed
+      ports: [5L6, 11L6]
+      evidence: {file: 240405_HI_GUN_진공작업결과.pptx, slides: [2, 8, 14]}
+      note: The report specifies the lower 6-inch flanges. The status of the earlier 11L6 roughing/vent connection is unresolved.
+    - date: '2024-05-17'
+      device: Magnetic diagnostics
+      action: flux_loop_reconnection
+      clock_hours: [1, 9, 12]
+      evidence: {title: VEST Magnetics Maintenance, slides: [1, 2, 3]}
+      note: Seven feed-through groups. The reconnect restored only some flux-loop signals.
+    - date: '2025-07-21'
+      device: NBI2
+      action: assembly_and_leak_test
+      ports: []
+      evidence: {file: 25-07-21_NBI2_운전미팅.pptx, slides: [2, 3, 4]}
+      note: The counter-injection flange code and completion of the planned blank remain unverified.
+    - date: '2026-03-30'
+      device: SXR 12 top
+      action: gasket_leak_improvement
+      ports: [12T6]
+      evidence: {title: VEST Operation Meeting vacuum improvement, slides: [2]}
+    - date: '2026-06-01'
+      device: Upper IMPA
+      action: moved_outside_vacuum_boundary
+      ports: []
+      evidence: {file: Probe260601UpperIMPAsupport_V1.pdf, pages: [1, 2]}
+      note: The flange code is unknown. The 11M12 assignment is for the middle assembly.
+  unresolved:
+    - subject: Turbo pump flange history
+      records:
+        - {date: '2014-10-20', port: 11MM12, evidence: {file: 20141024_PortAssignment.pptx, slides: [1]}}
+        - {date: '2021-11-05', clock_hour: 7, evidence: {title: VEST vacuum work Present table, slides: [4]}}
+        - {date: '2023-11-24', port: 7M12, evidence: {file: 20231124_PresentPortStatus_ForUpdate_rev8.pptx, slides: [2, 7]}}
+      note: The old flange identity and any relocation are unverified.
   ports:
     # -- Main chamber, middle/upper/lower tiers ---------------------------
     - {name: 1MU10,  clock: 1,  chamber: main, tier: upper,  size_inch: 10, use: Cryo pump port}
@@ -3089,11 +3132,12 @@ port_map:
        note: using this port requires removing all poloidal field coils}
     - {name: 2MR,    clock: 2,  chamber: main, size: rectangular, use: NBI port}
     - {name: 3MU,    clock: 3,  chamber: main, tier: upper,  use: No port}
-    - {name: 3MM12,  clock: 3,  chamber: main, tier: middle, size_inch: 12, use: LHW antenna port 2}
+    - {name: 3MM12,  clock: 3,  chamber: main, tier: middle, size_inch: 12, use: Available}
     - {name: 3MR,    clock: 3,  chamber: main, size: rectangular, use: No port}
-    - {name: 4MU10,  clock: 4,  chamber: main, tier: upper,  size_inch: 10, use: ECH 3.0 kW 7.9 GHz}
-    - {name: 4MM10,  clock: 4,  chamber: main, tier: middle, size_inch: 10, use: LHW antenna port 1}
-    - {name: 4ML10,  clock: 4,  chamber: main, tier: lower,  size_inch: 10, use: Magnetic probe 1}
+    - {name: 4MU10,  clock: 4,  chamber: main, tier: upper,  size_inch: 10, use: Available}
+    - {name: 4MM10,  clock: 4,  chamber: main, tier: middle, size_inch: 10, use: CES & VB view port,
+       note: the 2026-06-01 operation meeting (slide 2) records a shared IDS 4 / CES 4 line of sight}
+    - {name: 4ML10,  clock: 4,  chamber: main, tier: lower,  size_inch: 10, use: Soft X-ray}
     - {name: 5MU10,  clock: 5,  chamber: main, tier: upper,  size_inch: 10, use: Limiter and SEE detector feed-through}
     - {name: 5MM10,  clock: 5,  chamber: main, tier: middle, size_inch: 10, use: Carbon limiter}
     - {name: 5ML10,  clock: 5,  chamber: main, tier: lower,  size_inch: 10, use: ECH 6 kW 2.45 GHz}
@@ -3117,7 +3161,7 @@ port_map:
     - {name: 2T,     clock: 2,  chamber: top, use: NBI duct and halogen lamp}
     - {name: 3T6,    clock: 3,  chamber: top, size_inch: 6, use: Gas feed (LFS)}
     - {name: 4T6,    clock: 4,  chamber: top, size_inch: 6, use: Gas feed (HFS)}
-    - {name: 5T6,    clock: 5,  chamber: top, size_inch: 6, use: View port}
+    - {name: 5T6,    clock: 5,  chamber: top, size_inch: 6, use: F.S. view port}
     - {name: 6T,     clock: 6,  chamber: top, use: No port}
     - {name: 7T6,    clock: 7,  chamber: top, size_inch: 6, use: 280 GHz interferometer}
     - {name: 8T6,    clock: 8,  chamber: top, size_inch: 6, use: Boron oven}
@@ -3130,7 +3174,7 @@ port_map:
     - {name: 1U4,    clock: 1,  chamber: upper, size_inch: 4, use: Available}
     - {name: 2U,     clock: 2,  chamber: upper, use: NBI duct and halogen lamp}
     - {name: 3UR,    clock: 3,  chamber: upper, size: rectangular, use: Window}
-    - {name: 4U6,    clock: 4,  chamber: upper, size_inch: 6, use: Available}
+    - {name: 4U6,    clock: 4,  chamber: upper, size_inch: 6, use: Triple probe}
     - {name: 4U4,    clock: 4,  chamber: upper, size_inch: 4, use: Available}
     - {name: 5U6,    clock: 5,  chamber: upper, size_inch: 6, use: Available}
     - {name: 5U4,    clock: 5,  chamber: upper, size_inch: 4, use: Available}
@@ -3558,7 +3602,15 @@ diagnostic_registry:
     availability: If-requested
     lifecycle: available
     mapping_status: implemented
-    mapping: {module: vaft.machine_mapping.charge_exchange, entrypoint: charge_exchange}
+    mapping:
+      module: vaft.machine_mapping.charge_exchange
+      entrypoint: charge_exchange
+      toroidal:
+        systems: {ces4: 4MM10}
+        ces4_calibration:
+          evidence: {date: '2025-11-14', title: IDS and CES spatial calibration, slides: [4]}
+          los_m: [0.275713, 0.309628, 0.346956, 0.388332, 0.435596, 0.492559, 0.546067, 0.604578, 0.678535, 0.748943]
+          rounding_atol_m: 0.0000005
     quantities: {static: [line_of_sight, position], measured: [intensity, ion_temperature, toroidal_velocity], derived: []}
   charge_exchange.ion_doppler:
     name: Ion Doppler spectroscopy
@@ -3572,7 +3624,55 @@ diagnostic_registry:
     availability: If-requested
     lifecycle: available
     mapping_status: implemented
-    mapping: {module: vaft.machine_mapping.charge_exchange, entrypoint: charge_exchange}
+    mapping:
+      module: vaft.machine_mapping.charge_exchange
+      entrypoint: charge_exchange
+      toroidal:
+        systems: {ids4: 4MM10, ids10: 10MR}
+        installation_date: null
+        evidence:
+          calibration:
+            - {date: '2025-11-10', title: Integrating-sphere SIFs for both ports}
+            - {date: '2025-11-14', title: IDS and CES spatial and absolute calibration, slides: [3, 4]}
+          switching:
+            date: '2025-12-09'
+            sheet: '251209'
+            observations:
+              - {shot: 47234, system: ids4, cells: [A75, V77]}
+              - {shot: 47237, system: ids10, cells: [A105, V107]}
+          same_los_as_ces4: {date: '2026-06-01', title: VEST Operation Meeting, slides: [2]}
+        verified_mat:
+          2a4d73841aa14f0c35f6bde7ac6c151c1a405f3510f07164b13733ee2177ba56:
+            shot: 47518
+            system: ids10
+            date: '2026-01-08'
+            evidence:
+              - {title: January 2026 ShotLog, sheet: '260108', cells: [A55, V57]}
+              - {date: '2026-05-11', title: CES Experiments Results, slides: [5]}
+          a1d9198b7025874824c6b5e6fa739833338de344b3c04540a68d58449471ca7b:
+            shot: 48224
+            system: ids4
+            date: '2026-04-03'
+            evidence:
+              - {file: 20260403_Experiment.txt, lines: [1, 3, 4]}
+              - {title: April 2026 ShotLog, sheet: '260403', cells: [A18, U20, A78, J81]}
+              - {file: 48224.sif, gain: 300}
+          e1c343168f6e4715fd5deb63a6d9972a57cb449add7ba6b7cebc9eb0c4a4a079:
+            shot: 48226
+            system: ids4
+            date: '2026-04-03'
+            evidence:
+              - {file: 20260403_Experiment.txt, lines: [1, 3, 4]}
+              - {title: April 2026 ShotLog, sheet: '260403', cells: [A18, U20, A98, J101]}
+              - {file: 48226.sif, gain: 300}
+          46309ba09622364a3dffd76ca2a83305ae13f77610f70047cfa7b4ed34b026ce:
+            shot: 48233
+            system: ids4
+            date: '2026-04-03'
+            evidence:
+              - {file: 20260403_Experiment.txt, lines: [1, 3, 4]}
+              - {title: April 2026 ShotLog, sheet: '260403', cells: [A18, U20, A168, J171]}
+              - {file: 48233.sif, gain: 300}
     quantities: {static: [ion_species, radial_position, line_of_sight], measured: [impurity_ion_temperature, toroidal_velocity], derived: []}
   hard_x_rays:
     name: Hard X-ray detector

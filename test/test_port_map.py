@@ -117,7 +117,7 @@ def test_empty_ports_are_recorded_rather_than_omitted():
         ("7T6", 210.0, 150.0),     # 280 GHz interferometer
         ("2MR", 60.0, 300.0),      # NBI
         ("11M12", 330.0, 30.0),    # triple probe and IMPA
-        ("4ML10", 120.0, 240.0),   # magnetic probe 1
+        ("4ML10", 120.0, 240.0),   # soft X-ray in rev8
         ("8MM10", 240.0, 120.0),   # Thomson laser entry
         ("1MM10", 30.0, 330.0),    # Thomson laser dump
         ("9MM10", 270.0, 90.0),    # Thomson viewing
@@ -127,6 +127,35 @@ def test_empty_ports_are_recorded_rather_than_omitted():
 def test_named_ports_resolve_in_both_coordinates(name, clock_angle_deg, phi_deg):
     assert port_clock_angle(name) == pytest.approx(clock_angle_deg)
     assert np.rad2deg(port_phi(name)) == pytest.approx(phi_deg)
+
+
+@pytest.mark.parametrize(
+    "port,use",
+    [
+        ("3MM12", "Available"),
+        ("4MU10", "Available"),
+        ("4MM10", "CES & VB view port"),
+        ("4ML10", "Soft X-ray"),
+        ("4U6", "Triple probe"),
+        ("5T6", "F.S. view port"),
+    ],
+)
+def test_rev8_assignments(port, use):
+    assert load_port_map()[port]["use"] == use
+
+
+def test_ids_geometry_metadata_uses_named_ports_and_verified_files():
+    from vaft.machine_mapping.registry import load_diagnostic_registry
+
+    registry = load_diagnostic_registry()
+    ids = registry["charge_exchange.ion_doppler"]["mapping"]["toroidal"]
+    ces = registry["charge_exchange.ces"]["mapping"]["toroidal"]
+    assert ids["installation_date"] is None
+    assert ids["systems"]["ids4"] == ces["systems"]["ces4"] == "4MM10"
+    assert {
+        record["shot"]: round(np.rad2deg(port_phi(ids["systems"][record["system"]])))
+        for record in ids["verified_mat"].values()
+    } == {47518: 60, 48224: 240, 48226: 240, 48233: 240}
 
 
 def test_an_unknown_port_raises_rather_than_defaulting():

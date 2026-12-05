@@ -142,8 +142,8 @@ OUTBOARD_FLUX_LOOP_MIN_R = 0.5
 #: confirming the clock convention.  Its toroidal/poloidal panel then gives the
 #: three poloidal families at clock angles 30, 120 and 165 deg.
 #:
-#: The 4 o'clock of the side family independently matches the port-status
-#: document's ``4ML10 : Magnetic probe 1``.
+#: The 4 o'clock position of the side family also appears in the historical
+#: rev7 assignment at 4ML10. Rev8 assigns that port to SXR.
 #:
 #: These are **clock positions, not IMAS phi** -- see
 #: :func:`vaft.machine_mapping.conventions.port_toroidal_angle` for the

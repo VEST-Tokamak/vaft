@@ -48,11 +48,8 @@ UPPER_Z_M = 0.98
 #
 # The mid assembly is at 11M12, which the port-status document lists as "Triple
 # probe + internal magnetic probe array" -- the same port the IMPA goes through,
-# which is consistent. The upper assembly's 4 o'clock comes from the triple-probe
-# hardware specification (provenance: #152); note the
-# 2023 port document marks 4U6 "Available", so the upper probe may have been
-# removed by then. That is a shot-era question, not a reason to withhold the
-# angle from the shots that do carry the assembly.
+# and the upper assembly's 4 o'clock from the triple-probe hardware specification
+# (provenance: #152) agrees with the rev8 assignment at 4U6.
 MID_CLOCK_POSITION = "11 o'clock"
 UPPER_CLOCK_POSITION = "4 o'clock"
 MID_PORT = "11M12"
@@ -88,10 +85,8 @@ ASSEMBLIES: tuple[dict[str, Any], ...] = (
 def _assembly_phi(assembly: dict[str, Any]) -> float:
     """The IMAS toroidal angle of an assembly, from its port or clock position.
 
-    The upper assembly has a clock position (4 o'clock, from the triple-probe
-    hardware specification) but no
-    port name -- the 2023 port document marks 4U6 "Available", so there is no
-    entry to look up.
+    The upper assembly uses the hardware specification's 4 o'clock datum,
+    corresponding to 4U6 in rev8.
     """
     if "port" in assembly:
         return port_phi(str(assembly["port"]))

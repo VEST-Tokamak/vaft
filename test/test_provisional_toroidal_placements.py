@@ -47,8 +47,8 @@ def test_sxr_arrays_land_where_the_conversion_says():
     assert resolved == {
         "horizontal": 0.0,   # 12MM10, corroborated by the port document
         "vertical": 0.0,     # 12MM10
-        "lowermid": 240.0,   # PROVISIONAL: 4 o'clock, not in the port document
-        "bottom": 240.0,     # PROVISIONAL
+        "lowermid": 240.0,   # 4 o'clock, supported by rev8 and the 2026 operation board
+        "bottom": 240.0,
     }
 
 
@@ -88,7 +88,7 @@ def test_the_chosen_ces_port_is_the_one_nearer_the_beam():
     assert np.rad2deg(separation(CES_PORT)) == pytest.approx(45.0)
 
 
-def test_ces_channels_are_written_at_that_port():
+def test_legacy_ces_fallback_port_angle():
     from vaft.machine_mapping.charge_exchange import CES_PORT
 
     assert np.rad2deg(port_phi(CES_PORT)) == pytest.approx(270.0)
