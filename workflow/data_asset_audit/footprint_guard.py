@@ -56,14 +56,18 @@ import json
 import posixpath
 import subprocess
 import sys
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 THRESHOLD_BYTES = 5_000_000
 ALLOWLIST_PATH = "workflow/data_asset_audit/footprint_allowlist.json"
 LEGACY_REGISTRY_PATH = "workflow/data_asset_audit/legacy_text_registry.json"
 LEGACY_DIR = "vaft/data/legacy/"
-LFS_SPEC = b"version https://git-lfs.github.com/spec/v1"
+# The current spec line and the pre-1.0 one git-lfs still accepts.
+LFS_SPECS = (
+    b"version https://git-lfs.github.com/spec/v1",
+    b"version https://hawser.github.com/spec/v1",
+)
 LFS_POINTER_MAX = 1024  # pointers are ~130 bytes; git-lfs caps them at 1024
 EMPTY_TREE = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"
 ZERO_SHA = "0" * 40
@@ -97,13 +101,18 @@ class Change:
     new_sha: str | None
     old_size: int = 0
     new_size: int = 0
+    gitlink: bool = False  # head side is a submodule commit, not a blob
 
     @property
     def adds_content(self) -> bool:
-        """True when the head side stores a blob the base side did not have here."""
-        if self.new_sha is None:
+        """True when the head side stores a blob the base side did not have.
+
+        False for a pure rename and for a mode-only change (same blob), and
+        for a gitlink, which stores no blob in this repository.
+        """
+        if self.new_sha is None or self.gitlink:
             return False
-        return not (self.status == "R" and self.old_sha == self.new_sha)
+        return self.new_sha != self.old_sha
 
 
 @dataclass
@@ -158,9 +167,23 @@ def _merge_base(repo: Path, base: str, head: str) -> str:
     )
     if proc.returncode == 0:
         return proc.stdout.decode().strip()
-    # No common ancestor (unrelated histories, or a shallow clone that cut it):
-    # judging against base itself is the conservative fallback.
-    return base
+    # The common case in CI (base = HEAD^1 of a two-commit fetch) is settled
+    # by --is-ancestor even where merge-base cannot walk a shallow history.
+    if (
+        subprocess.run(
+            ["git", "-C", str(repo), "merge-base", "--is-ancestor", base, head],
+            capture_output=True,
+            check=False,
+        ).returncode
+        == 0
+    ):
+        return base
+    # Falling back to base itself would attribute the base branch's own recent
+    # changes, reversed, to this diff; refuse instead.
+    raise GuardError(
+        f"no merge base of {base[:12]} and {head[:12]}: fetch more history "
+        "(git fetch --unshallow) or pass a --base that is an ancestor of --head"
+    )
 
 
 def _parse_raw(raw: bytes) -> list[Change]:
@@ -183,17 +206,22 @@ def _parse_raw(raw: bytes) -> list[Change]:
         else:
             old_path = new_path = tokens[i + 1].decode()
             i += 2
-        if new_mode == "160000" or _old_mode == "160000":
-            continue  # submodule gitlinks are not blobs
-        old = None if old_sha == ZERO_SHA else old_sha
+        old = None if old_sha == ZERO_SHA or _old_mode == "160000" else old_sha
         new = None if new_sha == ZERO_SHA else new_sha
+        gitlink = new_mode == "160000"
+        if gitlink and letter == "D":
+            continue  # a removed submodule frees nothing here
+        if _old_mode == "160000" and letter in "MT":
+            letter, old_path = "A", None  # a submodule replaced by a file
         if letter == "C":
             letter, old_path, old = "A", None, None
         elif letter == "D":
             new = None
         elif letter == "A":
             old_path, old = None, None
-        changes.append(Change(letter, new_path, old_path, old, new))
+        if old is None and new is None:
+            continue
+        changes.append(Change(letter, new_path, old_path, old, new, gitlink=gitlink))
     return changes
 
 
@@ -259,16 +287,14 @@ def collect_changes(
         raw = _git(repo, "diff", "--raw", "-z", "-M", "--no-abbrev", base_sha, head_sha)
         head_label = head_sha
     changes = _parse_raw(raw)
-    sizes = _sizes(repo, {s for c in changes for s in (c.old_sha, c.new_sha) if s})
+    blobs = {c.old_sha for c in changes if c.old_sha}
+    blobs |= {c.new_sha for c in changes if c.new_sha and not c.gitlink}
+    sizes = _sizes(repo, blobs)
     sized = [
-        Change(
-            c.status,
-            c.path,
-            c.old_path,
-            c.old_sha,
-            c.new_sha,
-            sizes.get(c.old_sha, 0) if c.old_sha else 0,
-            sizes.get(c.new_sha, 0) if c.new_sha else 0,
+        replace(
+            c,
+            old_size=sizes.get(c.old_sha, 0) if c.old_sha else 0,
+            new_size=0 if c.gitlink else (sizes.get(c.new_sha, 0) if c.new_sha else 0),
         )
         for c in changes
     ]
@@ -295,7 +321,7 @@ def _norm_dir(path: str) -> str:
 def _is_lfs_pointer(repo: Path, change: Change) -> bool:
     if change.new_size > LFS_POINTER_MAX or change.new_sha is None:
         return False
-    return _blob(repo, change.new_sha).startswith(LFS_SPEC)
+    return _blob(repo, change.new_sha).startswith(LFS_SPECS)
 
 
 def _is_binary(data: bytes) -> bool:
@@ -337,7 +363,17 @@ def judge(
     registry = _load_json(
         repo, head_rev, LEGACY_REGISTRY_PATH, {"resources": [], "datasets": []}
     )
-    legacy_dir = _norm_dir(registry.get("directory", LEGACY_DIR))
+    # The directory is fixed here, not read from the registry: a PR must not
+    # be able to point the rule elsewhere from its own head-side registry.
+    legacy_dir = LEGACY_DIR
+    if _norm_dir(registry.get("directory", LEGACY_DIR)) != LEGACY_DIR:
+        report.violations.append(
+            Violation(
+                "legacy",
+                LEGACY_REGISTRY_PATH,
+                f"registry 'directory' must be {LEGACY_DIR}",
+            )
+        )
     resources = {e["path"]: e for e in registry.get("resources", [])}
     datasets = {e["path"]: e for e in registry.get("datasets", [])}
 
@@ -442,6 +478,17 @@ def judge(
         # Judged even for a pure rename: moving a file *into* the directory
         # adds nothing to history but does put it under the text-only rule.
         if c.new_sha is None or not c.path.startswith(legacy_dir):
+            continue
+        if c.old_path == c.path and c.old_sha == c.new_sha:
+            continue  # mode-only change in place: nothing new here
+        if c.gitlink:
+            report.violations.append(
+                Violation(
+                    "legacy",
+                    c.path,
+                    "a submodule; only registered text resources may live here",
+                )
+            )
             continue
         if c.path in datasets:
             role = datasets[c.path].get("role", "dataset")

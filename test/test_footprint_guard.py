@@ -521,3 +521,111 @@ def test_committed_registries_are_well_formed(guard):
     for entry in registry["resources"]:
         assert {"path", "role", "max_bytes", "reason", "issue"} <= entry.keys()
         assert entry["path"].startswith(guard.LEGACY_DIR)
+
+
+# ------------------------------------------------- cold-review edge cases
+
+
+def test_mode_only_change_is_not_new_content(guard, repo):
+    repo.write("data/big.bin", text(3 * T))
+    legacy_registry(repo)
+    repo.write("vaft/data/legacy/digitizer_1_2.csv", "t,v\n0,1\n")
+    base = repo.commit()
+    repo.git(
+        "update-index",
+        "--chmod=+x",
+        "data/big.bin",
+        "vaft/data/legacy/digitizer_1_2.csv",
+    )
+    repo.git("commit", "-q", "-m", "chmod")
+    report = judge(guard, repo, base)
+    assert report.changes == 2 and report.ok, rules(report)
+
+
+@pytest.mark.skipif(
+    sys.platform == "win32", reason="symlinks need a privilege on Windows"
+)
+def test_type_change_symlink_to_large_file_is_judged(guard, repo):
+    os.symlink("README.md", repo.root / "link")
+    base = repo.commit()
+    (repo.root / "link").unlink()
+    repo.write("link", text(2 * T))
+    repo.commit()
+    assert rules(judge(guard, repo, base)) == [("large-blob", "link")]
+
+
+def test_submodule_in_legacy_fails_elsewhere_passes(guard, repo):
+    legacy_registry(repo)
+    base = repo.commit()
+    commit = repo.git("rev-parse", "HEAD")
+    for path in ("vaft/data/legacy/sub", "external/sub"):
+        repo.git("update-index", "--add", "--cacheinfo", f"160000,{commit},{path}")
+    repo.git("commit", "-q", "-m", "gitlinks")
+    assert rules(judge(guard, repo, base)) == [("legacy", "vaft/data/legacy/sub")]
+
+
+def test_unusual_file_names(guard, repo):
+    legacy_registry(repo)
+    base = repo.commit()
+    name = "vaft/data/legacy/new\nline é.txt"
+    repo.write(name, "x\n")
+    repo.write("data/é space/big.bin", text(2 * T))
+    repo.commit()
+    assert rules(judge(guard, repo, base)) == [
+        ("large-blob", "data/é space/big.bin"),
+        ("legacy", name),
+    ]
+
+
+def test_gitattributes_moved_to_another_directory_rescopes_its_rules(guard, repo):
+    repo.write("a/.gitattributes", "*.nc filter=lfs -text\n")
+    base = repo.commit()
+    repo.mv("a/.gitattributes", "b/.gitattributes")
+    repo.commit()
+    assert rules(judge(guard, repo, base)) == [("lfs-rule", "b/.gitattributes")]
+
+
+def test_registry_cannot_redirect_the_legacy_rule(guard, repo):
+    base = repo.git("rev-parse", "HEAD")
+    repo.write(
+        "workflow/data_asset_audit/legacy_text_registry.json",
+        json.dumps({"directory": "elsewhere/", "resources": [], "datasets": []}),
+    )
+    repo.write("vaft/data/legacy/frame.png", b"\x89PNG\r\n\x1a\n\0")
+    repo.commit()
+    assert rules(judge(guard, repo, base)) == [
+        ("legacy", "vaft/data/legacy/frame.png"),
+        ("legacy", "workflow/data_asset_audit/legacy_text_registry.json"),
+    ]
+
+
+def test_legacy_lfs_spec_line_is_a_pointer(guard, repo):
+    base = repo.git("rev-parse", "HEAD")
+    repo.write("t.ddd", LFS_POINTER.replace("git-lfs.github.com", "hawser.github.com"))
+    repo.commit()
+    assert rules(judge(guard, repo, base)) == [("lfs-pointer", "t.ddd")]
+
+
+def test_no_merge_base_is_an_error(guard, repo):
+    repo.git("checkout", "-q", "--orphan", "other")
+    repo.write("o.txt", "o\n")
+    repo.commit()
+    with pytest.raises(guard.GuardError, match="no merge base"):
+        judge(guard, repo, "main", "other")
+
+
+def test_shallow_clone_with_parent_base(guard, repo, tmp_path_factory):
+    """CI's case: a two-commit fetch of a merge commit, judged against HEAD^1."""
+    repo.write("x.txt", "1\n")
+    repo.commit()
+    repo.write("big.bin", text(2 * T))
+    repo.commit()
+    clone = tmp_path_factory.mktemp("shallow")
+    subprocess.run(
+        ["git", "clone", "-q", "--depth", "2", f"file://{repo.root}", str(clone)],
+        env=repo.env,
+        check=True,
+        capture_output=True,
+    )
+    report = guard.judge(clone, "HEAD^1", "HEAD", threshold=T)
+    assert rules(report) == [("large-blob", "big.bin")] and report.changes == 1

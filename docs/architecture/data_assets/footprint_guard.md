@@ -25,7 +25,9 @@ Details that decide edge cases:
 - **Regeneration counts.** Modifying a tracked large file stores a full new blob in history (compressed samples barely delta), so it is judged like an addition, even at the same size.
 - **Pure renames are free.** A rename that keeps the blob adds no bytes and passes the size rules. A rename with an edit is judged as new content. A rename *into* `vaft/data/legacy/` is judged by the legacy rule.
 - **Directory growth is net.** Replacing files in a directory with files of the same total size passes. A file that already failed `large-blob` is not counted again in its directories, and only the deepest offending directory is reported.
-- **Base.** In CI the checkout is GitHub's merge commit and the guard compares it with its first parent, the base tip: exactly what merging would add. Locally, `--base X --head Y` uses the merge base of `X` and `Y`, so progress on the base branch is never blamed on the PR.
+- **Known limit: churn under the threshold.** Regenerating many tracked files of just under 5 MB each adds their full size to history while the net directory growth stays near zero, so the guard passes it. Reviewers catch that case; a history-growth rule would be a separate policy decision.
+- **Mode-only changes and submodules.** A `chmod` stores no new blob and passes. A submodule stores no blob here and passes the size rules, but is rejected under `vaft/data/legacy/`.
+- **Base.** In CI the checkout is GitHub's merge commit and the guard compares it with its first parent, the base tip: exactly what merging would add. Locally, `--base X --head Y` uses the merge base of `X` and `Y`, so progress on the base branch is never blamed on the PR; when a shallow clone has no merge base the guard exits 2 rather than guess.
 - **The registries are read from the head side.** A PR that needs an exception adds its entry in the same diff; the guard prints a note whenever either registry changes, so the reviewer sees it.
 
 ## Where a large asset goes instead

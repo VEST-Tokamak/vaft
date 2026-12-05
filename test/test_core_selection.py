@@ -201,7 +201,7 @@ def test_the_cluster_gate_runs_the_same_steps():
     not (WORKFLOW.is_file() and DEVELOP_RULESET.is_file()),
     reason="this branch has no Package CI workflow or develop ruleset",
 )
-def test_merge_gate_is_required_and_posted_only_after_both_jobs():
+def test_merge_gate_is_required_and_posted_only_after_all_gate_jobs():
     """The ruleset requires `merge-gate`; Actions posts it only after package + core-test + footprint."""
     import json
 
