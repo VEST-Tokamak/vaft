@@ -43,7 +43,6 @@ def _declared_ods(shot, label, record):
     import posixpath
 
     from vaft.data import read_geqdsk
-
     from vaft.data.resources import data_path, require_repository_sample, sample_file
 
     relative = str(record["path"])
