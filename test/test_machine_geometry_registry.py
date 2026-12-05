@@ -357,3 +357,53 @@ def test_public_machine_views_use_fixture_registry_and_composite_notice():
                                            [expected.x[0], expected.y[0], expected.z[0]])
             else:
                 np.testing.assert_allclose([layer.r[0], layer.z[0]], [expected.r[0], expected.z[0]])
+
+
+def test_shared_machine_view_api_uses_the_same_families_and_coordinates():
+    from omas import ODS
+    from vaft.plot import extract_machine_geometry, plot_machine_geometry
+
+    ods = ODS()
+    ods["barometry.gauge.0.name"] = "Pressure channel"
+    ods["barometry.gauge.0.position.r"] = 0.7
+    ods["barometry.gauge.0.position.z"] = 0.2
+    ods["barometry.gauge.0.position.phi"] = np.pi / 2
+    ods["thomson_scattering.channel.0.name"] = "R-Z only"
+    ods["thomson_scattering.channel.0.position.r"] = 0.6
+    ods["thomson_scattering.channel.0.position.z"] = -0.1
+
+    rz = extract_machine_geometry(ods, view="2d")
+    top = extract_machine_geometry(ods, view="topview")
+    scene = extract_machine_geometry(ods, view="3d")
+    assert {layer.label for layer in rz.layers} == {"Pressure gauges", "Thomson channel sites"}
+    [point] = top.layers
+    [point3d] = scene.layers
+    assert point.label == point3d.label == "Pressure gauges"
+    np.testing.assert_allclose([point.r[0], point.z[0]], [0.0, 0.7], atol=1e-12)
+    np.testing.assert_allclose([point3d.x[0], point3d.y[0], point3d.z[0]], [0.0, 0.7, 0.2], atol=1e-12)
+
+    figure, axes = plot_machine_geometry(ods, view="topview", geometry_families="barometry", show=False)
+    assert len(axes.get_lines()) == 1
+    assert axes.get_lines()[0].get_label() == "Pressure gauges"
+    import matplotlib.pyplot as plt
+    plt.close(figure)
+
+    with pytest.raises(ValueError, match="unknown machine geometry view"):
+        extract_machine_geometry(ods, view="side")
+
+
+def test_shared_machine_topview_projects_the_3d_pf_coil_rings():
+    from vaft.data import unified_diagnostics_fixture, unified_diagnostics_manifest
+    from vaft.plot import extract_machine_geometry
+
+    ods = unified_diagnostics_fixture()
+    options = {"geometry_manifest": unified_diagnostics_manifest(), "geometry_families": ()}
+    top = extract_machine_geometry(ods, view="topview", **options)
+    scene = extract_machine_geometry(ods, view="3d", **options)
+
+    expected = {round(float(np.hypot(layer.x[0], layer.y[0])), 9)
+                for layer in scene.layers if layer.group.startswith("machine/pf_active/")}
+    projected = {round(float(np.hypot(layer.r[0], layer.z[0])), 9)
+                 for layer in top.layers if layer.style.get("color") == "feature:coil"}
+    assert expected
+    assert expected == projected

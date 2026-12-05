@@ -104,7 +104,7 @@ def test_sxr_toroidal_plots_use_both_mapped_angles_and_skip_unknown_los():
     ods["soft_x_rays.channel.2.identifier"] = "test:unknown_phi"
     del ods["soft_x_rays.channel.2.line_of_sight.second_point.phi"]
 
-    scene = plotting.extract_soft_x_rays_geometry3d(ods)
+    scene = plotting.extract_soft_x_rays_geometry_3d(ods)
     top = plotting.extract_soft_x_rays_geometry_topview(ods)
     assert [layer.label for layer in scene.layers] == ["φ = 0°", "φ = 240°"]
     assert [layer.label for layer in top.layers] == ["φ = 0°", "φ = 240°"]
@@ -118,19 +118,19 @@ def test_sxr_toroidal_plots_use_both_mapped_angles_and_skip_unknown_los():
         np.testing.assert_array_equal(top.layers[index].r, scene.layers[index].x)
         np.testing.assert_array_equal(top.layers[index].z, scene.layers[index].y)
 
-    for draw in (plotting.plot_soft_x_rays_geometry3d, plotting.plot_soft_x_rays_geometry_topview):
+    for draw in (plotting.plot_soft_x_rays_geometry_3d, plotting.plot_soft_x_rays_geometry_topview):
         figure, axes = draw(ods, selection="22577:bottom:Be:1", show=False)
         assert len(axes.get_lines()) == 1
         assert axes.get_lines()[0].get_label() == ods["soft_x_rays.channel.1.name"]
         plt.close(figure)
 
     with pytest.raises(ValueError, match="no LOS with complete"):
-        plotting.extract_soft_x_rays_geometry3d(ods, selection=[2])
+        plotting.extract_soft_x_rays_geometry_3d(ods, selection=[2])
 
     del ods["soft_x_rays.channel.0.line_of_sight.first_point.phi"]
     del ods["soft_x_rays.channel.1.line_of_sight.second_point.phi"]
     available = {row["name"] for row in plotting.available_plots(ods)}
-    assert "soft_x_rays_geometry3d" not in available
+    assert "soft_x_rays_geometry_3d" not in available
     assert "soft_x_rays_geometry_topview" not in available
 
 
@@ -143,7 +143,7 @@ def test_sxr_toroidal_plot_uses_the_stored_angle_at_each_endpoint():
     ods[f"{los}.first_point.r"] = 1.0
     ods[f"{los}.second_point.r"] = 1.0
     ods[f"{los}.second_point.phi"] = np.pi / 2
-    model = plotting.extract_soft_x_rays_geometry3d(ods, selection=0)
+    model = plotting.extract_soft_x_rays_geometry_3d(ods, selection=0)
     [chord] = model.layers
     np.testing.assert_allclose(chord.x, [1.0, 0.0], atol=1e-12)
     np.testing.assert_allclose(chord.y, [0.0, 1.0], atol=1e-12)

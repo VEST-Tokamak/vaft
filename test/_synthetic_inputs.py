@@ -462,7 +462,7 @@ SYNTHETIC: dict[str, Callable[[ODS], ODS]] = {
     "impa_time_voltage": make_impa_composed,
     "impa_profile_field": make_impa_composed,
     "soft_x_rays_geometry_lines_of_sight": make_identity,
-    "soft_x_rays_geometry3d": make_sxr_toroidal_los,
+    "soft_x_rays_geometry_3d": make_sxr_toroidal_los,
     "soft_x_rays_geometry_topview": make_sxr_toroidal_los,
     "coil_3d_geometry3d": make_coils_3d,
     "coil_3d_geometry_topview": make_coils_3d,

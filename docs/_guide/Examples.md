@@ -134,7 +134,7 @@ from vaft.machine_mapping.soft_x_rays import soft_x_rays_from_digitizer_csv
 ods = soft_x_rays_from_digitizer_csv(shot, daq_label, digitizer_file=plasma_file)
 
 vaft.omas.plot_soft_x_rays_geometry_lines_of_sight(ods)
-vaft.omas.plot_soft_x_rays_geometry3d(ods)
+vaft.omas.plot_soft_x_rays_geometry_3d(ods)
 vaft.omas.plot_soft_x_rays_geometry_topview(ods)
 vaft.omas.plot_soft_x_rays_time_power(ods)
 vaft.omas.plot_soft_x_rays_spectrogram(ods)
@@ -147,6 +147,25 @@ Use `backend="plotly"` for an interactive 3D view. The top view uses Matplotlib.
 
 
 See [Magnetics]({{ site.baseurl }}/guide/Magnetics/) and [Processing]({{ site.baseurl }}/guide/Processing/).
+
+
+The machine-geometry API uses the same registered records in R–Z, top view and
+3D. The packaged diagnostic fixture combines different discharges against the
+geometry of shot 39915.
+
+```python
+from vaft.data import unified_diagnostics_fixture, unified_diagnostics_manifest
+from vaft.plot import plot_machine_geometry
+
+ods = unified_diagnostics_fixture()
+manifest = unified_diagnostics_manifest()
+for view in ("2d", "topview", "3d"):
+    plot_machine_geometry(ods, view=view, geometry_manifest=manifest)
+```
+
+Use `geometry_families=` to select diagnostic families. Missing toroidal positions
+limit a diagnostic to R–Z. The passive structure is drawn from its R–Z outlines.
+
 
 ## Equilibrium and stability
 

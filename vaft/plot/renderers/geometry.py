@@ -40,7 +40,7 @@ __all__ = [
     "pf_coil_geometry_poloidal",
     "render_geometry_3d_layers",
     "render_geometry_layers",
-    "soft_x_rays_geometry3d",
+    "soft_x_rays_geometry_3d",
     "soft_x_rays_geometry_lines_of_sight",
     "soft_x_rays_geometry_topview",
     "thomson_scattering_geometry_poloidal",
@@ -415,7 +415,9 @@ def charge_exchange_geometry_poloidal(
     description="Composed poloidal machine view: wall, coils, passive structure "
                 "and diagnostic positions and sight lines in one axes.",
     ids=("wall", "pf_active", "pf_passive", "magnetics", "thomson_scattering",
-         "charge_exchange", "soft_x_rays", "interferometer", "langmuir_probes"),
+         "charge_exchange", "soft_x_rays", "interferometer", "langmuir_probes",
+         "coils_non_axisymmetric", "ec_launchers", "nbi", "barometry",
+         "bolometer", "spectrometer_uv"),
     required_paths=(),
     optional_paths=("wall.description_2d.{i}.limiter.unit.{j}.outline.r",
                     "pf_active.coil.{i}.element.{j}.geometry.geometry_type",
@@ -474,9 +476,10 @@ def equilibrium_geometry_topview(
     description="Composed machine top view: machine-boundary and plasma extent, "
                 "launcher, antenna and pellet-injector geometry, and the toroidal "
                 "position of every diagnostic channel that stores one.",
-    ids=("wall", "equilibrium", "lh_antennas", "ec_launchers", "pellets",
+    ids=("wall", "equilibrium", "pf_active", "lh_antennas", "ec_launchers", "pellets",
          "magnetics", "thomson_scattering", "charge_exchange", "langmuir_probes",
-         "barometry", "interferometer", "soft_x_rays", "bolometer", "spectrometer_uv"),
+         "barometry", "interferometer", "soft_x_rays", "bolometer", "spectrometer_uv",
+         "nbi", "coils_non_axisymmetric"),
     required_paths=(),
     optional_paths=("wall.description_2d.{i}.limiter.unit.{j}.outline.r",
                     "equilibrium.time_slice.{i}.boundary.outline.r",
@@ -596,12 +599,12 @@ _SXR_TOROIDAL_PATHS = tuple(
 
 
 @renderer(
-    domain="soft_x_rays", view="geometry3d", model=Geometry3DLayers,
+    domain="soft_x_rays", view="geometry", quantity="3d", model=Geometry3DLayers,
     subject="soft_x_rays",
     description="Soft X-ray detector lines of sight in machine Cartesian coordinates.",
     ids=("soft_x_rays",), required_paths=_SXR_TOROIDAL_PATHS,
 )
-def soft_x_rays_geometry3d(
+def soft_x_rays_geometry_3d(
     model: Geometry3DLayers, *, ax: Axes | None = None, show: bool = False, **style: Any
 ) -> tuple[Figure, Axes]:
     """Draw the Soft X-ray lines of sight in three dimensions.
@@ -646,7 +649,7 @@ def soft_x_rays_geometry_topview(
 
     See Also
     --------
-    soft_x_rays_geometry3d : the same chords with height retained.
+    soft_x_rays_geometry_3d : the same chords with height retained.
     """
     return render_geometry_layers(model, ax=ax, show=show, **style)
 
@@ -659,7 +662,7 @@ def soft_x_rays_geometry_topview(
                 "diagnostic channel that stores r, phi and z.",
     ids=("wall", "pf_active", "coils_non_axisymmetric", "equilibrium", "magnetics",
          "thomson_scattering", "charge_exchange", "langmuir_probes", "barometry",
-         "interferometer", "soft_x_rays", "bolometer", "spectrometer_uv"),
+         "interferometer", "soft_x_rays", "bolometer", "spectrometer_uv", "ec_launchers", "nbi"),
     required_paths=(),
     optional_paths=("wall.description_2d.{i}.limiter.unit.{j}.outline.r",
                     "pf_active.coil.{i}.element.{j}.geometry.geometry_type",

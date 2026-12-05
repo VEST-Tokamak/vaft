@@ -105,11 +105,13 @@ _POINTS = {
     "thomson_scattering": "thomson_scattering.channel",
     "charge_exchange": "charge_exchange.channel",
     "langmuir_probes": "langmuir_probes.embedded",
+    "barometry": "barometry.gauge",
 }
 # Charge exchange stores each coordinate as a time trace (``position.r.data``);
 # the other point families store a static ``position.r``.
 _DYNAMIC_POSITIONS = {"charge_exchange"}
-_LOS = {"interferometer": "interferometer.channel", "soft_x_rays": "soft_x_rays.channel"}
+_LOS = {"interferometer": "interferometer.channel", "soft_x_rays": "soft_x_rays.channel",
+        "bolometer": "bolometer.channel", "spectrometer_uv": "spectrometer_uv.channel"}
 # Magnetics.  A flux loop is a toroidal loop: the DD stores its
 # ``position`` as a list whose first entry is the loop's (R, Z); VEST stores no
 # phi there because the loop has none.  B-pol and B-tor (IMPA) probes are
@@ -123,7 +125,7 @@ _LOS = {"interferometer": "interferometer.channel", "soft_x_rays": "soft_x_rays.
 _MAGNETIC_RINGS = {"flux_loop": "magnetics.flux_loop"}
 _MAGNETIC_POINTS = {"b_field_pol_probe": "magnetics.b_field_pol_probe",
                     "b_field_tor_probe": "magnetics.b_field_tor_probe"}
-_MAGNETIC_MARKERS = {"b_field_pol_probe": "x", "b_field_tor_probe": "+"}
+_POINT_MARKERS = {"b_field_pol_probe": "x", "b_field_tor_probe": "+", "barometry": "p"}
 # The IDS a family lives in, where it is not the family name itself.
 _FAMILY_IDS = {family: "magnetics" for family in (*_MAGNETIC_RINGS, *_MAGNETIC_POINTS)}
 # Only the interferometer line of sight has a reflection point in the DD.
@@ -142,6 +144,9 @@ _FAMILY_LABELS = {
     "flux_loop": "Flux loops (toroidal)",
     "b_field_pol_probe": "B-pol probes",
     "b_field_tor_probe": "B-tor probes",
+    "barometry": "Pressure gauges",
+    "bolometer": "Bolometer LOS",
+    "spectrometer_uv": "UV spectrometer LOS",
 }
 
 
@@ -511,9 +516,11 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
             continue
         position = MACHINE_GEOMETRY_FAMILIES.index(record.family)
         style = {"color": f"C{position}"}
-        if record.family in _MAGNETIC_MARKERS:
+        if record.family == "soft_x_rays":
+            style.update(lw=0.8, alpha=0.45)
+        if record.family in _POINT_MARKERS:
             # the colour cycle wraps past ten families; the marker keeps them apart
-            style["marker"] = _MAGNETIC_MARKERS[record.family]
+            style["marker"] = _POINT_MARKERS[record.family]
         elif record.semantic == "point":
             style["marker"] = "x" if "derived" in record.label.lower() else "o"
         elif record.semantic in {"trajectory", "directed_axis"}:
