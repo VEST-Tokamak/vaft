@@ -10,6 +10,7 @@ range to NaN rather than publishing tens of kilowatts -- or 1e17 kW -- from a
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 from pathlib import Path
 
@@ -19,7 +20,11 @@ from omas import ODS
 
 from vaft.database.raw import RawSignalUnavailableError
 from vaft.machine_mapping import ec_launchers as ec_module
-from vaft.machine_mapping.ec_launchers import ec_launchers, vest_ec_power
+from vaft.machine_mapping.ec_launchers import (
+    ec_launchers,
+    vest_ec_directional_power,
+    vest_ec_power,
+)
 from vaft.machine_mapping.utils import resolve_vest_diagnostic
 
 
@@ -181,6 +186,7 @@ def test_diagnostics_stage_maps_ec_launchers_on_the_ec_power_policy(tmp_path):
     from vaft.omas.vest_upstream import (
         build_diagnostics_ods,
         build_static_ods,
+        write_diagnostics_product,
         machine_era_for_shot,
         write_stage_product,
     )
@@ -213,6 +219,45 @@ def test_diagnostics_stage_maps_ec_launchers_on_the_ec_power_policy(tmp_path):
     # 1 kW forward against the ~0.09 W EC-off reflected baseline.
     assert np.nanmax(mapped) == pytest.approx(1000.0, rel=1e-3)
     assert abs(mapped[0]) < 1.0
+
+    companion = tmp_path / "ec_power.json.gz"
+    metadata = tmp_path / "diagnostics-manifest.json"
+    output = tmp_path / "diagnostics.json.gz"
+    digests = []
+    for _ in range(2):
+        write_diagnostics_product(
+            ods, diagnostics_manifest, output=output, metadata=metadata,
+            raw_source=raw, ec_power_output=companion,
+        )
+        result = json.loads(metadata.read_text(encoding="utf-8"))
+        digest = hashlib.sha256(companion.read_bytes()).hexdigest()
+        assert result["ec_power_companion"]["sha256"] == digest
+        digests.append(digest)
+    assert digests[0] == digests[1]
+    with gzip.open(companion, "rt", encoding="utf-8") as handle:
+        archive = json.load(handle)
+    assert archive["input"]["raw_sha256"] == diagnostics_manifest["input"]["raw_sha256"]
+    forward_trace = archive["traces"]["forward"]
+    reflected_trace = archive["traces"]["reflected"]
+    assert forward_trace["field"] == 27
+    assert reflected_trace["field"] == 28
+    assert len(forward_trace["time_s"]) == samples
+    assert max(forward_trace["power_w"]) == pytest.approx(1000.0)
+    assert max(reflected_trace["power_w"]) < 1
+
+
+def test_directional_archive_preserves_valid_sibling_and_mask(tmp_path):
+    raw = tmp_path / "raw.json.gz"
+    _write_raw_dump(raw, 43017, {28: [2.13, 0.1, 1.01745, 1.03]})
+
+    product = vest_ec_directional_power(43017, raw_source=raw, tend=3 * SLOW_DT)
+
+    assert product["traces"]["forward"]["status"] == "unavailable"
+    reflected = product["traces"]["reflected"]
+    assert reflected["status"] == "partial"
+    assert reflected["time_s"] == pytest.approx([0.0, SLOW_DT, 2 * SLOW_DT])
+    assert reflected["power_w"][1] is None
+    assert reflected["power_w"][2] == pytest.approx(1000.0)
 
 
 

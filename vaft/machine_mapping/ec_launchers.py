@@ -324,6 +324,67 @@ def vest_ec_power(
     return _ec_power_on(int(shot), raw_source, time)
 
 
+def vest_ec_directional_power(
+    shot: int,
+    *,
+    raw_source: raw_db.RawSource | None = None,
+    tstart: float = 0.0,
+    tend: float = 1.0,
+) -> dict[str, Any]:
+    """Read separate 6 kW coupler power on each detector's native clock.
+
+    The archive uses a half-open DAQ time window in seconds and serializes
+    masked samples as JSON null. A missing detector does not discard its
+    companion. This is upstream coupler power, separate from the IDS estimate.
+    """
+    if not (np.isfinite(tstart) and np.isfinite(tend) and tstart < tend):
+        raise ValueError("EC power window needs finite bounds with start < end")
+    traces = {}
+    for direction, diagnostic in (
+        ("forward", FORWARD_DIAGNOSTIC),
+        ("reflected", REFLECTED_DIAGNOSTIC),
+    ):
+        config = resolve_vest_diagnostic(shot, diagnostic)
+        trace = {
+            "field": int(config["source"]["field"]),
+            "calibration": dict(config["calibration"]),
+            "valid_input_range_v": list(_valid_input_range(config, diagnostic)),
+        }
+        traces[direction] = trace
+        try:
+            time, voltage, _ = _load_detector(shot, diagnostic, direction, raw_source)
+        except raw_db.RawSignalUnavailableError as error:
+            trace.update(status="unavailable", reason=str(error))
+            continue
+        inside = (time >= tstart) & (time < tend)
+        if not inside.any():
+            trace.update(status="unavailable", reason="No samples in the requested DAQ window")
+            continue
+        power = _detector_power(voltage[inside], config, diagnostic)
+        valid = np.isfinite(power)
+        status = "success" if valid.all() else "partial"
+        if not valid.any():
+            status = "invalid"
+        trace.update(
+            status=status,
+            time_s=time[inside].tolist(),
+            power_w=np.where(valid, power, None).tolist(),
+        )
+    source = {"name": BEAM_NAME, "frequency_hz": BEAM_FREQUENCY_HZ}
+    geometry = resolve_ec_launcher_geometry(shot)
+    if geometry is not None:
+        source.update(port=geometry["port"], geometry_status=geometry["status"])
+    return {
+        "schema_version": 1,
+        "shot": int(shot),
+        "source": source,
+        "measurement_plane": "Directional coupler upstream of the vessel; downstream losses excluded",
+        "time_convention": "daq",
+        "requested_window_s": [tstart, tend],
+        "traces": traces,
+    }
+
+
 def _comment(power: Mapping[str, Any], geometry: Mapping[str, Any] | None) -> str:
     fields = power["fields"]
     low, high = power["valid_input_range"]["forward"]
@@ -448,5 +509,6 @@ __all__ = [
     "ec_launchers_static",
     "resolve_ec_launcher_geometry",
     "steering_angles_from_direction",
+    "vest_ec_directional_power",
     "vest_ec_power",
 ]

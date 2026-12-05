@@ -23,7 +23,7 @@ from vaft.database.sources import STAGE_REPLICATION
 from vaft.process.signal_processing import SignalRepairError
 from vaft.database._local import load_ods
 from vaft.machine_mapping.barometry import barometry
-from vaft.machine_mapping.ec_launchers import ec_launchers
+from vaft.machine_mapping.ec_launchers import ec_launchers, vest_ec_directional_power
 from vaft.machine_mapping.gas_injection import gas_injection_static
 from vaft.machine_mapping.dataset_description import dataset_description
 from vaft.machine_mapping.em_coupling import DEFAULT_VERSIONED_COUPLING, em_coupling
@@ -650,6 +650,7 @@ def _validate_diagnostics_time_coordinates(
         "native_mirnov": native_time_metadata,
         "native_flux_loop_voltage": native_flux_loop_metadata,
         "default_policy": default_policy.name,
+        "component_policies": {name: policy.name for name, policy in sorted(policies.items())},
         "policies": {
             name: {"tstart": window.tstart, "tend": window.tend, "dt": window.dt}
             for name, window in sorted(policies.windows.items())
@@ -1018,6 +1019,7 @@ def build_diagnostics_ods(
     vest_magnetics_processing: dict[str, Any] | None = None,
     time_policies: Mapping[str, Any] | None = None,
     barometry_pig_root: str | Path | None = None,
+    full_discharge_diagnostics: bool = False,
 ) -> tuple[ODS, dict[str, Any]]:
     """Build independent diagnostic IDSs without losing valid siblings.
 
@@ -1027,7 +1029,9 @@ def build_diagnostics_ods(
     for it.  Components whose physics spans the whole discharge -- TF,
     barometry, and EC power (``ec_launchers``) -- follow their own
     configured window instead, so the product carries more than one temporal
-    coverage.  ``time_policies`` overrides the whole policy document.
+    coverage. ``full_discharge_diagnostics`` also widens magnetics, filterscope,
+    and Langmuir probes for preionization studies. ``time_policies`` can override
+    that selection or retune its windows.
 
     ``barometry_pig_root`` is the FileDB ``legacy/barometry_pig`` tree.  A shot
     archived there also gets the in-situ Penning gauge as ``barometry.gauge.1``;
@@ -1044,6 +1048,7 @@ def build_diagnostics_ods(
     policies = resolve_diagnostics_time_policies(
         analysis_override={"tstart": tstart, "tend": tend, "dt": dt},
         overrides=time_policies,
+        full_discharge_diagnostics=full_discharge_diagnostics,
     )
     # `tstart`/`tend`/`dt` may be unset; report what was actually applied.
     analysis = policies.default
@@ -1181,9 +1186,10 @@ def build_diagnostics_ods(
             uv_policy.dt,
             raw_source=raw_path,
             target_time=policy_grid("spectrometer_uv"),
+            clip_to_source=uv_policy.name == "full_discharge",
         ),
     )
-    grids["spectrometer_uv"] = policy_grid("spectrometer_uv")
+    record_realized_grid("spectrometer_uv", "spectrometer_uv", "spectrometer_uv.time")
     # barometry and tf follow the full-discharge policy: the prefill history
     # before breakdown and the TF ramp-up/ramp-down are physical information
     # that the short analysis window would crop away.  They are given no
@@ -1256,7 +1262,22 @@ def build_diagnostics_ods(
             "unfiltered": langmuir_unfiltered,
         },
     )
-    grids["langmuir_probes"] = policy_grid("langmuir_probes")
+    langmuir_axes: dict[str, np.ndarray] = {}
+    if path_exists(ods, "langmuir_probes.embedded"):
+        for index in range(len(ods["langmuir_probes.embedded"])):
+            prefix = f"langmuir_probes.embedded.{index}"
+            name = str(ods[f"{prefix}.identifier"])
+            axis = np.asarray(ods[f"{prefix}.time"], dtype=float)
+            _validate_realized_axis(name, axis, langmuir_policy)
+            langmuir_axes[name] = axis
+    if langmuir_axes:
+        grids["langmuir_probes"] = max(langmuir_axes.values(), key=len)
+    elif statuses["langmuir_probes"]["status"] != "unavailable":
+        # Static setup alone is not an acquired trace or a realized time axis.
+        statuses["langmuir_probes"].update(
+            status="unavailable", optional=True,
+            reason="No probe assembly has samples in the requested window",
+        )
     tf_policy = policies["tf"]
     # Filled by the mapper: the TF-current acquisition excursions it replaced
     # so the manifest's `repaired` says what `tf.coil.0.current` no
@@ -1330,13 +1351,14 @@ def build_diagnostics_ods(
                 raw_source=raw_path,
                 target_time=policy_grid("magnetics"),
                 acquisition_report=magnetics_acquisition,
+                clip_to_source=magnetics_policy.name == "full_discharge",
             ) or {}),
         ),
         processing="VestMagneticsProcessingConfig",
         component_status="partial" if missing_magnetics_channels else "success",
         missing_channels=missing_magnetics_channels,
     )
-    grids["magnetics"] = policy_grid("magnetics")
+    record_realized_grid("magnetics", "magnetics", "magnetics.time")
     if magnetics_acquisition:
         # Report-only: a deviation is recorded, the processing is unchanged.
         statuses["magnetics"]["acquisition"] = summarize_sample_rate_checks(magnetics_acquisition)
@@ -1365,6 +1387,10 @@ def build_diagnostics_ods(
         != "unavailable"
     }
     time_grid = _validate_diagnostics_time_coordinates(ods, grids, policies=policies)
+    if langmuir_axes:
+        time_grid["langmuir_probe_axes"] = {
+            name: _realized_window(axis) for name, axis in langmuir_axes.items()
+        }
 
     # Magnetics signal quality, projected into the native IDS
     # validity nodes so every downstream stage reads one answer instead of
@@ -1428,6 +1454,7 @@ def build_diagnostics_ods(
                 json.dumps(magnetics_resolution.provenance, default=str)
             ),
             "time_policies": time_policies or {},
+            "full_discharge_diagnostics": full_discharge_diagnostics,
             # Effective vest.yaml configuration per diagnostic, its fingerprint,
             # the vest.yaml sha256 and the vaft version.
             "vest_configuration": vest_configuration_record(
@@ -4931,6 +4958,64 @@ def write_turbulent_transport_product(
     return native_path
 
 
+def _write_ec_power_companion(
+    *,
+    shot: int,
+    raw_source: str | Path,
+    output: str | Path,
+    diagnostics_manifest: dict[str, Any],
+) -> None:
+    """Save the native coupler traces and link their content hash to diagnostics."""
+    raw_path = Path(raw_source)
+    output_path = Path(output)
+    if output_path.resolve() == raw_path.resolve():
+        raise ValueError("EC power output must be separate from its raw source")
+    policy = diagnostics_manifest["time_grid"]["policies"]
+    name = diagnostics_manifest["time_grid"]["component_policies"]["ec_power"]
+    window = policy[name]
+    product = vest_ec_directional_power(
+        shot, raw_source=raw_path, tstart=window["tstart"], tend=window["tend"]
+    )
+    product["input"] = {"raw_sha256": diagnostics_manifest["input"]["raw_sha256"]}
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output_path.parent) as temporary:
+        staged = Path(temporary) / output_path.name
+        _write_raw_payload(staged, product)
+        staged.replace(output_path)
+    diagnostics_manifest["ec_power_companion"] = {
+        "name": output_path.name,
+        "sha256": sha256_file(output_path),
+        "trace_status": {key: value["status"] for key, value in product["traces"].items()},
+    }
+
+
+def write_diagnostics_product(
+    ods: ODS,
+    manifest: dict[str, Any],
+    *,
+    output: str | Path,
+    metadata: str | Path,
+    raw_source: str | Path,
+    ec_power_output: str | Path | None = None,
+) -> None:
+    """Write the diagnostics ODS and optional sibling EC coupler archive."""
+    manifest = dict(manifest)
+    manifest.pop("ec_power_companion", None)
+    if ec_power_output is not None:
+        companion = Path(ec_power_output).resolve()
+        if companion in {Path(output).resolve(), Path(metadata).resolve()}:
+            raise ValueError("EC power output must be separate from the ODS and manifest")
+        if companion.parent != Path(output).resolve().parent:
+            raise ValueError("EC power output must be in the diagnostics ODS directory")
+        _write_ec_power_companion(
+            shot=manifest["shot"],
+            raw_source=raw_source,
+            output=companion,
+            diagnostics_manifest=manifest,
+        )
+    write_stage_product(ods, manifest, output=output, metadata=metadata)
+
+
 def write_stage_product(
     ods: ODS,
     manifest: dict[str, Any],
@@ -5053,6 +5138,7 @@ __all__ = [
     "build_static_ods",
     "machine_era",
     "machine_era_for_shot",
+    "write_diagnostics_product",
     "write_manifest",
     "write_stage_product",
 ]

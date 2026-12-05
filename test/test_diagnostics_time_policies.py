@@ -86,6 +86,21 @@ def test_stage_arguments_retune_the_analysis_window_only():
     assert timing.lines == {}
 
 
+def test_ech_full_discharge_mode_does_not_move_pf_or_efit_windows():
+    policies = resolve_diagnostics_time_policies(full_discharge_diagnostics=True)
+
+    for name in ("magnetics", "spectrometer_uv", "langmuir_probes"):
+        assert policies[name] == policies.windows["full_discharge"]
+    assert policies["pf_active"] == policies.default
+    assert policies.windows["plasma_analysis"].tstart == 0.28
+
+    override = resolve_diagnostics_time_policies(
+        full_discharge_diagnostics=True,
+        overrides={"components": {"spectrometer_uv": "analysis"}},
+    )
+    assert override["spectrometer_uv"] == override.default
+
+
 def test_overrides_repoint_a_component_without_touching_the_rest():
     policies = resolve_diagnostics_time_policies(
         overrides={"components": {"spectrometer_uv": "full_discharge"}}
