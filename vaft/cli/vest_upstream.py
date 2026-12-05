@@ -12,6 +12,7 @@ from vaft.omas.vest_upstream import (
     build_diagnostics_ods,
     build_eddy_ods,
     build_static_ods,
+    write_diagnostics_product,
     write_manifest,
     write_stage_product,
 )
@@ -42,6 +43,14 @@ def _parser() -> argparse.ArgumentParser:
     diagnostics.add_argument("--static-ods", required=True, type=Path)
     diagnostics.add_argument("--output", required=True, type=Path)
     diagnostics.add_argument("--metadata", required=True, type=Path)
+    diagnostics.add_argument(
+        "--full-discharge-diagnostics", action="store_true",
+        help="Request 0-1 s for magnetics, filterscope, and Langmuir probes.",
+    )
+    diagnostics.add_argument(
+        "--ec-power-output", type=Path,
+        help="Write native 6 kW forward/reflected power to a sibling JSON[.gz] file.",
+    )
     # Unset means "use the configured plasma-analysis window".
     diagnostics.add_argument("--tstart", default=None, type=float)
     diagnostics.add_argument("--tend", default=None, type=float)
@@ -108,7 +117,13 @@ def main(argv: Iterable[str] | None = None) -> int:
                 else None
             ),
             barometry_pig_root=args.barometry_pig_root.strip() or None,
+            full_discharge_diagnostics=args.full_discharge_diagnostics,
         )
+        write_diagnostics_product(
+            ods, manifest, output=args.output, metadata=args.metadata,
+            raw_source=args.raw_source, ec_power_output=args.ec_power_output,
+        )
+        return 0
     else:
         ods, manifest = build_eddy_ods(
             shot=args.shot,

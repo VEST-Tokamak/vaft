@@ -118,6 +118,7 @@ def vfit_filterscope(
     *,
     raw_source: raw_db.RawSource | None = None,
     target_time: np.ndarray | None = None,
+    clip_to_source: bool = False,
 ) -> None:
     set_path(ods, "spectrometer_uv.ids_properties.comment", "VEST filterscope data")
     set_path(ods, "spectrometer_uv.ids_properties.homogeneous_time", 1)
@@ -158,18 +159,33 @@ def vfit_filterscope(
         for field, _, _, label, _ in SIGNALS
     }
 
+    loaded_signals = {
+        field: (clock + shift if clock[-1] < 0.1 else clock, data)
+        for field, (clock, data) in loaded_signals.items()
+    }
+    if clip_to_source:
+        start = min(float(clock[0]) for clock, _ in loaded_signals.values())
+        end = max(float(clock[-1]) for clock, _ in loaded_signals.values())
+        time = time[(time >= start - 1e-12) & (time <= end + 1e-12)]
+        if time.size == 0:
+            raise raw_db.RawSignalUnavailableError(
+                shot, "spectrometer_uv", "No filterscope samples in the requested window"
+            )
+
     for field, channel, line, _, _ in SIGNALS:
         intensity_key = f"spectrometer_uv.channel.{channel}.processed_line.{line}.intensity.data"
         source_time, source_data = loaded_signals[field]
 
-        if source_time[-1] < 0.1:
-            source_time = source_time + shift
         # The versatile filterscope (channel 2) is on the fast DAQ at 250 kHz
         # while every policy grid is 25 kHz, so this is a 10x decimation and a
         # bare np.interp would fold the filterscope's broadband noise into the
         # stored band.  resample_to_time low-passes first where the rate really
         # drops and is bit-for-bit np.interp for the slow-DAQ channels.
-        set_path(ods, intensity_key, -resample_to_time(source_time, source_data, time))
+        intensity = -resample_to_time(source_time, source_data, time)
+        if clip_to_source:
+            outside = (time < source_time[0] - 1e-12) | (time > source_time[-1] + 1e-12)
+            intensity[outside] = np.nan
+        set_path(ods, intensity_key, intensity)
 
     set_path(ods, "spectrometer_uv.time", time)
 
@@ -183,10 +199,12 @@ def spectrometer_uv(
     *,
     raw_source: raw_db.RawSource | None = None,
     target_time: np.ndarray | None = None,
+    clip_to_source: bool = False,
 ) -> None:
     """Canonical machine_mapping entry point for the spectrometer_uv IDS."""
     vfit_filterscope(
-        ods, shot, t_start, t_end, dt, raw_source=raw_source, target_time=target_time
+        ods, shot, t_start, t_end, dt, raw_source=raw_source, target_time=target_time,
+        clip_to_source=clip_to_source,
     )
 
 

@@ -637,6 +637,7 @@ def resolve_diagnostics_time_policies(
     analysis_override: Mapping[str, Any] | None = None,
     overrides: Mapping[str, Any] | None = None,
     info_file: str | None = None,
+    full_discharge_diagnostics: bool = False,
 ) -> DiagnosticsTimePolicyTable:
     """Return the effective per-component diagnostics time policy.
 
@@ -657,6 +658,13 @@ def resolve_diagnostics_time_policies(
         raise VestConfigurationError(
             f"VEST configuration defines no {DIAGNOSTICS_TIME_POLICIES_KEY!r} section"
         )
+    if full_discharge_diagnostics:
+        document = _deep_merge(document, {
+            "components": {
+                component: "full_discharge"
+                for component in ("magnetics", "spectrometer_uv", "langmuir_probes")
+            },
+        })
     if overrides is not None:
         if not isinstance(overrides, Mapping):
             raise VestConfigurationError(f"{context}: overrides must be a mapping")

@@ -16,7 +16,7 @@ import logging
 import os
 from pathlib import Path
 
-from vaft.omas.vest_upstream import build_diagnostics_ods, write_stage_product
+from vaft.omas.vest_upstream import build_diagnostics_ods, write_diagnostics_product
 
 
 LOGGER = logging.getLogger("vaft.generate_diagnostics_ods")
@@ -29,6 +29,14 @@ def main() -> int:
     parser.add_argument("--static-ods", required=True, type=Path, help="Versioned static machine ODS.")
     parser.add_argument("--output", required=True, type=Path, help="Output diagnostics ODS JSON file.")
     parser.add_argument("--metadata", required=True, type=Path, help="Output stage manifest JSON.")
+    parser.add_argument(
+        "--full-discharge-diagnostics", action="store_true",
+        help="Request 0-1 s for magnetics, filterscope, and Langmuir probes.",
+    )
+    parser.add_argument(
+        "--ec-power-output", type=Path,
+        help="Write native 6 kW forward/reflected power to a sibling JSON[.gz] file.",
+    )
     # Unset means "use the plasma-analysis window configured in vest.yaml".
     parser.add_argument(
         "--tstart",
@@ -93,9 +101,13 @@ def main() -> int:
         if args.time_policies_json.strip()
         else None,
         barometry_pig_root=args.barometry_pig_root.strip() or None,
+        full_discharge_diagnostics=args.full_discharge_diagnostics,
     )
 
-    write_stage_product(ods, manifest, output=args.output, metadata=args.metadata)
+    write_diagnostics_product(
+        ods, manifest, output=args.output, metadata=args.metadata,
+        raw_source=args.raw_dump, ec_power_output=args.ec_power_output,
+    )
     unavailable = manifest["quality_summary"]["unavailable"]
     if unavailable:
         LOGGER.warning(
