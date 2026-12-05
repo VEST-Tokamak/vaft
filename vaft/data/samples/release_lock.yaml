@@ -12,7 +12,7 @@ references:
   shot: 39915
   manifest: samples/39915/manifest.yaml
   current: true
-  status: pending
+  status: published
   assets:
   - path: imas.nc
     asset: vest-39915-until-efit-v5__imas.nc
@@ -34,7 +34,7 @@ references:
   shot: 40600
   manifest: samples/40600/manifest.yaml
   current: true
-  status: pending
+  status: published
   assets:
   - path: omas.json.gz
     asset: vest-40600-camera-fluctuation-v2__omas.json.gz
@@ -44,7 +44,7 @@ references:
   shot: 41524
   manifest: samples/41524/manifest.yaml
   current: true
-  status: pending
+  status: published
   assets:
   - path: imas.nc
     asset: vest-41524-pipeline-full-imas-v6__imas.nc
@@ -66,7 +66,7 @@ references:
   shot: 41672
   manifest: samples/41672/manifest.yaml
   current: true
-  status: pending
+  status: published
   assets:
   - path: imas.nc
     asset: vest-41672-pipeline-full-imas-v6__imas.nc
@@ -88,7 +88,7 @@ references:
   shot: 42962
   manifest: samples/42962/manifest.yaml
   current: true
-  status: pending
+  status: published
   assets:
   - path: imas.nc
     asset: vest-42962-pipeline-full-imas-v1__imas.nc
@@ -110,7 +110,7 @@ references:
   shot: 45531
   manifest: samples/45531/manifest.yaml
   current: true
-  status: pending
+  status: published
   assets:
   - path: omas.json.gz
     asset: vest-45531-fluctuation-v2__omas.json.gz
@@ -120,7 +120,7 @@ references:
   shot: 48224
   manifest: samples/48224/manifest.yaml
   current: true
-  status: pending
+  status: published
   assets:
   - path: omas.json.gz
     asset: vest-48224-kinetic-300ms-v2__omas.json.gz
