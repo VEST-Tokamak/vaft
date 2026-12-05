@@ -21,6 +21,8 @@ switch of the packaged table).
 | `regenerate_legacy_table.py` | `build_static_ods(era)` → `efund_geometry_from_static` → `mhdin.dat` → `efund` → tables + `efund_table_manifest.json`, into a directory of your choosing. Never writes into `vaft/data/efit`. |
 | `compare_tables.py` | Two table directories through one parser: namelist counts/grid/flags, per-element geometry, PF groups, then every record of `ep`, `ec`, `rfcoil`, `brzgfc`, `rv`, `re`, plus an inventory with hashes. |
 | `ab_efit_table.py` | One constraints ODS, one `efit`, two tables. Refuses to report if the two k-file sets differ in anything but the `INPUT_DIR`/`TABLE_DIR` lines. |
+| `publish_baseline.py` | Dry-run plan (default) or `--execute` upload of the single published baseline the lock `vaft/data/efit/baseline_lock.yaml` records, with download-again verification (#2330). |
+| `compare_regenerated_baseline.py` | Regeneration validation: a table regenerated for the baseline's calculation identity against the published baseline, record by record, at an explicit tolerance; writes `reference/regenerated_vs_baseline.json` (#2330, #695). |
 
 ```bash
 export EFITHOME=~/git/efit/vaft-install        # one root for efit and efund (install/install_efit.sh)
@@ -337,3 +339,20 @@ itself:
 - `efit.efund` and `efit.efund_timeout` select the binary (default
   `$EFITHOME/bin/efund`) and its time limit.
 
+### Calculation identity and resolution (#2330)
+
+A Green table is named by its **calculation identity**
+(`vaft.code.efit.efund.calculation_identity`): the SHA-256 of the grid size
+and of every `mhdin.dat` namelist group EFUND reads, normalised. `&incheck`
+(read by EFIT only), the comment header, the executable and the whole-file
+hashes of the machine inputs are provenance, not identity. The baseline's
+identity is `aae3ac31...`; its output digest (`table.identity`) stays
+`e28142c7...`, and the lock records both.
+
+`vaft.code.efit.tables.resolve_green_table` finds a table for an identity: for
+the baseline, the checkout when its bytes match the lock, then a verified copy
+in `$VAFT_CACHE_DIR/references/efit-baseline/`, then a download of the
+`efit-baseline-v1` Release (never when `VAFT_OFFLINE=1`; EFUND is not used for
+the baseline). For any other identity: a local table with exactly that
+identity, then `$VAFT_CACHE_DIR/generated/efund/`, then EFUND. Otherwise it
+fails naming both identities.

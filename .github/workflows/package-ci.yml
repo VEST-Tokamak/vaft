@@ -130,6 +130,21 @@ jobs:
             python -m vaft.data.sample_release --check
           fi
 
+      # Notebook output budget (#2597). Legacy notebooks above the budget are
+      # reported; only a new notebook, or a changed one that grows above its
+      # ceiling or is left un-normalized, fails. Without a base (push) the
+      # check compares with HEAD, i.e. reports only.
+      - name: Check the notebook output budget
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            python notebooks/_clean_outputs.py --check --base-ref "origin/$BASE_REF"
+          else
+            python notebooks/_clean_outputs.py --check
+          fi
+
       - name: Run the development-confidence selection
         # This job is NOT a Linux platform-support claim. Linux is simply the
         # canonical environment the development-confidence suite runs in; the
@@ -186,6 +201,30 @@ jobs:
           test/test_inboard_limited_integration.py
           test/test_tokamaker_negative_f0_integration.py
 
+  # Repository-footprint guard (#207, storage_policy.md §2): judges only what
+  # this change adds -- blobs >= 5 MB outside the allow-list, new Git LFS
+  # pointers or rules, >= 5 MB net growth of one directory, and non-registered
+  # or binary files under vaft/data/legacy/. Legacy debt already in the tree
+  # never fails it. No `if:` and no path filter, so it reports on every run;
+  # it is not a required check of its own but a `needs` of merge-gate below.
+  # On a pull_request the checkout is the merge commit, whose first parent is
+  # the base tip: HEAD^1..HEAD is exactly what merging would add, and a
+  # two-commit fetch holds both trees. Pushes judge their first-parent diff.
+  footprint:
+    name: footprint guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Judge the diff against the storage policy
+        run: python workflow/data_asset_audit/footprint_guard.py --base HEAD^1 --head HEAD
+
   # The develop ruleset requires one commit status, `merge-gate`, rather than
   # the two jobs above, so that the lab cluster can satisfy it too:
   # .github/scripts/tdst_gate.sh runs the same core-test + package steps under
@@ -195,7 +234,7 @@ jobs:
   # blocked -- so a red Actions run never overwrites a green cluster verdict.
   merge-gate:
     name: post merge-gate
-    needs: [package, core-test]
+    needs: [package, core-test, footprint]
     if: >-
       github.event_name == 'pull_request' && github.base_ref == 'develop'
       && github.event.pull_request.head.repo.full_name == github.repository
@@ -209,7 +248,7 @@ jobs:
         run: >-
           gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}"
           -f context=merge-gate -f state=success
-          -f description="core-test and package passed on GitHub Actions"
+          -f description="core-test, package and footprint passed on GitHub Actions"
           -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   # Reports issue/PR references the baseline does not know (CONTRIBUTING.md,

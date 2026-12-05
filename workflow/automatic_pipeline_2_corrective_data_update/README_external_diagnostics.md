@@ -135,6 +135,33 @@ modification time, so a later pipeline-1 run over the same shot may re-run the
 stages downstream of diagnostics; their inputs (magnetics, PF currents) are
 unchanged, so they reproduce the same results.
 
+## Registered external archives (one API)
+
+The PIG archive and the soft X-ray pack are not bespoke code. Each is a
+registration in `vaft.machine_mapping.external_archives` on the generic
+`vaft.database.external_archive` API (#2593). The API covers four operations,
+for any `legacy/{tree}/{shot}/` tree:
+
+- archiving a file with its sha256 provenance;
+- looking up which shots are archived and what each holds;
+- lossless conversion under a lock, with a log;
+- the per-shot product update with per-IDS replication.
+
+`barometry-pig` and `sxr-pack` keep their arguments. The same operations are
+available for every registered archive:
+
+```bash
+python -m vaft.cli external-archive list
+python -m vaft.cli external-archive status  barometry_pig --shot 49277
+python -m vaft.cli external-archive archive barometry_pig /path/to/PIG
+python -m vaft.cli external-archive update  barometry_pig --dry-run
+python -m vaft.cli external-archive convert soft_x_rays --dry-run
+```
+
+A new externally recorded diagnostic needs one `ExternalArchive` registration:
+its tree, filename patterns, and optionally a converter and a product updater.
+It does not need a new command.
+
 ## Classification
 
 Every decision comes from names and header text, so it is reproducible and

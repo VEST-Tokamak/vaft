@@ -2517,7 +2517,6 @@
    ],
    "callers": [
     "vaft.data.public.equilibria._read_vest_sample",
-    "vaft.mcp._tools.list_samples",
     "vaft.omas.sample.sample_ods",
     "vaft.plot.docs_catalog._thumbnails",
     "vaft.plot.docs_thumbnails._sample_sha256",
