@@ -629,3 +629,34 @@ def test_shallow_clone_with_parent_base(guard, repo, tmp_path_factory):
     )
     report = guard.judge(clone, "HEAD^1", "HEAD", threshold=T)
     assert rules(report) == [("large-blob", "big.bin")] and report.changes == 1
+
+
+# ------------------------------------------- notebook budget delegation (#2597)
+
+
+def test_notebook_defers_to_the_notebook_budget_when_present(guard, repo):
+    repo.write("notebooks/atlas.ipynb", text(2 * T, "a"))
+    repo.write("docs/other.ipynb", text(2 * T, "a"))
+    base = repo.commit()
+    repo.write("notebooks/atlas.ipynb", text(2 * T, "b"))
+    repo.write("docs/other.ipynb", text(2 * T, "b"))
+    without = repo.commit()
+    # No budget module in the head tree: the 5 MB rule applies to notebooks too.
+    assert rules(judge(guard, repo, base, without)) == [
+        ("large-blob", "docs/other.ipynb"),
+        ("large-blob", "notebooks/atlas.ipynb"),
+    ]
+    repo.write("notebooks/_clean_outputs.py", "NOTEBOOK_BUDGET_BYTES = 3_000_000\n")
+    repo.commit()
+    report = judge(guard, repo, base)
+    # Only notebooks/**/*.ipynb are the budget's; other notebooks stay here.
+    assert rules(report) == [("large-blob", "docs/other.ipynb")]
+    assert any("notebook output budget" in n for n in report.notices)
+
+
+def test_delegated_notebook_still_counts_for_directory_growth(guard, repo):
+    repo.write("notebooks/_clean_outputs.py", "NOTEBOOK_BUDGET_BYTES = 3_000_000\n")
+    base = repo.commit()
+    repo.write("notebooks/new_big.ipynb", text(2 * T))
+    repo.commit()
+    assert rules(judge(guard, repo, base)) == [("directory-growth", "notebooks/")]

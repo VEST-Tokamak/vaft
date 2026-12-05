@@ -8,7 +8,7 @@ The guard judges **one diff**, never the tree. A file already in the repository,
 
 | Rule | A pull request fails when it | Exception |
 | --- | --- | --- |
-| `large-blob` | adds or modifies a file of **5 MB** (5,000,000 bytes) or more | an allow-list entry for that exact path with `max_bytes` at least the new size |
+| `large-blob` | adds or modifies a file of **5 MB** (5,000,000 bytes) or more | an allow-list entry for that exact path with `max_bytes` at least the new size; `notebooks/**/*.ipynb` are judged by the #2597 notebook output budget instead, once `notebooks/_clean_outputs.py` defines it |
 | `lfs-pointer` | adds or modifies a Git LFS pointer | none: no new LFS content |
 | `lfs-rule` | adds a `filter=lfs` line to any `.gitattributes` (or moves one to another directory) | none |
 | `directory-growth` | grows one directory, counted with its subdirectories, by 5 MB or more net (added minus removed bytes) | an allow-listed directory budget (`max_growth_bytes`) |
@@ -87,7 +87,7 @@ Exit status 0 means pass, 1 a violation, 2 a usage or Git error. The script uses
 
 ## Coordination
 
-- **Notebook outputs (#2597)** set their own per-notebook output budgets. This guard's 5 MB blob rule applies to notebooks as to every file, so a notebook budget at or below 5 MB never conflicts with it; a notebook that must exceed 5 MB needs an allow-list entry here.
+- **Notebook outputs (#2597).** Research notebooks (`notebooks/**/*.ipynb`) are sized by one authority, the #2597 output budget in `notebooks/_clean_outputs.py` (`NOTEBOOK_BUDGET_BYTES`, below 5 MB, plus reviewed `BUDGET_EXCEPTIONS` such as the 10.75 MB conference atlas). Where the head tree defines that budget, this guard skips its large-blob rule for those notebooks and prints a note, so the two limits cannot disagree; their bytes still count for directory growth. Without the budget module (before #2597 lands, or if it is removed) the 5 MB rule applies to them as to any file. Notebooks outside `notebooks/` are not the budget's and stay under the 5 MB rule. Owner decision, 2026-12-06.
 - **Policy text** lives in [`storage_policy.md`](storage_policy.md); this page documents enforcement only.
 
 Back-test, 2026-12-05: over the last 300 first-parent merges into `develop`, the guard would have failed 11, each a case the policy covers (new 30–45 MB sample representations, a 10 MB notebook re-run, a 6.9 MB workbook, a 12 MB directory of derived data).

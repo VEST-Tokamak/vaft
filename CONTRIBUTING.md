@@ -502,7 +502,7 @@ the tree never fail an unrelated PR:
 
 | Rule | Fails when the diff |
 | --- | --- |
-| `large-blob` | adds or modifies a file of 5 MB (5,000,000 bytes) or more whose path is not in the allow-list, or exceeds the entry's `max_bytes`; regenerating a tracked large file counts |
+| `large-blob` | adds or modifies a file of 5 MB (5,000,000 bytes) or more whose path is not in the allow-list, or exceeds the entry's `max_bytes`; regenerating a tracked large file counts. Research notebooks (`notebooks/**/*.ipynb`) follow the notebook output budget (#2597) instead |
 | `lfs-pointer`, `lfs-rule` | adds or modifies a Git LFS pointer, or adds a `filter=lfs` rule to any `.gitattributes` |
 | `directory-growth` | grows one directory (with its subdirectories) by 5 MB or more net, outside an allow-listed directory budget |
 | `legacy` | adds or modifies anything under `vaft/data/legacy/` that is not a registered lightweight text resource (#2598) |

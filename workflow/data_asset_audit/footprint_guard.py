@@ -63,6 +63,12 @@ THRESHOLD_BYTES = 5_000_000
 ALLOWLIST_PATH = "workflow/data_asset_audit/footprint_allowlist.json"
 LEGACY_REGISTRY_PATH = "workflow/data_asset_audit/legacy_text_registry.json"
 LEGACY_DIR = "vaft/data/legacy/"
+# Research notebooks have their own per-notebook output budget (#2597): a
+# default ceiling below 5 MB plus reviewed exceptions, in the module below.
+# Where the head tree carries that budget, the large-blob rule defers to it
+# for notebooks/**/*.ipynb; directory growth still applies.
+NOTEBOOK_BUDGET_MODULE = "notebooks/_clean_outputs.py"
+NOTEBOOK_BUDGET_MARKER = b"NOTEBOOK_BUDGET_BYTES"
 # The current spec line and the pre-1.0 one git-lfs still accepts.
 LFS_SPECS = (
     b"version https://git-lfs.github.com/spec/v1",
@@ -324,6 +330,14 @@ def _is_lfs_pointer(repo: Path, change: Change) -> bool:
     return _blob(repo, change.new_sha).startswith(LFS_SPECS)
 
 
+def _budgeted_notebook(path: str) -> bool:
+    return (
+        path.startswith("notebooks/")
+        and path.endswith(".ipynb")
+        and ".ipynb_checkpoints/" not in path
+    )
+
+
 def _is_binary(data: bytes) -> bool:
     return b"\0" in data[:TEXT_SNIFF_BYTES] or data.startswith(BINARY_MAGIC)
 
@@ -383,6 +397,8 @@ def judge(
 
     # large-blob and lfs-pointer
     flagged: set[str] = set()  # reported once; left out of directory growth
+    module = _show(repo, head_rev, NOTEBOOK_BUDGET_MODULE)
+    notebook_budget = module is not None and NOTEBOOK_BUDGET_MARKER in module
     for c in changes:
         if not c.adds_content:
             continue
@@ -395,6 +411,12 @@ def judge(
                 )
             )
             flagged.add(c.path)
+            continue
+        if c.new_size >= threshold and notebook_budget and _budgeted_notebook(c.path):
+            report.notices.append(
+                f"{c.path} ({_mb(c.new_size)}) is judged by the notebook output budget "
+                f"({NOTEBOOK_BUDGET_MODULE}, #2597), not by the 5 MB rule"
+            )
             continue
         if c.new_size >= threshold:
             entry = file_allow.get(c.path)
