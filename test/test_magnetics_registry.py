@@ -500,10 +500,11 @@ def _positional_families(ods, count):
 def test_registry_families_equal_the_positional_ones_on_every_packaged_product(shot):
     import numpy as np
 
+    import vaft
     from vaft.database._local import load_ods
     from vaft.machine_mapping.magnetics import equilibrium_probe_count, equilibrium_sensor_families
 
-    ods, _ = load_ods(ROOT / "vaft" / "data" / "samples" / str(shot) / "source" / "pipeline-until-efit.json.gz")
+    ods, _ = load_ods(vaft.data.sample_file(shot, "source/pipeline-until-efit.json.gz"))
     count = equilibrium_probe_count(ods)
     placed = equilibrium_sensor_families(ods, shot, probe_count=count)
     expected = _positional_families(ods, count)

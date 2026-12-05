@@ -131,7 +131,7 @@ def make_impa_composed(sample: ODS) -> ODS:
         from vaft.database.composition import impa_channels
         from vaft.omas.vest_upstream import build_impa_ods
 
-        raw = resources.data_path(f"samples/{shot}/source/vest_{shot}_daq_raw.json.gz")
+        raw = resources.sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz")
         with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings():
             warnings.simplefilter("ignore")
             impa, _ = build_impa_ods(shot=shot, raw_source=raw, tstart=0.26, tend=0.36, dt=4e-5)

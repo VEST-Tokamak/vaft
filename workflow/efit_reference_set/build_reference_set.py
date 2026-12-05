@@ -132,8 +132,21 @@ def _magnetics_module():
 
 
 def _data_path(relative: str) -> Path:
+    """``vaft/data``-relative path; a registered sample file resolves via the cache.
+
+    ``samples/<shot>/...`` files are released reference files (#2328): the
+    checkout copy, else the verified cache (``vaft data fetch``; #2331). This
+    report never downloads: an unavailable file reports as absent.
+    """
+    from vaft.data import reference_resolver
     from vaft.data.resources import data_path
 
+    parts = Path(relative).parts
+    if len(parts) > 2 and parts[0] == "samples" and parts[1].isdigit():
+        try:
+            return reference_resolver.resolve(int(parts[1]), "/".join(parts[2:]), download=False).path
+        except reference_resolver.ReferenceUnavailableError:
+            pass
     return Path(data_path(relative))
 
 

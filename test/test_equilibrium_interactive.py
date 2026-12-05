@@ -26,15 +26,15 @@ import vaft.omas
 from vaft.plot.navigation import SliceNavigator
 
 
-def _load(rel):
+def _load(shot, rel):
     with contextlib.redirect_stderr(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return vaft.omas.load(str(vaft.data.data_path(rel)))
+        return vaft.omas.load(str(vaft.data.sample_file(shot, rel)))
 
 
 @pytest.fixture(scope="module")
 def shot():
-    return _load("samples/39915/omas.json.gz")
+    return _load(39915, "omas.json.gz")
 
 
 def _markers(result):

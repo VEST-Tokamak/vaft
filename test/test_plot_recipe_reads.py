@@ -245,7 +245,7 @@ def test_neutral_builders_read_only_what_they_declare(name, sample, monkeypatch)
 @pytest.fixture(scope="module")
 def sample_entry():
     imas = pytest.importorskip("imas")
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     yield entry
     entry.close()
 
@@ -375,7 +375,7 @@ def test_discovery_reports_the_classification():
     import vaft.imas
     from vaft.plot.backend.discovery import describe_one
 
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     entries = vaft.imas.normalize_entries(entry)
     neutral = describe_one("machine_geometry_poloidal", entries)
     assert neutral.computation["backend"] == "neutral"

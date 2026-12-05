@@ -48,10 +48,7 @@ def _sample():
     pytest.importorskip("omas")
     from vaft.omas.sample import sample_ods
 
-    try:
-        return sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    return sample_ods()
 
 
 def test_the_equilibrium_toroidal_field_reduces_to_the_vacuum_one_for_a_flat_f():

@@ -25,10 +25,10 @@ import vaft.omas
 from vaft.omas._plot_recipes import SYNTHETIC_CONSTRAINTS, build_model, normalize_entries
 
 
-def _load(rel):
+def _load(shot, rel):
     with contextlib.redirect_stderr(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return vaft.omas.load(str(vaft.data.data_path(rel)))
+        return vaft.omas.load(str(vaft.data.sample_file(shot, rel)))
 
 
 def _without_reconstructions(ods):
@@ -42,18 +42,18 @@ def _without_reconstructions(ods):
 
 @pytest.fixture(scope="module")
 def packaged():
-    return _load("samples/39915/omas.json.gz")
+    return _load(39915, "omas.json.gz")
 
 
 @pytest.fixture(scope="module")
 def bare():
-    return _without_reconstructions(_load("samples/39915/omas.json.gz"))
+    return _without_reconstructions(_load(39915, "omas.json.gz"))
 
 
 @pytest.fixture(scope="module")
 def reconstructed():
     """39915 with a reconstruction written for two loops and Ip on slices 2-5."""
-    ods = _without_reconstructions(_load("samples/39915/omas.json.gz"))
+    ods = _without_reconstructions(_load(39915, "omas.json.gz"))
     for t in range(2, 6):
         for j in range(2):
             base = f"equilibrium.time_slice.{t}.constraints.flux_loop.{j}"

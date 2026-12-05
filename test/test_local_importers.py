@@ -9,7 +9,6 @@ import vaft.database._local as _local_io
 DATA = Path(__file__).resolve().parents[1] / "vaft" / "data"
 GFILE = DATA / "efit" / "g039915.00317"
 GFILES = [DATA / "efit" / "g039915.00317", DATA / "efit" / "g039915.00319"]
-IMAS_NC = DATA / "samples" / "39915" / "imas.nc"
 
 
 def test_omas_load_detects_single_and_multiple_geqdsk():
@@ -121,7 +120,7 @@ def test_the_hdf5_spelling_is_written_by_the_hdf5_writer(tmp_path):
 
 
 def test_imas_handle_detects_netcdf_and_converts_omas_source(tmp_path):
-    with vaft.imas.load(IMAS_NC) as handle:
+    with vaft.imas.load(vaft.data.sample_file(39915, "imas.nc")) as handle:
         assert handle.info.format == "imas_netcdf"
         assert "equilibrium" in handle.ids
         assert "equilibrium" in handle.info.available_ids
@@ -203,7 +202,8 @@ def test_partial_entry_reclaims_its_scratch_tree_when_staging_fails(monkeypatch)
     without that safety net a mid-loop copy failure would leak megabytes of
     staged IDS images for the life of the machine.
     """
-    images = [IMAS_NC.with_name("magnetics.h5"), IMAS_NC.with_name("wall.h5")]
+    # Never read: copy2 fails before the first file is touched.
+    images = [DATA / "staged" / "magnetics.h5", DATA / "staged" / "wall.h5"]
 
     def explode(*_args, **_kwargs):
         raise OSError("staging device is full")
@@ -218,7 +218,7 @@ def test_partial_entry_reclaims_its_scratch_tree_when_staging_fails(monkeypatch)
 def test_imas_handle_reclaims_its_scratch_tree_when_open_fails(monkeypatch):
     """`__enter__` raising means `__exit__` never runs, so open() must clean up."""
     handle = _local_io.open_imas(
-        DATA / "samples" / "39915" / "omas.json.gz", imas_version="3.41.0"
+        vaft.data.sample_file(39915, "omas.json.gz"), imas_version="3.41.0"
     )
 
     def explode(*_args, **_kwargs):

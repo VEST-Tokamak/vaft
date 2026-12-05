@@ -16,6 +16,7 @@ This folder holds the evidence and the policy that the data-distribution work un
 | [`measurements/2026-11-25.json`](measurements/2026-11-25.json) | Dated tree, history, LFS, sample-version, package and GitHub sizes. | D |
 | [`measurements/2026-12-05.json`](measurements/2026-12-05.json) | The same measurement, rerun when the footprint guard landed (#207). | D |
 | [`footprint_guard.md`](footprint_guard.md) | How the 5 MB, LFS and legacy rules are enforced on each pull request (#207). | – |
+| [`consumer_inventory.md`](consumer_inventory.md) | Who reads the released reference-sample files, how each resolved them before and after #2331, which are required and which skip, and the no-large-files proof. | #2331 |
 
 Everything here is produced by [`workflow/data_asset_audit/audit_assets.py`](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/data_asset_audit/audit_assets.py). The script only runs Git plumbing against a ref and never touches the working tree, so it also works in a sparse checkout. It does not import `vaft`.
 

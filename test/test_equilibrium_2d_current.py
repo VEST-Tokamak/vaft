@@ -154,10 +154,7 @@ def test_the_packaged_sample_integrates_to_its_stored_plasma_current():
     """The same check against a real equilibrium rather than a synthetic one."""
     from vaft.omas.sample import sample_ods
 
-    try:
-        ods = sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    ods = sample_ods()
     update.update_equilibrium_derived_profiles(ods)
     update.update_equilibrium_profiles_2d_j_tor(ods)
 
@@ -194,10 +191,7 @@ def test_every_packaged_slice_keeps_its_current_inside_the_plasma():
     plasma on slice 7 -- so a single-slice check was not enough to catch it."""
     from vaft.omas.sample import sample_ods
 
-    try:
-        ods = sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    ods = sample_ods()
     update.update_equilibrium_derived_profiles(ods)
     update.update_equilibrium_profiles_2d_j_tor(ods)
 

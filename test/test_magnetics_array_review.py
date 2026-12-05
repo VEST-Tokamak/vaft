@@ -196,10 +196,7 @@ def _reference_ods(shot: int):
         from vaft.omas.sample import sample_ods
 
         return sample_ods()
-    try:
-        path = vaft.data.sample(shot, "imas")
-    except (ValueError, FileNotFoundError):  # repository-only artifact
-        pytest.skip(f"sample {shot} is not available in this checkout")
+    path = vaft.data.sample(shot, "imas")
     return vaft.omas.load(path)
 
 
