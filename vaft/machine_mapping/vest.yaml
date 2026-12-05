@@ -3262,7 +3262,8 @@ port_map:
     - {name: 1U4,    clock: 1,  chamber: upper, size_inch: 4, use: Available}
     - {name: 2U,     clock: 2,  chamber: upper, use: NBI duct and halogen lamp}
     - {name: 3UR,    clock: 3,  chamber: upper, size: rectangular, use: Window}
-    - {name: 4U6,    clock: 4,  chamber: upper, size_inch: 6, use: Available}
+    - {name: 4U6,    clock: 4,  chamber: upper, size_inch: 6, use: Triple probe,
+       note: 20231124_PresentPortStatus_ForUpdate_rev8.pptx slides 3 and 8}
     - {name: 4U4,    clock: 4,  chamber: upper, size_inch: 4, use: Available}
     - {name: 5U6,    clock: 5,  chamber: upper, size_inch: 6, use: Available}
     - {name: 5U4,    clock: 5,  chamber: upper, size_inch: 4, use: Available}

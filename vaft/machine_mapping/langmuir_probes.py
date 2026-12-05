@@ -20,7 +20,6 @@ from vaft.database import raw as raw_db
 from vaft.process.langmuir import probe_surface_area, process_triple_probe
 from vaft.process.signal_processing import _finite_runs, resample_to_time
 
-from .conventions import port_toroidal_angle
 from .registry import port_phi
 from .utils import (
     _deep_merge,
@@ -46,17 +45,12 @@ UPPER_Z_M = 0.98
 # counter-clockwise, so 11 o'clock is phi = 30 deg, not 330. See
 # vaft.machine_mapping.conventions.
 #
-# The mid assembly is at 11M12, which the port-status document lists as "Triple
-# probe + internal magnetic probe array" -- the same port the IMPA goes through,
-# which is consistent. The upper assembly's 4 o'clock comes from the triple-probe
-# hardware specification (provenance: #152); note the
-# 2023 port document marks 4U6 "Available", so the upper probe may have been
-# removed by then. That is a shot-era question, not a reason to withhold the
-# angle from the shots that do carry the assembly.
+# Rev8, slides 6 and 8, identifies the midplane and upper triple-probe ports.
 MID_CLOCK_POSITION = "11 o'clock"
 UPPER_CLOCK_POSITION = "4 o'clock"
 MID_PORT = "11M12"
-UPPER_CLOCK_HOUR = 4.0
+UPPER_PORT = "4U6"
+
 
 ION_MASS_KG = {
     "H": 1.67262192369e-27,
@@ -80,22 +74,14 @@ ASSEMBLIES: tuple[dict[str, Any], ...] = (
         "name": "Upper triple Langmuir probe",
         "z": UPPER_Z_M,
         "position_key": "upper_r",
-        "clock": UPPER_CLOCK_HOUR,
+        "port": UPPER_PORT,
     },
 )
 
 
 def _assembly_phi(assembly: dict[str, Any]) -> float:
-    """The IMAS toroidal angle of an assembly, from its port or clock position.
-
-    The upper assembly has a clock position (4 o'clock, from the triple-probe
-    hardware specification) but no
-    port name -- the 2023 port document marks 4U6 "Available", so there is no
-    entry to look up.
-    """
-    if "port" in assembly:
-        return port_phi(str(assembly["port"]))
-    return port_toroidal_angle(float(assembly["clock"]))
+    """Return the IMAS angle for the radial probe assembly."""
+    return port_phi(str(assembly["port"]))
 
 
 class LangmuirProbeConfigError(ValueError):

@@ -21,11 +21,12 @@ from omas import ODS
 from vaft.machine_mapping.coils_non_axisymmetric import coils_non_axisymmetric
 from vaft.machine_mapping.ec_launchers import resolve_ec_launcher_geometry
 from vaft.machine_mapping.interferometer import interferometer
+from vaft.machine_mapping.langmuir_probes import ASSEMBLIES
 from vaft.machine_mapping.nbi import nbi
 from vaft.machine_mapping.registry import port_phi
 from vaft.machine_mapping.thomson_scattering import (
     LASER_DUMP_PORT, LASER_ENTRY_PORT, PORT_MAJOR_RADIUS_M,
-    scattering_volume_phi,
+    calibrated_polychromator_phi,
 )
 
 
@@ -80,7 +81,7 @@ def _source(shot: int, artifact: str, ids: list[str], time: str, processing: str
     }
 
 
-def _geometry_records(fixture: dict) -> list[dict]:
+def _geometry_records() -> list[dict]:
     """Small derived geometry with exact source coordinates and derivations."""
     records = []
     records.append({
@@ -92,21 +93,6 @@ def _geometry_records(fixture: dict) -> list[dict]:
         "value_kind": "derived geometry; not surveyed as-built trajectory",
         "derivation": "thomson_scattering.py entry/dump ports, vest port map, 0.803 m port-flange radius; midplane path",
     })
-    for index, channel in enumerate(fixture["thomson_scattering"]["channel"][:5]):
-        r = float(channel["position"]["r"])
-        z = float(channel["position"]["z"])
-        if not np.isclose(z, 0.0, rtol=0, atol=1e-12):
-            raise ValueError(f"Thomson channel {index} is not on the mapped midplane chord")
-        records.append({
-            "family": "thomson_scattering", "semantic": "point",
-            "label": f"Thomson scattering site {index + 1} (derived)",
-            "r_m": [r], "z_m": [z],
-            "phi_rad": [scattering_volume_phi(r)],
-            "source_keys": ["thomson_scattering"],
-            "value_kind": "derived local scattering position; measurement values remain direct",
-            "derivation": f"thomson_scattering.scattering_volume_phi applied to stored channel {index} radius; port-flange chord, not survey",
-        })
-
     ec = resolve_ec_launcher_geometry(39915)
     if ec is None:
         raise ValueError("reference shot 39915 has no EC geometry revision")
@@ -161,6 +147,24 @@ def _geometry_records(fixture: dict) -> list[dict]:
         "derivation": "nbi mapper source r/phi, model tangency radius and clockwise sense; source Zbsc(1) and aperture Zbap(1) both 0 in mdescr_VEST_190307.dat",
     })
     return records
+
+
+def _apply_documented_toroidal_positions(fixture: dict) -> None:
+    """Restore channel coordinates without projecting uncalibrated positions."""
+    for index, channel in enumerate(fixture["thomson_scattering"]["channel"]):
+        position = channel["position"]
+        if (channel["name"] == f"Polychrometer {index + 1}"
+                and np.isclose(position["z"], 0.0, rtol=0, atol=1e-12)):
+            phi = calibrated_polychromator_phi(index, position["r"])
+            if phi is not None:
+                position.setdefault("phi", phi)
+
+    assemblies = {assembly["name"]: assembly for assembly in ASSEMBLIES}
+    for probe in fixture["langmuir_probes"]["embedded"]:
+        position = probe["position"]
+        assembly = assemblies.get(probe["name"])
+        if assembly is not None and np.isclose(position["z"], assembly["z"], rtol=0, atol=1e-12):
+            position.setdefault("phi", port_phi(assembly["port"]))
 
 
 def main() -> None:
@@ -244,6 +248,8 @@ def main() -> None:
         "ids_properties": {"comment": NOTICE + "; geometry reference: shot 39915", "homogeneous_time": 0},
     }
 
+    _apply_documented_toroidal_positions(fixture)
+
     OUTPUT.mkdir(parents=True, exist_ok=True)
     artifact = OUTPUT / "omas.json.gz"
     encoded = json.dumps(fixture, separators=(",", ":"), allow_nan=True).encode("utf-8")
@@ -304,7 +310,43 @@ def main() -> None:
             "geometry_compatibility": "model geometry projected on shot-39915 reference",
         },
     }
-    manifest["geometry_records"] = _geometry_records(fixture)
+    manifest["geometry_records"] = _geometry_records()
+
+    port_drawing = {
+        "name": "20231124_PresentPortStatus_ForUpdate_rev8.pptx",
+        "sha256": "2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d",
+    }
+    manifest["sources"]["thomson_scattering"]["toroidal_geometry"] = {
+        "channels": [1, 2, 3, 4, 5],
+        "basis": "Calibrated polychromator radii in NeTe_48224.mat; R-Z midplane and the 8MM10–1MM10 laser chord viewed from 9MM10.",
+        "value_kind": "derived from the optical layout with a 0.803 m flange-radius model; no as-built survey",
+        "unresolved_slots": [6, 7],
+        "evidence": [
+            {**port_drawing, "locator": "slides 2 and 7"},
+            {"name": "231006_VEST_Thomson_Jongmin.pptx", "locator": "slides 4 and 7",
+             "sha256": "45acb0de499157a4570fd7511e41a7b7e3771c796721a31d69f5f07996491c68"},
+            {"name": "kineticEfit/NeTe_48224.mat", "sha256": _hash("kineticEfit/NeTe_48224.mat")},
+        ],
+    }
+    manifest["sources"]["langmuir_probes"]["toroidal_geometry"] = {
+        "basis": "Mid and Upper assembly identities and heights match the archived shot-42699 diagnostics and the port assignments.",
+        "ports": {assembly["name"]: assembly["port"] for assembly in ASSEMBLIES},
+        "evidence": [{**port_drawing, "locator": "slides 6 and 8"}],
+    }
+    manifest["sources"]["charge_exchange"]["toroidal_geometry"] = {
+        "view_port": "4MM10",
+        "view_port_phi_deg_imas": 240,
+        "basis": "The April 3 campaign log identifies the 4 o'clock setup; the MAT contains 40 radial profile points. The optical calibration table lists 10 channels.",
+        "unresolved_profile_points": 40,
+        "evidence": [
+            {**port_drawing, "locator": "slide 4"},
+            {"name": "20260403_Experiment.txt", "locator": "4 o'clock setup with NBI",
+             "sha256": "224c28bee875f84a0a0948cf6d2f5171c6fb9fda4bacf9d001003a1c0ab70375"},
+            {"name": "2025-11-14 IDS/CES calibration", "locator": "slides 3–4",
+             "sha256": "2796a12d8f5509ada5865d83ec6d0cf7110a36ce0a7c27c8bd10e71de5c925ba"},
+            {"name": "kineticEfit/IDS_48224.mat", "sha256": _hash("kineticEfit/IDS_48224.mat")},
+        ],
+    }
     for family in ("interferometer_94ghz", "interferometer_282ghz"):
         manifest["sources"][family]["mapping_sources"] = [
             {"path": path, "sha256": hashlib.sha256(
@@ -317,6 +359,7 @@ def main() -> None:
         ]
     mapping_sources = {
         "thomson_scattering": ("vaft/machine_mapping/thomson_scattering.py", "vaft/machine_mapping/registry.py"),
+        "langmuir_probes": ("vaft/machine_mapping/langmuir_probes.py", "vaft/machine_mapping/vest.yaml"),
         "ec_launcher_geometry": ("vaft/machine_mapping/ec_launchers.py", "vaft/machine_mapping/registry.py"),
         "nbi_model": ("vaft/machine_mapping/nbi.py", "vaft/machine_mapping/vest.yaml", "vaft/machine_mapping/registry.py"),
         "coil_filament_model": ("vaft/machine_mapping/coils_non_axisymmetric.py",),

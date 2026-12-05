@@ -61,6 +61,23 @@ def test_suffixed_schema_loads_seven_channels(tmp_path):
     )
 
 
+def test_suffixed_archive_projects_only_the_calibrated_polychromators():
+    from vaft.data import data_path
+
+    mat = data_path("kineticEfit/NeTe_48224.mat")
+    if not mat.is_file():
+        pytest.skip("Archived shot 48224 Thomson export is unavailable")
+    ods = ODS()
+    for index in range(7):
+        ods[f"thomson_scattering.channel.{index}.position.phi"] = 0.0
+    thomson_scattering(ods, 48224, mat_file=mat)
+    assert len(ods["thomson_scattering.channel"]) == 7
+    for index in range(5):
+        assert np.isfinite(ods[f"thomson_scattering.channel.{index}.position.phi"])
+    for index in (5, 6):
+        assert "phi" not in ods[f"thomson_scattering.channel.{index}.position"]
+
+
 def test_suffixed_schema_masks_invalid_sigma(tmp_path):
     mat = tmp_path / f"NeTe_{SHOT}.mat"
     _write_suffixed_mat(mat)

@@ -11,8 +11,8 @@ geometry_reference:
     operation was not simultaneous.
 artifact:
   path: omas.json.gz
-  sha256: e6f58b777e2d7d70f64d2a33153bb7c7a1c0cbc65356f61e069d148093f7c1a2
-  size: 971933
+  sha256: 4b2a39e74a196082b9dcfcbd99d4af6de534aa236f1c742853f2955a4bdfcb7b
+  size: 972023
 sources:
   machine_geometry:
     source_shot: 39915
@@ -46,11 +46,34 @@ sources:
     processing: copied from the 48224 kinetic subset without refitting
     value_kind: measured local n_e and T_e
     geometry_compatibility: 48224 positions projected on 39915 geometry reference
+    toroidal_geometry:
+      channels:
+      - 1
+      - 2
+      - 3
+      - 4
+      - 5
+      basis: Calibrated polychromator radii in NeTe_48224.mat; R-Z midplane and the
+        8MM10–1MM10 laser chord viewed from 9MM10.
+      value_kind: derived from the optical layout with a 0.803 m flange-radius model;
+        no as-built survey
+      unresolved_slots:
+      - 6
+      - 7
+      evidence:
+      - name: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+        sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+        locator: slides 2 and 7
+      - name: 231006_VEST_Thomson_Jongmin.pptx
+        locator: slides 4 and 7
+        sha256: 45acb0de499157a4570fd7511e41a7b7e3771c796721a31d69f5f07996491c68
+      - name: kineticEfit/NeTe_48224.mat
+        sha256: c574c82de7d9e62fe737ab321c575fc03671d699952272e8c9a07c15dcd858c4
     mapping_sources:
     - path: vaft/machine_mapping/thomson_scattering.py
-      sha256: b171d7bd7cd7a6a55e2719b0e9e99115955f921e67dd2f16b0120743af527a7d
+      sha256: 317b1fbd181502a26df00ae1defa1f8de5709a1012c343259b8dacc7b3f56c4b
     - path: vaft/machine_mapping/registry.py
-      sha256: d357992f5e6349ec7fff513ae52aae946ca796e922205989d40ea413c44dcf53
+      sha256: d3c9ae94b428bc694ab31d8b203a9fba25fa11ecb7571d4819cd3a80bcacd3a4
   charge_exchange:
     source_shot: 48224
     source_artifact: samples/48224/omas.json.gz
@@ -61,6 +84,24 @@ sources:
     processing: copied from the 48224 kinetic subset without refitting
     value_kind: measured local impurity-ion T_i and V_phi
     geometry_compatibility: 48224 positions projected on 39915 geometry reference
+    toroidal_geometry:
+      view_port: 4MM10
+      view_port_phi_deg_imas: 240
+      basis: The April 3 campaign log identifies the 4 o'clock setup; the MAT contains
+        40 radial profile points. The optical calibration table lists 10 channels.
+      unresolved_profile_points: 40
+      evidence:
+      - name: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+        sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+        locator: slide 4
+      - name: 20260403_Experiment.txt
+        locator: 4 o'clock setup with NBI
+        sha256: 224c28bee875f84a0a0948cf6d2f5171c6fb9fda4bacf9d001003a1c0ab70375
+      - name: 2025-11-14 IDS/CES calibration
+        locator: slides 3–4
+        sha256: 2796a12d8f5509ada5865d83ec6d0cf7110a36ce0a7c27c8bd10e71de5c925ba
+      - name: kineticEfit/IDS_48224.mat
+        sha256: a1d9198b7025874824c6b5e6fa739833338de344b3c04540a68d58449471ca7b
   core_profiles:
     source_shot: 48224
     source_artifact: samples/48224/omas.json.gz
@@ -94,9 +135,9 @@ sources:
     geometry_compatibility: geometry projected on reference; no local density inference
     mapping_sources:
     - path: vaft/machine_mapping/vest.yaml
-      sha256: 78f8435086f7b5cdeb3a87c427a61d3cecb51aee782c108ab0e0c79460c3c71d
+      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
     - path: vaft/machine_mapping/interferometer.py
-      sha256: c1b3497c2bcc16624931c9590fb0135d5eca485de2172c761a178d16d2a92baf
+      sha256: b077635a678014796eb4c5656bf9acab952445daa6ff995384f59f292851857b
   interferometer_282ghz:
     source_shot: 47230
     source_artifact: legacy/47230_ALL_LID_1_100.mat
@@ -110,9 +151,9 @@ sources:
     geometry_compatibility: geometry projected on reference
     mapping_sources:
     - path: vaft/machine_mapping/vest.yaml
-      sha256: 78f8435086f7b5cdeb3a87c427a61d3cecb51aee782c108ab0e0c79460c3c71d
+      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
     - path: vaft/machine_mapping/interferometer.py
-      sha256: c1b3497c2bcc16624931c9590fb0135d5eca485de2172c761a178d16d2a92baf
+      sha256: b077635a678014796eb4c5656bf9acab952445daa6ff995384f59f292851857b
   langmuir_probes:
     source_shot: 42699
     source_artifact: legacy/langmuir_probes_42699.json.gz
@@ -124,6 +165,21 @@ sources:
     value_kind: derived local n_e and T_e
     geometry_compatibility: positions projected on reference; shot-era compatibility
       to be checked before physical interpretation
+    toroidal_geometry:
+      basis: Mid and Upper assembly identities and heights match the archived shot-42699
+        diagnostics and the port assignments.
+      ports:
+        Mid triple Langmuir probe: 11M12
+        Upper triple Langmuir probe: 4U6
+      evidence:
+      - name: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+        sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+        locator: slides 6 and 8
+    mapping_sources:
+    - path: vaft/machine_mapping/langmuir_probes.py
+      sha256: 4763a131986c5b98de5bd6ee396a204bbba80655e9b75684015f56622a7e0f5e
+    - path: vaft/machine_mapping/vest.yaml
+      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
   soft_x_rays:
     source_shot: 45531
     source_artifact: samples/45531/omas.json.gz
@@ -137,7 +193,7 @@ sources:
   ec_launcher_geometry:
     source_shot: 39915
     source_artifact: vaft/machine_mapping/vest.yaml
-    source_sha256: 78f8435086f7b5cdeb3a87c427a61d3cecb51aee782c108ab0e0c79460c3c71d
+    source_sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
     ids:
     - ec_launchers
     source_time: static revision from shot 29500
@@ -146,9 +202,9 @@ sources:
     geometry_compatibility: mapped geometry compatible with shot-39915 reference era
     mapping_sources:
     - path: vaft/machine_mapping/ec_launchers.py
-      sha256: e66874e47bf3423a69ec7a3054d3079f30a7aa4a2345d6e6e72f069592350b5a
+      sha256: 657c4da2e82e58b67e48ca4618b765f88e5e6c65e5196969fc8c736860f42fb6
     - path: vaft/machine_mapping/registry.py
-      sha256: d357992f5e6349ec7fff513ae52aae946ca796e922205989d40ea413c44dcf53
+      sha256: d3c9ae94b428bc694ab31d8b203a9fba25fa11ecb7571d4819cd3a80bcacd3a4
 geometry_sources:
   coil_filament_model:
     source_artifact: gpec/vest_MID.dat
@@ -164,7 +220,7 @@ geometry_sources:
       no simultaneous operation claim
     mapping_sources:
     - path: vaft/machine_mapping/coils_non_axisymmetric.py
-      sha256: 173e7bf19c0f4916ff26dde5c7b270b6e0f59181ef9718cc02c4c8f1fb86d628
+      sha256: dc1323434f255dda3f11c63799070e365d0490d43640a02dafa3fea0a5e33402
   nbi_model:
     source_artifact: nubeam/vest_case/mdescr_VEST_190307.dat
     source_sha256: d31cf4796cb76dc0489a9213c6f8a6f9af050a57d67f421d362bc0f82f3fe1b3
@@ -178,11 +234,11 @@ geometry_sources:
     geometry_compatibility: model geometry projected on shot-39915 reference
     mapping_sources:
     - path: vaft/machine_mapping/nbi.py
-      sha256: 87767966eb01a27f571437823fe57888bfb491097747053313f718d22d71d830
+      sha256: 320bda634510126ed275fdd30df308d64a8aafbd414e09368268617066e2fcdb
     - path: vaft/machine_mapping/vest.yaml
-      sha256: 78f8435086f7b5cdeb3a87c427a61d3cecb51aee782c108ab0e0c79460c3c71d
+      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
     - path: vaft/machine_mapping/registry.py
-      sha256: d357992f5e6349ec7fff513ae52aae946ca796e922205989d40ea413c44dcf53
+      sha256: d3c9ae94b428bc694ab31d8b203a9fba25fa11ecb7571d4819cd3a80bcacd3a4
 geometry_records:
 - family: thomson_scattering
   semantic: trajectory
@@ -201,76 +257,6 @@ geometry_records:
   value_kind: derived geometry; not surveyed as-built trajectory
   derivation: thomson_scattering.py entry/dump ports, vest port map, 0.803 m port-flange
     radius; midplane path
-- family: thomson_scattering
-  semantic: point
-  label: Thomson scattering site 1 (derived)
-  r_m:
-  - 0.475
-  z_m:
-  - 0.0
-  phi_rad:
-  - 1.9033329595179964
-  source_keys:
-  - thomson_scattering
-  value_kind: derived local scattering position; measurement values remain direct
-  derivation: thomson_scattering.scattering_volume_phi applied to stored channel 0
-    radius; port-flange chord, not survey
-- family: thomson_scattering
-  semantic: point
-  label: Thomson scattering site 2 (derived)
-  r_m:
-  - 0.425
-  z_m:
-  - 0.0
-  phi_rad:
-  - 1.8452334673303614
-  source_keys:
-  - thomson_scattering
-  value_kind: derived local scattering position; measurement values remain direct
-  derivation: thomson_scattering.scattering_volume_phi applied to stored channel 1
-    radius; port-flange chord, not survey
-- family: thomson_scattering
-  semantic: point
-  label: Thomson scattering site 3 (derived)
-  r_m:
-  - 0.37
-  z_m:
-  - 0.0
-  phi_rad:
-  - 1.7597465464329822
-  source_keys:
-  - thomson_scattering
-  value_kind: derived local scattering position; measurement values remain direct
-  derivation: thomson_scattering.scattering_volume_phi applied to stored channel 2
-    radius; port-flange chord, not survey
-- family: thomson_scattering
-  semantic: point
-  label: Thomson scattering site 4 (derived)
-  r_m:
-  - 0.31
-  z_m:
-  - 0.0
-  phi_rad:
-  - 1.6214133039240561
-  source_keys:
-  - thomson_scattering
-  value_kind: derived local scattering position; measurement values remain direct
-  derivation: thomson_scattering.scattering_volume_phi applied to stored channel 3
-    radius; port-flange chord, not survey
-- family: thomson_scattering
-  semantic: point
-  label: Thomson scattering site 5 (derived)
-  r_m:
-  - 0.255
-  z_m:
-  - 0.0
-  phi_rad:
-  - 1.4034199966920493
-  source_keys:
-  - thomson_scattering
-  value_kind: derived local scattering position; measurement values remain direct
-  derivation: thomson_scattering.scattering_volume_phi applied to stored channel 4
-    radius; port-flange chord, not survey
 - family: ec_launchers
   semantic: point
   label: EC 6 kW launch position (provisional CAD)
@@ -312,7 +298,7 @@ geometry_records:
   z_m:
   - 0.0
   phi_rad:
-  - 5.432180563405312
+  - 5.4321805634053115
   source_keys:
   - nbi_model
   value_kind: NUBEAM model-derived geometry, not as-built
@@ -325,10 +311,10 @@ geometry_records:
   z_m:
   - 0.0
   phi_rad:
-  - 5.432180563405312
+  - 5.4321805634053115
   direction_xyz:
-  - -0.7200442232069945
-  - 0.6939281782909785
+  - -0.7200442232069938
+  - 0.6939281782909792
   - 0.0
   source_keys:
   - nbi_model

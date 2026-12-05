@@ -163,7 +163,8 @@ def test_fixture_derived_paths_and_sources_are_numerically_consistent():
     manifest = unified_diagnostics_manifest()
     records = machine_geometry_registry(data, manifest=manifest)
     laser, = (record for record in records if record.family == "thomson_scattering" and record.semantic == "trajectory")
-    sites = [record for record in records if record.family == "thomson_scattering" and "scattering site" in record.label]
+    sites = [record for record in records if record.family == "thomson_scattering"
+             and record.semantic == "point" and record.phi is not None]
     assert len(sites) == 5
     origin, end = laser.xyz[:, :2]
     along = end - origin
@@ -172,7 +173,16 @@ def test_fixture_derived_paths_and_sources_are_numerically_consistent():
         fraction = float(np.dot(offset, along) / np.dot(along, along))
         assert 0 <= fraction <= 1
         np.testing.assert_allclose(offset, fraction * along, atol=1e-12)
-        assert json.loads(site.provenance_json)["value_kind"].startswith("derived")
+        geometry = json.loads(site.provenance_json)["sources"]["thomson_scattering"]["toroidal_geometry"]
+        assert geometry["value_kind"].startswith("derived")
+    unresolved = [record.label for record in records
+                  if record.family == "thomson_scattering" and record.phi is None]
+    assert unresolved == ["Polychrometer 6", "Polychrometer 7"]
+
+    probes = [record for record in records if record.family == "langmuir_probes"]
+    np.testing.assert_allclose([np.rad2deg(probe.phi[0]) for probe in probes], [30, 240])
+    assert all(record.phi is None for record in records if record.family == "charge_exchange")
+    assert manifest["sources"]["charge_exchange"]["toroidal_geometry"]["view_port_phi_deg_imas"] == 240
 
     coil, = (record for record in records if record.family == "coils_non_axisymmetric")
     original = load_vest_3d_coil_config(coil_sets=["MID"])["MID"].filaments[0].points_xyz
@@ -245,8 +255,11 @@ def test_four_views_share_family_selection_and_composite_notice():
     with pytest.raises(ValueError, match="calibrated"):
         machine_geometry_view(data, "camera", families=selected, manifest=manifest)
     assert "Cross-shot composite" in machine_geometry_view(data, "rz", families=selected).title
-    assert not machine_geometry_view(data, "top", families=("langmuir_probes",),
-                                     manifest=manifest).layers
+    probes = machine_geometry_view(data, "top", families=("langmuir_probes",),
+                                   manifest=manifest).layers
+    assert len(probes) == 2
+    np.testing.assert_allclose(np.rad2deg(np.arctan2([probe.z[0] for probe in probes],
+                                                    [probe.r[0] for probe in probes])) % 360, [30, 240])
 
 
 def test_incomplete_reflection_is_omitted_not_downgraded_to_two_point_los():
