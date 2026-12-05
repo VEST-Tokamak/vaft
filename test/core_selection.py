@@ -225,6 +225,9 @@ CORE_MODULES: tuple[str, ...] = (
     "test_process_docstrings.py",
     # Reference-sample release lock: a reference_id never names new bytes (#2328).
     "test_sample_release.py",
+    # EFIT Green-table baseline lock, calculation identity and resolution order,
+    # with EFUND and the Release mocked (#2330).
+    "test_efit_tables.py",
     # ML backbone. The framework-free lifecycle -- group split, fingerprint,
     # hash-pinned artifact, registry resolution -- on the NumPy backend, and the
     # scikit-learn (ONNX) and PyTorch backends, which skip where not installed;

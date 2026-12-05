@@ -1,0 +1,170 @@
+{
+  "issue": "#2330",
+  "contract": "regeneration validation (storage policy section 5.3)",
+  "compared_at": "2026-12-05T08:46:33+00:00",
+  "baseline": {
+    "label": "vest-pre-43017-pf1906-129129-all-circuits",
+    "calculation_identity": "aae3ac31745b30562b27c9b89e89b122770a0e66d5bafdb28d5ae8d9f2dea41b",
+    "table_digest": "e28142c72453c49c161839ea1d9be7f9e08f0aab8f8ece1d6da70c2fd4f80772",
+    "resolved_from": "checkout"
+  },
+  "candidate": {
+    "calculation_identity": "aae3ac31745b30562b27c9b89e89b122770a0e66d5bafdb28d5ae8d9f2dea41b",
+    "directory": "<outside the repository>",
+    "efund_executable": {
+      "sha256": "2d9ff9d7ed5bebc71ada3c40e301f05685974d78363336ced21889b0eb67dcbb",
+      "size": 109048,
+      "build_revision": "4d10ed5-dirty"
+    },
+    "platform": {
+      "system": "Darwin",
+      "machine": "arm64"
+    }
+  },
+  "tolerance": 1e-09,
+  "metric": "max|candidate - reference| / max|reference| per record",
+  "max_rel": 0.0,
+  "passed": true,
+  "files": {
+    "brzgfc.dat": {
+      "identical_bytes": true,
+      "records": [
+        {
+          "n": 432666,
+          "max_abs": 0.0,
+          "scale": 0.0003375202055985266,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 432666,
+          "max_abs": 0.0,
+          "scale": 0.0007390728623254038,
+          "max_rel": 0.0,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    "ec129129.ddd": {
+      "identical_bytes": true,
+      "records": [
+        {
+          "n": 2,
+          "equal": true,
+          "passed": true
+        },
+        {
+          "n": 258,
+          "max_abs": 0.0,
+          "scale": 1.5,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 432666,
+          "max_abs": 0.0,
+          "scale": 1.919371562449018e-05,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 2146689,
+          "max_abs": 0.0,
+          "scale": 1.245251892006373e-06,
+          "max_rel": 0.0,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    "ep129129.ddd": {
+      "identical_bytes": true,
+      "records": [
+        {
+          "n": 183051,
+          "max_abs": 0.0,
+          "scale": 7.152689947279945e-07,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 1065024,
+          "max_abs": 0.0,
+          "scale": 0.00012297413148485716,
+          "max_rel": 0.0,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    "rfcoil.ddd": {
+      "identical_bytes": true,
+      "records": [
+        {
+          "n": 286,
+          "max_abs": 0.0,
+          "scale": 7.886991299283865e-06,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 1664,
+          "max_abs": 0.0,
+          "scale": 7.653216276695752e-05,
+          "max_rel": 0.0,
+          "passed": true
+        }
+      ],
+      "passed": true
+    },
+    "rv129129.ddd": {
+      "identical_bytes": true,
+      "records": [
+        {
+          "n": 10450,
+          "max_abs": 0.0,
+          "scale": 6.92372514949842e-07,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 60800,
+          "max_abs": 0.0,
+          "scale": 2.642257800542069e-05,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 15808950,
+          "max_abs": 0.0,
+          "scale": 9.63323796435581e-07,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 24700,
+          "max_abs": 0.0,
+          "scale": 1.087444585311454e-05,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 0,
+          "max_abs": 0.0,
+          "scale": 0.0,
+          "max_rel": 0.0,
+          "passed": true
+        },
+        {
+          "n": 902500,
+          "max_abs": 0.0,
+          "scale": 9.557664948931736e-07,
+          "max_rel": 0.0,
+          "passed": true
+        }
+      ],
+      "passed": true
+    }
+  }
+}

@@ -255,6 +255,13 @@ vaft = [
   # Which Release asset holds each reference sample's bytes (#2328); the
   # resolver reads it from an installed package.
   "data/samples/release_lock.yaml",
+  # The EFIT Green-table baseline lock (#2330) and the small inputs EFIT reads
+  # beside the tables; the tables are Release assets, resolved on demand.
+  "data/efit/baseline_lock.yaml",
+  "data/efit/efund_table_manifest.json",
+  "data/efit/mhdin.dat",
+  "data/efit/lim.dat",
+  "data/efit/dprobe.dat",
   # Only the OMAS form of 39915 ships (release 0.8.0): its IMAS netCDF twin,
   # samples/39915/imas.nc, is the same product and stays repository-only so
   # the wheel keeps under the size budget test/verify_dist.py enforces.
