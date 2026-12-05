@@ -80,3 +80,72 @@ time remain unknown. Fields 2 and 3 have
 current-monitor labels. Their signal quantity and scaling have not been
 verified as RF power. Leave upper/lower ordering, calibration and
 launcher identities open.
+
+## Candidate correction and validation
+
+### 10 kW: check the stored power unit first
+
+The later `vest_conversion.m` expression is
+`stored = 10 ** ((V - 0.9768) / -0.249 + 6.3)`.
+If its detector term represents an estimate in dBm and `6.3` applies
+a 63 dB correction to that estimate, the expression produces a number
+in mW. Under that interpretation the candidate conversion is
+`P_coupler_W = stored / 1000`. This interpretation preserves the
+measured slope and shifts the result by 30 dB. Confirm the original
+unit convention and the separate forward/reflected loss budgets. The
+2023-12-08 detector test used a 10 MHz signal, and the 70 dB entry in the
+December 1 report is for a dummy-load test. An absolute installed
+2.45 GHz calibration still requires measurements of that RF chain.
+
+A campaign check used the native samples in `[296, 304) ms`. Of shots
+44261–44304, 32 have both stored directions on aligned clocks and 12
+lack the stored pair. In shot 44261, the mW interpretation gives
+an unmasked directional median of 4.05 kW forward. Retaining samples
+with both voltages in the trial interval 0.50–2.10 V leaves 181/200
+samples and gives a forward median of 4.31 kW and a pointwise net
+median of 4.03 kW. The paper reports 4 kW at a power coupler. This
+agreement supports testing the unit interpretation.
+
+The same trial range leaves a 24.50 kW net sample on shot 44261,
+surrounded by samples around 2–3.5 kW, and a 101.06 kW sample on
+shot 44268 surrounded by much smaller values. Shot 44291 passes the
+voltage cut for just 2/200 samples. A voltage-only gate cannot support
+a physical power trace. Establish RF activity from independent shot
+timing and generator status, then qualify sustained detector response
+and impulse pickup against independently measured RF. Report rejected
+samples and keep gaps explicit. Use a calibration fit for each channel,
+attenuation configuration and applicable campaign. Validate against
+shots and test records excluded from the fit.
+
+### 7.875 GHz: establish activity before evaluating the conversion
+
+For the 100–360 ms sample window, the 2020 test shot 28942 has stored
+forward/reflected medians of about 1.11 kW and 58 W. Shot 28956 has
+both detector voltages near 0 V and yields approximately 72.7 MW and
+50.7 MW, respectively. Shot 28904 has the −5 V rail in the source-off
+record. Reject unsupported voltages and DAQ rails before the exponent.
+Use klystron HV/trigger and measured RF evidence to distinguish
+oscillator output from amplified or injected RF. The historical
+coefficients from the active-era samples apply only after the
+frequency response, calibration range and attenuation era are
+established. Verify the stored unit for this detector chain separately.
+
+### 6 kW: propagate each direction to the aperture
+
+Use the existing per-direction conversion for the compatible coupler
+estimate. For a matched passive path, let `T_f` and `T_r` be the
+one-way power transmission for the forward and reflected directions.
+The aperture net estimate is `T_f * P_f_coupler - P_r_coupler / T_r`,
+with both powers aligned in time. The reflected term is divided because
+the reflected wave has already traversed the path toward the coupler.
+A materially mismatched path requires calibrated two-port parameters
+and directional measurements. With an unavailable reflected trace or
+an unverified path loss, the aperture net remains unknown.
+
+For each direction, fit detector input dBm against voltage at the
+operating frequency across the measured linear range, then add the
+measured coupling and attenuation in dB and convert explicitly with
+`10 ** ((dBm - 30) / 10)` W. Store the measurement plane, fit bounds,
+applicable shot era, and uncertainty with the coefficients. Use the
+vendor curve as a starting point for the fit. [Mini-Circuits application
+note AN47-001](https://www.minicircuits.com/appdoc/AN47-001.html)
