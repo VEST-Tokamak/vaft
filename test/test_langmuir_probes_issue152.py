@@ -171,11 +171,15 @@ def test_process_triple_probe_recovers_known_te_end_to_end():
         ("mid", 42642, 48.0),
         ("mid", 43828, 48.0),
         ("mid", 43829, 57.5),
+        ("upper", 42344, 64.0),
         ("upper", 42675, 64.0),
         ("upper", 43665, 64.0),
         ("upper", 43666, 73.4),
         ("upper", 44065, 73.4),
-        ("upper", 44066, 102.5),
+        ("upper", 44066, 83.1),
+        ("upper", 44067, 92.8),
+        ("upper", 44068, 92.8),
+        ("upper", 44069, 102.5),
         ("upper", 44280, 102.5),
         ("upper", 46311, 164.5),
         ("upper", 46312, 188.0),
@@ -207,7 +211,7 @@ def test_documented_upper_probe_gap_raises_clearly():
 
 def test_upper_probe_absent_before_installation_shot():
     # Both mid and upper fields report data present -- the point is that the
-    # structural 42675 gate must still suppress embedded.1 on its own, not
+    # structural 42344 gate must still suppress embedded.1 on its own, not
     # merely because the upper signal happens to be missing.
     fake_load = _make_fake_loader(99, 100, present_fields={99, 100, 259, 260}, vd3=38.0)
 
@@ -220,7 +224,7 @@ def test_upper_probe_absent_before_installation_shot():
 
     with patch.object(lp.raw_db, "vest_load", side_effect=combined_loader):
         ods = {}
-        lp.langmuir_probes(ods, UPPER_SHOT_PRE_INSTALL, 0.0, 0.1, 1e-3)
+        lp.langmuir_probes(ods, 42343, 0.0, 0.1, 1e-3)
     embedded = ods["langmuir_probes"]["embedded"]
     assert len(embedded) == 1
     assert embedded[0] is not None
@@ -230,7 +234,7 @@ def test_upper_probe_present_after_installation_shot():
     fake_load = _make_fake_loader(259, 260, vd3=64.0)
     with patch.object(lp.raw_db, "vest_load", side_effect=fake_load):
         ods = {}
-        lp.langmuir_probes(ods, UPPER_SHOT_POST_INSTALL, 0.0, 0.1, 1e-3)
+        lp.langmuir_probes(ods, 42344, 0.0, 0.1, 1e-3)
     embedded = ods["langmuir_probes"]["embedded"]
     # The mid probe is absent from this fake loader, so the upper probe fills
     # the first embedded slot: IMAS arrays of structures must stay contiguous.
@@ -675,45 +679,18 @@ def test_an_era_gap_is_its_own_error_type(shot):
     assert issubclass(lp.LangmuirProbeEraGapError, lp.LangmuirProbeConfigError)
 
 
-def _era_gaps(config):
-    """Closed shot intervals no era of *config* covers (open ends at +-inf)."""
-    eras = sorted(
-        (
-            float("-inf") if era.get("min_shot") is None else int(era["min_shot"]),
-            float("inf") if era.get("max_shot") is None else int(era["max_shot"]),
-        )
-        for era in config.get("shot_era_overrides") or ()
-    )
-    gaps, covered = [], float("-inf")
-    for low, high in eras:
-        if low > covered + 1:
-            gaps.append((covered + 1, low - 1))
-        covered = max(covered, high)
-    if covered < float("inf"):
-        gaps.append((covered + 1, float("inf")))
-    return gaps
+def test_mid_bias_gap_preserves_the_calibrated_upper_probe():
+    mid = _make_fake_loader(99, 100, vd3=48.0)
+    upper = _make_fake_loader(259, 260, vd3=64.0)
 
+    def load(shot, field, sample_opt=False):
+        return (mid if field in {99, 100} else upper)(shot, field, sample_opt)
 
-def test_no_langmuir_era_gap_falls_where_another_assembly_is_installed():
-    """An era gap drops the whole Langmuir component, so a gap in one
-    assembly must never coincide with another assembly producing data --
-    otherwise filling or editing the table could silently discard it."""
-    shot = 50000  # any shot: the era tables live in the default block
-    configs = {a["key"]: lp.resolve_langmuir_probe_config(a["key"], shot) for a in lp.ASSEMBLIES}
-    installed_from = {
-        key: float("-inf") if config.get("first_shot") is None else int(config["first_shot"])
-        for key, config in configs.items()
-    }
-    for key, config in configs.items():
-        for low, high in _era_gaps(config):
-            # Only the part of the gap where this assembly itself is installed
-            # can raise (before first_shot it is skipped).
-            low = max(low, installed_from[key])
-            if low > high:
-                continue
-            for other, start in installed_from.items():
-                if other != key:
-                    assert high < start, (
-                        f"langmuir_probes.{key} has an era gap {low}-{high} while "
-                        f"langmuir_probes.{other} is installed (from {start})"
-                    )
+    report = {}
+    ods = {}
+    with patch.object(lp.raw_db, "vest_load", side_effect=load):
+        lp.langmuir_probes(ods, MID_SHOT_SINGLE_GAP, 0.0, 0.1, 1e-3, report=report)
+    probes = ods["langmuir_probes"]["embedded"]
+    assert len(probes) == 1
+    assert probes[0]["identifier"] == "langmuir_probes:upper"
+    assert "42641" in report["calibration_gaps"]["mid"]

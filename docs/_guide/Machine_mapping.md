@@ -460,10 +460,9 @@ Pfeiffer PKR 251 and IKR 251 operating instructions (product description / produ
 
 ## soft_x_rays
 
-SXR does not come from the SQL DAQ — it comes from **digitizer CSV files** named
-`digitizer_{daq_label}_{shot}.csv`. The mapper builds the timebase itself from a sample rate
-(125 MHz / 128 by default) and a trigger offset, so `daq_label` is a required argument: it selects which
-physical array the digitizer channels belong to.
+The mapper loads SXR digitizer archives and verified 2014 AXUV records into the same
+`soft_x_rays` IDS. Pass a FileDB root as `data_root` or set `VAFT_FILEDB_DIR` to discover
+both sources for a shot. Use `daq_label` to select one digitizer.
 
 <!-- docs-snippet: skip needs-raw-source (machine_mapping mapper reads the raw MySQL database) -->
 ```python
@@ -471,14 +470,26 @@ from vaft.machine_mapping.soft_x_rays import soft_x_rays, soft_x_rays_from_digit
 
 soft_x_rays(ods, shot=39915, daq_label="22577", data_root="/path/to/sxr")
 
-# or build a fresh ODS in one call
-ods_sxr = soft_x_rays_from_digitizer_csv(39915, "22577", data_root="/path/to/sxr")
+# Load a verified AXUV shot into a fresh soft_x_rays ODS.
+ods_sxr = soft_x_rays_from_digitizer_csv(8477, data_root="/path/to/filedb")
 ```
+
+Digitizer files use the configured sample rate and trigger offset to build their time axis.
+The requested shot and digitizer must match the standard filename and HDF5 metadata.
+Files with more recorded channel rows than the digitizer has physical inputs are flagged
+as possible repeated acquisitions. The mapper keeps those rows in their archived order.
+AXUV channels retain their archived time and measured voltage. The IDS uses per-channel
+time axes when it contains both sources. FileDB stores AXUV shot records under
+`legacy/soft_x_rays/<shot>/axuv/`. The mapper also reads older archives at
+`legacy/axuv/<shot>/`. AXUV installation evidence lives under
+`machine_history.soft_x_rays.axuv` in `vest.yaml`. AXUV per-channel filters and LOS remain
+unset pending verification of the wiring and geometry.
 
 Line-of-sight geometry (`channel.:.line_of_sight.first_point` / `.second_point`) is filled from a packaged
 endpoint table, and the default energy band is 0–20 keV. Channels the geometry table does not know about are
 **still stored as brightness traces**, just without LOS metadata — so an unmapped channel degrades gracefully
-rather than failing the run. Override the channel assignment with `channel_map`, and flip a mis-wired array
+rather than failing the run. Digitizer-only channels with unverified wiring also omit the default energy band.
+Override the channel assignment with `channel_map`, and flip a mis-wired array
 with `polarity=-1.0`.
 
 Worked example:

@@ -18,14 +18,16 @@ import numpy as np
 import yaml
 from omas import ODS
 
+from vaft.machine_mapping.camera_visible import CAMERA_PORT, calibrated_optical_axis
 from vaft.machine_mapping.coils_non_axisymmetric import coils_non_axisymmetric
 from vaft.machine_mapping.ec_launchers import resolve_ec_launcher_geometry
 from vaft.machine_mapping.interferometer import interferometer
+from vaft.machine_mapping.langmuir_probes import ASSEMBLIES
 from vaft.machine_mapping.nbi import nbi
 from vaft.machine_mapping.registry import port_phi
 from vaft.machine_mapping.thomson_scattering import (
     LASER_DUMP_PORT, LASER_ENTRY_PORT, PORT_MAJOR_RADIUS_M,
-    scattering_volume_phi,
+    calibrated_polychromator_phi,
 )
 
 
@@ -95,7 +97,7 @@ def _source(shot: int, artifact: str, ids: list[str], time: str, processing: str
     }
 
 
-def _geometry_records(fixture: dict) -> list[dict]:
+def _geometry_records() -> list[dict]:
     """Small derived geometry with exact source coordinates and derivations."""
     records = []
     records.append({
@@ -107,21 +109,17 @@ def _geometry_records(fixture: dict) -> list[dict]:
         "value_kind": "derived geometry; not surveyed as-built trajectory",
         "derivation": "thomson_scattering.py entry/dump ports, vest port map, 0.803 m port-flange radius; midplane path",
     })
-    for index, channel in enumerate(fixture["thomson_scattering"]["channel"][:5]):
-        r = float(channel["position"]["r"])
-        z = float(channel["position"]["z"])
-        if not np.isclose(z, 0.0, rtol=0, atol=1e-12):
-            raise ValueError(f"Thomson channel {index} is not on the mapped midplane chord")
-        records.append({
-            "family": "thomson_scattering", "semantic": "point",
-            "label": f"Thomson scattering site {index + 1} (derived)",
-            "r_m": [r], "z_m": [z],
-            "phi_rad": [scattering_volume_phi(r)],
-            "source_keys": ["thomson_scattering"],
-            "value_kind": "derived local scattering position; measurement values remain direct",
-            "derivation": f"thomson_scattering.scattering_volume_phi applied to stored channel {index} radius; port-flange chord, not survey",
-        })
-
+    center, direction = calibrated_optical_axis(39915)
+    x, y, z = center
+    records.append({
+        "family": "camera_visible", "semantic": "directed_axis",
+        "label": f"FAST camera {CAMERA_PORT} principal optical axis (#39915)",
+        "r_m": [float(np.hypot(x, y))], "z_m": [float(z)],
+        "phi_rad": [float(np.arctan2(y, x) % (2 * np.pi))],
+        "direction_xyz": direction.tolist(), "source_keys": ["fast_camera_pose"],
+        "value_kind": "calibration-derived effective pinhole and principal ray",
+        "derivation": "Inverse OpenCV extrinsic and +Z camera direction. Legacy poses are rotated from 6MR at 270 deg to IMAS 180 deg. Display length is configurable.",
+    })
     ec = resolve_ec_launcher_geometry(39915)
     if ec is None:
         raise ValueError("reference shot 39915 has no EC geometry revision")
@@ -151,17 +149,24 @@ def _geometry_records(fixture: dict) -> list[dict]:
     z = float(mapped[f"{group}.position.z"])
     tangent = float(mapped[f"{group}.tangency_radius"])
     sense = int(mapped[f"{group}.direction"])
-    # NUBEAM source and aperture are both at z=0; verify the raw model input,
-    # rather than inferring a horizontal axis from source elevation alone.
     model_text = (ROOT / "nubeam/vest_case/mdescr_VEST_190307.dat").read_text()
-    aperture_height = re.search(r"^\s*Zbap\(1\)\s*=\s*([-+\d.]+)", model_text, re.M)
-    if aperture_height is None or float(aperture_height[1]) != z:
-        raise ValueError("NUBEAM aperture elevation does not match source")
-    distance = float(np.sqrt(r * r - tangent * tangent))
+    model = {}
+    for key in ("Zbsc", "Zbap", "Lbsctan", "Lbscap"):
+        match = re.search(rf"^\s*{key}\(1\)\s*=\s*([-+\d.]+)", model_text, re.M)
+        if match is None:
+            raise ValueError(f"NUBEAM beam B_001 has no {key} in mdescr_VEST_190307.dat")
+        model[key] = float(match[1])
+    distance = model["Lbsctan"]
+    aperture_distance = model["Lbscap"]
+    if (model["Zbsc"] != z or model["Zbap"] != z
+            or not 0.0 < aperture_distance < distance
+            or not np.isclose(np.hypot(distance, tangent), r, rtol=0, atol=1e-10)):
+        raise ValueError("NUBEAM beam geometry disagrees with the mapped horizontal source")
     foot_phi = phi + sense * float(np.arctan2(distance, tangent))
     source_xy = r * np.array([np.cos(phi), np.sin(phi)])
     foot_xy = tangent * np.array([np.cos(foot_phi), np.sin(foot_phi)])
-    along = (foot_xy - source_xy) / np.linalg.norm(foot_xy - source_xy)
+    aperture_xy = source_xy + (aperture_distance / distance) * (foot_xy - source_xy)
+    beam_xy = np.stack((source_xy, aperture_xy, foot_xy))
     records.append({
         "family": "nbi", "semantic": "point", "label": "NBI B_001 source (NUBEAM model)",
         "r_m": [r], "z_m": [z], "phi_rad": [phi], "source_keys": ["nbi_model"],
@@ -169,13 +174,32 @@ def _geometry_records(fixture: dict) -> list[dict]:
         "derivation": "nbi mapper source position from vest.yaml/mdescr model",
     })
     records.append({
-        "family": "nbi", "semantic": "directed_axis", "label": "NBI B_001 beam axis (NUBEAM model; displayed extent only)",
-        "r_m": [r], "z_m": [z], "phi_rad": [phi],
-        "direction_xyz": [float(along[0]), float(along[1]), 0.0],
-        "source_keys": ["nbi_model"], "value_kind": "NUBEAM model-derived beam direction, not as-built",
-        "derivation": "nbi mapper source r/phi, model tangency radius and clockwise sense; source Zbsc(1) and aperture Zbap(1) both 0 in mdescr_VEST_190307.dat",
+        "family": "nbi", "semantic": "trajectory", "label": "NBI B_001 beam axis (source to tangency)",
+        "r_m": np.hypot(beam_xy[:, 0], beam_xy[:, 1]).tolist(),
+        "z_m": [z, model["Zbap"], z],
+        "phi_rad": np.mod(np.arctan2(beam_xy[:, 1], beam_xy[:, 0]), 2 * np.pi).tolist(),
+        "source_keys": ["nbi_model"], "value_kind": "NUBEAM model-derived centreline, not as-built",
+        "derivation": "NUBEAM source, aperture and tangency; Lbscap and Lbsctan from mdescr_VEST_190307.dat; clockwise in the IMAS frame.",
     })
     return records
+
+
+def _apply_documented_toroidal_positions(fixture: dict) -> None:
+    """Restore channel coordinates without projecting uncalibrated positions."""
+    for index, channel in enumerate(fixture["thomson_scattering"]["channel"]):
+        position = channel["position"]
+        if (channel["name"] == f"Polychrometer {index + 1}"
+                and np.isclose(position["z"], 0.0, rtol=0, atol=1e-12)):
+            phi = calibrated_polychromator_phi(index, position["r"])
+            if phi is not None:
+                position.setdefault("phi", phi)
+
+    assemblies = {assembly["name"]: assembly for assembly in ASSEMBLIES}
+    for probe in fixture["langmuir_probes"]["embedded"]:
+        position = probe["position"]
+        assembly = assemblies.get(probe["name"])
+        if assembly is not None and np.isclose(position["z"], assembly["z"], rtol=0, atol=1e-12):
+            position.setdefault("phi", port_phi(assembly["port"]))
 
 
 def main() -> None:
@@ -259,6 +283,8 @@ def main() -> None:
         "ids_properties": {"comment": NOTICE + "; geometry reference: shot 39915", "homogeneous_time": 0},
     }
 
+    _apply_documented_toroidal_positions(fixture)
+
     OUTPUT.mkdir(parents=True, exist_ok=True)
     artifact = OUTPUT / "omas.json.gz"
     encoded = json.dumps(fixture, separators=(",", ":"), allow_nan=True).encode("utf-8")
@@ -301,6 +327,15 @@ def main() -> None:
         },
     }
     manifest["geometry_sources"] = {
+        "fast_camera_pose": {
+            "source_artifact": "geometry/camera_visible/pose_39915.json",
+            "source_sha256": _hash("geometry/camera_visible/pose_39915.json"),
+            "model_reference_shot": 39915, "ids": ["camera_visible"],
+            "source_time": "shot-specific calibration",
+            "processing": "calibrated_optical_axis(39915); legacy 2MR/10MR landmark azimuths aligned to the VEST clock by the CAD comparison in PR 2592",
+            "value_kind": "principal optical ray of the effective pinhole; display axis only",
+            "geometry_compatibility": "6MR entrance, shot 39915 reference; inherits the Z/scale of the packaged image fit",
+        },
         "coil_filament_model": {
             "source_artifact": "gpec/vest_MID.dat", "source_sha256": _hash("gpec/vest_MID.dat"),
             "model_reference_shot": 48226,
@@ -319,7 +354,91 @@ def main() -> None:
             "geometry_compatibility": "model geometry projected on shot-39915 reference",
         },
     }
-    manifest["geometry_records"] = _geometry_records(fixture)
+    manifest["geometry_records"] = _geometry_records()
+
+    port_drawing = {
+        "name": "20231124_PresentPortStatus_ForUpdate_rev8.pptx",
+        "sha256": "2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d",
+    }
+    manifest["sources"]["thomson_scattering"]["toroidal_geometry"] = {
+        "channels": [1, 2, 3, 4, 5],
+        "basis": "Calibrated polychromator radii in NeTe_48224.mat; R-Z midplane and the 8MM10–1MM10 laser chord viewed from 9MM10.",
+        "value_kind": "derived from the optical layout with a 0.803 m flange-radius model; no as-built survey",
+        "unresolved_slots": [6, 7],
+        "evidence": [
+            {**port_drawing, "locator": "slides 2 and 7"},
+            {"name": "231006_VEST_Thomson_Jongmin.pptx", "locator": "slides 4 and 7",
+             "sha256": "45acb0de499157a4570fd7511e41a7b7e3771c796721a31d69f5f07996491c68"},
+            {"name": "kineticEfit/NeTe_48224.mat", "sha256": _hash("kineticEfit/NeTe_48224.mat")},
+        ],
+    }
+    manifest["sources"]["langmuir_probes"]["toroidal_geometry"] = {
+        "basis": "Mid and Upper assembly identities and heights match the archived shot-42699 diagnostics and the port assignments.",
+        "ports": {assembly["name"]: assembly["port"] for assembly in ASSEMBLIES},
+        "evidence": [{**port_drawing, "locator": "slides 6 and 8"}],
+    }
+    manifest["sources"]["charge_exchange"]["toroidal_geometry"] = {
+        "view_port": "4MM10",
+        "view_port_phi_deg_imas": 240,
+        "basis": "The April 3 campaign log identifies the 4 o'clock setup; the MAT contains 40 radial profile points. The optical calibration table lists 10 channels.",
+        "unresolved_profile_points": 40,
+        "evidence": [
+            {**port_drawing, "locator": "slide 4"},
+            {"name": "20260403_Experiment.txt", "locator": "4 o'clock setup with NBI",
+             "sha256": "224c28bee875f84a0a0948cf6d2f5171c6fb9fda4bacf9d001003a1c0ab70375"},
+            {"name": "2025-11-14 IDS/CES calibration", "locator": "slides 3–4",
+             "sha256": "2796a12d8f5509ada5865d83ec6d0cf7110a36ce0a7c27c8bd10e71de5c925ba"},
+            {"name": "kineticEfit/IDS_48224.mat", "sha256": _hash("kineticEfit/IDS_48224.mat")},
+        ],
+    }
+    manifest["sources"]["charge_exchange"]["optical_calibration"] = {
+        "source_date": "2025-11-14",
+        "optical_channel_order": list(range(1, 11)),
+        "four_oclock_ids": {
+            "port": "4MM10", "phi_deg_imas": 240, "quantity": "plan-view perpendicular distance r_perp",
+            "previous_mm": [578.029, 548.778, 519.484, 488.366, 457.495, 424.371, 391.227, 359.091, 322.061, 290.293],
+            "present_mm": [569.548, 542.421, 511.126, 481.246, 449.794, 413.878, 379.179, 345.066, 309.529, 271.464],
+        },
+        "four_oclock_ces": {
+            "port": "4MM10", "phi_deg_imas": 240,
+            "quantity": "tabulated CES viewing radius; distinct from the IDS perpendicular distance",
+            "previous_mm": [582.630, 550.038, 519.490, 489.446, 461.243, 433.038, 407.676, 382.495, 357.851, 334.867],
+            "present_mm": [748.943, 678.535, 604.578, 546.067, 492.559, 435.596, 388.332, 346.956, 309.628, 275.713],
+            "processed_radius_match": {
+                "order": "Ch 10 through Ch 1, ascending radius in the MAT variable LOS",
+                "artifacts": [
+                    {"name": "CES_47514.mat", "sha256": "0085e71fd4690bd7feaa9d87a881ecb27a4a52bc7505a3d45756158507086283"},
+                    {"name": "CES_48388_300ms.mat", "sha256": "937a41ea91fc88cec11fb47ec01e423e20cd368c62fcd46dc6031e9bf8e5aac0"},
+                    {"name": "CES_48390_300ms.mat", "sha256": "b891539f9c37c552682245a981fcd0695e91070f03ce6eac95d18a6b212390da"},
+                ],
+            },
+        },
+        "ten_oclock_ids": {
+            "port": "10MR", "phi_deg_imas": 60,
+            "quantity": "documented viewing port; no confirmed numerical channel geometry",
+        },
+        "historical_2024_ces": {
+            "source_date": "2024-08-09",
+            "optical_path": {
+                "collecting_paths": {"CES": "4 o'clock (LOS 1)", "IDS": "10 o'clock (LOS 2)"},
+                "spectrometer_input": "collection lens, fiber bundle, incident lens, dichroic splitter",
+                "dichroic_crossover_nm": 550,
+                "transmitted_branch": "VPG 656.3 nm to Andor iXon Ultra 888",
+                "reflected_branch": "HDG 468.6 nm to Princeton Instruments PI-MAX4",
+            },
+            "viewing_radius_m": [0.407, 0.423, 0.451, 0.474, 0.499, 0.517, 0.537, 0.555, 0.581, 0.616],
+            "viewing_angle_deg": [148.85, 151.85, 153.01, 154.76, 155.93, 156.37, 156.54, 157.37, 156.26, 154.91],
+            "angle_reference": "Local angle theta as drawn in the slide; no IMAS azimuth implied",
+        },
+        "los_status": "Calibration values and port identities only. The archived tables omit surveyed chord endpoints and the 40-point IDS_48224 product has no fiber-channel correspondence.",
+        "evidence": [
+            {**port_drawing, "locator": "slides 2, 4, and 6"},
+            {"name": "2025-11-14 IDS/CES calibration", "locator": "slides 3–4, Previous and Present tables",
+             "sha256": "2796a12d8f5509ada5865d83ec6d0cf7110a36ce0a7c27c8bd10e71de5c925ba"},
+            {"name": "2024-08-09 Development of CES", "locator": "PPTX slides 9, 11 and 12, optics photograph and two-position alignment",
+             "sha256": "e2bfb8bcd8a1a71f88c0a618aac8a46d07f8d07cdeb25da46ea129991aeb7a67"},
+        ],
+    }
     for family in ("interferometer_94ghz", "interferometer_282ghz"):
         manifest["sources"][family]["mapping_sources"] = [
             {"path": path, "sha256": hashlib.sha256(
@@ -332,9 +451,11 @@ def main() -> None:
         ]
     mapping_sources = {
         "thomson_scattering": ("vaft/machine_mapping/thomson_scattering.py", "vaft/machine_mapping/registry.py"),
+        "langmuir_probes": ("vaft/machine_mapping/langmuir_probes.py", "vaft/machine_mapping/vest.yaml"),
         "ec_launcher_geometry": ("vaft/machine_mapping/ec_launchers.py", "vaft/machine_mapping/registry.py"),
         "nbi_model": ("vaft/machine_mapping/nbi.py", "vaft/machine_mapping/vest.yaml", "vaft/machine_mapping/registry.py"),
         "coil_filament_model": ("vaft/machine_mapping/coils_non_axisymmetric.py",),
+        "fast_camera_pose": ("vaft/machine_mapping/camera_visible.py", "vaft/machine_mapping/vest.yaml"),
     }
     for source_key, paths in mapping_sources.items():
         (manifest["sources"].get(source_key) or manifest["geometry_sources"][source_key])["mapping_sources"] = [

@@ -155,6 +155,15 @@ def make_identity(sample: ODS) -> ODS:
     return sample
 
 
+def make_sxr_toroidal_los(_sample: ODS) -> ODS:
+    from vaft.machine_mapping.soft_x_rays import default_channel_map, vfit_soft_x_rays_static
+
+    ods = ODS()
+    channels = [*default_channel_map("17592", 1), *default_channel_map("22577", 1)]
+    vfit_soft_x_rays_static(ods, channel_map=channels)
+    return ods
+
+
 # ---------------------------------------------------------------------------
 # coil_3d_* -- adapted from test/test_machine_mapping_coils_non_axisymmetric.py
 # (`geometry_ods` fixture)
@@ -480,6 +489,8 @@ SYNTHETIC: dict[str, Callable[[ODS], ODS]] = {
     "impa_time_voltage": make_impa_composed,
     "impa_profile_field": make_impa_composed,
     "soft_x_rays_geometry_lines_of_sight": make_identity,
+    "soft_x_rays_geometry_3d": make_sxr_toroidal_los,
+    "soft_x_rays_geometry_topview": make_sxr_toroidal_los,
     "coil_3d_geometry3d": make_coils_3d,
     "coil_3d_geometry_topview": make_coils_3d,
     "pf_plasma_geometry_poloidal": make_pf_plasma,

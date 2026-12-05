@@ -171,6 +171,36 @@ PORT_SEPARATION_RAD = np.deg2rad(120.0)
 #: unlike the two landmark angles above this is not an inference.
 CAMERA_PORT = "6MR"
 
+# These fits place the recovered pinhole outside the entrance port. The
+# #47518 image fit places it inside the vessel (R about 0.60 m) even with the
+# CAD landmark refit, so that fit is not evidence of an installed optical axis.
+CAMERA_OPTICAL_AXIS_SHOTS = (34764, 39915)
+
+
+def calibrated_optical_axis(shot: int) -> tuple[np.ndarray, np.ndarray]:
+    """Return the shot's effective pinhole [m] and forward unit vector in IMAS XYZ."""
+    import json
+
+    from scipy.spatial.transform import Rotation
+
+    from .pf_active import resolve_geometry_asset
+
+    if shot not in CAMERA_OPTICAL_AXIS_SHOTS:
+        raise ValueError(f"No exterior FAST-camera optical-axis calibration for shot {shot}")
+    path = resolve_geometry_asset(f"camera_visible/pose_{shot}.json")
+    pose = json.loads(path.read_text(encoding="utf-8"))
+    camera_to_world = Rotation.from_rotvec(pose["rvec"]).inv()
+    center = -camera_to_world.apply(pose["tvec"]) / 100.0
+    direction = camera_to_world.apply([0.0, 0.0, 1.0])
+    if "world_frame" not in pose:
+        # The legacy 2MR/10MR landmark pair is at 30/150 degrees and its
+        # remaining rectangle, 6MR, is at 270 degrees (CAD comparison #2592).
+        frame = Rotation.from_rotvec([0.0, 0.0, port_phi(CAMERA_PORT) - 3 * np.pi / 2])
+        center, direction = frame.apply([center, direction])
+    elif pose["world_frame"] != "IMAS phi, Z up, centimetres":
+        raise ValueError(f"Unsupported FAST-camera calibration frame: {pose['world_frame']}")
+    return center, direction
+
 # ---------------------------------------------------------------------------
 # What the camera actually sees (VEST optical-diagnostics slide, "Fast camera")
 # ---------------------------------------------------------------------------

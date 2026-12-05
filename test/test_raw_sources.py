@@ -51,9 +51,9 @@ def test_era_boundaries_follow_the_mapper_resolvers():
     assert [record.role for record in raw_sources("magnetics.ip", 47117)] == ["signal"]
     # No usable diamagnetic sensor: nothing is read for the flux.
     assert raw_sources("magnetics.diamagnetic_flux", 42000) == ()
-    langmuir = {record.field for record in raw_sources("langmuir_probes.embedded", 42674)}
+    langmuir = {record.field for record in raw_sources("langmuir_probes.embedded", 42343)}
     assert langmuir == {99, 100}
-    assert {259, 260} <= {record.field for record in raw_sources("langmuir_probes.embedded", 42675)}
+    assert {259, 260} <= {record.field for record in raw_sources("langmuir_probes.embedded", 42344)}
 
 
 def test_recorded_faults_stay_sources_and_carry_their_reason():

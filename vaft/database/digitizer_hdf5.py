@@ -262,6 +262,20 @@ def _check_schema(attrs: dict[str, Any], path: Path) -> None:
         )
 
 
+def inspect_digitizer_hdf5(path: str | Path) -> tuple[dict[str, Any], tuple[int, ...]]:
+    """Read the digitizer metadata and dataset shape without loading waveforms."""
+    import h5py
+
+    path = Path(path)
+    with h5py.File(path, "r") as handle:
+        attrs = {
+            key: (value.decode() if isinstance(value, bytes) else value)
+            for key, value in handle.attrs.items()
+        }
+        _check_schema(attrs, path)
+        return attrs, handle["data"].shape
+
+
 def load_digitizer_hdf5(path: str | Path, *, nrows: int | None = None) -> np.ndarray:
     """Return the ``(channels, samples)`` array a container holds.
 

@@ -20,7 +20,6 @@ from vaft.database import raw as raw_db
 from vaft.process.langmuir import probe_surface_area, process_triple_probe
 from vaft.process.signal_processing import _finite_runs, resample_to_time
 
-from .conventions import port_toroidal_angle
 from .registry import port_phi
 from .utils import (
     _deep_merge,
@@ -46,17 +45,12 @@ UPPER_Z_M = 0.98
 # counter-clockwise, so 11 o'clock is phi = 30 deg, not 330. See
 # vaft.machine_mapping.conventions.
 #
-# The mid assembly is at 11M12, which the port-status document lists as "Triple
-# probe + internal magnetic probe array" -- the same port the IMPA goes through,
-# which is consistent. The upper assembly's 4 o'clock comes from the triple-probe
-# hardware specification (provenance: #152); note the
-# 2023 port document marks 4U6 "Available", so the upper probe may have been
-# removed by then. That is a shot-era question, not a reason to withhold the
-# angle from the shots that do carry the assembly.
+# Rev8, slides 6 and 8, identifies the midplane and upper triple-probe ports.
 MID_CLOCK_POSITION = "11 o'clock"
 UPPER_CLOCK_POSITION = "4 o'clock"
 MID_PORT = "11M12"
-UPPER_CLOCK_HOUR = 4.0
+UPPER_PORT = "4U6"
+
 
 ION_MASS_KG = {
     "H": 1.67262192369e-27,
@@ -80,22 +74,14 @@ ASSEMBLIES: tuple[dict[str, Any], ...] = (
         "name": "Upper triple Langmuir probe",
         "z": UPPER_Z_M,
         "position_key": "upper_r",
-        "clock": UPPER_CLOCK_HOUR,
+        "port": UPPER_PORT,
     },
 )
 
 
 def _assembly_phi(assembly: dict[str, Any]) -> float:
-    """The IMAS toroidal angle of an assembly, from its port or clock position.
-
-    The upper assembly has a clock position (4 o'clock, from the triple-probe
-    hardware specification) but no
-    port name -- the 2023 port document marks 4U6 "Available", so there is no
-    entry to look up.
-    """
-    if "port" in assembly:
-        return port_phi(str(assembly["port"]))
-    return port_toroidal_angle(float(assembly["clock"]))
+    """Return the IMAS angle for the radial probe assembly."""
+    return port_phi(str(assembly["port"]))
 
 
 class LangmuirProbeConfigError(ValueError):
@@ -108,15 +94,9 @@ class LangmuirProbeEraGapError(LangmuirProbeConfigError):
     Not a configuration bug: the setting for that shot is unknown and must be
     verified from the operation log, never filled from a neighbouring era
     (Open: #989, the mid-assembly values for 42138-42144 and 42641). The
-    diagnostics stage therefore records the Langmuir component as unavailable
-    and keeps the rest of the product, whereas every other :class:`LangmuirProbeConfigError` -- an
-    overlap, a missing key, an unknown gas -- still fails it.
-
-    The whole component is dropped, every assembly with it, because the
-    assemblies are mapped in one pass. That loses nothing only while no
-    assembly has a gap in a shot where another assembly is installed;
-    ``test_no_langmuir_era_gap_falls_where_another_assembly_is_installed``
-    keeps the table that way.
+    mapper skips the affected assembly and raises this exception if no
+    assembly can be mapped. Other configuration errors, such as overlapping
+    eras or an unknown gas, still fail the component.
     """
 
 
@@ -257,12 +237,14 @@ def vfit_langmuir_probes_dynamic(
 
     ``report``, when given, is filled per assembly and quantity with how many
     finite runs and samples the anti-alias filter left unfiltered and how many
-    target samples that invalidated, for the stage manifest.
+    target samples that invalidated, for the stage manifest. Calibration gaps
+    are reported separately by assembly.
     """
     positions = {"mid_r": mid_r, "upper_r": upper_r}
     # Reported only once every assembly is mapped, so a component that fails
     # part-way does not carry counts for data that never reached the ODS.
     unfiltered_counts: dict[str, Any] = {}
+    calibration_gaps: dict[str, LangmuirProbeEraGapError] = {}
 
     # embedded[] is an IMAS array of structures and must be filled
     # contiguously: a skipped assembly (not installed / not operated for this
@@ -288,7 +270,12 @@ def vfit_langmuir_probes_dynamic(
             )
             continue
 
-        era = _resolve_era(config, shot, assembly_key=assembly["key"])
+        try:
+            era = _resolve_era(config, shot, assembly_key=assembly["key"])
+        except LangmuirProbeEraGapError as error:
+            calibration_gaps[assembly["key"]] = error
+            logger.info("%s", error)
+            continue
 
         gas_species = config["ion"]["gas_species"]
         ion_mass_kg = ION_MASS_KG.get(gas_species)
@@ -391,8 +378,12 @@ def vfit_langmuir_probes_dynamic(
             set_path(ods, f"{prefix}.{key}.data", data)
             set_path(ods, f"{prefix}.{key}.validity_timed", validity)
 
+    if calibration_gaps and not next_index:
+        raise next(iter(calibration_gaps.values()))
     if report is not None:
         report.update(unfiltered_counts)
+        if calibration_gaps:
+            report["calibration_gaps"] = {key: str(error) for key, error in calibration_gaps.items()}
 
 
 def langmuir_probes(

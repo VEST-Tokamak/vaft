@@ -10,6 +10,8 @@ from typing import Any
 import numpy as np
 from scipy.io import loadmat
 
+from vaft.ods_access import get_path
+
 from .registry import port_phi
 from .utils import resolve_data_root, set_path
 
@@ -406,6 +408,19 @@ def _suffixed_key_root(mat_data: dict[str, Any], shotnumber: int) -> str | None:
     return None
 
 
+def calibrated_polychromator_phi(channel: int, radius_m: float) -> float | None:
+    """Apply the port-map projection to a calibrated spatial channel.
+
+    A radius alone does not identify the polychromator or the branch of the
+    laser chord. The legacy suffixed fits can contain additional slots beyond
+    the five polychromators with documented collection positions.
+    """
+    for index, calibrated_radius, _, _ in _CHANNEL_META:
+        if channel == index and np.isclose(radius_m, calibrated_radius, rtol=0, atol=1e-6):
+            return _scattering_volume_phi_or_none(radius_m, channel)
+    return None
+
+
 def _set_dynamic_from_suffixed(mat_data: dict[str, Any], ods: Any, suffix: str) -> None:
     """Load the shot-suffixed schema (tsTime_<shot>, Te_<shot>, ..., Rposition_<shot>).
 
@@ -434,9 +449,12 @@ def _set_dynamic_from_suffixed(mat_data: dict[str, Any], ods: Any, suffix: str) 
         prefix = f"thomson_scattering.channel.{channel}"
         set_path(ods, f"{prefix}.position.r", float(r_pos))
         set_path(ods, f"{prefix}.position.z", 0)
-        phi = _scattering_volume_phi_or_none(float(r_pos), channel)
+        phi = calibrated_polychromator_phi(channel, float(r_pos))
+        position = get_path(ods, f"{prefix}.position")
         if phi is not None:
             set_path(ods, f"{prefix}.position.phi", phi)
+        elif "phi" in position:
+            del position["phi"]
         set_path(ods, f"{prefix}.name", f"Polychrometer {channel + 1}")
         set_path(
             ods,
