@@ -75,7 +75,7 @@ class DopplerCalibration:
     timing_reference: str
 
 
-def read_doppler_sif(
+def _read_sif(
     path: str | Path,
     *,
     diagnostic: Diagnostic,
@@ -83,8 +83,6 @@ def read_doppler_sif(
     expected_sha256: str | None = None,
 ) -> DopplerAcquisition:
     """Decode a SIF while preserving its native unit and camera metadata."""
-    if diagnostic not in ("ids", "ces"):
-        raise ValueError("diagnostic must be 'ids' or 'ces'")
     path = Path(path)
     digest = sha256(path.read_bytes()).hexdigest()
     if expected_sha256 is not None and digest != expected_sha256:
@@ -129,8 +127,8 @@ def read_doppler_sif(
     )
 
 
-def read_doppler_asc(
-    paths: str | Path | Iterable[str | Path],
+def _read_asc(
+    paths: tuple[Path, ...],
     *,
     diagnostic: Diagnostic,
     shot: int | None = None,
@@ -142,8 +140,6 @@ def read_doppler_asc(
     These exports carry neither camera timestamps nor a unit or exposure
     declaration. Supply acquisition metadata only when independently known.
     """
-    if diagnostic not in ("ids", "ces"):
-        raise ValueError("diagnostic must be 'ids' or 'ces'")
     if signal_unit not in (None, "Counts", "Electrons"):
         raise ValueError("ASC signal unit must be Counts, Electrons or unknown")
     if exposure_s is not None and (not np.isfinite(exposure_s) or exposure_s <= 0):
@@ -151,10 +147,7 @@ def read_doppler_asc(
 
     frames = []
     sources = []
-    if isinstance(paths, (str, Path)):
-        paths = (paths,)
-    for source in paths:
-        path = Path(source)
+    for path in paths:
         payload = path.read_bytes()
         table = np.loadtxt(BytesIO(payload), ndmin=2)
         if table.shape[0] == 0 or table.shape[1] < 2 or not np.isfinite(table).all():
@@ -166,8 +159,6 @@ def read_doppler_asc(
             raise ValueError(f"ASC detector layout changed across frames: {path}")
         frames.append(frame)
         sources.append((path, sha256(payload).hexdigest()))
-    if not frames:
-        raise ValueError("Provide at least one ASC frame")
     path, digest = sources[0]
     return DopplerAcquisition(
         np.stack(frames), signal_unit, None, exposure_s, path, digest,
@@ -176,21 +167,54 @@ def read_doppler_asc(
 
 
 def read_doppler_raw(
-    shot: int,
+    shot: int | None = None,
     *,
     diagnostic: Diagnostic,
     filedb: FileDB | None = None,
     source: str | None = None,
+    files: str | Path | Iterable[str | Path] | None = None,
+    signal_unit: Literal["Counts", "Electrons"] | None = None,
+    exposure_s: float | None = None,
 ) -> DopplerAcquisition:
-    """Read a native IDS or CES SIF from the legacy FileDB.
+    """Read an IDS or CES acquisition from FileDB or explicit files.
 
-    IDS uses the SHA-256 acquisition directories and their source manifests.
-    Pass the digest when there are multiple acquisitions. CES defaults to the
-    shot-named SIF. Pass a filename to select a different representation such
-    as the separately stored vendor electron conversion. Source archives whose
-    shot assignment is unresolved are accessible by explicit path only.
+    Supply a shot for FileDB lookup. Use source to select an IDS acquisition
+    digest or a CES filename within that shot. CES defaults to the shot-named
+    SIF. Alternatively, supply files for one SIF or an ordered series of ASC
+    frames. A shot is optional for explicit files. Supply signal_unit and
+    exposure_s only for ASC when independently established.
     """
-    db = filedb if filedb is not None else FileDB.from_config()
+    if diagnostic not in ("ids", "ces"):
+        raise ValueError("diagnostic must be 'ids' or 'ces'")
+    if files is None:
+        if shot is None:
+            raise ValueError("Supply a shot for FileDB lookup or pass files")
+        if signal_unit is not None or exposure_s is not None:
+            raise ValueError("Signal unit and exposure overrides apply only to explicit ASC files")
+        db = filedb if filedb is not None else FileDB.from_config()
+        return _read_filedb(shot, diagnostic, db, source)
+
+    if filedb is not None or source is not None:
+        raise ValueError("Use either explicit files or FileDB options")
+    paths = (Path(files),) if isinstance(files, (str, Path)) else tuple(Path(path) for path in files)
+    suffixes = {path.suffix.lower() for path in paths}
+    if suffixes == {".asc"}:
+        return _read_asc(
+            paths, diagnostic=diagnostic, shot=shot, signal_unit=signal_unit, exposure_s=exposure_s,
+        )
+    if len(paths) == 1 and suffixes == {".sif"}:
+        if signal_unit is not None or exposure_s is not None:
+            raise ValueError("SIF signal unit and exposure come from the file header")
+        return _read_sif(paths[0], diagnostic=diagnostic, shot=shot)
+    raise ValueError("Provide one SIF or an ordered series of ASC files")
+
+
+def _read_filedb(
+    shot: int,
+    diagnostic: Diagnostic,
+    db: FileDB,
+    source: str | None,
+) -> DopplerAcquisition:
     if diagnostic == "ids":
         directory = db.legacy("spectroscopy", shot) / "acquisition"
         manifests = sorted(directory.glob("*/provenance.json"))
@@ -208,13 +232,11 @@ def read_doppler_raw(
             raise ValueError(f"IDS acquisition manifest disagrees with its FileDB path: {manifest}")
         if Path(name).name != name or Path(name).suffix.lower() != ".sif":
             raise ValueError(f"Invalid IDS SIF name in {manifest}: {name!r}")
-        return read_doppler_sif(manifest.parent / name, diagnostic=diagnostic, shot=shot, expected_sha256=digest)
-    if diagnostic == "ces":
-        name = source if source is not None else f"{shot}.sif"
-        if Path(name).name != name or Path(name).suffix.lower() != ".sif":
-            raise ValueError("CES source must be a SIF filename in the shot directory")
-        return read_doppler_sif(db.legacy("ces", shot) / name, diagnostic=diagnostic, shot=shot)
-    raise ValueError("diagnostic must be 'ids' or 'ces'")
+        return _read_sif(manifest.parent / name, diagnostic=diagnostic, shot=shot, expected_sha256=digest)
+    name = source if source is not None else f"{shot}.sif"
+    if Path(name).name != name or Path(name).suffix.lower() != ".sif":
+        raise ValueError("CES source must be a SIF filename in the shot directory")
+    return _read_sif(db.legacy("ces", shot) / name, diagnostic=diagnostic, shot=shot)
 
 
 def map_doppler_spectrum(

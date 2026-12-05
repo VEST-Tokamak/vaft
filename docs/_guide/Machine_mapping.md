@@ -511,27 +511,28 @@ load Doppler data directly. These two IDSs are the kinetic input to profile fitt
 
 ### IDS and CES raw spectra
 
-Install the Andor reader with `pip install 'vaft[spectroscopy]'`. The reader uses
-`VAFT_FILEDB_DIR` by default. Pass an explicit `FileDB` to read another root.
+Install Andor SIF support with `pip install 'vaft[spectroscopy]'`.
+Use `read_doppler_raw` for both instruments.
 
-<!-- docs-snippet: skip needs-raw-source (reads original VEST SIF records from FileDB) -->
+<!-- docs-snippet: skip needs-raw-source (reads original VEST records from FileDB) -->
 ```python
 from vaft.machine_mapping import read_doppler_raw
 
 ids = read_doppler_raw(36492, diagnostic="ids")
 ces = read_doppler_raw(47514, diagnostic="ces")
-ces_electrons = read_doppler_raw(47514, diagnostic="ces", source="47514_ec.sif")
-ids.samples.shape  # (frame, detector row, pixel)
-ids.camera_time_s  # camera-relative seconds, or None when unavailable
 ```
 
-IDS acquisitions come from `legacy/spectroscopy/<shot>/acquisition/<sha256>`.
-Select the digest with `source=` when a shot has multiple acquisitions. CES reads
-the shot-named SIF by default and supports explicit filenames for other saved
-representations. `read_doppler_sif` reads a SIF by explicit path, including one
-with an unresolved shot association. `read_doppler_asc` reads explicit ASC exports
-in the order supplied by the caller. ASC exports leave the camera time and
-unit unknown unless the unit is supplied from an independent source.
+For a shot lookup, the reader uses `VAFT_FILEDB_DIR` or an explicit `FileDB`.
+The defaults are the single IDS acquisition and the shot-named CES SIF.
+Use `source=` to select an IDS acquisition by digest, or to select a
+specific CES file such as `47514_ec.sif` for the saved electron export.
+For files already on disk, pass `files=` with one SIF path or a list of
+ASC paths in frame order.
+
+The same result exposes `samples[frame, detector_row, pixel]`, the saved
+signal unit, and `camera_time_s` when present. ASC exports carry neither
+a camera clock nor a unit declaration. For ASC, supply `signal_unit` and
+`exposure_s` only when documented independently.
 
 `map_doppler_spectrum` writes `charge_exchange.channel[:].spectrum[:]`. Pass a
 `DopplerCalibration` containing the wavelength axis in metres, discharge-referenced

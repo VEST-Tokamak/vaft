@@ -11,7 +11,7 @@ from omas import ODS
 import pytest
 
 from vaft.database.filedb import FileDB
-from vaft.machine_mapping import DopplerCalibration, map_doppler_spectrum, read_doppler_asc, read_doppler_raw
+from vaft.machine_mapping import DopplerCalibration, map_doppler_spectrum, read_doppler_raw
 
 
 @pytest.fixture
@@ -85,10 +85,22 @@ def test_asc_preserves_explicit_order_and_unconfirmed_metadata(tmp_path):
     b = tmp_path / "earlier.asc"
     a.write_text("1 12 13\n2 22 23\n", encoding="ascii")
     b.write_text("1 15 16\n2 25 26\n", encoding="ascii")
-    data = read_doppler_asc([a, b], diagnostic="ids")
+    data = read_doppler_raw(diagnostic="ids", files=[a, b])
     np.testing.assert_array_equal(data.samples, [[[12, 22], [13, 23]], [[15, 25], [16, 26]]])
     assert [path for path, _ in data.source_files] == [a, b]
     assert data.camera_time_s is data.signal_unit is data.exposure_s is data.shot is None
+
+
+def test_one_reader_accepts_direct_sif_and_rejects_mixed_inputs(archive):
+    db, ids, samples = archive
+    sif = ids / "36492.sif"
+    direct = read_doppler_raw(diagnostic="ids", files=sif)
+    assert direct.shot is None
+    np.testing.assert_array_equal(direct.samples, samples)
+    with pytest.raises(ValueError, match="either explicit files or FileDB options"):
+        read_doppler_raw(36492, diagnostic="ids", files=sif, filedb=db)
+    with pytest.raises(ValueError, match="one SIF or an ordered series"):
+        read_doppler_raw(diagnostic="ids", files=[sif, sif.with_suffix(".asc")])
 
 
 def test_ids_digest_and_ambiguous_acquisitions(archive):
