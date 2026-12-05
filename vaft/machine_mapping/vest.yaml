@@ -1974,11 +1974,8 @@
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
 
-    # Upper triple probe. The 259/260 assembly modeled here was
-    # installed starting shot 42675 (user-confirmed); machine_mapping treats
-    # the assembly as structurally absent before that shot regardless of what
-    # this era table says, so eras below only matter from 42675 onward. The
-    # table is still transcribed in full from the issue for provenance.
+    # Upper triple probe. Use the first corroborated operation in
+    # langmuir_probes.upper.first_shot for field availability.
     langmuir_probe_upper:
       source:
         voltage_field: 259
@@ -2007,20 +2004,23 @@
           vd3: 64.0
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
-        # The underlying MATLAB conditions overlap at the 43666-44065
-        # boundary; the value below is the cleaned, single-valued reading of
-        # that range transcribed with the era table (record: #152), trusted in
-        # the absence of the original MATLAB source.
+        # Effective branch order in the archived vest_comparision.m.
         - from_shot: 43666
           to_shot: 44065
           vd3: 73.4
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
-        # A MATLAB comment claims shots 44066/44067/44068 used
-        # 83.1/92.8/92.8 V, but the executable MATLAB branch assigned 102.5 V
-        # to all three; 102.5 V is used here as the value that actually
-        # produced the historical processed data.
         - from_shot: 44066
+          to_shot: 44066
+          vd3: 83.1
+          tip_length_mm: 2.0
+          tip_radius_mm: 0.15
+        - from_shot: 44067
+          to_shot: 44068
+          vd3: 92.8
+          tip_length_mm: 2.0
+          tip_radius_mm: 0.15
+        - from_shot: 44069
           to_shot: 44280
           vd3: 102.5
           tip_length_mm: 2.0
@@ -2541,13 +2541,19 @@
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
 
-    # Upper assembly (raw fields 259/260). Installed starting shot 42675
-    # (user-confirmed against the VEST shot log) -- machine_mapping treats it
-    # as structurally absent before that shot regardless of what this era
-    # table says; the table is still transcribed in full from the issue for
-    # provenance.
+    # First corroborated operation: ShotLog_2024_05 #42213-42471, 240514!M22
+    # lists both TP radii and FileDB #42344 has both fields 259/260 with
+    # discharge response. Earlier field presence alone does not establish use.
     upper:
-      first_shot: 42675
+      first_shot: 42344
+      operation_evidence:
+        shotlog: "ShotLog_2024_05 #42213-42471.xlsx, 240514!M22"
+        sha256: 4c8ac1c67f009c65925fd9d7710278ae80f8ee65489aee9ac4738f6b5082ca95
+        previous_shot: 42343
+      bias_reference:
+        artifact: vest_comparision.m
+        sha256: 7fa38c39baff47536c7b77dd941b7dff5ddff1969481570b0a7ffb15e24e1feb
+        locator: Upper TLP bias selection, lines 569–633
       source:
         voltage_field: 259
         current_field: 260
@@ -2577,20 +2583,24 @@
           vd3: 64.0
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
-        # The underlying MATLAB conditions overlap at the 43666-44065
-        # boundary; the value below is the cleaned, single-valued reading of
-        # that range transcribed with the era table (record: #152), trusted in
-        # the absence of the original MATLAB source.
+        # Archived vest_comparision.m (7fa38c39... and three other versions)
+        # agrees on the effective branch order for the upper probe.
         - min_shot: 43666
           max_shot: 44065
           vd3: 73.4
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
-        # A MATLAB comment claims shots 44066/44067/44068 used
-        # 83.1/92.8/92.8 V, but the executable MATLAB branch assigned 102.5 V
-        # to all three; 102.5 V is used here as the value that actually
-        # produced the historical processed data.
         - min_shot: 44066
+          max_shot: 44066
+          vd3: 83.1
+          tip_length_mm: 2.0
+          tip_radius_mm: 0.15
+        - min_shot: 44067
+          max_shot: 44068
+          vd3: 92.8
+          tip_length_mm: 2.0
+          tip_radius_mm: 0.15
+        - min_shot: 44069
           max_shot: 44280
           vd3: 102.5
           tip_length_mm: 2.0
@@ -2690,6 +2700,35 @@
 # hardware configuration.  daq_channel is that datasheet's DAQ device/line
 # (Dev8 for Hall, Dev15 for Bz), recorded for provenance only.
 impa:
+  upper_geometry:
+    placement_sources:
+      scan_2025:
+        artifact: "ShotLog_2025_05 #45698-45817.xlsx"
+        locator: "250527!V5"
+        sha256: 1f68a97ef63fb253a5971717636f8987c3d5fc1ec1070d7d07865704ffc1f9b8
+      scan_2026:
+        artifact: "ShotLog_2026_06 #48448-48576.xlsx"
+        locator: "260605, shots 48449–48452"
+        sha256: 8cac2fe05a521954ddf7356a0d9e147e99ad3ef4908325108fb8c143555d7123
+    placements:
+      45803: {reported_r_m: 0.32, source_key: scan_2025}
+      48449: {reported_r_m: 0.50, source_key: scan_2026}
+      48450: {reported_r_m: 0.50, source_key: scan_2026}
+      48451: {reported_r_m: 0.50, source_key: scan_2026}
+      48452: {reported_r_m: 0.50, source_key: scan_2026}
+    alignment:
+      shots: [48449, 48450, 48451, 48452]
+      source:
+        artifact: Probe260601UpperIMPAsupport_V1.pdf
+        locator: pages 1–5, 2026-06-01 installation
+        sha256: e9b6038f5b64863f4b0af61b904303d0b84c0bb73294b7f523115d9de861d7c4
+      alumina_end_radial_range_m: [0.23, 0.60]
+      yaw_magnitude_deg: [2, 5]
+      yaw_reference: center-stack axis
+      maximum_pitch_magnitude_deg: 0.15
+      pitch_reference: vacuum port face, at R=0.23 m
+      roll_deg: null
+      signed_angles: false
   label: "Internal Magnetic Probe Array"
   channels:
     0:

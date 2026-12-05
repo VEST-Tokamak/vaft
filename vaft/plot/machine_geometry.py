@@ -277,10 +277,33 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                 position = _position(data, f"{base}.position")
                 if position is None:
                     continue  # a missing z stays NaN, as for the other point families
+                identifier = str(get(data, f"{base}.identifier", ""))
+                name = str(get(data, f"{base}.name", f"{family} {index}"))
                 add(family, f"{base}.position", "point", [position],
-                    str(get(data, f"{base}.name", f"{family} {index}")),
+                    name, identifier,
                     extra={"phi_source": "stored position.phi" if position[2] is not None
                            else "unknown (position.phi absent)"})
+                r, z, phi = position
+                if not identifier.startswith("impa:") or phi is None or not np.isfinite(z):
+                    continue
+                pol = _static_scalar(data, f"{base}.poloidal_angle")
+                tor = _static_scalar(data, f"{base}.toroidal_angle")
+                if pol is None:
+                    continue
+                if tor is None:
+                    # Retain a genuinely vertical normal. Older tilted Bz
+                    # products omitted the azimuth, so their tilt is ambiguous.
+                    if not np.isclose(np.cos(pol), 0, atol=1e-10):
+                        continue
+                    direction = [0.0, 0.0, -float(np.sin(pol))]
+                else:
+                    direction = [np.cos(pol) * np.cos(phi + tor),
+                                 np.cos(pol) * np.sin(phi + tor), -np.sin(pol)]
+                records.append(MachineGeometry(
+                    family, "directed_axis", [r], [z], [phi],
+                    f"{name} sensitive axis", f"{base}.poloidal_angle/toroidal_angle",
+                    provenance(family, identifier), direction_xyz=direction,
+                ))
         elif family in _POINTS:
             container = _POINTS[family]
             for index in range(count(data, container)):
@@ -747,7 +770,8 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
             style.update(lw=0.8, alpha=0.45)
         if record.family in _POINT_MARKERS:
             # the colour cycle wraps past ten families; the marker keeps them apart
-            style["marker"] = _POINT_MARKERS[record.family]
+            if record.semantic == "point":
+                style["marker"] = _POINT_MARKERS[record.family]
         elif record.semantic == "point":
             style["marker"] = "x" if "derived" in record.label.lower() else "o"
         elif record.semantic in {"trajectory", "directed_axis"}:
@@ -767,6 +791,9 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
         elif record.family == "nbi":
             name = ("NBI model beam axis" if record.semantic in {"trajectory", "directed_axis"}
                     else "NBI model source")
+        elif record.family in _MAGNETIC_POINTS and record.semantic == "directed_axis":
+            name = "IMPA toroidal sensitive axes" if record.family == "b_field_tor_probe" else "IMPA poloidal sensitive axes"
+            style.update(lw=2, linestyle="-")
         elif record.family in {"helicity_injection", "movable_limiter", "gas_injection", "nbi_see", "mach_probe",
                               "ec_launcher_hypotheses"}:
             key = (record.family, record.label, False)

@@ -94,15 +94,9 @@ class LangmuirProbeEraGapError(LangmuirProbeConfigError):
     Not a configuration bug: the setting for that shot is unknown and must be
     verified from the operation log, never filled from a neighbouring era
     (Open: #989, the mid-assembly values for 42138-42144 and 42641). The
-    diagnostics stage therefore records the Langmuir component as unavailable
-    and keeps the rest of the product, whereas every other :class:`LangmuirProbeConfigError` -- an
-    overlap, a missing key, an unknown gas -- still fails it.
-
-    The whole component is dropped, every assembly with it, because the
-    assemblies are mapped in one pass. That loses nothing only while no
-    assembly has a gap in a shot where another assembly is installed;
-    ``test_no_langmuir_era_gap_falls_where_another_assembly_is_installed``
-    keeps the table that way.
+    mapper skips the affected assembly and raises this exception if no
+    assembly can be mapped. Other configuration errors, such as overlapping
+    eras or an unknown gas, still fail the component.
     """
 
 
@@ -243,12 +237,14 @@ def vfit_langmuir_probes_dynamic(
 
     ``report``, when given, is filled per assembly and quantity with how many
     finite runs and samples the anti-alias filter left unfiltered and how many
-    target samples that invalidated, for the stage manifest.
+    target samples that invalidated, for the stage manifest. Calibration gaps
+    are reported separately by assembly.
     """
     positions = {"mid_r": mid_r, "upper_r": upper_r}
     # Reported only once every assembly is mapped, so a component that fails
     # part-way does not carry counts for data that never reached the ODS.
     unfiltered_counts: dict[str, Any] = {}
+    calibration_gaps: dict[str, LangmuirProbeEraGapError] = {}
 
     # embedded[] is an IMAS array of structures and must be filled
     # contiguously: a skipped assembly (not installed / not operated for this
@@ -274,7 +270,12 @@ def vfit_langmuir_probes_dynamic(
             )
             continue
 
-        era = _resolve_era(config, shot, assembly_key=assembly["key"])
+        try:
+            era = _resolve_era(config, shot, assembly_key=assembly["key"])
+        except LangmuirProbeEraGapError as error:
+            calibration_gaps[assembly["key"]] = error
+            logger.info("%s", error)
+            continue
 
         gas_species = config["ion"]["gas_species"]
         ion_mass_kg = ION_MASS_KG.get(gas_species)
@@ -377,8 +378,12 @@ def vfit_langmuir_probes_dynamic(
             set_path(ods, f"{prefix}.{key}.data", data)
             set_path(ods, f"{prefix}.{key}.validity_timed", validity)
 
+    if calibration_gaps and not next_index:
+        raise next(iter(calibration_gaps.values()))
     if report is not None:
         report.update(unfiltered_counts)
+        if calibration_gaps:
+            report["calibration_gaps"] = {key: str(error) for key, error in calibration_gaps.items()}
 
 
 def langmuir_probes(

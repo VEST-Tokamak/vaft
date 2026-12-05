@@ -1260,6 +1260,9 @@ def build_diagnostics_ods(
             "unfiltered": langmuir_unfiltered,
         },
     )
+    langmuir_calibration_gaps = langmuir_unfiltered.pop("calibration_gaps", None)
+    if langmuir_calibration_gaps:
+        statuses["langmuir_probes"]["calibration_gaps"] = langmuir_calibration_gaps
     grids["langmuir_probes"] = policy_grid("langmuir_probes")
     tf_policy = policies["tf"]
     # Filled by the mapper: the TF-current acquisition excursions it replaced
