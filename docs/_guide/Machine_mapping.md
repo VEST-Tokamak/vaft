@@ -571,6 +571,28 @@ Doppler spectroscopy exports, and `read_doppler_single` / `read_doppler_profile`
 load Doppler data directly. These two IDSs are the kinetic input to profile fitting —
 [`profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/main/notebooks/profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb).
 
+## nbi
+
+`vaft.machine_mapping.nbi.nbi` fills the VEST beam geometry from the NUBEAM
+machine description. For the 27 audited 2024 heating shots, the mapper checks
+FileDB scope export hashes before using the measured extraction voltage to
+estimate full-component beam energy during the extraction pulse. The archived
+electrical extraction power is available through `load_nbi_scope`. The scope
+API exposes the nominal discharge clock or the original scope trigger clock.
+
+`load_nbi_daq` reads the verified historical DAQ channels on their native VEST
+clock. Field assignments and calibrations are selected by shot. The plotting
+APIs `vaft.plot.nbi_time_daq` and `vaft.omas.plot_nbi_time_daq` display physical
+units when the session has a verified conversion, and display archived samples
+otherwise. Scope signals, the full-component energy estimate, and beam geometry
+are also available as NBI plots in both namespaces.
+
+`parse_nbi_shotlog` reads Arc, NBI, and VEST cards with source cell and unit
+metadata. It links NBI tests to VEST shots only through explicit references.
+The Pulse Schedule retains the original T0 and the scope or DAQ evidence for
+its shot-specific timing conversions. The 2024 scope-derived trigger estimates
+for 42858 and 43873 retain their nominal timing and unverified DAQ synchronization.
+
 ## pf_passive and em_coupling
 
 These two are **not measured** — they are machine constants. Both are copied from a packaged reference ODS
