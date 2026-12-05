@@ -134,10 +134,11 @@ def load_shot(shot: int, *, source: str | None, packaged: bool):
     from omas import load_omas_json
 
     if packaged:
-        from vaft.data.resources import data_path
+        from vaft.data.resources import sample_file
 
-        path = Path(data_path(f"samples/{shot}/source/pipeline-until-efit.json.gz"))
-        if not path.is_file():
+        try:  # a released reference file: checkout, cache or Release (#2331)
+            path = Path(sample_file(shot, "source/pipeline-until-efit.json.gz"))
+        except FileNotFoundError:
             return None
         import gzip
         import tempfile

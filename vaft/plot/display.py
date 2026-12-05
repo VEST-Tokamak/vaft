@@ -199,7 +199,7 @@ _QUANTITIES = (
     QuantityDisplay(
         "current_turns", "A-turns", {"A-turns": 1.0, "kA-turns": 1e-3}, "kA-turns"
     ),
-    QuantityDisplay("voltage", "V", {"V": 1.0, "mV": 1e3}, "V"),
+    QuantityDisplay("voltage", "V", {"V": 1.0, "mV": 1e3, "kV": 1e-3}, "V"),
     # Gauss is the working unit of tokamak start-up: a breakdown null is a few
     # gauss and the vertical field a few hundred, where millitesla reads as a
     # decimal fraction.

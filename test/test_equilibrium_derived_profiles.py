@@ -221,10 +221,7 @@ def test_global_scalars_follow_from_the_derived_profiles(reference, derived):
 def packaged():
     from vaft.omas.sample import sample_ods
 
-    try:
-        ods = sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    ods = sample_ods()
     update.update_equilibrium_derived_profiles(ods)
     return ods
 

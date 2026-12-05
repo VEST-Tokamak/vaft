@@ -232,7 +232,7 @@ def test_a_plot_that_reads_no_line_refuses_the_selector(option):
 
 def test_a_composite_passes_the_selector_only_to_the_panel_that_reads_a_line():
     """The selector used to reach the plasma-current panel and raise there."""
-    ods = vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+    ods = vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
     figure, _ = vaft.omas.plot_spectrometer_uv_time_impurity(
         ods, emission="CIII", show=False
     )

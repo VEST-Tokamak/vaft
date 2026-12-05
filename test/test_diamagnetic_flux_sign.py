@@ -91,7 +91,7 @@ def test_the_corrected_samples_equal_a_fresh_mapping(shot):
     stored = sample_ods() if shot == SHOT else sample_ods(shot)
     ods = {}
     magnetics.diamagnetic_flux_rogowski_coil_from_raw_database(
-        ods, shot, raw_source=f"vaft/data/samples/{shot}/source/vest_{shot}_daq_raw.json.gz"
+        ods, shot, raw_source=str(vaft.data.sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz"))
     )
     fresh = ods["magnetics"]["diamagnetic_flux"][0]
     np.testing.assert_array_equal(np.asarray(fresh["time"], float),

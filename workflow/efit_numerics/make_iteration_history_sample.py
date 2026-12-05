@@ -37,13 +37,19 @@ from pathlib import Path
 from typing import Any
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-PRODUCT = REPOSITORY / "vaft/data/samples/39915/source/pipeline-until-efit.json.gz"
 OUTPUT = REPOSITORY / "vaft/data/efit/iteration_history"
 SHOT = 39915
 #: EFIT indexes its per-iteration arrays by the cumulative counter against a
 #: compiled-in 515 with no clamp.
 ITERATION_ARRAY_BOUND = 515
 CASES = {"nxiter1": None, "nxiter3": 3}
+
+
+def _product() -> Path:
+    """The packaged 39915 pipeline-until-efit product (checkout, cache or Release; #2331)."""
+    from vaft.data import sample_file
+
+    return sample_file(39915, "source/pipeline-until-efit.json.gz")
 
 
 def _portable(value: Any) -> Any:
@@ -108,7 +114,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"vaft from {vaft.__file__}", file=sys.stderr)
     with tempfile.TemporaryDirectory() as scratch:
         product = Path(scratch) / "product.json"
-        product.write_bytes(gzip.decompress(PRODUCT.read_bytes()))
+        product.write_bytes(gzip.decompress(_product().read_bytes()))
         ods = load_omas_json(str(product), consistency_check=False)
     # Point the k-file writer at the packaged table, as ab_efit_table does.
     # This edits the input cache the k-files are written from; the product

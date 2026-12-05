@@ -171,10 +171,7 @@ def test_the_core_profile_psi_grid_is_the_equilibrium_s_own_weber(tmp_path):
     """
     from vaft.omas.sample import sample_ods
 
-    try:
-        source = sample_ods(48224)
-    except FileNotFoundError:
-        pytest.skip("the 48224 sample is repository-only")
+    source = sample_ods(48224)
     product = tmp_path / "48224.json"
     source.save(str(product))
 
