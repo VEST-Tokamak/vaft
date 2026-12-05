@@ -28,6 +28,7 @@ imports ``omas`` or ``imas`` at module level.
 from __future__ import annotations
 
 from dataclasses import dataclass, field, replace
+from functools import partial
 import json
 import re
 from types import MappingProxyType
@@ -10396,6 +10397,10 @@ def rational_surface_reads(name: str) -> tuple[str, ...]:
 
 def declares_option(name: str, option: str) -> bool:
     """Whether plot ``name`` declares the declared-only ``option``."""
+    if option in ("wave_index", "tracing_index"):
+        return name in WAVE_RECIPES
+    if option == "global_index":
+        return name == "waves_overview_power_budget"
     if option == "filedb_root":
         return name in {"nbi_time_scope", "nbi_time_daq"}
     if option in RATIONAL_SURFACE_OPTIONS:
@@ -18633,3 +18638,40 @@ RECIPES["equilibrium_time_d_r_sep"] = CallableRecipe(
 # The non-graphical views (tables and text summaries) keep their builders in
 # their own module and register into RECIPES here, once every helper they share is defined.
 from . import tables as _tables  # noqa: E402,F401
+from . import waves as _waves  # noqa: E402
+
+
+WAVE_RECIPES = {
+    "waves_geometry_poloidal": {
+        "builder": partial(_waves.geometry, projection="rz"), "fields": _waves.RZ_FIELDS,
+    },
+    "waves_geometry_topview": {
+        "builder": partial(_waves.geometry, projection="xy"), "fields": _waves.XY_FIELDS,
+    },
+    "waves_geometry3d": {
+        "builder": partial(_waves.geometry, projection="3d"), "fields": _waves.XYZ_FIELDS,
+    },
+    "waves_profile_electron_absorption": {
+        "builder": partial(
+            _waves.arc_length, field="electrons.power", y_label="Cumulative electron absorption", y_unit="W",
+        ),
+        "fields": _waves.ABSORPTION_FIELDS,
+    },
+    "waves_profile_wavevector": {
+        "builder": _waves.wavevector, "fields": ("length", "wave_vector.n_parallel"),
+        "reads": _waves.beam_paths("length", *_waves.VECTOR_FIELDS),
+        "choices": {"component": ChoiceDeclaration("n_parallel", tuple(_waves.WAVE_COMPONENTS))},
+    },
+    "waves_overview_power_budget": {"builder": _waves.power_budget, "reads": _waves.BUDGET_PATHS},
+}
+for _name, _config in WAVE_RECIPES.items():
+    _fields = _config.get("fields")
+    RECIPES[_name] = CallableRecipe(
+        builder=_config["builder"],
+        available=partial(_waves.available, fields=_fields),
+        reads=_config.get("reads") or _waves.beam_paths(*_fields),
+        backend=OMAS_BOUND,
+        reason="the waves recipe consumes mapped leaves from an OMAS ODS",
+        multi_entry=_fields is not None,
+        choices=_config.get("choices", {}),
+    )

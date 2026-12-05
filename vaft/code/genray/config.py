@@ -71,6 +71,9 @@ class GENRAYConfig:
     namelist_overrides : mapping
         ``{group: {name: value}}`` applied last, for settings this adapter
         does not expose. Recorded in the provenance.
+    ray_only : bool
+        Disable GENRAY's aggregate deposition/profile output. Require a traced
+        ray and its stop status, with unavailable aggregate totals left absent.
     """
 
     mode: str
@@ -96,8 +99,13 @@ class GENRAYConfig:
     #: own declaration; a value replaces it, and its ``threads_per_task`` is
     #: set in the launch environment over ``env`` and the inherited one.
     resources: Optional["ResourceRequest"] = None
+    #: Study provenance propagated to genray inputs, result and the waves IDS.
+    case_provenance: Mapping[str, Any] = field(default_factory=dict)
+    ray_only: bool = False
 
     def __post_init__(self) -> None:
+        if self.ray_only and self.namelist_overrides.get("tokamak", {}).get("ionetwo", 0) != 0:
+            raise ValueError("ray_only requires tokamak.ionetwo = 0")
         if self.mode not in _IOXM:
             raise ValueError(f"mode must be 'O' or 'X', got {self.mode!r}")
         for name in ("time", "time_tolerance"):
@@ -158,7 +166,7 @@ class GENRAYResult(RunOutcome):
 
     @property
     def ok(self) -> bool:
-        """Exit 0, a ``genray.nc``, every total present and at least one ray in the plasma."""
+        """Exit 0 and a NetCDF result complete for the configured output mode."""
         return (
             self.returncode == 0
             and self.netcdf is not None
