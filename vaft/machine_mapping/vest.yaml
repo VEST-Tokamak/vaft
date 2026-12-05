@@ -359,8 +359,45 @@
       # this formula the pre-puff base (2.1e-6 -> 1.3e-6 Torr) and the
       # pre-discharge fill at 0.25-0.29 s (3.2e-5 -> 1.4e-5 Torr) stay
       # continuous across the change (medians, every 10th shot 44000-48960).
+      # 47173-47175: field 12 is held at -5 V; 251201!V17 reports
+      # that pressure was not recorded. These traces need a validity flag.
+      # Field 218 carries the gauge voltage starting at trigger test 47176;
+      # the MAT pressure matches this field on 25 shots starting at 47177.
+      # 251211!V46 records the pressure/limiter assignment restored at 47252.
       revisions:
         - from_shot: 46993
+          to_shot: 47175
+          source:
+            field: 12
+          gauge:
+            name: IKR-251 Main Gauge
+            type_index: -1
+            description: Pfeiffer IKR 251 cold-cathode (inverted magnetron) main-chamber gauge
+          calibration:
+            type: exponential_pressure
+            scale: 2.4
+            slope: 2.0
+            offset: -10.625
+            base: 10.0
+            output_unit: Torr
+        - from_shot: 47176
+          to_shot: 47251
+          source:
+            field: 218
+          gauge:
+            name: IKR-251 Main Gauge
+            type_index: -1
+            description: Pfeiffer IKR 251 cold-cathode (inverted magnetron) main-chamber gauge
+          calibration:
+            type: exponential_pressure
+            scale: 2.4
+            slope: 2.0
+            offset: -10.625
+            base: 10.0
+            output_unit: Torr
+        - from_shot: 47252
+          source:
+            field: 12
           gauge:
             name: IKR-251 Main Gauge
             type_index: -1
