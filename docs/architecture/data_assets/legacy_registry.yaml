@@ -13,9 +13,11 @@ vocabularies:
       subset.
     processed_product: Output of a processing/mapping step for one shot (fitted profiles, mapped IDS,
       frame exports).
-    scientific_reference: Processed product that a registered reference set or study pins as its input.
+    scientific_reference: Processed product whose exact bytes another record pins by SHA-256 as an input
+      (a reference set, study or shipped fixture manifest).
     runtime_resource: Lightweight text table the library reads at run time (lookup, calibration, configuration).
-    minimal_fixture: Small, justified extract or synthetic file used only by tests.
+    minimal_fixture: Small, justified extract or synthetic file used only by tests; lives in test/data/,
+      never here.
     unknown: Role not yet established; nothing may move until it is.
   retention:
     keep_in_git: Stays in vaft/data/legacy/ (allowed roles only, text, under the size limit).
@@ -40,7 +42,6 @@ limits:
   retained_file_bytes: 5242880
   retained_roles:
   - runtime_resource
-  - minimal_fixture
 summary:
   tree_files: 83
   tree_bytes: 193524508
@@ -53,11 +54,11 @@ summary:
   purge_candidate_packed_bytes: 120335598
   by_role:
     processed_product:
-      files: 73
-      bytes: 67719657
+      files: 68
+      bytes: 60913101
     scientific_reference:
-      files: 2
-      bytes: 10085
+      files: 7
+      bytes: 6816641
     runtime_resource:
       files: 4
       bytes: 829468
@@ -151,7 +152,7 @@ proposed_references:
   - 39915_*_ms.png
   - 39915_bmp.txt
 - reference_id: vest-47230-interferometer-lid-1-100-v1
-  kind: processed_product
+  kind: scientific_reference
   shot: 47230
   assets:
   - 47230_056789_LID_1_100.mat
@@ -163,7 +164,7 @@ proposed_references:
   - 47230_056789_LID_1_100.mat
   - 47230_ALL_LID_1_100.mat
 - reference_id: vest-42699-langmuir-probes-ids-v1
-  kind: processed_product
+  kind: scientific_reference
   shot: 42699
   assets:
   - langmuir_probes_42699.json.gz
@@ -195,7 +196,7 @@ proposed_references:
   - 46051_NeTe.mat
   alternative: Q4
 - reference_id: vest-47514-ces-v1
-  kind: processed_product
+  kind: scientific_reference
   shot: 47514
   assets:
   - CES_47514.mat
@@ -206,7 +207,7 @@ proposed_references:
   - CES_47514.mat
   alternative: Q4
 - reference_id: vest-47518-ids-v1
-  kind: processed_product
+  kind: scientific_reference
   shot: 47518
   assets:
   - IDS_47518.mat
@@ -222,7 +223,7 @@ files:
   sha256: 51c63af1f1df744832dfb7e0a6b2e65585c21067d31c454d71b95b25cb4708be
   git_blob: 95eff3bc3d0429a6099f21154b79638edf61eea2
   packed_bytes: 248415
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -258,7 +259,7 @@ files:
   sha256: 5e8d88a24d3f27237a012ee43cc65e2a8f1a72e557e8e5e813ef2508209a0619
   git_blob: 70a593058d0759020791727a3446d5a330c6234d
   packed_bytes: 248716
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -280,7 +281,7 @@ files:
   sha256: cd053e3b2a0d6d0d69f77027f6499b39aced2f1cd6c941afa09418a262197af4
   git_blob: 4aceb393fe87560ec6d5e741b15cc11cde500e63
   packed_bytes: 256223
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -302,7 +303,7 @@ files:
   sha256: 4b39402aeba1e06f83fe96e5af3ef8342c3705e7e0565fcec817a99294e65efb
   git_blob: f79fb366386fd756d2b87db6aeaca0bc685b9b30
   packed_bytes: 266364
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -324,7 +325,7 @@ files:
   sha256: f7676f96638b8b6447be9323ae7b6043a23683ef81a424376aefe6644ad9b58d
   git_blob: b131439daf6c5b49bb958599d47b3239f9433607
   packed_bytes: 284827
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -346,7 +347,7 @@ files:
   sha256: f50b73253a7afd8dcdec1c66fc462df1d06de943023d9a51e85d80e31ae25c31
   git_blob: 7270d465715eeaaf68547922ad79b4310a1f016e
   packed_bytes: 314869
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -368,7 +369,7 @@ files:
   sha256: 70e92d345b4eaa75bf0d4771632bb887a6ed127e15669ee1e9696e1f0021939c
   git_blob: 620f119da03099f2937675b78dc94db6c03d30e8
   packed_bytes: 345975
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -390,7 +391,7 @@ files:
   sha256: c2a281f4cf9ff84500a0c949a0a6ff2337031121c79dad85eecf20791644e4cb
   git_blob: 21cd269a70fd1f3c04bbd5f6c54d6d5dc5fc396f
   packed_bytes: 354625
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -412,7 +413,7 @@ files:
   sha256: 85555b57e56df4e5363d0e80cd6e347506c7a429e4d6196b482175705abf9a2e
   git_blob: 4c8315f48e51cdcf3ba6a8bfb5a7b1bdba92b7d3
   packed_bytes: 355160
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -434,7 +435,7 @@ files:
   sha256: a7ea3ec6e493e2ea851c50626e6ed9fc66d29f7fc714fdcea1a21740c8ee4715
   git_blob: 0ed65c87ca69bc48ae335f8c77af545aa7b59281
   packed_bytes: 352586
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -456,7 +457,7 @@ files:
   sha256: 4aa044739ff8cdbbee7c03b1c93cb100fda58f2ad08e1b39600e4e54d29c6673
   git_blob: b0d568cd34eff0868464f2c3229b45492627480e
   packed_bytes: 358595
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -478,7 +479,7 @@ files:
   sha256: a89d5b1b61a152bbe0b9eee1b409fb3a799dfdb65ef717c9a34c0810550f31f1
   git_blob: 7ae3437c6f552c155f812f72f951c4e5cadcdeaa
   packed_bytes: 349843
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -500,7 +501,7 @@ files:
   sha256: 34d95d57caef43f600a0cbbad09d5da91410c89c57256de0e668881a82a74ada
   git_blob: 024f0b73afdbc7728c81ca5118add56804c575ba
   packed_bytes: 352434
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -522,7 +523,7 @@ files:
   sha256: 3d9dc9a459c6f7343d59013db3c83f6e629022d81e400788f1f631afdf44685b
   git_blob: cd2c2375e985b0b61d7a95b0eb0c9da16dc48733
   packed_bytes: 355514
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -544,7 +545,7 @@ files:
   sha256: f08ad840ff9b3b97b5883f6870cd41c5c6b661e359c957cb0871b1740c60d635
   git_blob: d967d3fa447b3263436a919143fd2556b965e5f4
   packed_bytes: 353398
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -566,7 +567,7 @@ files:
   sha256: d58744413fef652f3b32e342803c5633f265ed3ac22fefcc376786cb23db0a3c
   git_blob: f20f5e4db684252dc762aacbcab033041c2501f8
   packed_bytes: 354628
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -588,7 +589,7 @@ files:
   sha256: 203d78aeea35bf69f053fc28b7fb8ed90605892daecfda398e1e427e7aa614df
   git_blob: 62b4d5342560549e2a108d6e0b0ef4fe665c9cb7
   packed_bytes: 355528
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -610,7 +611,7 @@ files:
   sha256: 9259b343a465cdc149084e9bda80d136ea528fb8aeb070216a09fab14e431171
   git_blob: 48fdd0425b04cd05ae702667779567b6118e6a6a
   packed_bytes: 355048
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -632,7 +633,7 @@ files:
   sha256: 8377a27969d92b194de88c695cbd63dc3e48682d0890f4016adf9cd91dff20a1
   git_blob: 93c7189e8ea20fac9ea5b54bac1b03a8c6290e51
   packed_bytes: 360026
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -654,7 +655,7 @@ files:
   sha256: 577f144c7c8b0ab62b2c838f2777395e0ab3b018bf243529583704107fbd9b60
   git_blob: 45092e57f7ca98267d69cde7db503bca2b06f852
   packed_bytes: 368673
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -676,7 +677,7 @@ files:
   sha256: 42a6d8b94d29700e213f6f39d058d76667c6a649f4e7bcc137d882298246993d
   git_blob: 7b355e46b7ac617c8326109d118b8afbbb40e596
   packed_bytes: 368687
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -698,7 +699,7 @@ files:
   sha256: d844d5c1a79d3a212633e3593731657451d12c99e35f65cafec94fb3e903d99b
   git_blob: f2473f75f3a357ddd032cb5abf9a67f6d5dcd151
   packed_bytes: 364622
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -720,7 +721,7 @@ files:
   sha256: 36621240875d4e066602a218a72f1e07d37e097b0a1caa03e8778b4c0572a937
   git_blob: f71cc789e68500ca85e282965483129ea4c5719e
   packed_bytes: 373453
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -742,7 +743,7 @@ files:
   sha256: be63d7158c1d152b0427a63f20dd29519ed7ec8e73e43cf7547dcd3607877049
   git_blob: 58b69974aa5b0d5a8837e602eb6a98bee7e2be3a
   packed_bytes: 364241
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -764,7 +765,7 @@ files:
   sha256: beda14eadca8572f126f37841bc316072859cc7961240723f090690963153736
   git_blob: e36955ff517d0bdf3741fc5e4dd79679e4337d13
   packed_bytes: 370124
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -786,7 +787,7 @@ files:
   sha256: 94cebbc7116d43291898d0de1ca26c232596a7961646f41e833b5e697e7e9585
   git_blob: 28c9e3c472bf57cac2852a09deeb92bfce426023
   packed_bytes: 364531
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -808,7 +809,7 @@ files:
   sha256: 6f414f64dfa78d7045ee49b5516d9d600c224c70ec38d4c3eb680909ca4579e6
   git_blob: 19385fb2d76b2dbbcc4c4c3b6d987b11e6e740c0
   packed_bytes: 353762
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -830,7 +831,7 @@ files:
   sha256: 42181bb4e82784d01e320a81623de10e1853d551d457568983d6f50c6eebf848
   git_blob: 5575fa6e44e03de75bffc88648f878098a708055
   packed_bytes: 355762
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -852,7 +853,7 @@ files:
   sha256: 4649cc90b70928527f36e666df44ae11ac68e006ae23bc508868057d1fe25153
   git_blob: bf4e203bb7aca90b755c571866d311a56d09a046
   packed_bytes: 343786
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -874,7 +875,7 @@ files:
   sha256: 8838fe0d0c95f29529565ae9492c069c83524ba19acadbaeaa7e383259b28cf7
   git_blob: 25510f1d48ff1b48b64ed9143d6ca011abb0da8b
   packed_bytes: 350361
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -896,7 +897,7 @@ files:
   sha256: b7cadcc0c877cc5a7fc7ebc0661da47b43ad5685ab1f7dfd87cb6daffb0a3ad0
   git_blob: bc89e8afac48c68cf7f9d5d80ff3149ed7bc2b2c
   packed_bytes: 348600
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -918,7 +919,7 @@ files:
   sha256: 3bc94a2e8b731ee4d62d42b62bb8a4d22c5ca45c14661505821f35d7b08c6cd9
   git_blob: 7f2a10ac0686dfe666190fc2b0453d1594eda8e2
   packed_bytes: 351689
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -940,7 +941,7 @@ files:
   sha256: c75ae73c2d16886feac1aa049127806237c5e66b20cf950de146f89501b043e6
   git_blob: 1132aec415196db119a8b2bcd71a53282bb2e1ef
   packed_bytes: 349848
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -962,7 +963,7 @@ files:
   sha256: 0ad741a0a7878ef4986dac6b788bc9b11ed865ef198f35b3cf5778a5a09d74ff
   git_blob: 9546a363bc58867bba91851c364bf60fa652ff54
   packed_bytes: 338317
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -984,7 +985,7 @@ files:
   sha256: c0533d77bbe0fd67210094e28dca2994e8c3cba00ef21cb0ed3e650e6ec33065
   git_blob: 1731590ee616e9a7ed778556cb39606c7d0b6b1a
   packed_bytes: 337955
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1006,7 +1007,7 @@ files:
   sha256: 28170791701cc7e8cdee298907bfa762e39f3da28d7e1e883b4a337448c92138
   git_blob: 515c84d2b7a93702aebce1d921a58f81e566ceb0
   packed_bytes: 340249
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1028,7 +1029,7 @@ files:
   sha256: 2d5185784ae6ef7e6674eca57b3289cad6bc1d5dafdd0cd9410389146684873c
   git_blob: 62ece4f9a0d74f85fdb4c36795836b38384b0729
   packed_bytes: 340651
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1050,7 +1051,7 @@ files:
   sha256: c206032805c9e9a62d40007f714f829498d05c3d67300794cc7e325527cc3d75
   git_blob: da8f5e6bff68f12b72501f4572b2ce894d7d1165
   packed_bytes: 336821
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1072,7 +1073,7 @@ files:
   sha256: cdc95e2d1394f58cbe12a62133832c6f603ce736b20c8bcd587e288971ecb5b3
   git_blob: ae66dfb04be703e4e63f534a144828f8dbbf5938
   packed_bytes: 343953
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1094,7 +1095,7 @@ files:
   sha256: 977434d9bb7f397296906e0e86f5eafcc86ce6417459823fd0b3e56e5242f939
   git_blob: 27a94794e11e94c8b1653c7bed902e2df5dc4cee
   packed_bytes: 339810
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1116,7 +1117,7 @@ files:
   sha256: 499950955404bfac160c671aa5583a64b41b4e7341a7632b520ce9ea5edc6e04
   git_blob: 115123def5bdc724cf3c11e279f9d98b3370767f
   packed_bytes: 338643
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1138,7 +1139,7 @@ files:
   sha256: fdd27ba3ebe34765e50c798e8b07b15f80da086749f4e66a05290a21efeadec9
   git_blob: 80cd4ab53a9d959ee8d7271cbd45baf02ed33003
   packed_bytes: 334275
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1160,7 +1161,7 @@ files:
   sha256: 20bb202a8de3f1cec8a8b5bb30949e76976fe16ffb718a0aed31d896ae055f45
   git_blob: e25e8317a4961b48a1a6b517ea75597fd988587d
   packed_bytes: 338803
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1182,7 +1183,7 @@ files:
   sha256: 23aef4c807cc57ee436dc66be71329eb18e1a87ee51a7479abfb03fcee234702
   git_blob: 7bf9297517a9ce30daf4ff55a89bd56154523a60
   packed_bytes: 327697
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1204,7 +1205,7 @@ files:
   sha256: 17cea14b939073729a43c4e658ef5630a8c0e3c7f90f9b6017b6a1808b287b96
   git_blob: 79a901b0aba0f775c98ef0d30b3dc44313ec6982
   packed_bytes: 320011
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1226,7 +1227,7 @@ files:
   sha256: 080685970648238a9f164176aa130e9025aede0c6865466c290310e0d4876a92
   git_blob: 668b4e31af07b7fe3e9496a3286a0d76a4cb213f
   packed_bytes: 321016
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1248,7 +1249,7 @@ files:
   sha256: 616650b1a178149f6395c0767640101ae1299e0569361390141abec32bd4ba77
   git_blob: 9fa3cd6ce4b97937ebf1ec73f479f192e9bb57ac
   packed_bytes: 319887
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1270,7 +1271,7 @@ files:
   sha256: 8fcf3a842561f55a16522552a5ebc6b9c711e8c0b4aabce5ec6ea26ceb3e3afc
   git_blob: 379b09cbf576c50ee003b255a7920d211a062e94
   packed_bytes: 317662
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1292,7 +1293,7 @@ files:
   sha256: 81b5842b2be4932bff60a8302f2828073cf49f03a9782337f47a0a1b626048ec
   git_blob: 8728125521b35ad73f0f686f85f0c575c81d8d9d
   packed_bytes: 314258
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1314,7 +1315,7 @@ files:
   sha256: 47e8a43892d81a6232d275a19732002ce09aec60f1a08b904a23c04d40827424
   git_blob: 1ee991c8ce89455f12e102078dde321cdceff7b2
   packed_bytes: 315339
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1336,7 +1337,7 @@ files:
   sha256: 03f07457f688155538be7be7c751b391fe9207c5e6108e326a5a7bc3011c0b07
   git_blob: 3394934037f9ea0b45f428a6a14d2377ce81d395
   packed_bytes: 314262
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1358,7 +1359,7 @@ files:
   sha256: 9b07954cab4159b6b7158db07695e12a0b329f82a1a647e4ef6d646dd334f329
   git_blob: 0ea04df2b597c2c6b28d7ee5d70a927b472c82c3
   packed_bytes: 309667
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1380,7 +1381,7 @@ files:
   sha256: db7cca36867114ac4d631af1bf762c8aebea019102bc6b8a9202598801138ede
   git_blob: 699a16afca9179b12a8a203507fc0b014761fbdc
   packed_bytes: 308284
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1402,7 +1403,7 @@ files:
   sha256: 3ca93ecd02b3303bff29706008572ae1cf21088a51ac644191fe78fc31d165d4
   git_blob: 7228bdd93fcff9640d990b89233cf42327099d36
   packed_bytes: 307565
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1424,7 +1425,7 @@ files:
   sha256: 8bbf08566b97e22f141d0a079ff234ec4d6d6191e6c81b7189ad6e81eaffe4a8
   git_blob: 10dcb2b4925e33a8d039957ead210e0a7a8f1d85
   packed_bytes: 304630
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1446,7 +1447,7 @@ files:
   sha256: 528df77ec5f1718611a3b1c7c301551e297d13160bae1846996177e28b67c25b
   git_blob: 507d7edd9dd2b5a1b2288670df3883425c29b041
   packed_bytes: 386638
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1468,7 +1469,7 @@ files:
   sha256: 9eb6be0dfb446bea17da413d3c8bbd2a449c900e9f3edc2994ff20b30a5df177
   git_blob: 2a7b1ee2bbe65f0b030f9b29d13508f2364a6e1f
   packed_bytes: 303688
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1490,7 +1491,7 @@ files:
   sha256: e9021682bd71e485181781094d720c9284d291577383c6c4e715248cc0cc98d0
   git_blob: cdcc60bb7d9c38ac30a7d5b109183dab95f1673c
   packed_bytes: 298575
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1512,7 +1513,7 @@ files:
   sha256: b53675b059089c89122f36cdd246206c90b2dee371a11e6f1e35bf03d87e330d
   git_blob: 5f8d4d0f79e3b642627818dd995b262aa2b2abe8
   packed_bytes: 294482
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1534,7 +1535,7 @@ files:
   sha256: 4df7c580b75dc601e19415a8b9cb7c3cc9ab9db747b6fba81ce77b9ee26204d6
   git_blob: 429ce78a46c276c231bd10e2ac0cd5f4610c8cdb
   packed_bytes: 289472
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1556,7 +1557,7 @@ files:
   sha256: 70c9c0f9cb7ebfb9aca0abfc5c65927e4ae54809949dff76977a94c33b004d93
   git_blob: 250d8cf20d5d7a2713e09eccdb3956371767201a
   packed_bytes: 283296
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1578,7 +1579,7 @@ files:
   sha256: 1b57677becc5128513fa192acdf06b2789a3c3ed5e2b622e718feb9ac9552940
   git_blob: 95fa635b957233a886840359b60fa16229c83b06
   packed_bytes: 278006
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1600,7 +1601,7 @@ files:
   sha256: fec869d83a32bc3123f968063696ec5018952713978a9378e49a1eedf07bdf06
   git_blob: 5e21a87efe4fcd315c9a6d0eb03c1742ec60ed7f
   packed_bytes: 270794
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1622,7 +1623,7 @@ files:
   sha256: 9be338edb13e2a10f774c4bcf2f1e33ec6ffb00d37e0688ec20f46661d420c0f
   git_blob: f68b7fb8857d3453253d3fc814d674ad9d200e7a
   packed_bytes: 271465
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1644,7 +1645,7 @@ files:
   sha256: 7d4a7b6c88f99dd6be710f139ec65a89c775a8c823bbda91b8fcfb01b2f43db6
   git_blob: b882d03f235998484b26602d6efa27d4c53942f7
   packed_bytes: 250884
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1666,7 +1667,7 @@ files:
   sha256: 957113297c8043e6606993a3e59d360cee03883447c5fb4022822ebe6ad70d74
   git_blob: 936ec5467f59023353e58fc4d7145a1c75135e0f
   packed_bytes: 251317
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524)
@@ -1688,7 +1689,7 @@ files:
   sha256: 12c12cc7387994fb2f21952ec41c98e98434e385f51a10e5b5692c16b93e80f3
   git_blob: 103f1b330a1c7b777ca0bd79c84bda244726fd3f
   packed_bytes: 1377
-  first_commit: f3f5ccc83 2026-08-24
+  first_commit: f3f5ccc83abd78066b57b328e1c73e6f1c3fef25 2026-08-24
   role: processed_product
   shot: 39915
   diagnostic: camera_visible (FAST camera GX-8, scene 14524, 2500 fps, 1024x1280)
@@ -1715,7 +1716,7 @@ files:
   sha256: ddcd9e9ec642e7c3418b0a719ef94e482528951f6613e127bce4c64cc7d0c060
   git_blob: d9033c9511850698fadf2b6f75bc83a51b41dbc2
   packed_bytes: 6904059
-  first_commit: 73a04b1a8 2024-09-27
+  first_commit: 73a04b1a823b14959ef8a2427903f8fba1c73851 2024-09-27
   role: processed_product
   shot: 41514
   diagnostic: 'mapped ODS: dataset_description, em_coupling, equilibrium (13 slices, ''constraint equilibrium'',
@@ -1744,7 +1745,7 @@ files:
   sha256: e2dda6b48b2a93b967405f8d378eb3e193150c2e7eb4d149b2251aab094b6793
   git_blob: cab767e41fecd936d6033f77a362e8dc83977829
   packed_bytes: 1741
-  first_commit: 7d9ae0bd7 2025-10-17
+  first_commit: 7d9ae0bd743580d75d94476f1fe0c837ae0588bb 2025-10-17
   role: scientific_reference
   shot: 46051
   diagnostic: thomson_scattering (fitted Ne/Te, 5 channels x 10 times)
@@ -1778,8 +1779,8 @@ files:
   sha256: d90a2c4970170625fbe2930d1c2266e38b0be27eef51d0759325192380149182
   git_blob: f92f810adeae0bb1df6ad2e1035a65719b5eefc2
   packed_bytes: 3874978
-  first_commit: 29e6bef11 2026-08-25
-  role: processed_product
+  first_commit: 29e6bef1119c11467c5fd312692bcaa01038ebd3 2026-08-25
+  role: scientific_reference
   shot: 47230
   diagnostic: interferometer, 94 GHz horizontal (5 chords), line-integrated density
   format: MATLAB 5.0 MAT (posix, 2026-08-25), 100000 x 5, downsampled 1/100
@@ -1809,8 +1810,8 @@ files:
   sha256: 9374e8b50f7718e9b959edce86bc1a454829388a0be1b3290c6b6a84b34b745a
   git_blob: ffdfa673f32a43825377926dd6ceeab527601080
   packed_bytes: 2554728
-  first_commit: 29e6bef11 2026-08-25
-  role: processed_product
+  first_commit: 29e6bef1119c11467c5fd312692bcaa01038ebd3 2026-08-25
+  role: scientific_reference
   shot: 47230
   diagnostic: interferometer, 282 GHz vertical, line-integrated density
   format: MATLAB 5.0 MAT (posix, 2026-08-25), 205000 x 1, downsampled 1/100
@@ -1837,8 +1838,8 @@ files:
   sha256: 0085e71fd4690bd7feaa9d87a881ecb27a4a52bc7505a3d45756158507086283
   git_blob: 2fa6146f957379276cdd645c796772020d5ae9e9
   packed_bytes: 841
-  first_commit: 4310cec8d 2026-03-26
-  role: processed_product
+  first_commit: 4310cec8d14f585c870cc142b26f3d82650f1d68 2026-03-26
+  role: scientific_reference
   shot: 47514
   diagnostic: 'charge_exchange (CES: 10 LOS, Ti and velocity with errors)'
   format: MATLAB 5.0 MAT (PCWIN64, 2026-03-04)
@@ -1867,8 +1868,8 @@ files:
   sha256: 2a4d73841aa14f0c35f6bde7ac6c151c1a405f3510f07164b13733ee2177ba56
   git_blob: 6fc434ba2b23ce1217105a0e80e36e7e0cf7bbdb
   packed_bytes: 8348
-  first_commit: 4310cec8d 2026-03-26
-  role: processed_product
+  first_commit: 4310cec8d14f585c870cc142b26f3d82650f1d68 2026-03-26
+  role: scientific_reference
   shot: 47518
   diagnostic: 'charge_exchange (ion Doppler spectroscopy: 40 R positions x 4 times; Ti, velocity, emissivity)'
   format: MATLAB 5.0 MAT (PCWIN64, 2026-03-05)
@@ -1895,7 +1896,7 @@ files:
   sha256: 539d39d681ef31bb06805640c939b9713f521e711a26d71d1416d4ac73a63440
   git_blob: ade9d418d43b7969cb1a935163a7bf7ee51528bd
   packed_bytes: 6348
-  first_commit: 3a17d1f6b 2025-01-09
+  first_commit: 3a17d1f6b7a8932a9fd04ce3ab98074d4c7c459e 2025-01-09
   role: scientific_reference
   shot: 39915
   diagnostic: thomson_scattering (poly1-5 Ne/Te with bounds, 10 times, chi2)
@@ -1929,7 +1930,7 @@ files:
   sha256: b8dff967511d2fa52badc806661af711668753399f8fc358080e2749213b2d31
   git_blob: 0cacc44907c0ee86a3a5d0cbed55e215f0e0f147
   packed_bytes: 225
-  first_commit: 8f0f40400 2026-09-19
+  first_commit: 8f0f404005ad0a50e9a88e3e85ade68b54624450 2026-09-19
   role: runtime_resource
   shot: null
   diagnostic: effective diagnostic trigger settings by shot (DAQ clock, ms)
@@ -1957,7 +1958,7 @@ files:
   sha256: 294e0cbab17625f616ff8d6ad6bef7536e071f36ef3b9e85a0a7e1d828601ac1
   git_blob: bc14e8109cc471eb1964519573ca7173b4e4b809
   packed_bytes: 17006279
-  first_commit: a1d63741b 2026-02-24
+  first_commit: a1d63741bc686026093b51aaf433a965b53fe24d 2026-02-24
   role: raw_acquisition
   shot: 45531
   diagnostic: 'soft_x_rays (DAQ 17592: vertical + horizontal arrays, 40 channels)'
@@ -1996,7 +1997,7 @@ files:
   sha256: 71475948c4035946d535370c1b2d7db989166bc4f212123838bddb0f7221cdf7
   git_blob: 8cc44884f7bd0cd63b7b69624649bbf78e17a6da
   packed_bytes: 24067989
-  first_commit: a1d63741b 2026-02-24
+  first_commit: a1d63741bc686026093b51aaf433a965b53fe24d 2026-02-24
   role: raw_acquisition
   shot: 45531
   diagnostic: 'soft_x_rays (DAQ 22577: bottom + lower-mid arrays, 64 channels)'
@@ -2025,7 +2026,7 @@ files:
   sha256: f0f8e9a6a6dfc75e29f8d40dbb05492978d37b71302f044c329152284fa06a11
   git_blob: 1d6fdb79053a82a899ffd2078848100b43ebad18
   packed_bytes: 4239
-  first_commit: e14e7058c 2026-08-27
+  first_commit: e14e7058cf584f09e16e8977a3c29206d59395a5 2026-08-27
   role: runtime_resource
   shot: null
   diagnostic: 'langmuir_probes: measured mid/upper triple-probe radial positions by shot'
@@ -2037,7 +2038,7 @@ files:
   access:
   - runtime_offline
   - test
-  packaged: wheel_and_sdist (required)
+  packaged: wheel_and_sdist (package-data; allow-listed in verify_dist.py, asserted by test_packaging_issue45.py)
   publication: machine_configuration
   destination: git
   retention: keep_in_git
@@ -2049,8 +2050,8 @@ files:
   sha256: 99d78ae5fbc7f8a03c476f6c33540a7e0f58212a788ff339d248f5cae792e3b8
   git_blob: d7914c594c3bfa377d3967eff8b826b59ce91da1
   packed_bytes: 349565
-  first_commit: e14e7058c 2026-08-27
-  role: processed_product
+  first_commit: e14e7058cf584f09e16e8977a3c29206d59395a5 2026-08-27
+  role: scientific_reference
   shot: 42699
   diagnostic: langmuir_probes (mapped IDS, mid + upper triple probes)
   format: 'gzip OMAS JSON {langmuir_probes: {embedded, ids_properties}}'
@@ -2074,7 +2075,7 @@ files:
   sha256: a3b49e3ae6342d6ad12ea33e2f2937020e1328cf1d8964c5f647cb8ac07b3a66
   git_blob: cc8a3cbb803a8081adb4d1aa1a6b1034bed1043f
   packed_bytes: 13440668
-  first_commit: 0ba223c0c 2026-08-29
+  first_commit: 0ba223c0c47baf57126ca15b8f90fcfebec342e7 2026-08-29
   role: raw_acquisition
   shot: 44740
   diagnostic: DAQ raw fields (192), including the 2 MHz outboard Mirnov channels
@@ -2111,7 +2112,7 @@ files:
   sha256: 4f875b9fa7e97db42969c303b060fbefbd3abee1b2dfd62814206362a10ca505
   git_blob: 68a16f6c66bbf186ffbcb2d451b453b04d48daf1
   packed_bytes: 8904828
-  first_commit: 0ba223c0c 2026-08-29
+  first_commit: 0ba223c0c47baf57126ca15b8f90fcfebec342e7 2026-08-29
   role: raw_acquisition
   shot: 45531
   diagnostic: 'DAQ raw fields: equilibrium magnetics, 30 outboard fluctuation Mirnov coils (2 MHz / 500
@@ -2144,7 +2145,7 @@ files:
   sha256: 62baeacf18db34b7c95d7efdd3e69aa0fae355c8217550f8b370fa3d00ddab42
   git_blob: 60848d63f3fdaf0f1fd338e9fc9fad7315a5b203
   packed_bytes: 1954
-  first_commit: 460d5186a 2026-08-26
+  first_commit: 460d5186a5aa5ed62325fbc7371417b6cd0fd9a2 2026-08-26
   role: runtime_resource
   shot: null
   diagnostic: VEST SQL archive field-name -> field-code lookup
@@ -2172,7 +2173,7 @@ files:
   sha256: 0a842c027a35c99c9a74ea42f5863ca83d27d6a4b0acb03615cb18f34c369a4c
   git_blob: be36bf87ddac6febe70fa39387543139ea1a418c
   packed_bytes: 285
-  first_commit: c0b9091b3 2026-08-29
+  first_commit: c0b9091b3184b1d9d1fb55a690c4589e2685ddd8 2026-08-29
   role: runtime_resource
   shot: null
   diagnostic: soft_x_rays two-filter (Be/Al) ratio -> Te calibration
@@ -2186,7 +2187,7 @@ files:
   - runtime_offline
   - test
   - notebook
-  packaged: wheel_and_sdist (required)
+  packaged: wheel_and_sdist (package-data; allow-listed in verify_dist.py, asserted by test_packaging_issue45.py)
   publication: calibration_table
   destination: git
   retention: keep_in_git
@@ -2199,7 +2200,7 @@ history:
   size: 779187
   packed_bytes: 36134
   sha256: a971e251dd5fb7def369964e7e46e454efce75331e0549610e41d6ac756f2519
-  first_commit: b1d1c3fea 2026-08-18
+  first_commit: b1d1c3feac7382f50edc0fb4a564e0690fea7fbb 2026-08-18
   retention: history_only
   lineage: Earlier ShotLog-derived generations (#995 port and its review, the 2026-08 VFIT table).
   proposal: keep in history (text, deltas well; regenerable from the ShotLog)
@@ -2210,7 +2211,7 @@ history:
   size: 778204
   packed_bytes: 6902
   sha256: f282543ec3b37b3e3eb3e95860a657d4fbb7cfa055812b01c42d780d514ca6fe
-  first_commit: 0b07b5591 2026-08-18
+  first_commit: 0b07b559140e2dd74833f4d35391a5981dd16775 2026-08-18
   retention: history_only
   lineage: Earlier ShotLog-derived generations (#995 port and its review, the 2026-08 VFIT table).
   proposal: keep in history (text, deltas well; regenerable from the ShotLog)
@@ -2221,7 +2222,7 @@ history:
   size: 813186
   packed_bytes: 46451
   sha256: 673d23fad7772b54f069665ae4eb668e5e57fe47ba253c55adb8ff8b1cc6d121
-  first_commit: a3caa3c37 2026-09-18
+  first_commit: a3caa3c3712f97760661d76aafe72a6ae712b4f3 2026-09-18
   retention: history_only
   lineage: Earlier ShotLog-derived generations (#995 port and its review, the 2026-08 VFIT table).
   proposal: keep in history (text, deltas well; regenerable from the ShotLog)
@@ -2232,7 +2233,7 @@ history:
   size: 807931
   packed_bytes: 92
   sha256: 3c92ca3bf6b16812b9e9675e8e396d8e18d8a4efd273550bcc26da58ca27c617
-  first_commit: 80b4b6292 2026-09-18
+  first_commit: 80b4b6292a12386038430013fb06ee5bb7946359 2026-09-18
   retention: history_only
   lineage: Earlier ShotLog-derived generations (#995 port and its review, the 2026-08 VFIT table).
   proposal: keep in history (text, deltas well; regenerable from the ShotLog)
@@ -2243,7 +2244,7 @@ history:
   size: 13439623
   packed_bytes: 13433944
   sha256: f971276998a4cc2710543ee72a35a4e8fc8e6f5c05a47d6ac580c5b0d714b671
-  first_commit: be3be688b 2026-07-08
+  first_commit: be3be688b092e42d76f221906c52601554a2d79c 2026-07-08
   retention: history_only
   lineage: 'Older two-rate schema (''fast''/''slow'' only): every fast channel reconstructed at 250 kHz,
     which stretched the 2 MHz outboard-Mirnov timebase eightfold. Superseded by the 0ba223c0c re-dump.'
@@ -2257,7 +2258,7 @@ history:
   size: 8180965
   packed_bytes: 8180620
   sha256: bac5ffd72267e5271b29fd83594a01b8f25855cb461ef1c733e094453dd633d9
-  first_commit: 819ad0686 2026-08-29
+  first_commit: 819ad0686d40b93ba435dd785fc88da23cfa5b42 2026-08-29
   retention: history_only
   lineage: Older two-rate schema, same 117 fields; superseded by the 0ba223c0c re-dump.
   proposal: retire (defective timebase) -- or archive as vest-45531-daq-raw-partial-v0
@@ -2269,7 +2270,7 @@ history:
   size: 7989
   packed_bytes: 20
   sha256: 5caadb7326a65b48db56eaaf6067d3716cbd7516a97b5979534dde59d97c62e5
-  first_commit: 4f1fc037a 2026-03-26
+  first_commit: 4f1fc037a466aea00c43474de0088d5041675a22 2026-03-26
   retention: history_only
   lineage: Before fields 259/260 were added.
   proposal: keep in history (8 kB text; no purge benefit)

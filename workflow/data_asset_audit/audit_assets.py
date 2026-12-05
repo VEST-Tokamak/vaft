@@ -105,6 +105,7 @@ CONSUMER_EXCLUDES = (
     "docs/architecture/data_assets",
     "workflow/data_asset_audit",
     "test/test_data_asset_audit.py",
+    "test/test_legacy_registry.py",
 )
 
 #: A tree file at least this large that no group claims is listed as unassigned.

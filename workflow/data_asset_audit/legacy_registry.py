@@ -10,9 +10,12 @@ commit) are read from the repository so they are never typed.
     python workflow/data_asset_audit/legacy_registry.py           # rewrite the registry
     python workflow/data_asset_audit/legacy_registry.py --check   # exit 1 on drift
 
-History is read with ``git rev-list --objects --all -- vaft/data/legacy``, so
-run it in a full clone with every branch fetched. ``test/test_legacy_registry.py``
-checks the committed registry against the working tree; it does not need history.
+History is read from the local branches, tags and remote-tracking refs (not
+stashes or other ``refs/*``), so run it in a full clone with every branch
+fetched. ``packed_bytes`` is the local pack's ``objectsize:disk`` and differs
+between clones, so ``--check`` is a local review aid, not a CI gate.
+``test/test_legacy_registry.py`` checks the committed registry against the
+working tree; it does not need history.
 
 The #207 guard reads the same file: a path may stay in ``vaft/data/legacy/``
 only while its entry says ``retention: keep_in_git``.
@@ -37,9 +40,9 @@ VOCABULARIES = {
     "role": {
         "raw_acquisition": "Experimental record as acquired (DAQ dump, digitizer record), complete or a field subset.",
         "processed_product": "Output of a processing/mapping step for one shot (fitted profiles, mapped IDS, frame exports).",
-        "scientific_reference": "Processed product that a registered reference set or study pins as its input.",
+        "scientific_reference": "Processed product whose exact bytes another record pins by SHA-256 as an input (a reference set, study or shipped fixture manifest).",
         "runtime_resource": "Lightweight text table the library reads at run time (lookup, calibration, configuration).",
-        "minimal_fixture": "Small, justified extract or synthetic file used only by tests.",
+        "minimal_fixture": "Small, justified extract or synthetic file used only by tests; lives in test/data/, never here.",
         "unknown": "Role not yet established; nothing may move until it is.",
     },
     "retention": {
@@ -64,7 +67,7 @@ VOCABULARIES = {
 
 LIMITS = {
     "retained_file_bytes": 5 * 1024 * 1024,
-    "retained_roles": ["runtime_resource", "minimal_fixture"],
+    "retained_roles": ["runtime_resource"],
 }
 
 RELEASE_TAG = "samples-v1"
@@ -256,7 +259,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "sha256_policy": "pinned",
     },
     "CES_47514.mat": {
-        "role": "processed_product",
+        "role": "scientific_reference",
         "shot": 47514,
         "diagnostic": "charge_exchange (CES: 10 LOS, Ti and velocity with errors)",
         "format": "MATLAB 5.0 MAT (PCWIN64, 2026-03-04)",
@@ -277,7 +280,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "sha256_policy": "pinned",
     },
     "IDS_47518.mat": {
-        "role": "processed_product",
+        "role": "scientific_reference",
         "shot": 47518,
         "diagnostic": "charge_exchange (ion Doppler spectroscopy: 40 R positions x 4 times; Ti, velocity, emissivity)",
         "format": "MATLAB 5.0 MAT (PCWIN64, 2026-03-05)",
@@ -297,7 +300,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "sha256_policy": "pinned",
     },
     "47230_056789_LID_1_100.mat": {
-        "role": "processed_product",
+        "role": "scientific_reference",
         "shot": 47230,
         "diagnostic": "interferometer, 94 GHz horizontal (5 chords), line-integrated density",
         "format": "MATLAB 5.0 MAT (posix, 2026-08-25), 100000 x 5, downsampled 1/100",
@@ -318,7 +321,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "sha256_policy": "pinned",
     },
     "47230_ALL_LID_1_100.mat": {
-        "role": "processed_product",
+        "role": "scientific_reference",
         "shot": 47230,
         "diagnostic": "interferometer, 282 GHz vertical, line-integrated density",
         "format": "MATLAB 5.0 MAT (posix, 2026-08-25), 205000 x 1, downsampled 1/100",
@@ -338,7 +341,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "sha256_policy": "pinned",
     },
     "langmuir_probes_42699.json.gz": {
-        "role": "processed_product",
+        "role": "scientific_reference",
         "shot": 42699,
         "diagnostic": "langmuir_probes (mapped IDS, mid + upper triple probes)",
         "format": "gzip OMAS JSON {langmuir_probes: {embedded, ids_properties}}",
@@ -410,7 +413,7 @@ CURATED: dict[str, dict[str, Any]] = {
             "test/test_langmuir_probes_issue152.py:645, test/test_packaging_issue45.py, test/verify_dist.py",
         ],
         "access": ["runtime_offline", "test"],
-        "packaged": "wheel_and_sdist (required)",
+        "packaged": "wheel_and_sdist (package-data; allow-listed in verify_dist.py, asserted by test_packaging_issue45.py)",
         "publication": "machine_configuration",
         "destination": "git",
         "retention": "keep_in_git",
@@ -430,7 +433,7 @@ CURATED: dict[str, dict[str, Any]] = {
             "notebooks/soft_x_ray_signal_analysis.ipynb cells 15, 21; tutorial/04 cell 46",
         ],
         "access": ["runtime_offline", "test", "notebook"],
-        "packaged": "wheel_and_sdist (required)",
+        "packaged": "wheel_and_sdist (package-data; allow-listed in verify_dist.py, asserted by test_packaging_issue45.py)",
         "publication": "calibration_table",
         "destination": "git",
         "retention": "keep_in_git",
@@ -527,7 +530,7 @@ PROPOSED_REFERENCES: list[dict[str, Any]] = [
     },
     {
         "reference_id": "vest-47230-interferometer-lid-1-100-v1",
-        "kind": "processed_product",
+        "kind": "scientific_reference",
         "shot": 47230,
         "assets": ["47230_056789_LID_1_100.mat", "47230_ALL_LID_1_100.mat"],
         "form": "bytes as committed",
@@ -537,7 +540,7 @@ PROPOSED_REFERENCES: list[dict[str, Any]] = [
     },
     {
         "reference_id": "vest-42699-langmuir-probes-ids-v1",
-        "kind": "processed_product",
+        "kind": "scientific_reference",
         "shot": 42699,
         "assets": ["langmuir_probes_42699.json.gz"],
         "form": "bytes as committed",
@@ -569,7 +572,7 @@ PROPOSED_REFERENCES: list[dict[str, Any]] = [
     },
     {
         "reference_id": "vest-47514-ces-v1",
-        "kind": "processed_product",
+        "kind": "scientific_reference",
         "shot": 47514,
         "assets": ["CES_47514.mat"],
         "form": "bytes as committed",
@@ -580,7 +583,7 @@ PROPOSED_REFERENCES: list[dict[str, Any]] = [
     },
     {
         "reference_id": "vest-47518-ids-v1",
-        "kind": "processed_product",
+        "kind": "scientific_reference",
         "shot": 47518,
         "assets": ["IDS_47518.mat"],
         "form": "bytes as committed",
@@ -644,14 +647,31 @@ def blob_bytes(oid: str) -> bytes:
     ).stdout
 
 
-def first_commit(oid: str) -> str:
-    out = git("log", "--all", "--reverse", "--format=%h %ad", "--date=short", f"--find-object={oid}")
-    return out.splitlines()[0] if out else ""
+REFS = ("--branches", "--tags", "--remotes")
+
+
+def first_commits(oids: set[str]) -> dict[str, str]:
+    """Oldest commit (full hash and date) that introduces each blob, in one pass."""
+    out = subprocess.run(
+        ["git", "-C", str(ROOT), "log", *REFS, "--reverse", "--no-renames", "--raw",
+         "--no-abbrev", "--format=C %H %ad", "--date=short"],
+        check=True, capture_output=True, text=True,
+    ).stdout
+    found: dict[str, str] = {}
+    commit = ""
+    for line in out.splitlines():
+        if line.startswith("C "):
+            commit = line[2:]
+        elif line.startswith(":"):
+            new = line.split()[3]
+            if new in oids and new not in found:
+                found[new] = commit
+    return found
 
 
 def history_blobs() -> list[tuple[str, str, int, int]]:
     """(blob, path, size, packed size) of every version under the legacy directory."""
-    listing = git("rev-list", "--objects", "--all", "--", LEGACY)
+    listing = git("rev-list", "--objects", *REFS, "--", LEGACY)
     pairs = {}
     for line in listing.splitlines():
         oid, _, name = line.partition(" ")
@@ -689,6 +709,7 @@ def build() -> dict[str, Any]:
         head[name] = meta.split()[2]
     blobs = history_blobs()
     packed = {oid: disk for oid, _, _, disk in blobs}
+    firsts = first_commits({oid for oid, *_ in blobs} | set(head.values()))
 
     files = []
     for rel in tracked:
@@ -702,7 +723,7 @@ def build() -> dict[str, Any]:
             "sha256": hashlib.sha256(data).hexdigest(),
             "git_blob": oid,
             "packed_bytes": packed.get(oid),
-            "first_commit": first_commit(oid) if oid else "",
+            "first_commit": firsts.get(oid, ""),
         }
         entry.update(curated(name))
         files.append(entry)
@@ -719,7 +740,7 @@ def build() -> dict[str, Any]:
             "size": size,
             "packed_bytes": disk,
             "sha256": hashlib.sha256(blob_bytes(oid)).hexdigest(),
-            "first_commit": first_commit(oid),
+            "first_commit": firsts.get(oid, ""),
             "retention": "history_only",
             **note,
         })

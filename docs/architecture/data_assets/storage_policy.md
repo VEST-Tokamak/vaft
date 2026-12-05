@@ -198,7 +198,7 @@ None of these may be treated as disposable before it is decided.
 
 ## 10. Repository legacy directory
 
-Added by #2598 (policy approved 2026-12-05). The per-file record is [`legacy_registry.yaml`](legacy_registry.yaml), written by `workflow/data_asset_audit/legacy_registry.py` and checked by `test/test_legacy_registry.py` (develop gate).
+Added by #2598, whose decision the #2304 supervisor approved on 2026-12-05. That approval covers this section only; the rest of this document keeps its status above. The per-file record is [`legacy_registry.yaml`](legacy_registry.yaml), written by `workflow/data_asset_audit/legacy_registry.py` and checked by `test/test_legacy_registry.py` (develop gate).
 
 ### 10.1. Roles
 
@@ -208,16 +208,16 @@ A file's role decides where it lives. Its format and size do not: a full raw rec
 | --- | --- | --- |
 | `raw_acquisition` | An experimental record as acquired: a DAQ dump or digitizer record, complete or a field subset | Authority: FileDB / the VEST archive. Distribution: a Release reference, if authorized |
 | `processed_product` | Output of a processing or mapping step for one shot: fitted profiles, a mapped IDS, frame exports | A Release reference, or archived/retired if nothing reads it |
-| `scientific_reference` | A processed product that a registered reference set or study pins as its input | A Release reference, with its pins unchanged |
+| `scientific_reference` | A processed product whose exact bytes another record pins by SHA-256 as an input: a reference set, a study, or a shipped fixture's manifest | A Release reference, with its pins unchanged |
 | `runtime_resource` | A lightweight text table the library reads at run time: lookup, calibration or configuration | Stays in `vaft/data/legacy/` and ships in the wheel and sdist |
 | `minimal_fixture` | A small, justified extract or synthetic file used only by tests | `test/data/`, with provenance and a size limit; not `vaft/data/legacy/` |
 | `unknown` | The role is not yet established | Stays where it is; nothing moves until it is classified |
 
 ### 10.2. Rules
 
-- **What may stay.** `vaft/data/legacy/` keeps only entries whose registry `retention` is `keep_in_git`. Those must be `runtime_resource` or `minimal_fixture`, text (no NUL byte), and at most 5 MiB each. Today that is four files, 0.83 MB: `sql_table.txt`, `diagnostic-trigger-settings.yaml`, `langmuir_probe_positions.csv` and `sxr_te_ratio_be_al.csv`.
+- **What may stay.** `vaft/data/legacy/` keeps only entries whose registry `retention` is `keep_in_git`. Each must be a `runtime_resource`, text (no NUL byte), and at most 5 MiB. A `minimal_fixture` belongs in `test/data/`, not here. Today that is four files, 0.83 MB: `sql_table.txt`, `diagnostic-trigger-settings.yaml`, `langmuir_probe_positions.csv` and `sxr_te_ratio_be_al.csv`.
 - **Every file is registered.** A file in the directory that has no registry entry fails the develop gate. #207's guard reads the same registry to reject new binary payloads and full datasets in this directory, whatever their extension. That guard applies to the repository directory only, never to FileDB's operational `legacy/<diagnostic>/` archive tree.
-- **Pinned bytes never change in place.** Payload entries carry `sha256_policy: pinned`. Regenerated text resources carry `recorded`, and the registry is refreshed together with the file.
+- **Pinned bytes never change in place.** Payload entries carry `sha256_policy: pinned`, and the develop gate re-hashes them. Regenerated text resources carry `recorded`. The registry is refreshed together with the file, and the gate does not compare their bytes, because a Windows checkout may convert their line endings.
 - **Destination by role.** Raw, processed and reference payloads go to Release references under the #2328 lock and the #2329 resolver. There is no second registry, cache or download path. Each reference keeps its role in its manifest.
 - **Exact bytes.** A partial raw archive is not equivalent to the complete FileDB dump or to a fresh SQL dump. `shot_45531.json.gz` is a 117-field subset of a 191-field dump. It is published under its own `reference_id`, never replaced by a re-dump.
 - **Container instead of CSV, losslessly.** For the 45531 SXR digitizer records, the #1186 container (`vaft.database.digitizer_hdf5`) is the distributed form, at 29.6 MB instead of 102.6 MB. The manifest keeps the original CSV SHA-256 (`sxr_sources`). `verify_container(asset, expected_sha256=<CSV sha256>)` is the byte-exact restoration check, verified for both records on 2026-12-05. The container's own SHA-256 depends on when it was packed, so the lock pins it separately. No new format or converter is introduced.
@@ -234,8 +234,8 @@ A file's role decides where it lives. Its format and size do not: a full raw rec
 | Role | Files | Size | Examples |
 | --- | ---: | ---: | --- |
 | `raw_acquisition` | 4 | 125.0 MB | `digitizer_{17592,22577}_45531.csv`, `shot_44740.json.gz`, `shot_45531.json.gz` |
-| `processed_product` | 73 | 67.7 MB | `41514.h5`, 66 camera frames and `39915_bmp.txt`, `47230_*_LID_1_100.mat`, `CES_47514.mat`, `IDS_47518.mat`, `langmuir_probes_42699.json.gz` |
-| `scientific_reference` | 2 | 10 kB | `NeTe_Shot39915_v9_rev.mat`, `46051_NeTe.mat` |
+| `processed_product` | 68 | 60.9 MB | `41514.h5`, 66 camera frames and `39915_bmp.txt` |
+| `scientific_reference` | 7 | 6.8 MB | `NeTe_Shot39915_v9_rev.mat`, `46051_NeTe.mat`, `CES_47514.mat`, `IDS_47518.mat` (EFIT reference set / consolidation case manifest), `47230_*_LID_1_100.mat`, `langmuir_probes_42699.json.gz` (source pins of the shipped unified diagnostics fixture) |
 | `runtime_resource` | 4 | 0.83 MB | the four retained files above |
 
 History holds 90 blobs (120.4 MB packed locally) for this directory: the 83 current files plus 7 earlier versions. Two of those are superseded raw archives with a defective fast timebase (21.6 MB). The other five are small text generations of the trigger table and the SQL lookup.

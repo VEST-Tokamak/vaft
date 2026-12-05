@@ -51,8 +51,12 @@ def test_vocabularies_are_closed():
 def test_every_file_in_the_directory_is_registered_once():
     paths = [entry["path"] for entry in _entries()]
     assert len(paths) == len(set(paths)), "a path is registered twice"
+    # Dotfiles (.DS_Store and the like) are never committed; anything else in
+    # the directory, tracked or not, needs an entry.
     on_disk = {
-        f"vaft/data/legacy/{p.name}" for p in LEGACY.iterdir() if p.is_file()
+        f"vaft/data/legacy/{p.name}"
+        for p in LEGACY.iterdir()
+        if p.is_file() and not p.name.startswith(".")
     }
     assert on_disk == set(paths), (
         f"unregistered: {sorted(on_disk - set(paths))}; "
@@ -62,16 +66,22 @@ def test_every_file_in_the_directory_is_registered_once():
 
 @pytest.mark.parametrize("entry", _entries(), ids=lambda e: Path(e["path"]).name)
 def test_recorded_identity_matches_the_file(entry):
+    """Pinned payloads keep their exact bytes.
+
+    ``recorded`` entries are regenerated text that a Windows checkout may carry
+    with CRLF line ends, so neither their size nor their hash is compared here.
+    """
+    if entry["sha256_policy"] != "pinned":
+        return
     path = ROOT / entry["path"]
     assert path.stat().st_size == entry["size"], (
         f"{entry['path']}: size {path.stat().st_size}, registry says {entry['size']}"
     )
-    if entry["sha256_policy"] == "pinned":
-        actual = _sha256(path)
-        assert actual == entry["sha256"], (
-            f"{entry['path']} changed (sha256 {actual}); a pinned legacy payload "
-            "never changes in place -- see storage_policy.md section 10"
-        )
+    actual = _sha256(path)
+    assert actual == entry["sha256"], (
+        f"{entry['path']} changed (sha256 {actual}); a pinned legacy payload "
+        "never changes in place -- see storage_policy.md section 10"
+    )
 
 
 def test_only_registered_lightweight_text_stays():
