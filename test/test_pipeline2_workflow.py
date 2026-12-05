@@ -98,6 +98,7 @@ def test_the_snakefile_parses_and_builds_every_stage(tmp_path):
     for rule in (
         "generate_thomson_ods",
         "generate_ces_ods",
+        "generate_interferometer_ods",
         "generate_core_profiles_ods",
         "generate_composition_ods",
         "generate_ti_inferred_ods",
@@ -118,7 +119,7 @@ def test_both_kinetic_lineages_become_their_own_rule(tmp_path):
 def test_replication_adds_one_rule_per_stage(tmp_path):
     result = _dry_run(tmp_path, extra=["--config", 'hsds={"replicate": true}'])
     assert result.returncode == 0, result.stderr[-3000:]
-    for stage in ("thomson", "ces", "core_profiles", "composition", "ti_inferred", "resistive_zeff", "electron_efit", "kinetic_efit"):
+    for stage in CORRECTIVE_LINEAGE:
         assert f"replicate_{stage}_to_hsds" in result.stdout, result.stdout[-2000:]
 
 
@@ -329,6 +330,7 @@ def test_the_stage_scope_narrows_replication_too(tmp_path):
     assert result.returncode == 0, result.stderr[-3000:]
     assert "replicate_thomson_to_hsds" in result.stdout and "replicate_ces_to_hsds" in result.stdout
     assert "replicate_composition_to_hsds" not in result.stdout
+    assert "replicate_interferometer_to_hsds" not in result.stdout
 
 
 def test_a_scope_whose_upstream_is_missing_stops_the_run(tmp_path):

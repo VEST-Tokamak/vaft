@@ -1,8 +1,8 @@
-"""The corrective-pipeline worker: run pipeline 2 when a Thomson or CES upload arrives.
+"""The corrective-pipeline worker: run pipeline 2 when a diagnostic upload arrives.
 
 The routine worker (:mod:`vaft.database.worker.service`) is driven by the VEST
 SQL ``shot`` table: a new shot number appears, its upload finishes, the routine
-pipeline runs once.  Pipeline 2 is driven by something else.  A Thomson or CES
+pipeline runs once.  Pipeline 2 is driven by something else.  A Thomson, CES or interferometer
 ``.mat`` file is uploaded by hand for a shot that was processed days ago, in any
 order, and sometimes replaced by a later version.  So this worker watches the
 upload directory (``external.data_root`` of the pipeline configuration), keeps
@@ -26,9 +26,7 @@ replication) are retried.
 
 Why a finished shot is *forced* to rerun
 ----------------------------------------
-Pipeline 2's roots have no input files, so Snakemake sees an existing output as
-up to date even after the upload it was built from has been replaced.  A shot
-that changed, or that failed, is therefore run with ``--forcerun`` on the two
+A shot whose upload signature changed, or whose product failed, is run with ``--forcerun`` on the
 root rules, which reruns everything downstream of them.
 
 One writer per shot
@@ -54,7 +52,7 @@ import sqlite3
 import threading
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from vaft.database.corrective_lineage import scoped, stage_scope
+from vaft.database.corrective_lineage import UPSTREAM, scoped, stage_scope
 from vaft.database.sources import STAGE_REPLICATION
 
 from .config import WorkerConfigError, _command, _deep_merge, _path, _read_yaml, _stages
@@ -92,8 +90,8 @@ ABSENT_BY_DESIGN = frozenset({"unavailable", "no_output"})
 STAGE_FAILURES = frozenset({"failed", MISSING, UNREADABLE})
 #: Replication record states that are not failures (``skipped``: nothing eligible to send).
 REPLICATION_SETTLED = frozenset({"validated", "replicated", "skipped"})
-#: The two rules with no input file; forcing them reruns the whole lineage downstream.
-ROOT_RULES = ("generate_thomson_ods", "generate_ces_ods")
+#: Force the upload stages so their downstream products are also refreshed.
+ROOT_RULES = tuple(f"generate_{stage}_ods" for stage, upstream in UPSTREAM.items() if not upstream)
 
 _REQUIRED = (
     "state_db",
@@ -286,18 +284,21 @@ class UploadSignature:
 
 
 class UploadScanner:
-    """List the Thomson and CES uploads under ``data_root`` and group them by shot.
+    """List diagnostic uploads under ``data_root`` and group them by shot.
 
     Thomson files are recognised by :func:`vaft.machine_mapping.thomson_scattering.thomson_file_shot`
     -- the very patterns the mapper resolves with, in the directories it searches --
-    and CES files are ``CES_{shot}.mat`` or ``IDS_{shot}.mat`` in the upload root.
+    CES files are ``CES_{shot}.mat`` or ``IDS_{shot}.mat`` in the upload root.
+    Interferometer MAT naming and directories come from its mapper.
     """
 
-    def __init__(self, data_root: str | os.PathLike[str]):
+    def __init__(self, data_root: str | os.PathLike[str], *, interferometer: bool = True):
         self.data_root = Path(data_root)
+        self.interferometer = interferometer
 
     def scan(self) -> dict[int, UploadSignature]:
         """Every shot with an upload.  Raises :class:`OSError` if the root cannot be read."""
+        from vaft.machine_mapping.interferometer import LID_UPLOAD_DIRECTORIES, interferometer_file_shot
         from vaft.machine_mapping.thomson_scattering import thomson_file_shot
 
         if not self.data_root.is_dir():
@@ -311,7 +312,8 @@ class UploadScanner:
             relative = os.path.relpath(entry.path, self.data_root)
             found.setdefault(shot, []).append((relative, info.st_size, info.st_mtime_ns))
 
-        for subdirectory in _THOMSON_DIRECTORIES:
+        directories = dict.fromkeys((*_THOMSON_DIRECTORIES, *LID_UPLOAD_DIRECTORIES))
+        for subdirectory in directories:
             directory = self.data_root / subdirectory if subdirectory else self.data_root
             try:
                 entries = sorted(os.scandir(directory), key=lambda e: e.name)
@@ -320,7 +322,10 @@ class UploadScanner:
             for entry in entries:
                 if not entry.is_file():
                     continue
-                add(thomson_file_shot(entry.name), entry)
+                if subdirectory in _THOMSON_DIRECTORIES:
+                    add(thomson_file_shot(entry.name), entry)
+                if self.interferometer and subdirectory in LID_UPLOAD_DIRECTORIES:
+                    add(interferometer_file_shot(entry.name), entry)
                 if not subdirectory:
                     match = _CES_UPLOAD.match(entry.name)
                     if match is not None:
@@ -656,7 +661,7 @@ class CorrectivePlan(RunPlan):
 
 
 class CorrectiveRunner(SnakemakeRunner):
-    """The routine worker's runner, plus ``--forcerun`` on the two root rules when the plan asks."""
+    """The routine worker's runner, plus ``--forcerun`` on the root rules when the plan asks."""
 
     def command(self, plan: RunPlan, configfile: Path) -> list[str]:
         command = super().command(plan, configfile)
@@ -702,7 +707,10 @@ class CorrectiveWorker:
             dict(pipeline_config) if pipeline_config is not None else load_corrective_pipeline_config(config)
         )
         self.state = state if state is not None else CorrectiveState(config.state_db)
-        self.scanner = scanner if scanner is not None else UploadScanner(self.pipeline_config["external"]["data_root"])
+        self.scanner = scanner if scanner is not None else UploadScanner(
+            self.pipeline_config["external"]["data_root"],
+            interferometer="interferometer" in stage_scope(self.pipeline_config.get("stages")),
+        )
         self.runner = runner if runner is not None else CorrectiveRunner(config, self.pipeline_config)
         self.harvester = harvester if harvester is not None else CorrectiveHarvester(
             self.pipeline_config, paths_workflow_dir=config.paths_workflow_dir, environment=config.environment()

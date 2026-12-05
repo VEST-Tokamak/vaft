@@ -518,6 +518,7 @@ _LOG_OWNER = {
     # pipeline, but their logs belong to the stage that owns the product.
     "generate_thomson_ods": ("omas", "thomson"),
     "generate_ces_ods": ("omas", "ces"),
+    "generate_interferometer_ods": ("omas", "interferometer"),
     "generate_core_profiles_ods": ("omas", "core_profiles"),
     "generate_composition_ods": ("omas", "composition"),
     "generate_ti_inferred_ods": ("omas", "ti_inferred"),
@@ -526,7 +527,7 @@ _LOG_OWNER = {
     **{
         f"plot_{stage}": ("omas", stage)
         for stage in (
-            "thomson", "ces", "core_profiles", "composition", "ti_inferred",
+            "thomson", "ces", "interferometer", "core_profiles", "composition", "ti_inferred",
             "resistive_zeff", "electron_efit", "kinetic_efit",
         )
     },
@@ -539,6 +540,7 @@ _LOG_OWNER = {
             "impa",
             "thomson",
             "ces",
+            "interferometer",
             "eddy",
             "efit",
             "core_profiles",
@@ -787,6 +789,14 @@ class PipelinePaths:
                 f"The {stage!r} stage requires layout: filedb. The shot-first "
                 "tree is a read-only legacy reference and never carried it."
             )
+
+    def interferometer_ods(self, shot) -> str:
+        self._canonical_only("interferometer")
+        return str(self._filedb.omas_product("interferometer", shot=shot))
+
+    def interferometer_manifest(self, shot) -> str:
+        self._canonical_only("interferometer")
+        return str(self._filedb.omas_manifest("interferometer", shot=shot))
 
     def thomson_ods(self, shot) -> str:
         self._canonical_only("thomson")

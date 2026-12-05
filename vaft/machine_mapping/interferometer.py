@@ -16,11 +16,13 @@ flags are left unset.
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import Any
 
 import numpy as np
 from scipy.io import loadmat
 
+from vaft.database.filedb import FileDB
 from vaft.process.signal_processing import line_average_density as _line_average_density
 
 from .registry import port_phi
@@ -39,15 +41,28 @@ def _interferometer_config(info_file: str | None = None) -> dict[str, Any]:
     return config
 
 
-def _candidate_interferometer_paths(
-    shot: int, filename_pattern_hint: str, data_root: Path
-) -> list[Path]:
-    del filename_pattern_hint  # candidates are filename-shape-specific, not pattern-driven
-    return [
-        data_root / "legacy" / f"{int(shot)}_ALL_LID.mat",
-        data_root / "interferometry" / f"{int(shot)}_ALL_LID.mat",
-        data_root / f"{int(shot)}_ALL_LID.mat",
-    ]
+LID_TOKENS = {"94ghz": "056789", "282ghz": "ALL"}
+LID_UPLOAD_DIRECTORIES = ("legacy", "interferometry", "")
+_LID_UPLOAD = re.compile(r"([1-9][0-9]*)_(?:056789|ALL)_LID\.mat")
+
+
+def interferometer_file_shot(name: str) -> int | None:
+    """Identify a LID upload using the same filenames the mapper accepts."""
+    match = _LID_UPLOAD.fullmatch(name)
+    return int(match[1]) if match else None
+
+
+def interferometer_uploads(shot: int, data_root: str | Path) -> dict[str, Path]:
+    """Find each system's upload in the mapper's established search order."""
+    root = Path(data_root).expanduser()
+    found = {}
+    for system, token in LID_TOKENS.items():
+        name = f"{shot}_{token}_LID.mat"
+        path = next((p for leaf in LID_UPLOAD_DIRECTORIES
+                     if (p := root / leaf / name).is_file()), None)
+        if path is not None:
+            found[system] = path
+    return found
 
 
 def _resolve_interferometer_mat_file(
@@ -66,23 +81,15 @@ def _resolve_interferometer_mat_file(
 
     root = resolve_data_root(data_root)
     shot = int(shot)
-    if system == "94ghz":
-        candidates = [
-            root / "legacy" / f"{shot}_056789_LID.mat",
-            root / "interferometry" / f"{shot}_056789_LID.mat",
-            root / f"{shot}_056789_LID.mat",
-        ]
-    elif system == "282ghz":
-        candidates = [
-            root / "legacy" / f"{shot}_ALL_LID.mat",
-            root / "interferometry" / f"{shot}_ALL_LID.mat",
-            root / f"{shot}_ALL_LID.mat",
-        ]
-    else:
+    if system not in LID_TOKENS:
         raise ValueError(f"Unknown interferometer system {system!r}")
-
+    name = f"{shot}_{LID_TOKENS[system]}_LID.mat"
+    candidates = [
+        *(root / directory / name for directory in LID_UPLOAD_DIRECTORIES),
+        FileDB(root).legacy("interferometer", shot) / name,
+    ]
     for candidate in candidates:
-        if candidate.exists():
+        if candidate.is_file():
             return candidate
     searched = ", ".join(str(path) for path in candidates)
     raise FileNotFoundError(
@@ -103,16 +110,24 @@ def _load_lid_mat(path: Path, shot: int, expected_columns: int) -> tuple[np.ndar
 
     if "shotNum" not in mat_data:
         raise KeyError(f"{path}: missing 'shotNum'")
-    file_shot = int(np.asarray(mat_data["shotNum"]).reshape(-1)[0])
+    shot_number = np.asarray(mat_data["shotNum"])
+    if shot_number.size != 1:
+        raise ValueError(f"{path}: 'shotNum' must be a scalar")
+    file_shot = shot_number.item()
     if file_shot != int(shot):
         raise ValueError(f"{path}: shotNum {file_shot} does not match requested shot {shot}")
 
     if "time" not in mat_data:
         raise KeyError(f"{path}: missing 'time'")
-    time = np.asarray(mat_data["time"], dtype=float)
+    time = np.asarray(mat_data["time"])
+    if time.dtype.kind not in "fiu":
+        raise ValueError(f"{path}: 'time' must be real numeric data")
+    time = time.astype(float, copy=False)
     if time.ndim != 2 or time.shape[1] != 1:
         raise ValueError(f"{path}: 'time' must be a column vector, got shape {time.shape}")
     time = time.reshape(-1)
+    if not time.size:
+        raise ValueError(f"{path}: 'time' is empty")
     if not np.all(np.isfinite(time)):
         raise ValueError(f"{path}: 'time' contains non-finite values")
     if np.any(np.diff(time) <= 0):
@@ -120,7 +135,10 @@ def _load_lid_mat(path: Path, shot: int, expected_columns: int) -> tuple[np.ndar
 
     if "line_den" not in mat_data:
         raise KeyError(f"{path}: missing 'line_den'")
-    line_den = np.asarray(mat_data["line_den"], dtype=float)
+    line_den = np.asarray(mat_data["line_den"])
+    if line_den.dtype.kind not in "fiu":
+        raise ValueError(f"{path}: 'line_den' must be real numeric data")
+    line_den = line_den.astype(float, copy=False)
     if line_den.ndim != 2:
         raise ValueError(f"{path}: 'line_den' must be 2D, got shape {line_den.shape}")
     if line_den.shape[0] != time.shape[0]:
@@ -133,6 +151,9 @@ def _load_lid_mat(path: Path, shot: int, expected_columns: int) -> tuple[np.ndar
             f"{path}: expected exactly {expected_columns} line_den column(s), "
             f"got {line_den.shape[1]}"
         )
+
+    if not np.all(np.isfinite(line_den)):
+        raise ValueError(f"{path}: 'line_den' contains non-finite values")
 
     return time, line_den
 

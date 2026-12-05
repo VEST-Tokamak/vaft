@@ -420,6 +420,9 @@ def test_stage_product_names_come_from_the_resolver_not_the_caller():
     assert db.omas_product("efit", shot=39915, family="magnetic") == Path(
         "/srv/vest.filedb/omas/efit/magnetic/39915/output/efit.json.gz"
     )
+    assert db.omas_product("interferometer", shot=46032) == Path(
+        "/srv/vest.filedb/omas/interferometer/46032/output/interferometer.h5"
+    )
     assert db.omas_product(
         "mhd_linear", shot=39915, family="magnetic",
         refinement="chease", product="dcon-kink",

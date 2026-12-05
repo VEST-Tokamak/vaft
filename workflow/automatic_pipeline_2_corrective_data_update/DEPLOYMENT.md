@@ -1,6 +1,6 @@
 # Deploying pipeline 2 and its worker
 
-Pipeline 2 builds the Thomson lineage for shots that were processed earlier. This
+Pipeline 2 ingests diagnostic uploads and builds the Thomson lineage for shots that were processed earlier. This
 document is about running it unattended: what must be in place, how the worker
 decides what to run, and how to operate it. The pipeline itself is described in
 [`README.md`](README.md) and `docs/_guide/Pipelines.md`; the routine pipeline's
@@ -19,6 +19,11 @@ replication is enabled for all).
 - **The uploads** in `external.data_root`: `Shot{n}_v{v}.mat` and the other Thomson
   names (`vaft.machine_mapping.thomson_scattering.thomson_file_shot` is the
   authority), and `CES_{n}.mat` or `IDS_{n}.mat` for the ions.
+- **Interferometer LID** uploads use `{shot}_056789_LID.mat` (94 GHz) or
+  `{shot}_ALL_LID.mat` (282 GHz). The worker watches `external.data_root` and its
+  `legacy` and `interferometry` subdirectories. A run can also use the shot's
+  archived inputs in FileDB. Each validated upload is archived by SHA-256 and
+  a shot's product retains the native time axis of each available system.
 - **EFIT** for the kinetic lineages: `$EFIT` or `$EFITHOME`, or `kinetic.executable`.
 - **OPEN-ADAS ADF11 files** for the charge states of carbon and oxygen. They are
   fetched on first use, so a server without network access needs the cache warmed
@@ -88,12 +93,9 @@ vaft corrective-worker run --config /srv/vaft/corrective.yaml           # the se
 | `gave_up` | `max_attempts` runs still failed; waits for `retry` |
 | `excluded` | an operator said never; survives a changed upload |
 
-**Why a finished shot is forced.** The two root rules have no input files, so
-Snakemake treats an existing output as up to date even after the upload it was
-built from was replaced, and a stage that failed leaves its manifest behind. A
-changed or failed shot is therefore run with `--forcerun generate_thomson_ods
-generate_ces_ods`, which reruns everything downstream. A busy workflow lock or a
-requested stop releases the shots without counting an attempt.
+**Why a finished shot is forced.** A changed upload or a failed stage forces
+the diagnostic generation rules and reruns their downstream dependencies.
+A busy workflow lock or a requested stop releases the shots without counting an attempt.
 
 **What it does not notice.** A change in *pipeline 1's* products. If the magnetic
 EFIT of a shot is regenerated, its pipeline 2 products still describe the old one;

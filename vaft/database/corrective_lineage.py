@@ -17,10 +17,11 @@ from __future__ import annotations
 
 from typing import Iterable, Mapping
 
-#: Every stage the Thomson lineage builds, in a dependency-respecting order.
+#: Every stage the corrective pipeline builds, in a dependency-respecting order.
 CORRECTIVE_LINEAGE = (
     "thomson",
     "ces",
+    "interferometer",
     "core_profiles",
     "composition",
     "ti_inferred",
@@ -35,7 +36,7 @@ CORRECTIVE_LINEAGE = (
 #: partition returns a ``T_i/T_e`` near 2 on VEST, and the resistive ``Z_eff`` is
 #: identifiable on few shots, so neither is written to ``main`` unasked.
 DEFAULT_STAGES = (
-    "thomson", "ces", "core_profiles", "composition", "electron_efit", "kinetic_efit",
+    "thomson", "ces", "interferometer", "core_profiles", "composition", "electron_efit", "kinetic_efit",
 )
 
 #: The stages whose product each stage reads.  The kinetic lineages read
@@ -45,6 +46,7 @@ DEFAULT_STAGES = (
 UPSTREAM: Mapping[str, tuple[str, ...]] = {
     "thomson": (),
     "ces": (),
+    "interferometer": (),
     "core_profiles": ("thomson", "ces"),
     "composition": ("core_profiles",),
     "ti_inferred": ("composition",),
