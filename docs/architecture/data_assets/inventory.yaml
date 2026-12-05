@@ -12,7 +12,7 @@ categories:
   public: External public dataset (upstream registry + cache)
   docs_media: Documentation media (#2117 policy)
   undecided: 'Decision backlog: not classified, must not be treated as disposable'
-  classified_per_file: 'Mixed roles, classified file by file in a registry (vaft/data/legacy: legacy_registry.yaml,
+  classified_per_file: 'Mixed roles, classified file by file in a registry (vaft/data/legacy: legacy_registry.json,
     #2598)'
 limitations:
 - consumers are a text search for path fragments and API names; run-time built paths are missed and broad
@@ -28,8 +28,8 @@ excluded_audit_paths:
 - test/test_legacy_registry.py
 - docs/architecture/data_assets/**
 totals:
-  files: 3664
-  bytes: 945378529
+  files: 3679
+  bytes: 945639076
 groups:
 - id: samples.shot.manifests
   paths:
@@ -352,13 +352,14 @@ groups:
     wheel_bytes: 0
   consumers:
     by_area:
-      docs: 3
+      docs: 4
       notebooks: 1
       test: 32
       vaft: 7
       workflow: 16
     files:
     - docs/_guide/Pipelines.md
+    - docs/_guide/Reference_samples.md
     - docs/architecture/consolidation/qualification_report.md
     - docs/architecture/consolidation/qualification_results.json
     - notebooks/magnetic_diagnostics_processing.ipynb
@@ -734,9 +735,9 @@ groups:
     by_area:
       .github: 1
       docs: 2
-      test: 8
-      vaft: 1
-      workflow: 12
+      test: 11
+      vaft: 2
+      workflow: 13
     files:
     - .github/workflows/package-ci.yml
     - docs/architecture/consolidation/magnetics_reconciliation.md
@@ -747,9 +748,13 @@ groups:
     - test/test_efit_domain_grid.py
     - test/test_efit_era_tables.py
     - test/test_efit_packaged_table.py
+    - test/test_efit_tables.py
     - test/test_efit_tables_workflow.py
     - test/test_efund_adapter.py
+    - test/test_footprint_guard.py
+    - test/verify_dist.py
     - vaft/code/efit/efund.py
+    - vaft/code/efit/tables.py
     - workflow/automatic_pipeline_1_routine_data_processing/paths.py
     - workflow/cluster_regeneration/README.md
     - workflow/cluster_regeneration/merge_lanes.sh
@@ -761,6 +766,7 @@ groups:
     - workflow/efit_tables/compare_tables.py
     - workflow/efit_tables/reference/compare_bundled_vs_legacy-39915-129129.json
     - workflow/efit_tables/reference/legacy-39915-129129.manifest.json
+    - workflow/efit_tables/reference/regenerated_vs_baseline.json
     - workflow/efit_tables/table_geometry_ab.py
   notes: 'Umbrella #2304 section 3.3. The published baseline is a reference, not a cache entry: #695 showed
     table generations change EFIT yield. Seven objects of the two earlier generations exist only in LFS
@@ -792,18 +798,21 @@ groups:
     wheel_bytes: 0
   consumers:
     by_area:
-      test: 3
-      vaft: 1
-      workflow: 4
+      test: 4
+      vaft: 2
+      workflow: 5
     files:
     - test/data/efit_table_geometry_ab.json
     - test/test_efit_packaged_table.py
+    - test/test_efit_tables.py
     - test/test_efund_adapter.py
     - vaft/code/efit/efund.py
+    - vaft/code/efit/tables.py
     - workflow/efit_tables/README.md
     - workflow/efit_tables/compare_tables.py
     - workflow/efit_tables/reference/compare_bundled_vs_legacy-39915-129129.json
     - workflow/efit_tables/reference/legacy-39915-129129.manifest.json
+    - workflow/efit_tables/reference/regenerated_vs_baseline.json
   notes: Written by the same EFUND run as the .ddd tables and listed under table.files of efund_table_manifest.json
     (identity e28142c7...), but stored as plain Git (7.0 MB). mhdout.dat is excluded from the table identity
     (#793).
@@ -998,8 +1007,8 @@ groups:
   decision: decided
   history_only: false
   tree:
-    files: 11
-    bytes: 297895
+    files: 12
+    bytes: 300092
     largest:
     - path: vaft/data/efit/mhdin.dat
       bytes: 140832
@@ -1013,8 +1022,8 @@ groups:
       bytes: 25081
     lfs_pointers: 0
     lfs_object_bytes: 0
-    wheel_files: 0
-    wheel_bytes: 0
+    wheel_files: 5
+    wheel_bytes: 189318
   consumers: not searched
   notes: 'mhdin.dat, efund_table_manifest.json and other EFUND/EFIT text inputs: the identity inputs of
     the Green tables.'
@@ -1030,13 +1039,15 @@ groups:
   decision: decided
   history_only: false
   tree:
-    files: 2
-    bytes: 44543
+    files: 3
+    bytes: 48560
     largest:
     - path: workflow/efit_tables/reference/compare_bundled_vs_legacy-39915-129129.json
       bytes: 37380
     - path: workflow/efit_tables/reference/legacy-39915-129129.manifest.json
       bytes: 7163
+    - path: workflow/efit_tables/reference/regenerated_vs_baseline.json
+      bytes: 4017
     lfs_pointers: 0
     lfs_object_bytes: 0
     wheel_files: 0
@@ -1051,7 +1062,7 @@ groups:
   - vaft/data/legacy/**
   category: classified_per_file
   current_placement: git
-  proposed_placement: 'per file in docs/architecture/data_assets/legacy_registry.yaml: 4 runtime text
+  proposed_placement: 'per file in docs/architecture/data_assets/legacy_registry.json: 4 runtime text
     resources stay; raw/processed/reference payloads go to Release references'
   retrieval: checkout
   migration:
@@ -1082,12 +1093,14 @@ groups:
     wheel_bytes: 832579
   consumers:
     by_area:
+      .github: 1
       docs: 7
       notebooks: 6
-      test: 11
+      test: 12
       vaft: 2
       workflow: 2
     files:
+    - .github/workflows/package-ci.yml
     - docs/_data/notebook_outputs.yml
     - docs/_guide/Data_structures.md
     - docs/_guide/Database.md
@@ -1105,6 +1118,7 @@ groups:
     - test/data/consolidation/case_manifest.yaml
     - test/test_digitizer_hdf5.py
     - test/test_external_diagnostic_inventory.py
+    - test/test_footprint_guard.py
     - test/test_interferometer_mapping.py
     - test/test_mirnov_pipeline.py
     - test/test_packaging_issue45.py
@@ -1118,7 +1132,7 @@ groups:
     - workflow/reference_validation/build_unified_diagnostics.py
   notes: '193 MB: 45531 SXR digitizer CSVs and shot_44740/45531 DAQ JSON (raw acquisition), 41514.h5 (VFIT-era
     HSDS image, no reader), 39915 camera frames, Thomson/CES/IDS, interferometer and Langmuir products.
-    Per-file roles, consumers (dynamic paths included) and destinations: legacy_registry.yaml (#2598).'
+    Per-file roles, consumers (dynamic paths included) and destinations: legacy_registry.json (#2598).'
 - id: data.small_fixtures
   paths:
   - vaft/data/sample/**
@@ -1160,8 +1174,8 @@ groups:
   decision: decided
   history_only: false
   tree:
-    files: 89
-    bytes: 4821880
+    files: 90
+    bytes: 4844753
     largest:
     - path: vaft/data/geometry/VEST_em_coupling_pf_versions.npz
       bytes: 2434568
@@ -1175,8 +1189,8 @@ groups:
       bytes: 100823
     lfs_pointers: 0
     lfs_object_bytes: 0
-    wheel_files: 72
-    wheel_bytes: 4626163
+    wheel_files: 73
+    wheel_bytes: 4649036
   consumers: not searched
   notes: Machine geometry, code inputs, small registries, vaft/data Python modules and the public-data
     source registry (bytes are fetched to the public cache).
@@ -1474,7 +1488,7 @@ samples:
     by_area:
       docs: 7
       notebooks: 8
-      test: 110
+      test: 111
       tutorial: 2
       vaft: 1
       workflow: 4
@@ -1580,6 +1594,7 @@ samples:
     - test/test_psi_display_convention.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
+    - test/test_reference_resolver.py
     - test/test_render_controls.py
     - test/test_resistive_zeff_ods.py
     - test/test_romero_balance_plot.py
@@ -2240,7 +2255,7 @@ samples:
     by_area:
       docs: 7
       notebooks: 8
-      test: 110
+      test: 111
       tutorial: 2
       vaft: 1
       workflow: 4
@@ -2346,6 +2361,7 @@ samples:
     - test/test_psi_display_convention.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
+    - test/test_reference_resolver.py
     - test/test_render_controls.py
     - test/test_resistive_zeff_ods.py
     - test/test_romero_balance_plot.py
@@ -2472,6 +2488,8 @@ data_dependent_skips:
     skip_sites: 1
   - path: test/test_eddy_vacuum_validation.py
     skip_sites: 3
+  - path: test/test_efit_tables.py
+    skip_sites: 2
   - path: test/test_equilibrium_2d_current.py
     skip_sites: 2
   - path: test/test_equilibrium_derived_profiles.py
@@ -2534,6 +2552,7 @@ data_dependent_skips:
     skip_sites: 2
   lfs_pointer_skip_users:
   - test/test_efit_packaged_table.py
+  - test/test_efit_tables.py
   - test/test_efit_tables_workflow.py
   - test/test_efund_adapter.py
 unassigned_large_files:
