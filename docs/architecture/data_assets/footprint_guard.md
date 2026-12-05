@@ -1,9 +1,3 @@
----
-layout: post
-title: Repository footprint guard
-permalink: /architecture/data_assets/footprint_guard/
----
-
 # Repository footprint guard (#207 prevention)
 
 The [storage policy](storage_policy.md) (#2304, approved 2026-11-25) says what belongs in Git and where everything else goes. Its §2 size rule is enforced by [`workflow/data_asset_audit/footprint_guard.py`](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/data_asset_audit/footprint_guard.py), which runs as the `footprint` job of `Package CI` and is one of the jobs behind the `merge-gate` status that `develop` requires. This page is the guard's contract for people and for coding agents. The purge of existing history is the other half of #207 and is not done here.
