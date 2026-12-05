@@ -1,5 +1,7 @@
+from hashlib import sha256
 import json
 from pathlib import Path
+from xml.etree import ElementTree as ET
 
 import numpy as np
 import pytest
@@ -144,3 +146,73 @@ def test_raw_csv_is_transposed_to_samples_by_channel(tmp_path):
     np.savetxt(path, np.ones((5, 10)), delimiter=",")
     with pytest.raises(ValueError, match="at most 4"):
         load_hxr_raw_csv(path)
+
+
+@pytest.fixture
+def historic_hxr(tmp_path):
+    root = tmp_path / "legacy" / "hard_x_rays"
+    directory = root / "26801"
+    directory.mkdir(parents=True)
+    path = directory / "26801HXR.csv"
+    with path.open("w", newline="") as stream:
+        stream.write("," + ",".join(map(str, range(30))) + "\n")
+        # Occupied zeros, a bin-boundary event, and an event beyond the display.
+        for index in range(50_000):
+            value = (4, 0, 99.75, 100, 10_000)[index] if index < 5 else 0
+            stream.write(f"{index},{value}" + ",0" * 29 + "\n")
+    sidecar = directory / "provenance.json"
+    sidecar.write_text(json.dumps({
+        "shot": 26801,
+        "diagnostic": "hard_x_rays",
+        "files": [{
+            "file": path.name,
+            "variant": "historical_shot_csv",
+            "sha256": sha256(path.read_bytes()).hexdigest(),
+            "historical_spectrum_review": {"time_axis": {
+                "unit": "ms", "status": "reconstructed_from_plotted_spectrum",
+                "approx_edges_ms": (300.5 + np.arange(31)).tolist(),
+            }},
+        }],
+    }), encoding="utf-8")
+    return root, path, sidecar
+
+
+def test_historical_hxr_stage_round_trips_counts_and_units(historic_hxr, tmp_path):
+    from vaft.omas import load
+    from vaft.omas.vest_upstream import build_hard_x_rays_ods, write_stage_product
+
+    root, path, _ = historic_hxr
+    ods, manifest = build_hard_x_rays_ods(shot=26801, data_root=root)
+    output = tmp_path / "hard_x_rays.json.gz"
+    metadata = tmp_path / "manifest.json"
+    write_stage_product(ods, manifest, output=output, metadata=metadata)
+    loaded = load(output)
+    channel = loaded["hard_x_rays.channel.0"]
+    counts = channel["radiance.data"]
+    assert counts.shape == (100, 30)
+    assert counts.sum() == 2 and counts[0, 0] == counts[1, 0] == 1
+    assert len(channel["energy_band"]) == 100
+    assert "energy_band.0.energies" not in channel
+    assert channel["radiance.validity"] == -2
+    assert (channel["radiance.validity_timed"] == -2).all()
+    assert loaded["hard_x_rays.time"][0] == pytest.approx(0.301)
+    raw_params = loaded["hard_x_rays.code.parameters"]
+    params = ET.fromstring(raw_params if isinstance(raw_params, str) else raw_params.to_string())
+    assert "events per" in params.findtext("stored_units")
+    assert params.findtext("occupied_zeros_per_time_bin").split()[0] == "1"
+    assert params.findtext("positive_events_above_display_per_time_bin").split()[0] == "1"
+    assert str(path) == loaded["hard_x_rays.ids_properties.source"]
+    assert manifest["status"] == "success"
+    assert manifest["input"]["format"] == "historical_shot_csv"
+    assert build_hard_x_rays_ods(shot=26899, data_root=root)[1]["status"] == "unavailable"
+
+
+def test_historical_hxr_requires_the_matching_provenance(historic_hxr):
+    root, path, sidecar = historic_hxr
+    original = sidecar.read_text()
+    sidecar.write_text(original.replace(sha256(path.read_bytes()).hexdigest(), "wrong"))
+    with pytest.raises(ValueError, match="SHA-256 mismatch"):
+        hard_x_rays(ODS(), 26801, data_root=root)
+    sidecar.unlink()
+    with pytest.raises(ValueError, match="invalid historical HXR provenance"):
+        hard_x_rays(ODS(), 26801, data_root=root)

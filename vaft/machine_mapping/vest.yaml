@@ -3584,9 +3584,9 @@ diagnostic_registry:
     # Written by the same acquisition program as soft_x_rays, with an extra
     # `hxr_{variant}` segment: `raw` is the digitizer trace (kept for 40140 and
     # 40142 only), `Eflux` the neural-network unfolded energy flux derived from
-    # it. Archived under `legacy/hard_x_rays/{shot}/`. Partial: only Eflux maps,
-    # as relative intensity with nominal energies and no line of sight.
-    source: {type: file, formats: [csv], patterns: ["digitizer_hxr_{variant}_{daq_label}_{shot}.csv", "{shot}/digitizer_hxr_{variant}_{daq_label}_{shot}.csv"]}
+    # it. The June 2020 CSVs contain event values on an A.U. axis and require
+    # their archive provenance.json for shot-time edges.
+    source: {type: file, formats: [csv], patterns: ["digitizer_hxr_{variant}_{daq_label}_{shot}.csv", "{shot}/digitizer_hxr_{variant}_{daq_label}_{shot}.csv", "{shot}/{shot}HXR.csv"]}
     availability: If-requested
     lifecycle: in_maintenance
     mapping_status: partial

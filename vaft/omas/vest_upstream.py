@@ -2148,7 +2148,7 @@ def build_gpec_ideal_ods(
 
 
 def _external_profile_manifest(stage: str, shot: int, run: int, era_name: str) -> dict[str, Any]:
-    """The manifest shape shared by the externally-uploaded profile stages."""
+    """The manifest shape shared by the external diagnostic stages."""
     return {
         "schema_version": 1,
         "stage": stage,
@@ -2288,6 +2288,38 @@ EQUILIBRIUM_TIME_TOLERANCE_MS = 0.5
 #: or past 1000 ms would otherwise build a six-digit suffix that matches no file
 #: and be indistinguishable from having no equilibrium at all.
 GEQDSK_NAME_TEMPLATE = "g0{shot}.{time_ms:05d}"
+
+
+def build_hard_x_rays_ods(
+    *, shot: int, data_root: str | Path, run: int = 1,
+) -> tuple[ODS, dict[str, Any]]:
+    """Build the local HXR archive product and identify its source files."""
+    from vaft.machine_mapping.hard_x_rays import hard_x_rays, hxr_archive_inputs
+
+    shot = int(shot)
+    era = machine_era_for_shot(shot)
+    ods = ODS(consistency_check=True)
+    dataset_description(
+        ods, shot, {"source_type": "shot", "run": run, "machine": "VEST", "user": "vaft",
+                    "description": f"VEST hard X-rays; machine era {era.name}"},
+    )
+    manifest = _external_profile_manifest("hard_x_rays", shot, run, era.name)
+    inputs = hxr_archive_inputs(shot, data_root)
+    if not inputs:
+        manifest["reason"] = "No historical HXR or digitizer Eflux CSV."
+        return ods, manifest
+
+    source = inputs[0]
+    historical = source.name == f"{shot}HXR.csv"
+    files = {str(path): sha256_file(path) for path in inputs}
+    hard_x_rays(ods, shot, **({"historical_file": source} if historical else {"flux_file": source}))
+    if any(sha256_file(path) != checksum for path, checksum in files.items()):
+        raise ValueError(f"HXR inputs changed while mapping shot {shot}.")
+    manifest["input"] = {"format": "historical_shot_csv" if historical else "digitizer_eflux", "sha256": files}
+    manifest["status"] = "success"
+    manifest["quality_summary"]["unavailable"] = []
+    manifest["quality_summary"]["physical_radiance_calibrated"] = False
+    return ods, manifest
 
 
 def build_core_profiles_ods(

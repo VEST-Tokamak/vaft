@@ -90,6 +90,7 @@ def test_the_default_scope_leaves_the_opt_in_stages_out(tmp_path):
     assert "generate_composition_ods" in result.stdout
     assert "generate_ti_inferred_ods" not in result.stdout
     assert "generate_resistive_zeff_ods" not in result.stdout
+    assert "generate_hard_x_rays_ods" not in result.stdout
 
 
 def test_the_snakefile_parses_and_builds_every_stage(tmp_path):
@@ -104,6 +105,7 @@ def test_the_snakefile_parses_and_builds_every_stage(tmp_path):
         "generate_resistive_zeff_ods",
         "generate_electron_efit_ods",
         "generate_kinetic_efit_ods",
+        "generate_hard_x_rays_ods",
     ):
         assert rule in result.stdout, f"{rule} missing from the DAG\n{result.stdout[-2000:]}"
 
@@ -120,6 +122,21 @@ def test_replication_adds_one_rule_per_stage(tmp_path):
     assert result.returncode == 0, result.stderr[-3000:]
     for stage in ("thomson", "ces", "core_profiles", "composition", "ti_inferred", "resistive_zeff", "electron_efit", "kinetic_efit"):
         assert f"replicate_{stage}_to_hsds" in result.stdout, result.stdout[-2000:]
+
+
+def test_hxr_scope_tracks_archived_inputs_and_keeps_its_product_local(tmp_path):
+    root = tmp_path / "filedb" / "legacy" / "hard_x_rays" / "26801"
+    root.mkdir(parents=True)
+    (root / "26801HXR.csv").touch()
+    (root / "provenance.json").touch()
+    result = _dry_run(tmp_path, shot=26801, stages=["hard_x_rays"],
+                      extra=["--config", 'hsds={"replicate": true}'])
+    assert result.returncode == 0, result.stderr[-3000:]
+    job = _job(result.stdout, "generate_hard_x_rays_ods")
+    assert "26801HXR.csv" in _input_line(job)
+    assert "provenance.json" in _input_line(job)
+    assert "replicate_hard_x_rays" not in result.stdout
+    assert "plot_hard_x_rays" not in result.stdout
 
 
 def test_the_kinetic_efit_preset_reaches_both_lineages(tmp_path):
@@ -340,9 +357,9 @@ def test_a_scope_whose_upstream_is_missing_stops_the_run(tmp_path):
 def test_every_stage_gets_a_plot_rule_whose_only_declared_output_is_its_manifest(tmp_path):
     result = _dry_run(tmp_path, extra=["-p"])
     assert result.returncode == 0, result.stderr[-3000:]
-    from vaft.database.corrective_lineage import CORRECTIVE_LINEAGE
+    from vaft.database.production_qa import stages as stages_with_plots
 
-    for stage in CORRECTIVE_LINEAGE:
+    for stage in set(CORRECTIVE_LINEAGE) & set(stages_with_plots()):
         job = _job(result.stdout, f"plot_{stage}")
         assert f"omas/{stage}/48226/output/{stage}" in _input_line(job)
         output = next(line for line in job.splitlines() if line.strip().startswith("output:"))

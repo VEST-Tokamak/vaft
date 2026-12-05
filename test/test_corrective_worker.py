@@ -160,6 +160,30 @@ def test_a_replaced_or_touched_upload_changes_the_signature(tmp_path):
     assert cw.UploadScanner(root).scan()[40330].digest != after_size.digest
 
 
+def test_hxr_only_worker_watches_csv_and_provenance(config, pipeline_config):
+    pipeline_config.pop("external")
+    pipeline_config["stages"] = ["hard_x_rays"]
+    pipeline_config["hsds"] = {"replicate": True}
+    root = Path(pipeline_config["base_dir"]) / "legacy" / "hard_x_rays"
+    shot_dir = root / "26801"
+    shot_dir.mkdir(parents=True)
+    (shot_dir / "26801HXR.csv").touch()
+    provenance = shot_dir / "provenance.json"
+    provenance.write_text("{}")
+    with cw.CorrectiveState(config.state_db) as state:
+        worker = cw.CorrectiveWorker(config, pipeline_config=pipeline_config, state=state)
+        signature = worker.scanner.scan()[26801]
+        assert [name for name, _, _ in signature.files] == [
+            "legacy/hard_x_rays/26801/26801HXR.csv",
+            "legacy/hard_x_rays/26801/provenance.json",
+        ]
+        provenance.write_text('{"revised": true}')
+        assert worker.scanner.scan()[26801].digest != signature.digest
+        assert [(target.stage, target.kind) for target in worker.harvester.targets(26801)] == [
+            ("hard_x_rays", cw.MANIFEST),
+        ]
+
+
 def test_an_unreadable_upload_root_is_an_error_not_an_empty_scan(tmp_path):
     with pytest.raises(OSError, match="not available"):
         cw.UploadScanner(tmp_path / "unmounted").scan()

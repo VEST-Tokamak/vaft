@@ -45,7 +45,9 @@ require_run_config_keys(workflow)
 config.update(expand_config_environment(config))
 
 from vaft.database.corrective_lineage import CORRECTIVE_LINEAGE, scoped, stage_scope
-from vaft.database.sources import replicable_stages
+from vaft.database.production_qa import stages as stages_with_plots
+from vaft.database.sources import STAGE_REPLICATION
+from vaft.machine_mapping.hard_x_rays import hxr_archive_inputs
 
 PATHS = PipelinePaths.from_config(config)
 if PATHS.layout != FILEDB:
@@ -62,6 +64,7 @@ CONDA = config.get("conda")
 EXTERNAL = config.get("external", {})
 DATA_ROOT = EXTERNAL.get("data_root", "")
 CES_OPTIONS = EXTERNAL.get("ces_options", "ces")
+HXR_ARCHIVE = Path(BASE_DIR) / "legacy" / "hard_x_rays"
 
 KINETIC_CONFIG = config.get("kinetic", {})
 KINETIC_ENCODING = KINETIC_CONFIG.get("encoding", "raw6")
@@ -141,8 +144,8 @@ REPLICATION_RETRY_DELAY = HSDS_CONFIG.get("retry_delay", 5.0)
 REPLICATION_CONCURRENCY = HSDS_CONFIG.get("concurrency", 4)
 workflow.global_resources.setdefault("hsds", REPLICATION_CONCURRENCY)
 
-# The Thomson lineage: a deliberate *subset* of the corrective stages, not all
-# of them. Soft X-ray and camera are ingested by
+# This workflow builds the Thomson lineage and the opt-in HXR archive product.
+# Soft X-ray and camera are ingested by
 # `ingest_external_diagnostics.py`, and `neoclassical` and `turbulent_transport`
 # belong to the GACODE chain, so each has its own producer and none of them
 # belongs in this DAG.
@@ -150,9 +153,8 @@ workflow.global_resources.setdefault("hsds", REPLICATION_CONCURRENCY)
 # Named here rather than derived, because "which stages does this pipeline
 # build" is a real decision -- but checked against the registry, so a stage
 # renamed or retired there fails the run instead of silently dropping out of it.
-THOMSON_LINEAGE = CORRECTIVE_LINEAGE
-_CORRECTIVE = frozenset(replicable_stages(produced_by="corrective"))
-_UNREGISTERED = tuple(stage for stage in THOMSON_LINEAGE if stage not in _CORRECTIVE)
+_CORRECTIVE = {stage for stage, entry in STAGE_REPLICATION.items() if entry.produced_by == "corrective"}
+_UNREGISTERED = tuple(stage for stage in CORRECTIVE_LINEAGE if stage not in _CORRECTIVE)
 if _UNREGISTERED:
     raise WorkflowError(
         "These stages are not registered as corrective products in "
@@ -163,20 +165,23 @@ if _UNREGISTERED:
     )
 
 # `stages` in the configuration narrows what `rule all` requests (and what the
-# corrective worker judges). Unset is the whole lineage. A stage outside the scope
+# corrective worker judges). Unset selects the default stages. A stage outside the scope
 # is never scheduled; one whose upstream is left out is refused, not pulled in.
 try:
     STAGE_SCOPE = stage_scope(config.get("stages"))
 except ValueError as error:
     raise WorkflowError(str(error))
 STAGES = scoped(STAGE_SCOPE)
+PLOT_STAGES = tuple(stage for stage in STAGES if stage in stages_with_plots())
+REPLICATED_STAGES = tuple(stage for stage in STAGES if STAGE_REPLICATION[stage].replicable)
+LOCAL_STAGES = tuple(stage for stage in STAGES if stage not in REPLICATED_STAGES)
 REPLICATE_SCRIPT = PIPELINE1_DIR / "replicate_to_hsds.py"
 PLOT_SCRIPT = PIPELINE1_DIR / "generate_stage_plots.py"
 
 
-def stage_products(shots):
+def stage_products(shots, stages):
     return [PATHS.shot_pattern(stage + "_ods").format(shot=shot)
-            for shot in shots for stage in STAGES]
+            for shot in shots for stage in stages]
 
 
 def plot_directory(stage):
@@ -185,17 +190,18 @@ def plot_directory(stage):
 
 
 def stage_plot_manifests(shots):
-    return [PATHS.stage_plot_manifest(shot, stage) for shot in shots for stage in STAGES]
+    return [PATHS.stage_plot_manifest(shot, stage) for shot in shots for stage in PLOT_STAGES]
 
 
 def replication_records(shots):
     return [PATHS.replication_record(shot, stage)
-            for shot in shots for stage in STAGES]
+            for shot in shots for stage in REPLICATED_STAGES]
 
 
 rule all:
     input:
-        replication_records(SHOTS) if REPLICATION_ENABLED else stage_products(SHOTS),
+        replication_records(SHOTS) if REPLICATION_ENABLED else [],
+        stage_products(SHOTS, LOCAL_STAGES if REPLICATION_ENABLED else STAGES),
         stage_plot_manifests(SHOTS) if PLOTS_ENABLED else []
 
 
@@ -249,8 +255,37 @@ rule generate_ces_ods:
 
 
 ############################################################
-# The mapping
+# The archive and profile mapping
 ############################################################
+def archived_hxr_inputs(wildcards):
+    return [str(path) for path in hxr_archive_inputs(int(wildcards.shot), HXR_ARCHIVE)]
+
+
+rule generate_hard_x_rays_ods:
+    input:
+        archived_hxr_inputs
+    output:
+        ods=PATHS.shot_pattern("hard_x_rays_ods"),
+        manifest=PATHS.shot_pattern("hard_x_rays_manifest")
+    log:
+        PATHS.shot_pattern("log", "generate_hard_x_rays_ods")
+    params:
+        script=str(SCRIPT_DIR / "generate_hard_x_rays_ods.py"),
+        data_root=str(HXR_ARCHIVE)
+    conda:
+        CONDA if CONDA else None
+    shell:
+        """
+        mkdir -p "$(dirname {log:q})"
+        python {params.script:q} \
+            --shot {wildcards.shot} \
+            --data-root {params.data_root:q} \
+            --output {output.ods:q} \
+            --metadata {output.manifest:q} \
+            > {log:q} 2>&1
+        """
+
+
 rule generate_core_profiles_ods:
     input:
         thomson=PATHS.shot_pattern("thomson_ods"),
@@ -471,7 +506,7 @@ for _stage in ("electron_efit", "kinetic_efit"):
 # does not judge figures; a stage's verdict is its manifest.
 if PLOTS_ENABLED:
 
-    for _stage in STAGES:
+    for _stage in PLOT_STAGES:
 
         rule:
             name: "plot_" + _stage
@@ -514,7 +549,7 @@ if REPLICATION_ENABLED:
         "resistive_zeff": [PATHS.shot_pattern("replication_record", "ti_inferred")],
     }
 
-    for _stage in STAGES:
+    for _stage in REPLICATED_STAGES:
 
         rule:
             name: "replicate_" + _stage + "_to_hsds"
