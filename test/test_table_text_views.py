@@ -52,7 +52,7 @@ def _quiet(function, *args, **kwargs):
 
 @pytest.fixture(scope="module")
 def sample():
-    return _quiet(vaft.omas.load, str(vaft.data.data_path("samples/39915/omas.json.gz")))
+    return _quiet(vaft.omas.load, str(vaft.data.sample_file(39915, "omas.json.gz")))
 
 
 def _table() -> Table:
@@ -453,7 +453,7 @@ def test_the_imas_adapter_builds_the_same_models(sample):
     imas = pytest.importorskip("imas")
     import vaft.imas
 
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     try:
         for name in NAMES:
             native = _quiet(getattr(vaft.imas, f"plot_{name}"), entry)

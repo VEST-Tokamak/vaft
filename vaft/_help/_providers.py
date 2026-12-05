@@ -370,15 +370,26 @@ def code(topic, *, probe: bool = False) -> dict:
 
 # -- data --------------------------------------------------------------------
 def data(topic, *, probe: bool = False) -> dict:
-    from vaft.data import resources
+    from vaft.data import reference_resolver, resources
 
     rows = []
     for shot in resources.available_samples():
         manifest = resources.sample_manifest(shot)
+        # Checkout/install first, then the reference cache (#2329); no hashing,
+        # no network: this is a listing.
+        located = {
+            item.path: item.source
+            for item in reference_resolver.where(shot, verify_hash=False)
+        }
         parts = []
         for name, record in manifest["representations"].items():
-            present = resources.data_path(f"samples/{shot}/{record['path']}").is_file()
-            parts.append(f"{name} ({record.get('package', '?')}{'' if present else ', not in this install'})")
+            source = located.get(str(record["path"]))
+            if source is None:  # not pinned or released: a plain package file
+                source = "checkout" if resources.data_path(f"samples/{shot}/{record['path']}").is_file() else "missing"
+            state = {"checkout": "", "cache": ", cached"}.get(
+                source, f", not local: vaft data fetch {shot}"
+            )
+            parts.append(f"{name} ({record.get('package', '?')}{state})")
         rows.append((str(shot), ", ".join(parts)))
     return {
         "sections": (

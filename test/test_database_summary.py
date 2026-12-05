@@ -726,10 +726,7 @@ def test_equilibrium_summary_fills_the_shape_and_volume_columns():
 
     from vaft.omas.sample import sample_ods
 
-    try:
-        ods = sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    ods = sample_ods()
 
     row = summary_module.extract_equilibrium_global(ods, 39915)[0]
     empty = {

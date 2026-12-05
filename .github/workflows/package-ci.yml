@@ -113,6 +113,14 @@ jobs:
       - name: Check for undefined names
         run: python -m ruff check --select F821 --output-format concise vaft/formula/
 
+      # The checkout the history purge (#207) will leave (#2331): every file the
+      # Release lock records for a published reference is deleted from this
+      # workspace, so the lock check and the selection below run without the
+      # large sample bytes, resolving them through the cache instead. A test
+      # that still opens vaft/data/samples/<shot>/... directly fails here.
+      - name: Remove the released reference-sample bytes from the workspace
+        run: python workflow/reference_samples/drop_released_bytes.py
+
       # A reference_id names fixed bytes (#2328). On a pull request the lock is
       # also compared with the base branch's, so an entry cannot be dropped,
       # rewritten or marked published by hand; anything newly marked published
@@ -145,7 +153,30 @@ jobs:
             python notebooks/_clean_outputs.py --check
           fi
 
+      # Reference samples (#2329/#2331): `vaft data fetch` verifies every
+      # released file into VAFT_CACHE_DIR, downloading only on a cache miss.
+      # The key is the lock's hash, so it changes exactly when a reference
+      # does. This job is the one that saves the cache (the bytes are absent
+      # here, so a miss downloads them); test-matrix only restores it. Not
+      # Git LFS: Release downloads do not count against the LFS quota.
+      - name: Locate the reference-sample cache
+        run: echo "VAFT_CACHE_DIR=$RUNNER_TEMP/vaft-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/cache@v6
+        with:
+          path: ${{ runner.temp }}/vaft-cache
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml') }}
+          enableCrossOsArchive: true
+
+      - name: Fetch the reference samples into the cache
+        run: vaft data fetch
+
       - name: Run the development-confidence selection
+        # VAFT_OFFLINE: everything must resolve from the cache just filled. A
+        # file the fetch did not cover is a ReferenceUnavailableError, not a
+        # silent download, and never a skip (#2331).
+        env:
+          VAFT_OFFLINE: "1"
         # This job is NOT a Linux platform-support claim. Linux is simply the
         # canonical environment the development-confidence suite runs in; the
         # platform claim is made by `test-matrix` on the main gate.
@@ -337,6 +368,23 @@ jobs:
 
       - name: Install vaft with dev dependencies
         run: python -m pip install -e ".[dev]"
+
+      # The reference-sample cache core-test fills (#2331), restored only: this
+      # leg still has the bytes in its checkout, so a fetch here resolves them
+      # from the checkout and must not save an empty cache under the shared key.
+      # After the history purge (#207) the same steps serve the files.
+      - name: Locate the reference-sample cache
+        shell: bash
+        run: echo "VAFT_CACHE_DIR=$RUNNER_TEMP/vaft-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/vaft-cache
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml') }}
+          enableCrossOsArchive: true
+
+      - name: Fetch the reference samples into the cache
+        run: vaft data fetch
 
       - name: Check documentation assets and isolated pipeline generation
         # Surface compressor / Windows profile failures before the long suite.

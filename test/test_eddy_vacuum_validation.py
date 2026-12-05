@@ -515,12 +515,7 @@ def test_pf_only_benchmark_runs_on_the_real_machine_geometry():
     from vaft.data import resources
     from vaft.validation.vacuum_benchmark import benchmark_wall_currents
 
-    try:
-        source = resources.data_path("samples/39915/source/pipeline-until-efit.json.gz")
-    except Exception:  # pragma: no cover - packaging-dependent
-        pytest.skip("packaged 39915 pipeline sample is unavailable")
-    if not Path(source).is_file():
-        pytest.skip("packaged 39915 pipeline sample is repository-only")
+    source = resources.sample_file(39915, "source/pipeline-until-efit.json.gz")
 
     with gzip.open(source, "rt") as handle, tempfile.NamedTemporaryFile(
         "w", suffix=".json", delete=False
@@ -655,10 +650,7 @@ def test_the_packaged_shots_inboard_flux_loops_have_little_wall_authority():
     # The full IMAS artifact carries solved pf_passive currents; the compact
     # wheel sample does not, and this is a statement about the machine's
     # geometry, not about any one eddy solve.
-    try:
-        path = vaft.data.sample(41672, "imas")
-    except Exception:  # repository-only artifact
-        pytest.skip("sample 41672 is not available in this checkout")
+    path = vaft.data.sample(41672, "imas")
     ods = vaft.omas.load(path)
     onset = plasma_onset_time(ods)
     metrics = vacuum_magnetics_metrics(

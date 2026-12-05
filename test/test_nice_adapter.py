@@ -536,10 +536,7 @@ def test_study_helpers_preserve_failures_and_compare_lcfs():
 def test_real_41672_reference_slice_maps_without_nice(tmp_path):
     import vaft
 
-    sample = (
-        Path(__file__).parents[1] / "vaft" / "data" / "samples" / "41672" / "imas.nc"
-    )
-    source = sample.parent / "source" / "pipeline-until-efit.json.gz"
+    source = vaft.data.sample_file(41672, "source/pipeline-until-efit.json.gz")
     ods = vaft.omas.load(source)
     inputs = prepare_nice_inputs(
         ods,
@@ -559,11 +556,12 @@ def test_real_41672_reference_slice_maps_without_nice(tmp_path):
 
 
 def test_two_time_shared_conditioner_keeps_time_index_and_channel_identity(tmp_path):
+    import vaft
     from vaft.omas import load
     from vaft.code.nice.validate_reference import condition
 
     repo = Path(__file__).parents[1]
-    ods = load(repo / "vaft/data/samples/41672/source/pipeline-until-efit.json.gz")
+    ods = load(vaft.data.sample_file(41672, "source/pipeline-until-efit.json.gz"))
     report = condition(ods, 41672, [0.331, 0.332], tmp_path / "condition", repo)
     assert np.allclose(ods["equilibrium.time"], [0.331, 0.332])
     assert set(report["channel_decisions"]) == {"b_field_pol_probe", "flux_loop"}

@@ -189,10 +189,7 @@ def test_the_packaged_sample_gets_physical_values_and_fills_the_summary():
     from vaft.database import _summary as summary_module
     from vaft.omas.sample import sample_ods
 
-    try:
-        ods = sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    ods = sample_ods()
 
     row = summary_module.extract_equilibrium_global(ods, 39915)[0]
     empty = {
@@ -224,10 +221,7 @@ def test_the_flux_surfaces_are_traced_once_not_twice():
     """
     from vaft.omas.sample import sample_ods
 
-    try:
-        shared = sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    shared = sample_ods()
     standalone = copy.deepcopy(shared)
 
     calls = []
@@ -319,10 +313,7 @@ def test_the_packaged_sample_is_unaffected_by_the_cross_check():
     from vaft.omas.sample import sample_ods
     from vaft.omas.update import resolve_reference_major_radius
 
-    try:
-        ods = sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    ods = sample_ods()
 
     stored = float(np.asarray(ods["equilibrium.vacuum_toroidal_field.r0"], float).ravel()[0])
     assert stored == pytest.approx(0.4)

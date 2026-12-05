@@ -154,12 +154,21 @@ step torch $UV pip install "torch>=2.4,<2.12" --index-url https://download.pytor
 step onnx $UV pip install onnx skl2onnx || finish 3
 step import python -c "import vaft; assert vaft.__file__.startswith('\$SRC/'), vaft.__file__; print(vaft.__file__)" || finish 3
 
-# core-test
+# core-test, as Actions runs it (#2331): without the released reference-sample
+# bytes, resolved offline from a cache filled by \`vaft data fetch\`. The cache
+# persists beside the clone, so a run downloads only what a new lock adds.
 FAIL=0
 # footprint guard (#207): \$SRC is the merge commit, its first parent the base tip.
 step footprint python workflow/data_asset_audit/footprint_guard.py --base HEAD^1 --head HEAD || FAIL=1
 step ruff python -m ruff check --select F821 --output-format concise vaft/formula/ || FAIL=1
-step core python -m pytest -q -m "core and not perf" --durations=25 -p no:cacheprovider --basetemp=\$TMPDIR/pytest || FAIL=1
+step drop python workflow/reference_samples/drop_released_bytes.py || FAIL=1
+export VAFT_CACHE_DIR=$ROOT/reference-cache
+step lock python -m vaft.data.sample_release --check || FAIL=1
+step fetch vaft data fetch || FAIL=1
+step core env VAFT_OFFLINE=1 python -m pytest -q -m "core and not perf" --durations=25 -p no:cacheprovider --basetemp=\$TMPDIR/pytest || FAIL=1
+unset VAFT_CACHE_DIR
+# The package job builds from a full checkout.
+git checkout -q -- vaft/data/samples || FAIL=1
 
 # package
 step build python -m build --outdir \$RUN/dist || FAIL=1

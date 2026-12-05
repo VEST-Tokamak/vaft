@@ -37,7 +37,7 @@ KNOWN_DIFFERENCES: dict[str, str] = {}
 def _load_ods():
     with contextlib.redirect_stderr(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+        return vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
 
 
 @pytest.fixture(scope="module")
@@ -47,7 +47,7 @@ def ods():
 
 @pytest.fixture(scope="module")
 def entry():
-    return imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    return imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
 
 
 def assert_models_equal(a, b, where=""):

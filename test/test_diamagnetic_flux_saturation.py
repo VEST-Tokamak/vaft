@@ -15,6 +15,7 @@ from unittest.mock import patch
 import numpy as np
 import pytest
 
+import vaft
 import vaft.machine_mapping.magnetics as magnetics
 from vaft.machine_mapping.utils import resolve_vest_diagnostic
 from vaft.process.signal_processing import (
@@ -28,7 +29,9 @@ POSITIVE_RAIL = 5.0 * 32767 / 32768
 RAILS = [NEGATIVE_RAIL, POSITIVE_RAIL]
 RAIL_TOLERANCE = 3.0e-4
 
-SAMPLE_SOURCE = "vaft/data/samples/{shot}/source/vest_{shot}_daq_raw.json.gz"
+def _raw(shot):
+    """The released raw dump of a packaged shot, resolved through the cache (#2331)."""
+    return str(vaft.data.sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz"))
 
 # Measured directly from the packaged raw dumps at the exact rail values.
 PACKAGED_SATURATION = {39915: 47, 41524: 108, 41672: 109}
@@ -197,14 +200,14 @@ def _flux(shot, *, repair: bool):
     with patch.object(magnetics, "_diamagnetic_config", return_value=config):
         ods = {}
         magnetics.diamagnetic_flux_rogowski_coil_from_raw_database(
-            ods, shot, raw_source=SAMPLE_SOURCE
+            ods, shot, raw_source=_raw(shot)
         )
     return np.asarray(ods["magnetics"]["diamagnetic_flux"][0]["data"], dtype=float)
 
 
 @pytest.mark.parametrize("shot", sorted(PACKAGED_SATURATION))
 def test_packaged_shots_saturate_on_both_rails(shot):
-    report = magnetics.diamagnetic_saturation_report(shot, raw_source=SAMPLE_SOURCE)
+    report = magnetics.diamagnetic_saturation_report(shot, raw_source=_raw(shot))
     assert report["field"] == 257
     assert report["n_saturated"] == PACKAGED_SATURATION[shot]
     assert report["n_intervals"] > 1
@@ -216,7 +219,7 @@ def test_packaged_saturation_falls_outside_the_plasma_window(shot):
     """The plasma window lies inside the shared 0.28-0.36 s range; the rails are
     hit near 0.113 s (TF bank) and after 0.77 s, outside it."""
     report = magnetics.diamagnetic_saturation_report(
-        shot, raw_source=SAMPLE_SOURCE, plasma_start=0.28, plasma_end=0.36
+        shot, raw_source=_raw(shot), plasma_start=0.28, plasma_end=0.36
     )
     assert report["n_saturated_in_window"] == 0
 
@@ -241,7 +244,7 @@ def test_repair_does_not_move_the_packaged_waveforms(shot):
 def test_method_name_records_the_saturation_outcome(shot):
     ods = {}
     magnetics.diamagnetic_flux_rogowski_coil_from_raw_database(
-        ods, shot, raw_source=SAMPLE_SOURCE
+        ods, shot, raw_source=_raw(shot)
     )
     method_name = ods["magnetics"]["diamagnetic_flux"][0]["method_name"]
     assert "field 257" in method_name
@@ -268,7 +271,7 @@ DT = 4e-5
 
 
 def _packaged_fields(shot):
-    with gzip.open(SAMPLE_SOURCE.format(shot=shot), "rt", encoding="utf-8") as handle:
+    with gzip.open(_raw(shot), "rt", encoding="utf-8") as handle:
         return json.load(handle)["fields"]
 
 
@@ -302,7 +305,7 @@ def test_saturation_inside_the_plasma_window_warns_and_changes_the_flux(tmp_path
         )
     assert detail["repaired"] is True
     _, baseline = magnetics.vest_diamagnetic_flux(
-        SYNTHETIC_SHOT, 0.30, 0.36, raw_source=SAMPLE_SOURCE
+        SYNTHETIC_SHOT, 0.30, 0.36, raw_source=_raw(SYNTHETIC_SHOT)
     )
     assert np.abs(flux - baseline).max() > 1e-6
 
@@ -380,7 +383,7 @@ def test_plasma_window_falls_back_to_the_range_and_says_so(tmp_path):
     assert choice.source == "analysis_range"
     assert choice.fallback
     assert (choice.start, choice.end) == (0.28, 0.36)
-    report = magnetics.diamagnetic_saturation_report(SYNTHETIC_SHOT, raw_source=SAMPLE_SOURCE)
+    report = magnetics.diamagnetic_saturation_report(SYNTHETIC_SHOT, raw_source=_raw(SYNTHETIC_SHOT))
     assert magnetics._diamagnetic_method_name(report, choice).endswith("; analysis-range fallback")
 
 
@@ -395,8 +398,8 @@ def test_a_missing_h_alpha_field_is_answered_by_the_current():
 def test_the_raw_side_window_agrees_with_the_ods_side_timing(shot, expected):
     """detect_plasma_window on the raw dump and plasma_timing on the ODS are two
     readers of one policy; on the packaged shots they must land on the same window."""
-    ip_time, ip = magnetics.vfit_plasma_current(shot, raw_source=SAMPLE_SOURCE)
-    choice = magnetics.detect_plasma_window(shot, ip_time, ip, SAMPLE_SOURCE)
+    ip_time, ip = magnetics.vfit_plasma_current(shot, raw_source=_raw(shot))
+    choice = magnetics.detect_plasma_window(shot, ip_time, ip, _raw(shot))
     assert choice.source == "h_alpha_raw"
     assert choice.start == pytest.approx(expected[0], abs=1e-3)
     assert choice.end == pytest.approx(expected[1], abs=1e-3)
@@ -450,17 +453,17 @@ def test_a_window_past_the_rogowski_record_is_said_in_the_provenance():
     """The mapper anchors its baseline at the record's end; the method_name says so."""
     from vaft.machine_mapping.magnetics import PlasmaWindowChoice, _diamagnetic_method_name
 
-    report = magnetics.diamagnetic_saturation_report(SYNTHETIC_SHOT, raw_source=SAMPLE_SOURCE)
+    report = magnetics.diamagnetic_saturation_report(SYNTHETIC_SHOT, raw_source=_raw(SYNTHETIC_SHOT))
     report = {**report, "window_clipped_to_record": True}
     choice = PlasmaWindowChoice(0.3423, 0.3523, "h_alpha_raw", ("ip_record_short", "ip_before_halpha"), {})
     text = _diamagnetic_method_name(report, choice)
     assert "0.3423-0.3523 s from h_alpha_raw (ip_record_short, ip_before_halpha)" in text
     assert text.endswith("; window clipped to the Rogowski record")
     _, flux, detailed = magnetics.vest_diamagnetic_flux_detailed(
-        SYNTHETIC_SHOT, 0.99, 1.05, raw_source=SAMPLE_SOURCE      # the record ends at 1.0 s
+        SYNTHETIC_SHOT, 0.99, 1.05, raw_source=_raw(SYNTHETIC_SHOT)      # the record ends at 1.0 s
     )
     assert detailed["window_clipped_to_record"] is True
-    _, _, inside = magnetics.vest_diamagnetic_flux_detailed(SYNTHETIC_SHOT, 0.30, 0.36, raw_source=SAMPLE_SOURCE)
+    _, _, inside = magnetics.vest_diamagnetic_flux_detailed(SYNTHETIC_SHOT, 0.30, 0.36, raw_source=_raw(SYNTHETIC_SHOT))
     assert inside["window_clipped_to_record"] is False
 
 
@@ -515,7 +518,7 @@ def test_a_usable_diamagnetic_loop_leaves_nothing_out():
     ods = ODS(consistency_check=False)
     magnetics.vfit_magnetics_static(ods, SYNTHETIC_SHOT)
     left_out = magnetics.vfit_magnetics_dynamic(
-        ods, SYNTHETIC_SHOT, 0.26, 0.36, 4e-5, raw_source=SAMPLE_SOURCE.format(shot=SYNTHETIC_SHOT)
+        ods, SYNTHETIC_SHOT, 0.26, 0.36, 4e-5, raw_source=_raw(SYNTHETIC_SHOT)
     )
     assert left_out == {}
     assert "magnetics.diamagnetic_flux.0.data" in ods

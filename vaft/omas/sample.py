@@ -42,9 +42,11 @@ def _declared_ods(shot, label, record):
     import hashlib
 
     from vaft.data import read_geqdsk
-    from vaft.data.resources import data_path, require_repository_sample
+    from vaft.data.resources import sample_file
 
-    path = require_repository_sample(data_path(f"samples/{int(shot)}/{record['path']}"))
+    # The checkout or installed copy; a file the Release lock lists would also
+    # come from the verified cache (#2329). FileNotFoundError when absent.
+    path = sample_file(int(shot), str(record["path"]))
     if hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]:
         raise ValueError(f"Checksum mismatch for sample {int(shot)} {label!r}: {path}")
     if record.get("format", "geqdsk") == "omas":
