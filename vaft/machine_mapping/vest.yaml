@@ -1778,6 +1778,9 @@
 
   # Legacy vest_conversion.m inventory. These records are provenance only;
   # they do not enable or fetch a diagnostic by themselves.
+  # The stored 10 kW and 7.875 GHz fields also have historical coefficient
+  # variants. See validation/studies/ec_launcher_cad_266/historical_power.md
+  # for measured examples and unresolved activity, wiring and loss checks.
   legacy_conversions:
     plasma_current: {source_field: 109, legacy_field: 102, quantity: plasma_current, raw_unit: V, output_unit: A, calibration: {type: linear, operation: divide, factor: 2.0e-5}}
     ech_6kw_forward: {source_field: 27, legacy_field: 103, quantity: 6kW_ECH_forward_power, raw_unit: V, output_unit: W, calibration: {type: logarithmic_power, scale: 1000.0, input_offset: 1.01745, slope: -0.2763, exponent_offset: 0.0, base: 10.0}}

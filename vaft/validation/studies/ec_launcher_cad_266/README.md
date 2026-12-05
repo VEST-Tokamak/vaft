@@ -61,6 +61,9 @@ analog monitor outputs. The net power at the upstream reference plane
 excludes downstream losses. Absolute calibration still needs the
 individual forward/reflected coupling and loss budgets.
 
+See [historical EC power channels](historical_power.md) for shot-level
+evidence for the 10 kW, 7.875 GHz and earlier ECH diagnostics.
+
 ## Installation history
 
 | Date | Evidence | What it establishes |
