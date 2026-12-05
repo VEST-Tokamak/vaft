@@ -346,6 +346,11 @@
         output_unit: Torr
       processing:
         median_kernel: 101
+        adc_rail_check:
+          # Signed 16-bit +/-5 V input. Use the positive end code rounded to
+          # the archival voltage precision.
+          levels_v: [-5.0, 4.999847]
+          tolerance_v: 1.0e-6
         unit_conversion:
           factor: 133.3223684211
           output_unit: Pa
@@ -360,7 +365,7 @@
       # pre-discharge fill at 0.25-0.29 s (3.2e-5 -> 1.4e-5 Torr) stay
       # continuous across the change (medians, every 10th shot 44000-48960).
       # 47173-47175: field 12 is held at -5 V; 251201!V17 reports
-      # that pressure was not recorded. These traces need a validity flag.
+      # that pressure was not recorded. The ADC rail check rejects these traces.
       # Field 218 carries the gauge voltage starting at trigger test 47176;
       # the MAT pressure matches this field on 25 shots starting at 47177.
       # 251211!V46 records the pressure/limiter assignment restored at 47252.
