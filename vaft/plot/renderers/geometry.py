@@ -40,7 +40,9 @@ __all__ = [
     "pf_coil_geometry_poloidal",
     "render_geometry_3d_layers",
     "render_geometry_layers",
+    "soft_x_rays_geometry3d",
     "soft_x_rays_geometry_lines_of_sight",
+    "soft_x_rays_geometry_topview",
     "thomson_scattering_geometry_poloidal",
     "wall_geometry_poloidal",
     "mhd_linear_geometry_island",
@@ -585,6 +587,68 @@ def coil_3d_geometry3d(
 ) -> tuple[Figure, Axes]:
     """3D validation view of the non-axisymmetric coil filaments."""
     return render_geometry_3d_layers(model, ax=ax, show=show, **style)
+
+
+_SXR_TOROIDAL_PATHS = tuple(
+    f"soft_x_rays.channel.{{i}}.line_of_sight.{point}.{axis}"
+    for point in ("first_point", "second_point") for axis in ("r", "phi", "z")
+)
+
+
+@renderer(
+    domain="soft_x_rays", view="geometry3d", model=Geometry3DLayers,
+    subject="soft_x_rays",
+    description="Soft X-ray detector lines of sight in machine Cartesian coordinates.",
+    ids=("soft_x_rays",), required_paths=_SXR_TOROIDAL_PATHS,
+)
+def soft_x_rays_geometry3d(
+    model: Geometry3DLayers, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw the Soft X-ray lines of sight in three dimensions.
+
+    Interpretation
+    --------------
+    Each segment joins the measured or assigned detector endpoints in machine
+    Cartesian space. Sight lines in separate toroidal planes can be compared
+    without projecting them onto the same poloidal section.
+
+    Limitations
+    -----------
+    Only channels with R, Z and toroidal angle at both endpoints are shown.
+    Positions carry the survey or installation uncertainty of the input IDS.
+
+    See Also
+    --------
+    soft_x_rays_geometry_topview : projection onto the machine X–Y plane.
+    """
+    return render_geometry_3d_layers(model, ax=ax, show=show, **style)
+
+
+@_geometry_renderer(
+    domain="soft_x_rays", subject="soft_x_rays", quantity="topview",
+    description="Soft X-ray detector lines of sight projected onto the machine X–Y plane.",
+    ids=("soft_x_rays",), required_paths=_SXR_TOROIDAL_PATHS,
+)
+def soft_x_rays_geometry_topview(
+    model: GeometryLayers, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw the Soft X-ray lines of sight as seen from above.
+
+    Interpretation
+    --------------
+    The machine X–Y plane shows the azimuth of each chord around the vessel.
+    Chords in the same toroidal plane can lie on top of one another.
+
+    Limitations
+    -----------
+    The projection removes height. Only channels with complete Cartesian
+    geometry at both endpoints enter the view.
+
+    See Also
+    --------
+    soft_x_rays_geometry3d : the same chords with height retained.
+    """
+    return render_geometry_layers(model, ax=ax, show=show, **style)
 
 
 @renderer(

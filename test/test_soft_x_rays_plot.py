@@ -94,6 +94,61 @@ def test_sxr_overview_preserves_channel_colors_when_los_is_missing(tmp_path):
     plt.close(fig)
 
 
+def test_sxr_toroidal_plots_use_both_mapped_angles_and_skip_unknown_los():
+    from _synthetic_inputs import make_sxr_toroidal_los
+    from vaft.omas import plotting
+
+    ods = make_sxr_toroidal_los(None)
+    ods["soft_x_rays.channel.2"] = ods["soft_x_rays.channel.0"].copy()
+    ods["soft_x_rays.channel.2.name"] = "Unknown toroidal angle"
+    ods["soft_x_rays.channel.2.identifier"] = "test:unknown_phi"
+    del ods["soft_x_rays.channel.2.line_of_sight.second_point.phi"]
+
+    scene = plotting.extract_soft_x_rays_geometry3d(ods)
+    top = plotting.extract_soft_x_rays_geometry_topview(ods)
+    assert [layer.label for layer in scene.layers] == ["φ = 0°", "φ = 240°"]
+    assert [layer.label for layer in top.layers] == ["φ = 0°", "φ = 240°"]
+    for index, angle in enumerate(np.deg2rad([0.0, 240.0])):
+        los = ods[f"soft_x_rays.channel.{index}.line_of_sight"]
+        r = np.array([los["first_point.r"], los["second_point.r"]])
+        z = np.array([los["first_point.z"], los["second_point.z"]])
+        np.testing.assert_allclose(scene.layers[index].x, r * np.cos(angle))
+        np.testing.assert_allclose(scene.layers[index].y, r * np.sin(angle))
+        np.testing.assert_allclose(scene.layers[index].z, z)
+        np.testing.assert_array_equal(top.layers[index].r, scene.layers[index].x)
+        np.testing.assert_array_equal(top.layers[index].z, scene.layers[index].y)
+
+    for draw in (plotting.plot_soft_x_rays_geometry3d, plotting.plot_soft_x_rays_geometry_topview):
+        figure, axes = draw(ods, selection="22577:bottom:Be:1", show=False)
+        assert len(axes.get_lines()) == 1
+        assert axes.get_lines()[0].get_label() == ods["soft_x_rays.channel.1.name"]
+        plt.close(figure)
+
+    with pytest.raises(ValueError, match="no LOS with complete"):
+        plotting.extract_soft_x_rays_geometry3d(ods, selection=[2])
+
+    del ods["soft_x_rays.channel.0.line_of_sight.first_point.phi"]
+    del ods["soft_x_rays.channel.1.line_of_sight.second_point.phi"]
+    available = {row["name"] for row in plotting.available_plots(ods)}
+    assert "soft_x_rays_geometry3d" not in available
+    assert "soft_x_rays_geometry_topview" not in available
+
+
+def test_sxr_toroidal_plot_uses_the_stored_angle_at_each_endpoint():
+    from _synthetic_inputs import make_sxr_toroidal_los
+    from vaft.omas import plotting
+
+    ods = make_sxr_toroidal_los(None)
+    los = "soft_x_rays.channel.0.line_of_sight"
+    ods[f"{los}.first_point.r"] = 1.0
+    ods[f"{los}.second_point.r"] = 1.0
+    ods[f"{los}.second_point.phi"] = np.pi / 2
+    model = plotting.extract_soft_x_rays_geometry3d(ods, selection=0)
+    [chord] = model.layers
+    np.testing.assert_allclose(chord.x, [1.0, 0.0], atol=1e-12)
+    np.testing.assert_allclose(chord.y, [0.0, 1.0], atol=1e-12)
+
+
 def test_power_data_still_works_when_a_source_provides_it(tmp_path):
     # ``power`` stays a supported spelling for externally sourced ODS.
     from vaft.omas import plotting

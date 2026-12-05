@@ -40,6 +40,7 @@ NEUTRAL = frozenset({
     "interferometer_spectrogram", "passive_structure_time_current",
     "impa_time_field", "impa_time_voltage", "impa_profile_field",
     "soft_x_rays_geometry_lines_of_sight", "coil_3d_geometry3d", "coil_3d_geometry_topview",
+    "soft_x_rays_geometry3d", "soft_x_rays_geometry_topview",
     "pf_coil_geometry_poloidal", "passive_structure_geometry_poloidal", "machine_geometry_poloidal",
     "equilibrium_geometry_topview", "machine_geometry_topview", "machine_geometry3d",
     "electron_temperature_field", "electron_density_field",

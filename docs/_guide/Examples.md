@@ -133,10 +133,18 @@ from vaft.machine_mapping.soft_x_rays import soft_x_rays_from_digitizer_csv
 
 ods = soft_x_rays_from_digitizer_csv(shot, daq_label, digitizer_file=plasma_file)
 
-vaft.omas.plot_soft_x_rays_geometry_lines_of_sight(ods, selection=["lowermid", "bottom"])
+vaft.omas.plot_soft_x_rays_geometry_lines_of_sight(ods)
+vaft.omas.plot_soft_x_rays_geometry3d(ods)
+vaft.omas.plot_soft_x_rays_geometry_topview(ods)
 vaft.omas.plot_soft_x_rays_time_power(ods)
 vaft.omas.plot_soft_x_rays_spectrogram(ods)
 ```
+
+The 3D and top views use the mapped IMAS toroidal angle. On VEST that is 0° for
+the 17592 arrays and a provisional 240° for the 22577 arrays. A channel needs
+complete line-of-sight endpoints to appear in these views.
+Use `backend="plotly"` for an interactive 3D view. The top view uses Matplotlib.
+
 
 See [Magnetics]({{ site.baseurl }}/guide/Magnetics/) and [Processing]({{ site.baseurl }}/guide/Processing/).
 

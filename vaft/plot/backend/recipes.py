@@ -5473,12 +5473,82 @@ RECIPES["coil_3d_spectrum_current"] = CallableRecipe(
 )
 
 
+_SXR_LOS_POSITION = "soft_x_rays.channel.{i}.line_of_sight"
+_SXR_CARTESIAN_LOS_READS = (
+    *(f"{_SXR_LOS_POSITION}.{point}.{axis}"
+      for point in ("first_point", "second_point") for axis in ("r", "phi", "z")),
+    "soft_x_rays.channel.{i}.identifier", "soft_x_rays.channel.{i}.name",
+    "soft_x_rays.ids_properties.comment", "soft_x_rays.code.parameters",
+)
+
+
+def _sxr_cartesian_los(ods: Any) -> dict:
+    from vaft.plot.machine_geometry import machine_geometry_registry
+
+    return {
+        record.source_path: record
+        for record in machine_geometry_registry(ods, families=("soft_x_rays",))
+        if record.phi is not None and np.isfinite(record.z).all()
+    }
+
+
+def _sxr_toroidal_view_unavailable(ods: Any) -> str | None:
+    if not _sxr_cartesian_los(ods):
+        return "Soft X-ray LOS needs R, Z and toroidal phi at both endpoints."
+    return None
+
+
+def _build_sxr_los_view(ods: Any, *, view: str, **options: Any) -> GeometryLayers | Geometry3DLayers:
+    from vaft.plot.machine_geometry import project_machine_geometry
+
+    selection = _selection_option(options)
+    indices = _resolve_selection(ods, f"{_SXR_LOS_POSITION}.first_point.r", selection)
+    records = _sxr_cartesian_los(ods)
+    label_channels = selection is not None and not (isinstance(selection, str) and selection == "all")
+    colors: dict[tuple[float, ...], str] = {}
+    layers = []
+    for index in indices:
+        record = records.get(_SXR_LOS_POSITION.format(i=index))
+        if record is None:
+            continue
+        # The default legend identifies planes; an explicit selection identifies channels.
+        angles = tuple(np.round(np.mod(np.rad2deg(record.phi), 360.0), 8))
+        first = angles not in colors
+        color = colors.setdefault(angles, palette(len(colors)))
+        angle_label = " → ".join(f"{angle:g}°" for angle in dict.fromkeys(angles))
+        label = f"φ = {angle_label}" if first else ""
+        if label_channels:
+            label = record.label
+        layer = project_machine_geometry(record, view, samples_per_segment=2)
+        if isinstance(layer, Geometry3DLayer):
+            layer = replace(layer, group=f"soft_x_rays/line_of_sight/{index}")
+        layers.append(replace(layer, label=label, style={"color": color}))
+
+    if not layers:
+        raise ValueError("Selected Soft X-ray channels have no LOS with complete R, Z and phi endpoints.")
+    if view == "3d":
+        return Geometry3DLayers(tuple(layers), title="Soft X-ray Lines of Sight (3D)")
+    return GeometryLayers(tuple(layers), x_label="X [m]", y_label="Y [m]",
+                          title="Soft X-ray Lines of Sight (top view)")
+
+
 RECIPES["soft_x_rays_geometry_lines_of_sight"] = CallableRecipe(
     builder=_build_lines_of_sight,
     description="One polyline per detector line of sight, over the wall outline.",
     reads=("soft_x_rays.channel.{i}.line_of_sight.first_point.r", "soft_x_rays.channel.{i}.line_of_sight.first_point.z", "soft_x_rays.channel.{i}.line_of_sight.second_point.r", "soft_x_rays.channel.{i}.line_of_sight.second_point.z", "soft_x_rays.channel.{i}.name", *_WALL_LIMITER_READS),
     backend=NEUTRAL,
 )
+RECIPES["soft_x_rays_geometry3d"] = CallableRecipe(
+    builder=lambda ods, **options: _build_sxr_los_view(ods, view="3d", **options),
+    description="Soft X-ray detector lines of sight in machine Cartesian coordinates.",
+    reads=_SXR_CARTESIAN_LOS_READS, available=_sxr_toroidal_view_unavailable, backend=NEUTRAL,
+)
+RECIPES["soft_x_rays_geometry_topview"] = CallableRecipe(
+    builder=lambda ods, **options: _build_sxr_los_view(ods, view="top", **options),
+    description="Soft X-ray detector lines of sight projected onto the machine X–Y plane.",
+    reads=_SXR_CARTESIAN_LOS_READS, available=_sxr_toroidal_view_unavailable, backend=NEUTRAL,
+)
+
 RECIPES["coil_3d_geometry3d"] = CallableRecipe(
     builder=_build_coils_non_axisymmetric_3d,
     description="Every non-axisymmetric coil filament as a 3D machine-coordinate polyline.",

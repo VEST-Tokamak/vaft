@@ -284,7 +284,9 @@ from .renderers.geometry import (
     passive_structure_geometry_wall_mode,
     pf_coil_geometry_poloidal,
     pf_plasma_geometry_poloidal,
+    soft_x_rays_geometry3d,
     soft_x_rays_geometry_lines_of_sight,
+    soft_x_rays_geometry_topview,
     thomson_scattering_geometry_poloidal,
     wall_geometry_poloidal,
 )
