@@ -64,7 +64,7 @@ The list was seeded on 2026-12-05 with the exceptions §2 of the storage policy 
 
 `vaft/data/legacy/` in the repository may hold only lightweight textual resources: lookup tables, configuration and similar runtime or test inputs. It is **not** the operational FileDB legacy layout, which this rule never touches.
 
-[`workflow/data_asset_audit/legacy_text_registry.json`](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/data_asset_audit/legacy_text_registry.json) records a role for every file:
+[`workflow/data_asset_audit/legacy_text_registry.json`](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/data_asset_audit/legacy_text_registry.json) records a role for every file (the directory itself is fixed in the guard, so a PR cannot point the rule elsewhere):
 
 - `resources`: files that may be added or modified, each with a `role` (`runtime-resource`, `dataset-metadata`, `test-fixture`, ...), a `max_bytes`, a reason and an issue. Their content must be text: no NUL byte in the first 8,000 bytes and no compressed, image, HDF5 or archive signature.
 - `datasets`: debt recorded from the tree on 2026-12-05 (digitizer CSVs, shot archives, `41514.h5`, camera frames, MAT files). The guard rejects any edit to them, whatever their size or encoding: a raw or reference dataset does not become a fixture because it is text. #2598 moves them out; deleting them always passes.
