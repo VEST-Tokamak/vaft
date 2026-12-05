@@ -78,6 +78,22 @@ def test_canonical_sxr_renderers_reach_a_real_vest_sxr_ods(tmp_path):
     plt.close(fig)
 
 
+def test_sxr_overview_preserves_channel_colors_when_los_is_missing(tmp_path):
+    from vaft.omas import plotting
+
+    ods = _tiny_sxr_ods(tmp_path)
+    del ods["soft_x_rays.channel.0.line_of_sight"]
+
+    fig, _ = plotting.plot_soft_x_rays_overview(ods, selection=[0, 1], show=False)
+    signals = {line.get_label(): line.get_color() for line in fig.axes[0].get_lines()}
+    chords = {line.get_label(): line.get_color() for line in fig.axes[1].get_lines()}
+    assert len(signals) == 2
+    [measured_chord] = chords
+    assert chords[measured_chord] == signals[measured_chord]
+    assert len(set(signals.values())) == 2
+    plt.close(fig)
+
+
 def test_power_data_still_works_when_a_source_provides_it(tmp_path):
     # ``power`` stays a supported spelling for externally sourced ODS.
     from vaft.omas import plotting

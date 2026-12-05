@@ -29,6 +29,7 @@ from .utils import (
     _resolve_info_file_path,
     _shot_number,
     resolve_shot_revisions,
+    resolve_shot_revisions_with_provenance,
 )
 
 MACHINE_HISTORY_KEY = "machine_history"
@@ -230,6 +231,28 @@ def fast_trigger_offset_s(shot: int, *, info_file: str | os.PathLike[str] | None
             f"{MACHINE_HISTORY_KEY}.daq.fast_trigger_offset.offset_s must be a number, not {value!r}"
         )
     return float(value)
+
+
+def sxr_mapping_history(
+    shot: int, *, info_file: str | os.PathLike[str] | None = None
+) -> dict[str, dict[str, Any]]:
+    """Resolve independent SXR wiring, filter and LOS revisions and their bounds."""
+    number = _shot_number(shot, name="shot", context="sxr_mapping_history")
+    history = _section(_history(_stat_key(info_file)), "soft_x_rays", "mapping_history")
+    resolved = {}
+    for name in ("wiring", "filters", "los"):
+        block = history.get(name) if isinstance(history, Mapping) else None
+        context = f"{MACHINE_HISTORY_KEY}.soft_x_rays.mapping_history.{name}"
+        if not isinstance(block, Mapping):
+            raise VestConfigurationError(f"{context} must be a mapping")
+        base = {key: value for key, value in block.items() if key != "revisions"}
+        values, selection = resolve_shot_revisions_with_provenance(
+            base, block.get("revisions"), number, context=context
+        )
+        if not isinstance(values.get("evidence"), str) or not values["evidence"].strip():
+            raise VestConfigurationError(f"{context}: evidence must be a non-empty string")
+        resolved[name] = {**values, "selection": selection}
+    return resolved
 
 
 def fallback_waveform_generation(shot: int, *, info_file: str | os.PathLike[str] | None = None) -> int:

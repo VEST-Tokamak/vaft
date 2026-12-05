@@ -8,12 +8,14 @@ from pathlib import Path
 import h5py
 import numpy as np
 import pytest
+from omas import ODS
 
 from vaft.cli import sxr_pack
 from vaft.database import digitizer_hdf5 as dh
 from vaft.machine_mapping.soft_x_rays import (
     _discover_digitizer_files,
     load_digitizer_csv,
+    soft_x_rays,
     soft_x_rays_from_digitizer_csv,
 )
 
@@ -61,6 +63,47 @@ def test_container_is_chunked_per_channel_and_compressed(tmp_path):
         dataset = handle["data"]
         assert dataset.chunks == (1, 1000)
         assert dataset.compression == "gzip" and dataset.shuffle
+
+
+@pytest.mark.parametrize("shot,label", [(12346, "17592"), (12345, "22577")])
+def test_mapper_rejects_mismatched_digitizer_identity(tmp_path, shot, label):
+    csv = tmp_path / "digitizer_17592_12345.csv"
+    _write_sample_v3(csv, _values())
+    renamed_hdf = dh.pack_digitizer_csv(csv, target=tmp_path / "renamed.h5").target
+
+    for source, evidence in ((csv, "filename"), (renamed_hdf, "HDF5 metadata")):
+        ods = ODS()
+        with pytest.raises(ValueError, match=f"identity mismatch in {evidence}"):
+            soft_x_rays(ods, shot, label, digitizer_file=source)
+        assert "soft_x_rays" not in ods
+
+
+def test_mapper_checks_all_packed_sources_before_writing_channels(tmp_path):
+    for label in ("17592", "22577"):
+        csv = tmp_path / f"digitizer_{label}_12345.csv"
+        _write_sample_v3(csv, _values())
+        dh.pack_digitizer_csv(csv, shot=12346 if label == "22577" else 12345, daq_label=label)
+    ods = ODS()
+    with pytest.raises(ValueError, match="identity mismatch in HDF5 metadata"):
+        soft_x_rays(ods, 12345, data_root=tmp_path, time_reference="archive")
+    assert "soft_x_rays" not in ods
+
+
+@pytest.mark.parametrize("packed", [False, True], ids=["csv", "hdf5"])
+def test_repeated_acquisition_candidate_keeps_all_rows_in_order(tmp_path, packed):
+    csv = tmp_path / "digitizer_17592_12345.csv"
+    waveforms = _values(channels=65, samples=3)
+    _write_sample_v3(csv, waveforms)
+    source = dh.pack_digitizer_csv(csv).target if packed else csv
+
+    with pytest.warns(RuntimeWarning, match="Possible repeated acquisition: 65 archived channel rows"):
+        ods = soft_x_rays_from_digitizer_csv(12345, digitizer_file=source, time_reference="archive")
+
+    channels = ods["soft_x_rays.channel"]
+    assert len(channels) == 65
+    for index, row in enumerate(waveforms):
+        np.testing.assert_array_equal(channels[index]["brightness.data"], [row])
+    assert "Acquisition boundaries are unverified" in ods["soft_x_rays.ids_properties.comment"]
 
 
 def test_non_repr_text_is_refused_and_leaves_nothing_behind(tmp_path):

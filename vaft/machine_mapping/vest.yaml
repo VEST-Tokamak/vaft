@@ -2589,6 +2589,96 @@ machine_history:
     # start, because paired SXR/HXR records in the later campaign share the
     # same 285 ms trigger start (`vaft.machine_mapping.soft_x_rays`).
     hxr_trigger_fallback: {from_shot: 45531, to_shot: 45540}
+    mapping_history:
+      wiring:
+        evidence: Legacy VEST SXR profiles. This is the archive compatibility mapping when no shot-specific record exists.
+        # Keys are digitizer labels. Empty lists mean the wiring is unidentified.
+        # Each block defines array, start (zero-based ADC column), count and
+        # optional reverse_spatial_order. Unlisted digitizers retain the legacy map.
+        blocks: {}
+        revisions:
+          - from_shot: 35781
+            to_shot: 35783
+            evidence: "Jang et al., RSI 93 093506 (2022), Sec. II–III. VX2740 and arrays are identified; the digitizer ID and ADC wiring are unverified."
+            blocks: {"17592": [], "22577": []}
+      filters:
+        evidence: Legacy VEST SXR profiles for the 22577 two-filter blocks. Other legacy channels have no assigned filter.
+        # by_input is keyed by digitizer label then zero-based ADC column.
+        # An explicit null clears the filter for that input or array.
+        by_input: {}
+        by_array: {}
+        revisions:
+          - from_shot: 35781
+            to_shot: 35781
+            evidence: "Jang et al., RSI 93 093506 (2022), Sec. III B and Fig. 5."
+            by_array:
+              horizontal: {material: Al, thickness_m: 1.0e-7}
+              vertical: {material: Al, thickness_m: 1.0e-7}
+          - from_shot: 35782
+            to_shot: 35782
+            evidence: "Jang et al., RSI 93 093506 (2022), Sec. III B and Fig. 5."
+            by_array:
+              horizontal: {material: Al, thickness_m: 1.0e-6}
+              vertical: {material: Al, thickness_m: 1.0e-6}
+          - from_shot: 35783
+            to_shot: 35783
+            evidence: "Jang et al., RSI 93 093506 (2022), Sec. III B and Fig. 5."
+            by_array:
+              horizontal: {material: Be, thickness_m: 1.0e-5}
+              vertical: {material: Be, thickness_m: 1.0e-5}
+      los:
+        evidence: Legacy SXR LOS endpoint table. Rev8 and the 2026-07-27 operation meeting support the SXR 4 port angle; the exact bottom flange and survey remain unverified.
+        enabled: true
+        # A revision may select a different endpoint CSV relative to vaft/data.
+        table: null
+        revisions:
+          - from_shot: 35781
+            to_shot: 35783
+            evidence: "Jang et al., RSI 93 093506 (2022), Fig. 3. The paper shows design chords; the installed shot-specific endpoint table is unverified."
+            enabled: false
+
+    axuv:
+      # Dated evidence and shot observations. An inventory snapshot does not
+      # establish the dates of installation or removal of a port assignment.
+      installation_observations:
+        - document_date: "2014-01-07"
+          setup: two_absorber_foil
+          installed_view: midplane
+          detector_model: AXUV16ELG
+          detector_elements: 16
+          detector_element_filters:
+            5: {material: Al, thickness_m: 8.0e-7}
+            12: {material: Al, thickness_m: 1.5e-6}
+          evidence:
+            file: 140107pm_07_Jo.pptx
+            sha256: eca29fc16358db5d72b40816254aa45b8e1cb6c9a2840c7ce81e73732b8e1bc1
+            locator: "Slides 8, 12 and 13: assembly design, detector model, installation photographs and foil-to-element labels."
+        - document_date: "2014-02-17"
+          port: 1MM10
+          assignment: Soft X-ray
+          evidence:
+            file: 20140217_PresentPortStatus.pptx
+            sha256: eb6c78a58644319d3b617199623edc53f0cbb3482c05d1c2a6831e865c05b587
+            locator: "Port Assignment slide and Port Naming slide: 1 o'clock, main chamber, middle tier, 10 inch."
+      shot_observations:
+        7029:
+          pulse_date: "2013-12-26"
+          setup: two_absorber_foil
+          # Figure matches identify the DAQ sources of the plotted traces.
+          # Detector-element wiring and machine-coordinate LOS are unverified.
+          published_sxr_traces:
+            black: {field_code: 210, logical_channel: 1}
+            blue: {field_code: 211, logical_channel: 2}
+          evidence:
+            - file: 140107pm_07_Jo.pdf
+              sha256: 138682670ea58ab57ffd113de47f7a0b9a9bf1a346363a8f8ca6d408a0baa7bb
+              locator: "Page 15, shot 7029. Both trace sequences match the backup CSV on the shared vertical scale."
+            - file: 'VEST Database/7029/210.csv'
+              sha256: 9d812c898822b46586b3b3322dcee41331e24a2659e4b327b6bbd73a16c30293
+            - file: 'VEST Database/7029/211.csv'
+              sha256: bd6ae11a2a191326b148061b404e54b26c40f87678bbb201cb88c034f47cff89
+            - file: 'VEST Database/VEST_shotDataFieldCode.csv'
+              sha256: b2122468b1dca918479866915a030f2a57913d27e729011b55044c6064910330
 
 
 # Recorded faults of diagnostics that have no IMAS validity node,

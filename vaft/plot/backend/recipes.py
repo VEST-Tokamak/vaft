@@ -12194,6 +12194,22 @@ def _build_panels(
         elif merged.get("time_range") is not None:
             windowed.append(name)
         members.append(build_model(name, entries, _panel_member=True, **merged))
+    if (len(entries) == 1 and len(members) == 2
+            and recipe.members == ("soft_x_rays_time_power", "soft_x_rays_geometry_lines_of_sight")):
+        signals, geometry = members
+        # Skipping a missing chord must not shift the colours of the later chords.
+        colors = {trace.label: trace.style.get("color", palette(index))
+                  for index, trace in enumerate(signals.series)}
+        if len(colors) == len(signals.series):
+            members[0] = replace(signals, series=tuple(
+                replace(trace, style={**trace.style, "color": colors[trace.label]})
+                for trace in signals.series
+            ))
+            members[1] = replace(geometry, layers=tuple(
+                replace(layer, style={**layer.style, "color": colors[layer.label]})
+                if layer.label and layer.label in colors else layer
+                for layer in geometry.layers
+            ))
     if members and options.get("time") is not None and not timed:
         # The member that would have taken it has no data here, so what is
         # left is time histories: say so rather than draw them unchanged.
