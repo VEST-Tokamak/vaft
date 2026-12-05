@@ -40,6 +40,35 @@ below work. *Pending* means the sample is registered and stored in the repositor
 asset has not been uploaded yet. A pending sample has no download link here. It is still available
 from a repository checkout.
 
+## Fetching, caching and offline use
+
+`vaft.data.sample()` and `vaft.data.sample_file()` always return a local path to bytes whose SHA-256
+matches the registered `reference_id`. They look in this order:
+
+1. the repository checkout or installed package, if its copy hashes correctly;
+2. the shared cache, `$VAFT_CACHE_DIR/references/samples/` (platform cache when unset), one entry per asset;
+3. the published Release asset, downloaded once, checked for size and SHA-256 while streaming, then moved
+   into the cache atomically (safe with parallel test workers and notebooks);
+4. otherwise a `FileNotFoundError` that names the shot, `reference_id`, expected SHA-256 and the command to run.
+
+A hash mismatch is always an error: VAFT never substitutes another `reference_id` or unverified bytes, and a
+corrupt cache entry is reported rather than downloaded again. Pending (not yet uploaded) samples are
+available only from a repository checkout.
+
+```bash
+vaft data fetch 39915 41524      # pre-populate the cache before going offline (no SHOT: every sample)
+vaft data verify                 # re-hash every local copy, checkout and cache
+vaft data where 39915            # where each registered file resolves; never downloads
+export VAFT_OFFLINE=1            # forbid downloads: a cache miss becomes the explicit error
+```
+
+```python
+src = vaft.data.sample_file(39915, "source/pipeline-until-efit.json.gz")  # any released file of a sample
+```
+
+Cached copies are disposable: `vaft cache list --type references` shows them and
+`vaft cache clear --type references --entry <asset>` removes one.
+
 ## Packaged with the wheel
 
 These need no download. They are installed with `pip install vaft` as `vaft/data/samples/<shot>`.
