@@ -1,9 +1,3 @@
----
-layout: post
-title: Reference-sample consumer inventory
-permalink: /architecture/data_assets/consumer_inventory/
----
-
 # Reference-sample consumer inventory (#2331 part a)
 
 Who reads the large reference-sample files, how they found them before #2331,
