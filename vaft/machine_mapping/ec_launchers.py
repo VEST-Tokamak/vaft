@@ -22,6 +22,7 @@ from typing import Any, Mapping
 import numpy as np
 
 from vaft.database import raw as raw_db
+from vaft.ods_access import path_value
 from vaft.process.signal_processing import resample_to_time
 
 from .registry import PortMapError, port_phi
@@ -453,6 +454,42 @@ def ec_launchers_static(ods: object) -> None:
     set_path(ods, "ec_launchers.beam.0.identifier", BEAM_IDENTIFIER)
 
 
+def _set_frequency(ods: object, time: np.ndarray) -> None:
+    set_path(ods, "ec_launchers.beam.0.frequency.time", time)
+    set_path(ods, "ec_launchers.beam.0.frequency.data", np.full(time.shape, BEAM_FREQUENCY_HZ))
+
+
+def ec_launchers_from_geometry(ods: object, shot: int, time: Any) -> None:
+    """Create VEST's 6 kW launcher IDS using its shot-dependent geometry.
+
+    Use the equilibrium/profile time base in seconds. This entry point is
+    for modelling without the raw DAQ files, and requires an ODS without an
+    existing launcher IDS. It sets the position, steering and source frequency;
+    the calculation supplies launch power and mode explicitly.
+    """
+    shot = int(shot)
+    pulse = path_value(ods, "dataset_description.data_entry.pulse")
+    if pulse is not None and pulse != shot:
+        raise ValueError(f"VEST shot {shot} does not match ODS pulse {pulse}")
+    geometry = resolve_ec_launcher_geometry(shot)
+    if geometry is None:
+        raise ValueError(f"VEST shot {shot}: no configured {BEAM_IDENTIFIER} EC launcher geometry")
+    axis = np.asarray(time, dtype=float).reshape(-1)
+    if not (axis.size and np.isfinite(axis).all() and (np.diff(axis) > 0.0).all()):
+        raise ValueError("EC launcher time needs finite, strictly increasing samples")
+    if "ec_launchers" in ods:
+        raise ValueError("ec_launchers already exists; use its mapped launch condition or a fresh ODS")
+
+    ec_launchers_static(ods)
+    ec_launchers_geometry(ods, geometry, axis)
+    _set_frequency(ods, axis)
+    set_path(
+        ods, "ec_launchers.ids_properties.comment",
+        f"VEST shot {shot}, geometry-only {BEAM_NAME} ({BEAM_IDENTIFIER}). "
+        + _geometry_comment(geometry) + " Launched power is unset.",
+    )
+
+
 def ec_launchers_dynamic(
     ods: object,
     shot: int,
@@ -477,8 +514,7 @@ def ec_launchers_dynamic(
         ec_launchers_geometry(ods, geometry, time)
     set_path(ods, "ec_launchers.beam.0.power_launched.time", time)
     set_path(ods, "ec_launchers.beam.0.power_launched.data", power["net"])
-    set_path(ods, "ec_launchers.beam.0.frequency.time", time)
-    set_path(ods, "ec_launchers.beam.0.frequency.data", np.full(time.shape, BEAM_FREQUENCY_HZ))
+    _set_frequency(ods, time)
 
 
 def ec_launchers(
@@ -517,6 +553,7 @@ def ec_launchers_from_raw_database(
 __all__ = [
     "ec_launchers",
     "ec_launchers_dynamic",
+    "ec_launchers_from_geometry",
     "ec_launchers_from_raw_database",
     "ec_launchers_geometry",
     "ec_launchers_static",

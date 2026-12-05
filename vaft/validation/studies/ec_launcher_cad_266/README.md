@@ -85,5 +85,50 @@ The first and last shots with the exact assembly represented by the dedicated
 STEP are unverified. The geometry revision begins at shot 29500 as a
 provisional mapping boundary.
 
+## GENRAY launch input
+
+GENRAY reads `ec_launchers`, `equilibrium` and `core_profiles` from the
+same ODS. Use the existing launcher IDS when the shot was processed from
+raw EC data. For a modelling ODS without a launcher IDS, add the geometry
+and frequency for the same shot through the VEST mapper:
+
+```python
+from vaft.code.genray import GENRAYConfig, prepare_genray_inputs
+from vaft.data import sample
+from vaft.machine_mapping import ec_launchers_from_geometry
+from vaft.omas import load
+
+ods = load(sample(48224))
+ec_launchers_from_geometry(ods, 48224, [0.300])
+config = GENRAYConfig(
+    time=0.300, mode="X", power_w=3000, zeff=2.0, minimum_temperature_ev=1.0
+)
+inputs = prepare_genray_inputs(ods, config, "./genray-48224")
+```
+
+For this central-ray example the aperture maps to `rst = 0.8021 m`,
+`zst = -0.360 m`, `phist = 210 deg`, `alfast = 180 deg`, and
+`betast = 0 deg` in the `eccone` namelist. Frequency is 2.45 GHz. The
+example selects the operator-reported nominal X-mode and assumes
+3 kW at the aperture, uniform Zeff of 2, and a 1 eV temperature floor.
+The 3 kW value is a simulation input. Fields 27/28 measure power at the
+upstream coupler, where the absolute transfer to the aperture remains
+undetermined. The input provenance records the selected geometry time and
+the IDS comment containing the geometry source and provisional status.
+
+The solver regression for shot 48224 at 300 ms records its first plasma
+ray point at R = 0.50743 m, Z = -0.35998 m and phi = -150 deg (equivalent
+to 210 deg). The initial radial wave-vector component is negative. The
+ray is written to `waves`, with 0 W absorbed in this case. A separate
+test applies a +20 deg toroidal steering perturbation and verifies the
+positive initial toroidal wave-vector component.
+
+The mapper rejects shots outside the 5ML10 geometry revision. The early
+2.45 GHz and pulsed magnetron launch locations are unresolved, the 10 kW
+upper system has a published height but lacks a verified aperture and
+steering, and the 7.875 GHz 4MU10 port has a surveyed bore but lacks a
+verified launcher pose. Use the corresponding measured aperture and
+direction once the installation records establish the shot ranges.
+
 See [CAD review #266](https://github.com/VEST-Tokamak/vaft/issues/266#issuecomment-5856634275)
 and [power-chain review #165](https://github.com/VEST-Tokamak/vaft/issues/165#issuecomment-5856634419).
