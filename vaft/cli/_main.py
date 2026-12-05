@@ -26,6 +26,7 @@ _COMMANDS = {
     "export": (".export", "export one shot as IMAS/OMAS/GEQDSK files"),
     "hsds": (".hsds", "configure HSDS credentials without echoing secrets"),
     "cache": (".cache", "inspect, prune and cap the local HSDS domain cache"),
+    "data": (".data", "fetch, verify and locate Release-hosted reference samples"),
     "pipeline-worker": (".pipeline_worker", "poll VEST SQL and run the routine pipeline on new shots"),
     "corrective-worker": (".corrective_worker", "watch Thomson/CES uploads and run the corrective pipeline"),
     "help": (".help", "what VAFT can do: topics, defaults and setup status"),
@@ -40,7 +41,7 @@ _COMMANDS = {
 #: command sits in exactly one group; the order within a group is display order.
 _GROUPS = (
     ("Scientific analysis", ("plot", "compare-ods", "summary")),
-    ("Data access and interoperability", ("export", "filedb", "hsds", "cache")),
+    ("Data access and interoperability", ("export", "filedb", "hsds", "cache", "data")),
     ("Research interfaces and environment", ("help", "setup", "mcp", "gui")),
     (
         "VEST infrastructure and operations",

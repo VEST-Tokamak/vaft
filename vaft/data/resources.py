@@ -15,6 +15,7 @@ __all__ = [
     "require_repository_sample",
     "sample",
     "sample_camera_visible_frame_paths",
+    "sample_file",
     "sample_geqdsk",
     "sample_manifest",
 ]
@@ -110,6 +111,11 @@ def sample(shot: int, representation: str = "omas") -> Path:
     The returned path can be passed to either :func:`vaft.omas.load` or
     :func:`vaft.imas.load`. An exact stored representation is preferred; when
     it is absent, a manifest-declared compatible representation is returned.
+
+    The file is verified against its registered SHA-256. When it is not in the
+    checkout (or installed package) it comes from the shared cache, or is
+    downloaded once from the published Release
+    (:mod:`vaft.data.reference_resolver`; ``VAFT_OFFLINE=1`` forbids that).
     """
     representation_name = str(representation).lower()
     if representation_name not in _SAMPLE_REPRESENTATIONS:
@@ -146,14 +152,39 @@ def sample(shot: int, representation: str = "omas") -> Path:
             f"{representation_name!r} adapter; compatible adapters: {choices}"
         )
     record = representations[storage_name]
-    path = data_path(f"samples/{int(shot)}/{record['path']}")
-    if not path.is_file():
+    from vaft.data import reference_resolver
+
+    try:
+        return reference_resolver.resolve(int(shot), str(record["path"])).path
+    except reference_resolver.ReferenceUnavailableError as exc:
+        if exc.reason not in {"unpublished", "not_released"}:
+            raise  # offline, network or cache failure: its own message says what to do
+        path = data_path(f"samples/{int(shot)}/{record['path']}")
         if record.get("package") == "repository-only":
-            raise FileNotFoundError(
+            raise reference_resolver.ReferenceUnavailableError(
                 _repository_only_message(int(shot), storage_name, path, representations)
-            )
-        raise FileNotFoundError(f"Registered VAFT sample artifact is missing: {path}")
-    return path
+                + f" ({exc})",
+                exc.reason,
+            ) from exc
+        raise reference_resolver.ReferenceUnavailableError(
+            f"Registered VAFT sample artifact is missing: {path} ({exc})", exc.reason
+        ) from exc
+
+
+def sample_file(shot: int, path: str) -> Path:
+    """Return a verified local copy of any file of a registered sample.
+
+    ``path`` is relative to the sample directory, e.g.
+    ``"source/pipeline-until-efit.json.gz"``. Files the Release lock or the
+    manifest pins are checked against their SHA-256 and, when they are not in
+    the checkout, taken from the shared cache or downloaded from the published
+    Release (:mod:`vaft.data.reference_resolver`); other files are returned only
+    from the checkout. Raises :class:`FileNotFoundError` (a
+    ``ReferenceUnavailableError``) when the file is not available.
+    """
+    from vaft.data import reference_resolver
+
+    return reference_resolver.resolve(int(shot), str(path)).path
 
 
 def _repository_only_message(
