@@ -209,6 +209,8 @@ CORE_MODULES: tuple[str, ...] = (
     # The issue/PR reference audit's detector and baseline shape. String
     # matching on literals; the tree-wide scan itself is the advisory CI job.
     "test_audit_issue_refs.py",
+    # Repository-footprint guard (#207): every rule on synthetic git repositories.
+    "test_footprint_guard.py",
     "test_data_resources.py",
     "test_docstring_engine.py",
     # The plasma-model guide's generated tables and glossary against the

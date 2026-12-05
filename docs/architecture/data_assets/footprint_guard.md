@@ -1,0 +1,97 @@
+---
+layout: post
+title: Repository footprint guard
+permalink: /architecture/data_assets/footprint_guard/
+---
+
+# Repository footprint guard (#207 prevention)
+
+The [storage policy](storage_policy.md) (#2304, approved 2026-11-25) says what belongs in Git and where everything else goes. Its §2 size rule is enforced by [`workflow/data_asset_audit/footprint_guard.py`](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/data_asset_audit/footprint_guard.py), which runs as the `footprint` job of `Package CI` and is one of the jobs behind the `merge-gate` status that `develop` requires. This page is the guard's contract for people and for coding agents. The purge of existing history is the other half of #207 and is not done here.
+
+## What it judges
+
+The guard judges **one diff**, never the tree. A file already in the repository, however large, does not fail a pull request that does not touch it. Deleting a file never fails.
+
+| Rule | A pull request fails when it | Exception |
+| --- | --- | --- |
+| `large-blob` | adds or modifies a file of **5 MB** (5,000,000 bytes) or more | an allow-list entry for that exact path with `max_bytes` at least the new size |
+| `lfs-pointer` | adds or modifies a Git LFS pointer | none: no new LFS content |
+| `lfs-rule` | adds a `filter=lfs` line to any `.gitattributes` (or moves one to another directory) | none |
+| `directory-growth` | grows one directory, counted with its subdirectories, by 5 MB or more net (added minus removed bytes) | an allow-listed directory budget (`max_growth_bytes`) |
+| `legacy` | adds or modifies a file under `vaft/data/legacy/` that is not a registered lightweight text resource, is over its registered size, or is binary | registration in the legacy registry, reviewed in the same PR |
+
+Details that decide edge cases:
+
+- **Regeneration counts.** Modifying a tracked large file stores a full new blob in history (compressed samples barely delta), so it is judged like an addition, even at the same size.
+- **Pure renames are free.** A rename that keeps the blob adds no bytes and passes the size rules. A rename with an edit is judged as new content. A rename *into* `vaft/data/legacy/` is judged by the legacy rule.
+- **Directory growth is net.** Replacing files in a directory with files of the same total size passes. A file that already failed `large-blob` is not counted again in its directories, and only the deepest offending directory is reported.
+- **Base.** In CI the checkout is GitHub's merge commit and the guard compares it with its first parent, the base tip: exactly what merging would add. Locally, `--base X --head Y` uses the merge base of `X` and `Y`, so progress on the base branch is never blamed on the PR.
+- **The registries are read from the head side.** A PR that needs an exception adds its entry in the same diff; the guard prints a note whenever either registry changes, so the reviewer sees it.
+
+## Where a large asset goes instead
+
+| What it is | Where it goes | Route |
+| --- | --- | --- |
+| Reference sample, reference table, approved experimental reference dataset | Versioned GitHub Release, pinned by the sample release lock | #2328 (lock), #2329 (resolver/cache) |
+| Persistent experimental or computed data | FileDB / HSDS | existing pipeline stores |
+| Anything that can be regenerated | the local cache (`VAFT_CACHE_DIR`) | regenerate or fetch on demand |
+| Documentation media | the `docs-media` release / gh-pages | #2117 |
+| A small fixture that a test really needs | `test/data/`, with provenance, under 5 MB | ordinary review |
+
+A reference sample keeps its `reference_id` immutability contract (checked by `test_sample_release.py`, #2466): new bytes mean a new id, wherever they are stored.
+
+## Requesting an allow-list entry
+
+Add the entry to [`workflow/data_asset_audit/footprint_allowlist.json`](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/data_asset_audit/footprint_allowlist.json) in the PR that needs it:
+
+```json
+{"path": "vaft/data/samples/vest_tier_a/equilibrium_quality/constraint_points.csv",
+ "max_bytes": 6091113,
+ "reason": "Tier A snapshot constraint points, sha256-pinned by snapshot_manifest.json",
+ "issue": "#2304"}
+```
+
+- `path` is exact (no globs). A directory entry uses `max_growth_bytes` instead and bounds the net growth of its subtree in one PR.
+- `max_bytes` is the largest size the reviewer accepts, normally the current size, so the next growth is reviewed again.
+- `reason` says why the file cannot live in a Release, FileDB/HSDS or the cache. `issue` names where that was decided.
+- The PR description states the entry and its justification. Reviewers judge the entry against the storage policy, not against convenience.
+
+The list was seeded on 2026-12-05 with the exceptions §2 of the storage policy names: the 39915 wheel sample (`imas.nc`, `omas.json.gz`), the Tier A `constraint_points.csv` and the 48224 kinetic files (`vaft/data/kineticEfit/`, as a directory budget).
+
+## The legacy fixture directory (#2598)
+
+`vaft/data/legacy/` in the repository may hold only lightweight textual resources: lookup tables, configuration and similar runtime or test inputs. It is **not** the operational FileDB legacy layout, which this rule never touches.
+
+[`workflow/data_asset_audit/legacy_text_registry.json`](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/data_asset_audit/legacy_text_registry.json) records a role for every file:
+
+- `resources`: files that may be added or modified, each with a `role` (`runtime-resource`, `dataset-metadata`, `test-fixture`, ...), a `max_bytes`, a reason and an issue. Their content must be text: no NUL byte in the first 8,000 bytes and no compressed, image, HDF5 or archive signature.
+- `datasets`: debt recorded from the tree on 2026-12-05 (digitizer CSVs, shot archives, `41514.h5`, camera frames, MAT files). The guard rejects any edit to them, whatever their size or encoding: a raw or reference dataset does not become a fixture because it is text. #2598 moves them out; deleting them always passes.
+
+The role, not the extension, decides. The seeded roles are provisional; #2598 classifies each file and edits the registry.
+
+## Running it locally
+
+```bash
+# what a PR against develop adds
+python workflow/data_asset_audit/footprint_guard.py --base origin/develop --head HEAD
+# what is staged (also the pre-commit hook: `pre-commit install`)
+python workflow/data_asset_audit/footprint_guard.py --staged
+# machine-readable
+python workflow/data_asset_audit/footprint_guard.py --base origin/develop --head HEAD --json
+```
+
+Exit status 0 means pass, 1 a violation, 2 a usage or Git error. The script uses only the standard library and Git plumbing, does not import `vaft` and never writes.
+
+## For coding agents
+
+- Before committing a generated or downloaded file, check its size. At 5 MB or more, or for any LFS pointer, stop and choose a route from the table above; do not add an allow-list entry on your own initiative, propose it to the maintainer with the reason.
+- Do not regenerate a tracked sample, table or notebook with large outputs as a side effect of another task. If a regeneration is the task, say in the PR that it adds history and by how much (`--json` output).
+- Never add files under `vaft/data/legacy/` except registered text resources; never edit the `datasets` list to make a check pass.
+- Repository-owned agent policies and skills are being established under #2357 (no `AGENTS.md` or skill directory exists yet). When they land, this page is the storage rule they point to.
+
+## Coordination
+
+- **Notebook outputs (#2597)** set their own per-notebook output budgets. This guard's 5 MB blob rule applies to notebooks as to every file, so a notebook budget at or below 5 MB never conflicts with it; a notebook that must exceed 5 MB needs an allow-list entry here.
+- **Policy text** lives in [`storage_policy.md`](storage_policy.md); this page documents enforcement only.
+
+Back-test, 2026-12-05: over the last 300 first-parent merges into `develop`, the guard would have failed 11, each a case the policy covers (new 30–45 MB sample representations, a 10 MB notebook re-run, a 6.9 MB workbook, a 12 MB directory of derived data).

@@ -12,3 +12,11 @@ repos:
         language: system
         files: ^(tutorial/|test/verify_tutorial\.py)
         pass_filenames: false
+      # Optional locally (CI runs the same rules on every PR): the repository
+      # footprint guard (#207) on what is staged. Install with `pre-commit install`.
+      - id: footprint-guard
+        name: repository footprint guard (5 MB rule, no new LFS, legacy text-only)
+        entry: python workflow/data_asset_audit/footprint_guard.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true
