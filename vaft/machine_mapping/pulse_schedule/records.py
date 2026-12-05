@@ -32,7 +32,7 @@ from copy import deepcopy
 from typing import Any, Iterable
 
 from .batch import SourceWorkbook
-from .legacy_nbi import with_reviewed_nbi_timing
+from ._legacy_nbi import with_reviewed_nbi_timing
 
 RECORD_VERSION = 1
 

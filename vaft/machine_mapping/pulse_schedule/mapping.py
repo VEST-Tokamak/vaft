@@ -34,8 +34,8 @@ from typing import Any
 from vaft.machine_mapping.utils import set_path
 
 from .archive import load_record
-from .legacy_nbi import with_reviewed_nbi_timing
-from .linked_nbi import reviewed_linked_nbi_event
+from ._legacy_nbi import with_reviewed_nbi_timing
+from ._linked_nbi import reviewed_linked_nbi_event
 from .records import DAQ_OFFSET_MS, to_daq_ms
 
 CODE_NAME = "vaft.machine_mapping.pulse_schedule"
