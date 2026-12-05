@@ -97,8 +97,12 @@ imas_path = vaft.data.sample(39915, representation="imas")   # repository checko
 ```
 
 A `pip install vaft` carries only the OMAS form of 39915 (`omas.json.gz`, which both adapters read);
-its IMAS netCDF twin `imas.nc` is repository-only, so `representation="imas"` raises a
-`FileNotFoundError` naming the file from an installed wheel and needs a Git checkout.
+its IMAS netCDF twin `imas.nc` is not part of the wheel, so `representation="imas"` raises a
+`FileNotFoundError` naming the file from an installed wheel and needs a Git checkout. In a checkout
+the file is a published Release asset: when its bytes are absent, it is downloaded once into the
+shared cache and its SHA-256 checked
+([Reference samples]({{ site.baseurl }}/reference/samples/)); with `VAFT_OFFLINE=1` and an empty
+cache the error names `vaft data fetch 39915`.
 
 For the IMAS round trip:
 

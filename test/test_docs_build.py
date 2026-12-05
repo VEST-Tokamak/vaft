@@ -365,3 +365,50 @@ def test_the_commit_message_names_both_source_commits(build, tracks):
     assert "a" * 40 in message and "b" * 40 in message
     assert f"replaces    {'c' * 40}" in message, "the replaced tip stays traceable"
     assert "output only" in message
+
+
+# --------------------------------------------------------------------------
+# snapshot sources whose bytes live on the Release (#2331)
+# --------------------------------------------------------------------------
+
+def _sample_track(build, tmp_path, *, pinned: str):
+    import hashlib
+
+    import yaml
+
+    root = tmp_path / "src"
+    (root / "vaft" / "data" / "samples" / "11111").mkdir(parents=True)
+    (root / "vaft" / "pkg.py").write_text("x = 1\n", encoding="utf-8")
+    lock = {
+        "references": [
+            {"reference_id": "old", "shot": 11111, "manifest": "samples/11111/manifest.yaml",
+             "current": False, "status": "published",
+             "assets": [{"path": "omas.json.gz", "sha256": "0" * 64}]},
+            {"reference_id": "new", "shot": 11111, "manifest": "samples/11111/manifest.yaml",
+             "current": True, "status": "published",
+             "assets": [{"path": "omas.json.gz", "sha256": pinned}]},
+        ]
+    }
+    (root / "vaft" / "data" / "samples" / "release_lock.yaml").write_text(yaml.safe_dump(lock))
+    track = build.Track(spec=build.TRACKS["development"], ref="HEAD", commit="a" * 40,
+                        commit_date="2026-01-01T00:00:00+00:00", root=root)
+    code = hashlib.sha256(b"x = 1\n").hexdigest()
+    snapshot = tmp_path / "plot.yml"
+    snapshot.write_text(
+        "source:\n"
+        f"- path: vaft/pkg.py\n  sha256: {code}\n"
+        f"- path: vaft/data/samples/11111/omas.json.gz\n  sha256: {'a' * 64}\n",
+        encoding="utf-8",
+    )
+    return track, snapshot
+
+
+def test_a_released_sample_absent_from_the_tree_is_verified_against_the_lock(build, tmp_path):
+    track, snapshot = _sample_track(build, tmp_path, pinned="a" * 64)
+    build._verify_generated_from_track(track, snapshot, "vaft.plot.docs_catalog")
+
+
+def test_a_released_sample_the_lock_does_not_pin_is_refused(build, tmp_path):
+    track, snapshot = _sample_track(build, tmp_path, pinned="b" * 64)
+    with pytest.raises(build.BuildError, match="release lock pins"):
+        build._verify_generated_from_track(track, snapshot, "vaft.plot.docs_catalog")
