@@ -84,6 +84,7 @@ above is what the production pipeline uses, and it is unambiguous — prefer it 
 | `magnetics` | `magnetics.py` | `magnetics(ods, shot, tstart, tend, dt, processing_config=None)` |
 | `tf` | `tf.py` | `tf(ods, shot, tstart, tend, dt)` |
 | `pf_active` | `pf_active.py` | `pf_active(ods, shot, tstart, tend, dt, geometry_root=None)` |
+| `lh_antennas` | `lh_antennas.py` | `write_lh_antenna_power(ods, ...)` (qualified inputs) |
 | `barometry` | `barometry.py` | `barometry(ods, shot, tstart, tend, dt)` |
 | `spectrometer_uv` | `spectrometer_uv.py` | `spectrometer_uv(ods, shot, t_start, t_end, dt)` |
 | `thomson_scattering` | `thomson_scattering.py` | `thomson_scattering(ods, shotnumber, data_root=None, mat_file=None)` |
@@ -154,6 +155,67 @@ just interpolates.
 ---
 
 # Per-diagnostic detail
+
+## 500 MHz LHFW and RF spectroscopy
+
+| Acquisition | Archived quantity | Mapping destination |
+|---|---|---|
+| LHFW directional-coupler captures | Forward and reflected RF monitor voltages, sometimes with a transmitted monitor and a trigger trace | `lh_antennas.antenna(i).power_forward` and `power_reflected` in W at the antenna feed, with VEST-relative time in s, after source qualification |
+| LHFW workbooks | Scalar RF measurements and test, conditioning, or calibration records | Original workbooks and SHA-256 provenance under FileDB `legacy/lhfw_500mhz/` |
+| RF spectroscopy pickup captures | Native-rate 500 MHz carrier voltage at the scope input | Original CSVs under FileDB `legacy/rf_probe/`. Qualified coil-terminal voltages can use `magnetics` pickup-probe voltage nodes. Derived spectra and phase differences retain their analysis provenance alongside the raw capture. |
+
+### Antenna power and timing
+
+`vaft.machine_mapping.lh_antennas.write_lh_antenna_power` accepts forward and reflected arrays already
+calibrated at the antenna feed on a common VEST-relative time grid. `LHFWPowerProvenance` records the
+source hash, channel assignments, calibration revision, reference plane, and trigger evidence. The writer
+validates the IDS before inserting it, treats an identical replay as a no-op, and leaves launched power unset.
+The raw-source mapper and the real-shot FileDB/HSDS round trip are tracked in
+[#2619](https://github.com/VEST-Tokamak/vaft/issues/2619).
+[IMAS DD 3.41 antenna fields](https://imas-data-dictionary.readthedocs.io/en/3.41.0-doc/generated/ids/lh_antennas.html)
+
+The archive contains 55 unique original workbooks. Six link to 39 shots by date and shot ID.
+The waveform audit indexed 136 candidate shots under the LHFW scope archives. Its initial timing review
+found 62 supported estimates, 17 provisional estimates, and 57 unresolved cases. These counts track acquisition
+and timing evidence. Each power mapping also requires a verified forward/reflected channel pair, its applicable
+RF chain calibration, and a transfer to the antenna feed.
+
+- **18610, 28 February 2018 (first pilot candidate).** The campaign figure matches MSO58 CH3 at a scope-zero offset
+  of +281.86 ms and the separate MDO4104B CH1 trace at +280.00 ms. The same-shot Origin project labels
+  the MSO58 pairs CH1/CH2 `Kly_FW`/`Kly_RF` and CH3/CH4 `Kly_After_FW`/`Kly_After_RF`.
+  All four MSO58 exports share the anchored time grid. The February 28 workbooks record correction terms
+  but do not bind them to 18610's monitor channels or to the antenna feed. The pilot remains on hold for
+  that calibration. The 23 and 27 February absolute offsets remain unresolved.
+- **19562, 30 May 2018.** The 10,000-point antenna-envelope capture gives a response-based scope-zero estimate
+  of +280.1 ms. Its separate pickup-carrier capture uses +304 ms.
+- **22645, 22 May 2019.** The RF figure and ShotLog tie the experiment to this shot. The inspected sources
+  yielded scalar workbook entries and plotted RF results. The original RF time series, channel binding,
+  and calibration required for an IDS product remain unverified.
+  [IAEA FEC experimental poster](https://conferences.iaea.org/event/214/contributions/17589/attachments/10386/14682/FEC2020_Poster_SHKIM_KAERI_KOREA_Submission.pdf)
+
+### RF spectroscopy pilot, shot 19562
+
+The 30 May FileDB archive holds 32 original CSVs for eight shots (19562–19568 and 19570), with SHA-256 in
+`legacy/rf_probe/2018-05-30/manifest.json`. For 19562, ShotLog sheet `180530` cell `R43` specifies MP/TP,
+`R = 0.8 m`, `F1&F3, S1&S2`, and a 504 ms controller trigger. Applying the controller-to-DAQ offset
+of −200 ms gives `t_vest_s = t_csv_s + 0.304`. The July 12 presentation independently gives the MP
+measurement time as 304 ms. The four 1,000,000-point records share a 0.4 ns sample interval and span
+303.9840004–304.384 ms on that alignment.
+
+The leading MP2 wiring candidate is `CH1 → F1, CH2 → F3, CH3 → S1, CH4 → S2`. The 500 MHz
+cross-spectrum phases (right channel minus left channel) are +103.5° for CH1–CH2 and +162.2° for
+CH3–CH4. The 40 mm and 20 mm coil separations, the $B_\parallel$ and $B_\perp$ radial profiles
+in the campaign presentation (page 31/40), and the CH1 and CH3 FFT records in
+`180528_180531_exp.opj` support this candidate. The raw CH3/CH1 band-variance ratio is 1.43 over 495-505 MHz,
+compared with about 1.3 for the plotted perpendicular/parallel power. The two pairs can exchange polarization assignments
+under phase ambiguity, so the candidate remains shot-specific.
+
+Preserve scope-input volts on the native grid. The −30 dB note belongs to shot 19560 and its applicability
+to 19562 is unverified. A future voltage mapping can use `magnetics.b_field_tor_probe(i).voltage` or
+`magnetics.b_field_pol_probe(i).voltage` once coil orientation, channel assignment and the coil-terminal
+voltage scale are qualified. The archived scope-axis offset can be used independently of cable phase.
+Absolute field and phase-derived wavenumber require their respective transfer and phase information.
+[IMAS DD 3.41 magnetics fields](https://imas-data-dictionary.readthedocs.io/en/3.41.0-doc/generated/ids/magnetics.html)
 
 ## magnetics
 

@@ -64,6 +64,31 @@ need no namespace of their own. The high-frame-rate camera set owns the *same*
 cannot own one IDS in one source without the second replacing the first, and an
 occurrence split is closed off because lazy HSDS access reads occurrence 0 only.
 
+## Qualified LHFW antenna power
+
+The corrective ingest accepts a reviewed antenna-feed power package at
+`legacy/lh_antennas/{shot}/qualified_power.json`. Keep source recordings and
+the review evidence in the LHFW archive. The package contains `schema_version: 1`,
+the `write_lh_antenna_power` arguments (`antenna_name`, `antenna_identifier`,
+`frequency_hz`, `time_s`, `forward_w`, `reflected_w`), and a `provenance` object
+with the `LHFWPowerProvenance` fields. The arrays must already be calibrated in
+watts at the antenna feed and aligned to a common VEST trigger-relative grid in
+seconds. Record a traceable input and its source hash, channel identities,
+calibration and trigger evidence.
+
+```bash
+python workflow/automatic_pipeline_2_corrective_data_update/ingest_external_diagnostics.py \
+    --root "$VAFT_FILEDB_DIR" --diagnostic lh_antennas --shot 18610
+```
+
+This stage requires explicit selection. A successful ingest writes a standalone
+`omas/lh_antennas/{shot}/output/lh_antennas.json.gz` and records the input
+fingerprint in its manifest. Repeating the same successful ingest skips the
+write when the product and manifest are present. Replication through the existing
+`replicate_to_hsds.py --stage lh_antennas` contract owns only `lh_antennas` in
+`main`. The routine diagnostics product and its `magnetics` IDS have their own
+paths and replication ownership.
+
 ## The ShotLog
 
 The operators' monthly ShotLog workbooks are not a diagnostic export, so they
