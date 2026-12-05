@@ -96,6 +96,8 @@ class GENRAYConfig:
     #: own declaration; a value replaces it, and its ``threads_per_task`` is
     #: set in the launch environment over ``env`` and the inherited one.
     resources: Optional["ResourceRequest"] = None
+    #: Study provenance propagated to genray inputs, result and the waves IDS.
+    case_provenance: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         if self.mode not in _IOXM:

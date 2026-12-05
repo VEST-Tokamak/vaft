@@ -393,6 +393,8 @@ def prepare_genray_inputs(ods: Any, config: GENRAYConfig, workdir: str | Path | 
         "harmonic": int(config.harmonic),
         "namelist_overrides": {str(g): dict(e) for g, e in config.namelist_overrides.items()},
     }
+    if config.case_provenance:
+        provenance["case"] = dict(config.case_provenance)
     record = directory / PROVENANCE_NAME
     record.write_text(json.dumps(provenance, indent=2, default=float) + "\n", encoding="utf-8")
     return GENRAYInputs(
