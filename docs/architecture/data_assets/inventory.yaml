@@ -29,7 +29,7 @@ excluded_audit_paths:
 - docs/architecture/data_assets/**
 totals:
   files: 3664
-  bytes: 945378409
+  bytes: 945378529
 groups:
 - id: samples.shot.manifests
   paths:
@@ -1084,7 +1084,7 @@ groups:
     by_area:
       docs: 7
       notebooks: 6
-      test: 12
+      test: 11
       vaft: 2
       workflow: 2
     files:
@@ -1106,7 +1106,6 @@ groups:
     - test/test_digitizer_hdf5.py
     - test/test_external_diagnostic_inventory.py
     - test/test_interferometer_mapping.py
-    - test/test_legacy_registry.py
     - test/test_mirnov_pipeline.py
     - test/test_packaging_issue45.py
     - test/test_plot_machine_overview.py
@@ -1162,7 +1161,7 @@ groups:
   history_only: false
   tree:
     files: 89
-    bytes: 4821760
+    bytes: 4821880
     largest:
     - path: vaft/data/geometry/VEST_em_coupling_pf_versions.npz
       bytes: 2434568
