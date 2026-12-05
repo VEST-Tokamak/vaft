@@ -262,7 +262,7 @@ sources:
     geometry_compatibility: geometry projected on reference; no local density inference
     mapping_sources:
     - path: vaft/machine_mapping/vest.yaml
-      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
+      sha256: d7164f56a60b7aea10f229983cb4df9f139720be2918ae7ac6749ff285393aba
     - path: vaft/machine_mapping/interferometer.py
       sha256: b077635a678014796eb4c5656bf9acab952445daa6ff995384f59f292851857b
   interferometer_282ghz:
@@ -278,7 +278,7 @@ sources:
     geometry_compatibility: geometry projected on reference
     mapping_sources:
     - path: vaft/machine_mapping/vest.yaml
-      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
+      sha256: d7164f56a60b7aea10f229983cb4df9f139720be2918ae7ac6749ff285393aba
     - path: vaft/machine_mapping/interferometer.py
       sha256: b077635a678014796eb4c5656bf9acab952445daa6ff995384f59f292851857b
   langmuir_probes:
@@ -306,7 +306,7 @@ sources:
     - path: vaft/machine_mapping/langmuir_probes.py
       sha256: 4763a131986c5b98de5bd6ee396a204bbba80655e9b75684015f56622a7e0f5e
     - path: vaft/machine_mapping/vest.yaml
-      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
+      sha256: d7164f56a60b7aea10f229983cb4df9f139720be2918ae7ac6749ff285393aba
   soft_x_rays:
     source_shot: 45531
     source_artifact: samples/45531/omas.json.gz
@@ -320,7 +320,7 @@ sources:
   ec_launcher_geometry:
     source_shot: 39915
     source_artifact: vaft/machine_mapping/vest.yaml
-    source_sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
+    source_sha256: d7164f56a60b7aea10f229983cb4df9f139720be2918ae7ac6749ff285393aba
     ids:
     - ec_launchers
     source_time: static revision from shot 29500
@@ -349,7 +349,7 @@ geometry_sources:
     - path: vaft/machine_mapping/camera_visible.py
       sha256: 8073cd5560d44176875fc3f756fb0f334e9cdd884dfe788ae12d3d8ecd1d4e5a
     - path: vaft/machine_mapping/vest.yaml
-      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
+      sha256: d7164f56a60b7aea10f229983cb4df9f139720be2918ae7ac6749ff285393aba
   coil_filament_model:
     source_artifact: gpec/vest_MID.dat
     source_sha256: e718d7025b097daa155fa0d23e881299b8a02533cfd44596ba5ad09657ef5671
@@ -380,7 +380,7 @@ geometry_sources:
     - path: vaft/machine_mapping/nbi.py
       sha256: 320bda634510126ed275fdd30df308d64a8aafbd414e09368268617066e2fcdb
     - path: vaft/machine_mapping/vest.yaml
-      sha256: 65e1646674e9194e97e1a0c1e1c3b494dbec2777877d28b429dc92cde007bf31
+      sha256: d7164f56a60b7aea10f229983cb4df9f139720be2918ae7ac6749ff285393aba
     - path: vaft/machine_mapping/registry.py
       sha256: d3c9ae94b428bc694ab31d8b203a9fba25fa11ecb7571d4819cd3a80bcacd3a4
 geometry_records:

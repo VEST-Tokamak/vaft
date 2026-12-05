@@ -26,8 +26,9 @@ views requiring an unknown phi. Cartesian axes follow `X=R cos(phi)` and
 `Y=R sin(phi)`. Straight LOS legs are sampled in Cartesian space before
 projection; a reflected LOS retains every stored corner. Coil endpoints are
 retained, with gaps between discontinuous elements. No loop closure is invented.
-When phi is unknown, the R-Z view marks stored vertices as points and does not
-connect them into an unsupported projected chord.
+When phi is unknown, the R-Z view normally shows the stored vertices as
+points. A reference path drawn directly in R-Z by its source, such as the
+HR4000 bottom survey, can appear as a schematic line in that view.
 
 Camera projection requires the existing calibrated `CameraProjection` instance
 via `projection=`. The adapter converts metres to centimetres, calls its
@@ -46,7 +47,19 @@ fixture includes one full MID coil sector using every conductor element from
 the packaged GPEC geometry. The MID reference model is labelled shot 48226;
 its projection on the fixture's 39915 machine does not imply simultaneous
 operation. The camera reference is a separate 39915 calibration asset pair;
-no camera frame is copied. CES LOS and gas injection remain absent.
+no camera frame is copied. CES profile sites carry their own measurement
+semantics.
+
+The `spectrometer_uv` family includes schematic optical paths from
+`vest.yaml` in the cross-shot fixture and for documented VEST study shots.
+Call `vaft.machine_mapping.spectrometer_uv.resolve_filterscope_geometry(shot)`
+for the reference R-Z centerlines, named or candidate ports, derived IMAS
+azimuths, study assignments and per-shot adjustments. The named references
+are 6MR for the midplane, 5T6 for the upper view and 3B6/9B6 for the lower CES
+views. The HR4000 bottom survey has R-Z coordinates with an unresolved port.
+The 2025 ShotLog adjustments carry their original angle, height or target
+in the mapped IDS comment. These settings supply no calibrated endpoints.
+The routine spectral channels retain their nominal port azimuth.
 
 The geometry additions are model/mapper records in the manifest when DD 3.41
 has no appropriate source leaf. Every such record cites its source key,

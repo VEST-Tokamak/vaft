@@ -135,7 +135,7 @@ def test_small_fixture_sources_and_reflected_chord():
     records = machine_geometry_registry(data, manifest=manifest)
     assert set(data.flat()) == before
     assert {record.family for record in records} == {"thomson_scattering", "charge_exchange", "langmuir_probes", "interferometer", "soft_x_rays", "coils_non_axisymmetric", "ec_launchers", "nbi",
-                                                    "flux_loop", "b_field_pol_probe", "camera_visible"}
+                                                    "flux_loop", "b_field_pol_probe", "camera_visible", "spectrometer_uv"}
     chords = [record for record in records if record.family == "interferometer"]
     assert [record.r.size for record in chords] == [3, 2]
     assert [next(iter(json.loads(record.provenance_json)["sources"])) for record in chords] == [
@@ -464,3 +464,45 @@ def test_fast_camera_axis_is_shot_scoped_and_reprojects_to_principal_point(shot)
     assert all(machine_geometry_view(data, view, families=family).layers for view in ("rz", "top", "3d"))
     data["dataset_description.data_entry.pulse"] = 47518
     assert machine_geometry_registry(data, families=family) == ()
+
+
+def test_filterscope_schematic_ports_and_shot_settings():
+    from omas import ODS
+
+    from vaft.machine_mapping.spectrometer_uv import resolve_filterscope_geometry
+
+    data = ODS()
+    data["dataset_description.data_entry.machine"] = "VEST"
+    family = ("spectrometer_uv",)
+    for shot, phis in ((40530, [210]), (41646, [270, 90]), (46642, [180])):
+        data["dataset_description.data_entry.pulse"] = shot
+        records = machine_geometry_registry(data, families=family)
+        np.testing.assert_allclose([np.rad2deg(record.phi[0]) for record in records], phis)
+        assert all(project_machine_geometry(record, "3d") is not None for record in records)
+        assert all("schematic" in record.label for record in records)
+
+    data["dataset_description.data_entry.pulse"] = 40531
+    record, = machine_geometry_registry(data, families=family)
+    assert record.phi is None and project_machine_geometry(record, "top") is None
+    assert project_machine_geometry(record, "rz").kind == "polyline"
+    assert json.loads(record.provenance_json)["candidate_ports"] == ["3B6", "9B6"]
+
+    data["dataset_description.data_entry.pulse"] = 46967
+    assert machine_geometry_registry(data, families=family) == ()
+    zero_height = resolve_filterscope_geometry(46931)["adjustment"]
+    zero_angle = resolve_filterscope_geometry(46966)["adjustment"]
+    assert zero_height["reported_z_m"] == 0 and "angle_deg" not in zero_height
+    assert zero_angle["angle_deg"] == 0 and "reported_z_m" not in zero_angle
+    assert resolve_filterscope_geometry(46968)["adjustment"] is None
+
+
+def test_filterscope_reference_vertical_paths_are_visible_in_top_view():
+    from vaft.data import unified_diagnostics_fixture, unified_diagnostics_manifest
+
+    data = unified_diagnostics_fixture()
+    manifest = unified_diagnostics_manifest()
+    model = machine_geometry_view(data, "top", families=("spectrometer_uv",), manifest=manifest)
+    assert len(model.layers) == 4
+    assert sum(layer.kind == "points" for layer in model.layers) == 3
+    assert any("HR4000 5T6" in layer.label for layer in model.layers)
+    assert all("schematic" in layer.label for layer in model.layers)

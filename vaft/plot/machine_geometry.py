@@ -424,6 +424,37 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
             provenance_json=json.dumps(source, sort_keys=True),
             direction_xyz=entry.get("direction_xyz"),
         ))
+    if "spectrometer_uv" in selected and not any(record.family == "spectrometer_uv" for record in records):
+        from vaft.machine_mapping.spectrometer_uv import resolve_filterscope_geometry
+
+        composite = (manifest or {}).get("kind") == "cross-shot-diagnostic-fixture"
+        machine = get(data, "dataset_description.data_entry.machine")
+        shot = get(data, "dataset_description.data_entry.pulse")
+        if composite or (str(machine).upper() == "VEST" and isinstance(shot, (int, np.integer)) and shot > 0):
+            reference_shot = (manifest or {})["geometry_reference"]["source_shot"] if composite else int(shot)
+            geometry = resolve_filterscope_geometry(reference_shot)
+            paths = geometry["paths"]
+            if composite:
+                keys = tuple(key for key, path in paths.items() if path.get("display_reference", True))
+            else:
+                keys = geometry["observed_path_keys"]
+            for key in keys:
+                path = paths[key]
+                r, z = zip(*path["rz_m"])
+                phi = path["phi_rad"]
+                records.append(MachineGeometry(
+                    "spectrometer_uv", "trajectory", r, z, [phi, phi] if phi is not None else None,
+                    f"{path['label']} (schematic)",
+                    f"vest.yaml:diagnostics.filterscope_geometry.paths.{key}",
+                    json.dumps({
+                        "sources": path["sources"], "port": path.get("port"),
+                        "candidate_ports": path.get("candidate_ports", []),
+                        "value_kind": "schematic R–Z centerline",
+                        "derivation": path["basis"],
+                        **({"physical_discharge": False, "geometry_reference": (manifest or {})["geometry_reference"]}
+                           if composite else {"source_shot": reference_shot}),
+                    }, sort_keys=True),
+                ))
     if "camera_visible" in selected and not any(record.family == "camera_visible" for record in records):
         from vaft.machine_mapping.camera_visible import (
             CAMERA_OPTICAL_AXIS_SHOTS, CAMERA_PORT, calibrated_optical_axis,
@@ -485,6 +516,10 @@ def project_machine_geometry(record: MachineGeometry, view: str, *, projection: 
         return GeometryLayer(uv[:, 0], uv[:, 1], kind="polyline", label=label)
     xyz = record.xyz
     if xyz is None:
+        if (view == "rz" and record.family == "spectrometer_uv"
+                and record.source_path.startswith("vest.yaml:")):
+            # The survey already documents an R-Z projection.
+            return GeometryLayer(record.r, record.z, kind="polyline", label=label)
         # Without phi, only the stored R-Z vertices are known. A line between
         # them would assert a physical chord whose cylindrical projection is
         # unknown, so mark vertices as points even when their source is a LOS.
@@ -573,6 +608,13 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
         elif record.family == "nbi":
             name = ("NBI model beam axis" if record.semantic in {"trajectory", "directed_axis"}
                     else "NBI model source")
+        elif record.family == "spectrometer_uv" and record.source_path.startswith("vest.yaml:"):
+            key = (record.family, record.label, False)
+            name = record.label
+            if view == "top" and np.allclose(record.r, record.r[0]) and np.allclose(record.phi, record.phi[0]):
+                # Vertical paths project to the viewport position on the top view.
+                layer = replace(layer, r=layer.r[:1], z=layer.z[:1], kind="points")
+                style["marker"] = "v" if record.z[-1] < record.z[0] else "^"
         elif record.family == "coils_non_axisymmetric" and view == "rz":
             name = "3-D coil filament (R-Z projection)"
         else:

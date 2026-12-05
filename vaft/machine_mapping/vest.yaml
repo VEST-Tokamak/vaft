@@ -40,6 +40,112 @@
 
   # Canonical raw-field-first diagnostic definitions.
   diagnostics:
+    filterscope_geometry:
+      # Reference centerlines are schematic R-Z coordinates [m]. Phi is
+      # resolved from the named port; a blank port never defaults to 6MR.
+      sources:
+        port_status_2022:
+          artifact: 20221226_PresentPortStatus_ForUpdate_JWI_rev3.pptx
+          locator: slide 4
+          sha256: 0c1c5031aba84d024efc3b7472e50c219162e539c314a3760a0db84d442d5a8e
+        port_status_2023:
+          artifact: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+          locator: slides 2, 3, 4, 16 and 17
+          sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+        helium_survey:
+          artifact: 230817 He plasma operation meeting
+          locator: slides 6–9 and ShotLog 230810
+          sha256: 0b9ac8e1465f035a67895eed43bdd290e642807fd84563e638675c25a83d12a4
+        midplane_design:
+          artifact: Dissertation_SNU_sckim_Final.pdf
+          locator: section 2.3.2 and Figure 2.13
+          sha256: 6aa3e61ba073f69b71c1add437719a59d7029ca8a168f3810a84cb54d05be631
+        lower_ces:
+          artifact: Effect of view port degradation on OES system in VEST
+          locator: KNS 23S-311, VEST CES system setup and 1ch LOS
+          sha256: 550f54da48ddab83c2428a0afd6d6470e5ff7c2e932af299146e06841ff559c7
+        lower_ces_experiment:
+          artifact: 231110 operation meeting
+          locator: slides 2–8, 9 o'clock background spectra
+          sha256: 9942781895dd32a0646ec9dbcce4809a1b44496c0b23c4927f2fb608e38ae1c1
+        midplane_experiment:
+          artifact: Merging251031TIISFNT_v3.pptx
+          locator: slide 2, shot 46642 H-alpha filterscope
+          sha256: 1b66850c652f9caac936fe2bff7087cc28bcc119c5b13fc893f09beb8f606544
+        los_scan:
+          artifact: "ShotLog_2025_10 #46749-47002.xlsx"
+          locator: 251021–251024
+          sha256: 085d1f7ff0d119879825c11925582d8e82ba1d41461c1a1f674c48475063173b
+      paths:
+        midplane:
+          label: Filterscope 6MR midplane
+          port: 6MR
+          source_keys: [port_status_2022, midplane_design, helium_survey, midplane_experiment]
+          rz_m: [[0.80, 0.0], [0.10, 0.0]]
+          basis: Schematic radial centerline from the main chamber at Z=0 toward the inboard wall
+          routine_channels: [0, 1, 2]
+          # The design is a port reference; individual shots can use other alignments.
+        top_survey:
+          label: HR4000 5T6 top
+          port: 5T6
+          port_basis: Helium survey names the top Filterscope viewport; the rev8 port diagram labels 5T6 F.S. View-port
+          source_keys: [port_status_2023, helium_survey]
+          rz_m: [[0.43, 1.18], [0.43, 0.11]]
+          basis: Approximate centerline of downward HR4000 fan on helium survey slide 9
+        middle_survey:
+          label: HR4000 middle survey
+          candidate_ports: [6MR]
+          source_keys: [port_status_2022, helium_survey]
+          rz_m: [[0.76, 0.0], [0.10, 0.0]]
+          basis: Mid rectangular port on slide 7; no clock position was recorded for the HR4000
+          display_reference: false  # same R-Z direction as the 6MR reference
+        bottom_survey:
+          label: HR4000 bottom survey (port unknown)
+          candidate_ports: [3B6, 9B6]
+          source_keys: [port_status_2023, helium_survey, lower_ces]
+          rz_m: [[0.39, -1.18], [0.39, 1.18]]
+          basis: Approximate upward path on slide 8; the documented lower OES/CES ports are candidates only
+        bottom_ces_3:
+          label: CES 3B6 bottom
+          port: 3B6
+          source_keys: [port_status_2023, lower_ces, lower_ces_experiment]
+          rz_m: [[0.40, -1.20], [0.40, 1.20]]
+          basis: Nominal upward poloidal centerline from the single-channel CES diagram
+        bottom_ces_9:
+          label: CES 9B6 bottom background
+          port: 9B6
+          source_keys: [port_status_2023, lower_ces, lower_ces_experiment]
+          rz_m: [[0.40, -1.20], [0.40, 1.20]]
+          basis: Nominal upward poloidal centerline at the documented background viewport
+      observations:
+        39320: [middle_survey]
+        40525: [middle_survey]
+        40526: [top_survey]
+        40527: [bottom_survey]
+        40528: [middle_survey]
+        40529: [middle_survey]
+        40530: [top_survey]
+        40531: [bottom_survey]
+        41646: [bottom_ces_3, bottom_ces_9]
+        41649: [bottom_ces_3, bottom_ces_9]
+        46642: [midplane]
+      # These records do not identify the movable head, pivot, angular sense
+      # or port. Logged heights are settings, not endpoint coordinates.
+      adjustments:
+        46930: {sheet: "251021", cell: V280, target: carbon tile}
+        46931: {sheet: "251021", cell: V290, reported_z_m: 0.0}
+        46933: {sheet: "251022", cell: V6, target: carbon tile}
+        46940: {sheet: "251023", cell: V6, target: carbon tile}
+        46957: {sheet: "251023", cell: V171, returned_to_original: true, comparison_shot: 46687}
+        46960: {sheet: "251024", cell: V21, angle_deg: -14, target: carbon tile}
+        46961: {sheet: "251024", cell: V31, angle_deg: -14, target: carbon tile}
+        46962: {sheet: "251024", cell: V41, angle_deg: -14, target: carbon tile}
+        46963: {sheet: "251024", cell: V51, angle_deg: -14, target: carbon tile}
+        46964: {sheet: "251024", cell: V61, angle_deg: -14, target: carbon tile}
+        46965: {sheet: "251024", cell: V71, angle_deg: -14, target: carbon tile}
+        46966: {sheet: "251024", cell: V81, angle_deg: 0}
+        46967: {sheet: "251024", cell: V91, angle_deg: 14}
+        46969: {sheet: "251024", cell: V111, reported_z_m: 0.10}
     camera_visible:
       # Model documented by Jung et al., Nuclear Fusion 62 (2022) 126029.
       # Manufacturer dimensions are horizontal/vertical, not BMP row/column.
@@ -3224,13 +3330,14 @@ port_map:
     - {name: 3MM12,  clock: 3,  chamber: main, tier: middle, size_inch: 12, use: LHW antenna port 2}
     - {name: 3MR,    clock: 3,  chamber: main, size: rectangular, use: No port}
     - {name: 4MU10,  clock: 4,  chamber: main, tier: upper,  size_inch: 10, use: ECH 3.0 kW 7.9 GHz}
-    - {name: 4MM10,  clock: 4,  chamber: main, tier: middle, size_inch: 10, use: LHW antenna port 1}
+    - {name: 4MM10,  clock: 4,  chamber: main, tier: middle, size_inch: 10, use: LHW antenna port 1,
+       note: Assigned to CES and visible bremsstrahlung in the 20231124 port map slides 2 and 4}
     - {name: 4ML10,  clock: 4,  chamber: main, tier: lower,  size_inch: 10, use: Magnetic probe 1}
     - {name: 5MU10,  clock: 5,  chamber: main, tier: upper,  size_inch: 10, use: Limiter and SEE detector feed-through}
     - {name: 5MM10,  clock: 5,  chamber: main, tier: middle, size_inch: 10, use: Carbon limiter}
     - {name: 5ML10,  clock: 5,  chamber: main, tier: lower,  size_inch: 10, use: ECH 6 kW 2.45 GHz}
     - {name: 6MR,    clock: 6,  chamber: main, size: rectangular, use: Entrance,
-       note: fast camera, H-alpha / O I filterscope and hard X-ray detector view through this port}
+       note: Fast camera, Filterscopes 1 and 2, and HXR share this port; 20221226 port assignment slide 4}
     - {name: 7M12,   clock: 7,  chamber: main, size_inch: 12, use: Turbo pump port}
     - {name: 8MU10,  clock: 8,  chamber: main, tier: upper,  size_inch: 10, use: RGA}
     - {name: 8MM10,  clock: 8,  chamber: main, tier: middle, size_inch: 10, use: Thomson scattering laser port}
@@ -3239,7 +3346,8 @@ port_map:
     - {name: 9MU10,  clock: 9,  chamber: main, tier: upper,  size_inch: 10, use: MD feed-through}
     - {name: 9MM10,  clock: 9,  chamber: main, tier: middle, size_inch: 10, use: Thomson scattering viewing port}
     - {name: 9ML10,  clock: 9,  chamber: main, tier: lower,  size_inch: 10, use: Thomson scattering shutter port}
-    - {name: 10MR,   clock: 10, chamber: main, size: rectangular, use: Interferometry / ion Doppler spectroscopy}
+    - {name: 10MR,   clock: 10, chamber: main, size: rectangular, use: Interferometry / ion Doppler spectroscopy,
+       note: 10 o'clock IDS view; 20231124 port map slides 2 and 6}
     - {name: 11M12,  clock: 11, chamber: main, size_inch: 12, use: Triple probe and internal magnetic probe array}
     - {name: 12MU10, clock: 12, chamber: main, tier: upper,  size_inch: 10, use: MD feed-through}
     - {name: 12MM10, clock: 12, chamber: main, tier: middle, size_inch: 10, use: Soft X-ray}
@@ -3249,7 +3357,8 @@ port_map:
     - {name: 2T,     clock: 2,  chamber: top, use: NBI duct and halogen lamp}
     - {name: 3T6,    clock: 3,  chamber: top, size_inch: 6, use: Gas feed (LFS)}
     - {name: 4T6,    clock: 4,  chamber: top, size_inch: 6, use: Gas feed (HFS)}
-    - {name: 5T6,    clock: 5,  chamber: top, size_inch: 6, use: View port}
+    - {name: 5T6,    clock: 5,  chamber: top, size_inch: 6, use: Filterscope viewport,
+       note: F.S. View-port in the 20231124 port assignment slide 16}
     - {name: 6T,     clock: 6,  chamber: top, use: No port}
     - {name: 7T6,    clock: 7,  chamber: top, size_inch: 6, use: 280 GHz interferometer}
     - {name: 8T6,    clock: 8,  chamber: top, size_inch: 6, use: Boron oven}
