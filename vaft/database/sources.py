@@ -996,6 +996,13 @@ STAGE_REPLICATION: Mapping[str, StageReplication] = {
         produced_by="corrective",
         note="sparse optional diagnostic; an ineligible product is recorded, not raised",
     ),
+    "hard_x_rays": StageReplication(
+        source=None,
+        ids=("hard_x_rays",),
+        optional=True,
+        produced_by="corrective",
+        note="FileDB-only archived HXR proxies without absolute radiance calibration",
+    ),
     "camera_visible": StageReplication(
         source=DEFAULT_SOURCE,
         ids=("camera_visible",),

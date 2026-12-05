@@ -17,7 +17,7 @@ from __future__ import annotations
 
 from typing import Iterable, Mapping
 
-#: Every stage the Thomson lineage builds, in a dependency-respecting order.
+#: Every corrective stage, in a dependency-respecting order.
 CORRECTIVE_LINEAGE = (
     "thomson",
     "ces",
@@ -27,6 +27,7 @@ CORRECTIVE_LINEAGE = (
     "resistive_zeff",
     "electron_efit",
     "kinetic_efit",
+    "hard_x_rays",
 )
 
 #: What a run builds when ``stages`` is not given: the measured profiles with the
@@ -51,6 +52,7 @@ UPSTREAM: Mapping[str, tuple[str, ...]] = {
     "resistive_zeff": ("ti_inferred",),
     "electron_efit": ("composition",),
     "kinetic_efit": ("composition",),
+    "hard_x_rays": (),
 }
 
 
@@ -58,7 +60,7 @@ def stage_scope(value: Iterable[str] | str | None) -> frozenset[str] | None:
     """The stages a run builds and judges, from the configuration's ``stages`` key.
 
     ``None`` (the key absent) is :data:`DEFAULT_STAGES`; a list names the scope
-    exactly, so ``ti_inferred`` and ``resistive_zeff`` are requested by name.  A list narrows it: a stage
+    exactly, so ``ti_inferred``, ``resistive_zeff`` and ``hard_x_rays`` are requested by name. A stage
     outside the scope is never scheduled and never judged, so a worker told to
     build ``[thomson, ces]`` does not fail at a profile stage it was never asked
     for.  This is scope, decided before a run -- a stage that runs and finds its

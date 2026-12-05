@@ -1,4 +1,4 @@
-"""The corrective-pipeline worker: run pipeline 2 when a Thomson or CES upload arrives.
+"""Run pipeline 2 when a Thomson or CES upload or an opted-in HXR archive arrives.
 
 The routine worker (:mod:`vaft.database.worker.service`) is driven by the VEST
 SQL ``shot`` table: a new shot number appears, its upload finishes, the routine
@@ -28,8 +28,8 @@ Why a finished shot is *forced* to rerun
 ----------------------------------------
 Pipeline 2's roots have no input files, so Snakemake sees an existing output as
 up to date even after the upload it was built from has been replaced.  A shot
-that changed, or that failed, is therefore run with ``--forcerun`` on the two
-root rules, which reruns everything downstream of them.
+that changed, or that failed, is therefore run with ``--forcerun`` on the
+relevant root rules, which reruns everything downstream of them.
 
 One writer per shot
 -------------------
@@ -256,12 +256,12 @@ def load_corrective_pipeline_config(config: CorrectiveWorkerConfig) -> dict[str,
     data["conda"] = None
     if (data.get("layout") or "filedb") != "filedb":
         raise WorkerConfigError("pipeline 2 requires layout: filedb")
-    if not (data.get("external") or {}).get("data_root"):
+    if config.stages is not None:
+        data["stages"] = list(config.stages)
+    if stage_scope(data.get("stages")) != {"hard_x_rays"} and not (data.get("external") or {}).get("data_root"):
         raise WorkerConfigError(
             "the pipeline configuration needs external.data_root: it is the directory the worker watches for uploads"
         )
-    if config.stages is not None:
-        data["stages"] = list(config.stages)
     return data
 
 
@@ -286,21 +286,24 @@ class UploadSignature:
 
 
 class UploadScanner:
-    """List the Thomson and CES uploads under ``data_root`` and group them by shot.
+    """Group the configured uploads and HXR archive inputs by shot.
 
     Thomson files are recognised by :func:`vaft.machine_mapping.thomson_scattering.thomson_file_shot`
     -- the very patterns the mapper resolves with, in the directories it searches --
     and CES files are ``CES_{shot}.mat`` or ``IDS_{shot}.mat`` in the upload root.
     """
 
-    def __init__(self, data_root: str | os.PathLike[str]):
-        self.data_root = Path(data_root)
+    def __init__(
+        self, data_root: str | os.PathLike[str] | None, *, hxr_root: Path | None = None,
+    ):
+        self.data_root = Path(data_root) if data_root is not None else None
+        self.hxr_root = hxr_root
 
     def scan(self) -> dict[int, UploadSignature]:
         """Every shot with an upload.  Raises :class:`OSError` if the root cannot be read."""
         from vaft.machine_mapping.thomson_scattering import thomson_file_shot
 
-        if not self.data_root.is_dir():
+        if self.data_root is not None and not self.data_root.is_dir():
             raise OSError(f"the upload directory is not available: {self.data_root}")
         found: dict[int, list[tuple[str, int, int]]] = {}
 
@@ -311,7 +314,7 @@ class UploadScanner:
             relative = os.path.relpath(entry.path, self.data_root)
             found.setdefault(shot, []).append((relative, info.st_size, info.st_mtime_ns))
 
-        for subdirectory in _THOMSON_DIRECTORIES:
+        for subdirectory in _THOMSON_DIRECTORIES if self.data_root is not None else ():
             directory = self.data_root / subdirectory if subdirectory else self.data_root
             try:
                 entries = sorted(os.scandir(directory), key=lambda e: e.name)
@@ -325,6 +328,17 @@ class UploadScanner:
                     match = _CES_UPLOAD.match(entry.name)
                     if match is not None:
                         add(int(match.group("shot")), entry)
+        if self.hxr_root is not None and self.hxr_root.is_dir():
+            from vaft.machine_mapping.hard_x_rays import hxr_archive_inputs
+
+            for directory in self.hxr_root.iterdir():
+                if not directory.is_dir() or not directory.name.isascii() or not directory.name.isdecimal():
+                    continue
+                shot = int(directory.name)
+                for path in hxr_archive_inputs(shot, self.hxr_root):
+                    info = path.stat()
+                    name = "legacy/hard_x_rays/" + path.relative_to(self.hxr_root).as_posix()
+                    found.setdefault(shot, []).append((name, info.st_size, info.st_mtime_ns))
         return {shot: UploadSignature(tuple(sorted(files))) for shot, files in found.items()}
 
 
@@ -661,7 +675,11 @@ class CorrectiveRunner(SnakemakeRunner):
     def command(self, plan: RunPlan, configfile: Path) -> list[str]:
         command = super().command(plan, configfile)
         if getattr(plan, "force", False):
-            command += ["--forcerun", *ROOT_RULES]
+            scope = stage_scope(self.pipeline_config.get("stages"))
+            roots = [] if scope == {"hard_x_rays"} else list(ROOT_RULES)
+            if "hard_x_rays" in scope:
+                roots.append("generate_hard_x_rays_ods")
+            command += ["--forcerun", *roots]
         return command
 
 
@@ -702,7 +720,15 @@ class CorrectiveWorker:
             dict(pipeline_config) if pipeline_config is not None else load_corrective_pipeline_config(config)
         )
         self.state = state if state is not None else CorrectiveState(config.state_db)
-        self.scanner = scanner if scanner is not None else UploadScanner(self.pipeline_config["external"]["data_root"])
+        if scanner is None:
+            scan_config = _expand(self.pipeline_config, config.environment())
+            scope = stage_scope(scan_config.get("stages"))
+            data_root = (scan_config.get("external") or {}).get("data_root")
+            hxr_root = None
+            if "hard_x_rays" in scope:
+                hxr_root = Path(scan_config["base_dir"]) / "legacy" / "hard_x_rays"
+            scanner = UploadScanner(data_root if scope != {"hard_x_rays"} else None, hxr_root=hxr_root)
+        self.scanner = scanner
         self.runner = runner if runner is not None else CorrectiveRunner(config, self.pipeline_config)
         self.harvester = harvester if harvester is not None else CorrectiveHarvester(
             self.pipeline_config, paths_workflow_dir=config.paths_workflow_dir, environment=config.environment()
@@ -825,7 +851,8 @@ class CorrectiveWorker:
         return report
 
     def run_forever(self) -> None:
-        logger.info("corrective worker started; watching %s", self.pipeline_config["external"]["data_root"])
+        logger.info("corrective worker started for stages %s",
+                    ", ".join(scoped(stage_scope(self.pipeline_config.get("stages")))))
         self.run_cycle(recover=True)
         while not self._stop.wait(self.config.poll_interval):
             try:

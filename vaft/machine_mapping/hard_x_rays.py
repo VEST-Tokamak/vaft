@@ -1,6 +1,10 @@
 """VEST hard X-ray mapping for the OMAS ``hard_x_rays`` IDS (prototype).
 
-The VEST HXR detector (Lim, Jo et al., Fusion Eng. Des. 170 (2021) 112522) is
+The June 2020 shot CSVs store time-binned events in arbitrary units. Their
+mapping preserves the archived display histogram and labels it as counts
+rather than physical radiance. The later digitizer Eflux product is separate.
+
+The later VEST HXR detector (Lim, Jo et al., Fusion Eng. Des. 170 (2021) 112522) is
 four BC-408 scintillator films of 10/100/200/300 um on SiPM arrays, read in
 current mode on digitizer 17592 channels 61-64 -- the same digitizer, record
 and TTL trigger as the 17592 soft X-ray channels 1-40.  The acquisition script
@@ -44,10 +48,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from hashlib import sha256
+from io import BytesIO
 import json
 from pathlib import Path
 from typing import Any, Mapping
 import warnings
+from xml.etree import ElementTree as ET
 
 import numpy as np
 
@@ -62,6 +69,9 @@ HXR_MODEL_ENERGIES_KEV: tuple[float, ...] = (*HXR_FLUX_ENERGIES_KEV, 210.0)
 HXR_BIN_WIDTH_S = 1e-3
 HXR_BINS_PER_RECORD = 40
 HXR_RAW_CHANNELS = 4
+HXR_HISTORICAL_COLUMNS = 30
+HXR_DISPLAY_BANDS = 100
+HXR_DISPLAY_UNITS = "events per 1 ms time bin and 1 A.U. display-energy bin"
 HXR_SCINTILLATOR_THICKNESS_M: tuple[float, ...] = (10e-6, 100e-6, 200e-6, 300e-6)
 """BC-408 film thickness of digitizer channels 61-64, in order (paper table)."""
 HXR_UNFOLDING_MODEL = {
@@ -129,8 +139,129 @@ def hxr_file_candidates(
     a hand-assembled directory.
     """
     root = resolve_data_root(data_root)
-    filename = f"digitizer_hxr_{variant}_{daq_label}_{int(shot)}.csv"
+    filename = (
+        f"{int(shot)}HXR.csv" if variant == "historical"
+        else f"digitizer_hxr_{variant}_{daq_label}_{int(shot)}.csv"
+    )
     return [root / str(int(shot)) / filename, root / filename, root / "hard_x_rays" / str(int(shot)) / filename]
+
+
+def hxr_archive_inputs(shot: int, data_root: str | Path | None = None) -> tuple[Path, ...]:
+    """Existing files the default archive mapping reads, CSV first.
+
+    Eflux retains precedence if the two processing generations coexist.
+    A missing historical sidecar is reported by the mapper as invalid provenance.
+    """
+    for variant in ("Eflux", "historical"):
+        for source in hxr_file_candidates(shot, variant, data_root):
+            if source.is_file():
+                sidecar = source.with_name("provenance.json")
+                return (source, sidecar) if variant == "historical" and sidecar.is_file() else (source,)
+    return ()
+
+
+def _historical_counts(source: Path, contents: bytes) -> tuple[np.ndarray, np.ndarray]:
+    """Return energy-by-time counts and per-column totals, zeros and overflow."""
+    header = b"," + b",".join(str(i).encode() for i in range(HXR_HISTORICAL_COLUMNS))
+    if contents.partition(b"\n")[0].strip() != header:
+        raise ValueError(f"{source}: invalid historical HXR header.")
+    table = np.loadtxt(BytesIO(contents), delimiter=",", skiprows=1, ndmin=2)
+    if (table.shape != (50_000, HXR_HISTORICAL_COLUMNS + 1)
+            or not np.isfinite(table).all()
+            or not np.array_equal(table[:, 0], np.arange(len(table)))):
+        raise ValueError(f"{source}: invalid historical HXR table or row indices.")
+    counts = np.zeros((HXR_DISPLAY_BANDS, HXR_HISTORICAL_COLUMNS), dtype=int)
+    accounting = np.zeros((3, HXR_HISTORICAL_COLUMNS), dtype=int)
+    for index, column in enumerate(table[:, 1:].T):
+        length = int(column[0])
+        if not (0 <= length < len(column) and length == column[0]):
+            raise ValueError(f"{source}: invalid event count in column {index}.")
+        occupied = column[1:1 + length]
+        if np.any(occupied < 0) or column[1 + length:].any():
+            raise ValueError(f"{source}: invalid event values or nonzero padding in column {index}.")
+        signal = np.round(occupied[occupied > 0], 9)
+        overflow = signal >= 100 * HXR_DISPLAY_BANDS
+        bins = np.floor(signal[~overflow] / 100).astype(int)
+        counts[:, index] = np.bincount(bins, minlength=HXR_DISPLAY_BANDS)
+        accounting[:, index] = length, length - len(signal), np.count_nonzero(overflow)
+    return counts, accounting
+
+
+def hard_x_rays_historical(
+    ods: Any,
+    shot: int,
+    *,
+    csv_file: str | Path,
+    provenance_file: str | Path | None = None,
+) -> None:
+    """Map the June 2020 counts proxy with the verified archival time edges."""
+    from omas import ODS
+
+    source = Path(csv_file).expanduser()
+    sidecar = Path(provenance_file).expanduser() if provenance_file is not None else source.with_name("provenance.json")
+    contents = source.read_bytes()
+    checksum = sha256(contents).hexdigest()
+    try:
+        provenance = json.loads(sidecar.read_text(encoding="utf-8"))
+        if provenance["shot"] != int(shot) or provenance["diagnostic"] != "hard_x_rays":
+            raise ValueError("shot or diagnostic mismatch")
+        record, = (record for record in provenance["files"] if record["file"] == source.name)
+        if record["variant"] != "historical_shot_csv" or record["sha256"] != checksum:
+            raise ValueError("CSV variant or SHA-256 mismatch")
+        timing = record["historical_spectrum_review"]["time_axis"]
+        if timing["unit"] != "ms" or timing["status"] != "reconstructed_from_plotted_spectrum":
+            raise ValueError("no reconstructed shot-time axis")
+        edges = np.asarray(timing["approx_edges_ms"], dtype=float)
+        if edges.shape != (HXR_HISTORICAL_COLUMNS + 1,) or not np.isfinite(edges).all() or not np.allclose(np.diff(edges), 1):
+            raise ValueError("expected 31 finite edges at 1 ms intervals")
+    except (OSError, KeyError, TypeError, ValueError) as error:
+        raise ValueError(f"{sidecar}: invalid historical HXR provenance: {error}") from error
+
+    counts, accounting = _historical_counts(source, contents)
+    time_edges = edges * 1e-3
+    time = (time_edges[:-1] + time_edges[1:]) / 2
+    props = "hard_x_rays.ids_properties"
+    base = "hard_x_rays.channel.0"
+    source_uri = source.resolve().as_uri()
+    set_path(ods, f"{props}.homogeneous_time", 1)
+    set_path(ods, f"{props}.name", "VEST historical HXR event counts")
+    set_path(ods, f"{props}.comment",
+             "Uncalibrated HXR event counts in radiance.data; see code.parameters for actual units and A.U. bin edges. "
+             "Validity -2 applies to use as physical radiance. Shot time was reconstructed from the archived spectrum.")
+    version = getattr(ods, "imas_version", "3.41.0")
+    if version.startswith("4."):
+        set_path(ods, f"{props}.provenance.node.0.reference.0.name", source_uri)
+    else:
+        set_path(ods, f"{props}.source", str(source))
+        set_path(ods, f"{props}.provenance.node.0.sources", [source_uri])
+    set_path(ods, "hard_x_rays.time", time)
+    set_path(ods, base, {} if isinstance(ods, dict) else ODS(imas_version=version))
+    set_path(ods, f"{base}.name", "Archived HXR events (uncalibrated)")
+    for index in range(HXR_DISPLAY_BANDS):
+        empty_band = {} if isinstance(ods, dict) else ODS(imas_version=version)
+        set_path(ods, f"{base}.energy_band.{index}", empty_band)
+    set_path(ods, f"{base}.radiance.data", counts.astype(float))
+    set_path(ods, f"{base}.radiance.validity", -2)
+    set_path(ods, f"{base}.radiance.validity_timed", np.full(len(time), -2, dtype=int))
+
+    parameters = ET.Element("parameters")
+    for key, value in {
+        "shot": str(shot),
+        "source_csv_sha256": checksum,
+        "data_representation": "uncalibrated_event_count_histogram",
+        "stored_units": HXR_DISPLAY_UNITS,
+        "calibration_status": "uncalibrated; no eV conversion or radiance normalization",
+        "axis_order": "display_energy_bin,time_bin",
+        "display_energy_bin_edges_au": " ".join(f"{i + 0.5:.1f}" for i in range(HXR_DISPLAY_BANDS + 1)),
+        "time_bin_edges_s": " ".join(f"{edge:.12g}" for edge in time_edges),
+        "time_reference": "approximate VEST shot time from the historical spectrum plot",
+        "archived_entries_per_time_bin": " ".join(map(str, accounting[0])),
+        "occupied_zeros_per_time_bin": " ".join(map(str, accounting[1])),
+        "positive_events_above_display_per_time_bin": " ".join(map(str, accounting[2])),
+    }.items():
+        ET.SubElement(parameters, key).text = value
+    set_path(ods, "hard_x_rays.code.name", "vaft.machine_mapping.hard_x_rays")
+    set_path(ods, "hard_x_rays.code.parameters", ET.tostring(parameters, encoding="unicode"))
 
 
 def _resolve_hxr_file(shot: int, variant: str, data_root: str | Path | None, explicit: str | Path | None) -> Path:
@@ -193,11 +324,13 @@ def hard_x_rays(
     *,
     data_root: str | Path | None = None,
     flux_file: str | Path | None = None,
+    historical_file: str | Path | None = None,
+    provenance_file: str | Path | None = None,
     time_offset: float | None = None,
     time_reference: str = "auto",
     trigger_settings_path: str | Path | None = None,
 ) -> None:
-    """Map one archived VEST HXR Eflux record into ``hard_x_rays``.
+    """Map archived VEST HXR Eflux or verified historical counts into ``hard_x_rays``.
 
     Fills a single channel whose ``radiance.data`` is ``(energy, time)``, the
     IDS coordinate order.  ``time_offset`` (s) overrides the trigger settings;
@@ -205,9 +338,28 @@ def hard_x_rays(
 
     ``data_root`` is the ``legacy/hard_x_rays`` directory of a FileDB (or its
     parent ``legacy``); the packaged default holds no HXR data.
+
+    When no Eflux is available, the default maps a historical CSV with its
+    provenance sidecar. Pass ``historical_file`` to select that format explicitly.
+    Its time axis comes from the sidecar without applying digitizer offsets.
     """
     if time_reference not in {"auto", "archive"}:
         raise ValueError("time_reference must be 'auto' or 'archive'.")
+    if flux_file is not None and historical_file is not None:
+        raise ValueError("Choose either flux_file or historical_file.")
+    if historical_file is None and flux_file is None:
+        inputs = hxr_archive_inputs(shot, data_root)
+        if inputs and inputs[0].name == f"{int(shot)}HXR.csv":
+            historical_file = inputs[0]
+        elif inputs:
+            flux_file = inputs[0]
+    if historical_file is not None:
+        if time_offset is not None or time_reference != "auto" or trigger_settings_path is not None:
+            raise ValueError("Historical HXR time is defined by the provenance sidecar.")
+        hard_x_rays_historical(ods, shot, csv_file=historical_file, provenance_file=provenance_file)
+        return
+    if provenance_file is not None:
+        raise ValueError("provenance_file applies to historical HXR CSVs.")
     source = _resolve_hxr_file(int(shot), "Eflux", data_root, flux_file)
     flux = load_hxr_flux_csv(source)
 
@@ -264,12 +416,20 @@ def hard_x_rays(
     )
 
 
-def hard_x_rays_from_flux_csv(shot: int, *, consistency_check: bool = True, **kwargs: Any):
+def hard_x_rays_from_flux_csv(
+    shot: int,
+    *,
+    consistency_check: bool = True,
+    data_root: str | Path | None = None,
+    flux_file: str | Path | None = None,
+    **kwargs: Any,
+):
     """Create a shot-level ODS holding one HXR Eflux record."""
     from omas import ODS
 
     ods = ODS(consistency_check=consistency_check)
-    hard_x_rays(ods, shot, **kwargs)
+    source = _resolve_hxr_file(int(shot), "Eflux", data_root, flux_file)
+    hard_x_rays(ods, shot, flux_file=source, **kwargs)
     return ods
 
 
@@ -283,6 +443,8 @@ __all__ = [
     "HXRTimeAlignment",
     "hard_x_rays",
     "hard_x_rays_from_flux_csv",
+    "hard_x_rays_historical",
+    "hxr_archive_inputs",
     "hxr_file_candidates",
     "load_hxr_flux_csv",
     "load_hxr_raw_csv",

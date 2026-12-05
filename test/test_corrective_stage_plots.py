@@ -10,8 +10,9 @@ from vaft.database import production_qa as qa
 from vaft.database.corrective_lineage import CORRECTIVE_LINEAGE
 
 
-def test_every_corrective_stage_declares_a_plot_set_and_none_is_required():
-    for stage in CORRECTIVE_LINEAGE:
+def test_the_profile_lineage_declares_optional_plots_and_hxr_has_no_plot_recipe():
+    assert set(CORRECTIVE_LINEAGE) - set(qa.stages()) == {"hard_x_rays"}
+    for stage in set(CORRECTIVE_LINEAGE) & set(qa.stages()):
         entries = qa.validation_plots(stage)
         assert entries, stage
         assert all(not entry.required for entry in entries), (
@@ -21,7 +22,7 @@ def test_every_corrective_stage_declares_a_plot_set_and_none_is_required():
 
 
 def test_the_filenames_are_unique_within_a_stage_and_png():
-    for stage in CORRECTIVE_LINEAGE:
+    for stage in set(CORRECTIVE_LINEAGE) & set(qa.stages()):
         names = qa.stage_plot_filenames(stage)
         assert len(set(names)) == len(names) and all(n.endswith(".png") for n in names), stage
 
@@ -30,7 +31,7 @@ def test_every_declared_recipe_is_a_registered_plot():
     from vaft.plot import canonical_names
 
     known = set(canonical_names())
-    for stage in CORRECTIVE_LINEAGE:
+    for stage in set(CORRECTIVE_LINEAGE) & set(qa.stages()):
         for entry in qa.validation_plots(stage):
             assert entry.plot in known, (stage, entry.plot)
 
