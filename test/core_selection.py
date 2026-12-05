@@ -216,6 +216,10 @@ CORE_MODULES: tuple[str, ...] = (
     "test_docs_plasma_model_guide.py",
     "test_formula_docstrings.py",
     "test_notebook_outputs.py",
+    # Notebook output cleaner, inventory and budget (#2597): JSON reads, small
+    # synthetic PNGs and a throw-away git repository; no kernel.
+    "test_notebook_output_budget.py",
+    "test_notebook_output_cleaner.py",
     "test_packaging_issue45.py",
     "test_process_docstrings.py",
     # Reference-sample release lock: a reference_id never names new bytes (#2328).
