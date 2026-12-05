@@ -1,4 +1,4 @@
-"""The main-chamber gauge changed from a PKR 251 to an IKR 251 at 46993."""
+"""The saved pressure input switched from a PKR 251 to an IKR 251 at 46993."""
 
 from __future__ import annotations
 
@@ -52,6 +52,7 @@ from vaft.machine_mapping.barometry import (  # noqa: E402
     GAUGE_TYPES,
     gauge_type,
     main_gauge_identity,
+    main_gauge_port_reference,
     resolve_gauge_identity,
     vfit_barometry_dynamic,
     vfit_barometry_static,
@@ -86,6 +87,24 @@ def test_the_registry_resolves_each_era_to_its_gauge_type(shot, name, index, typ
     assert identity["type_name"] != "Penning"
 
 
+@pytest.mark.parametrize(("shot", "physical_number"), [(46992, 1), (46993, 4), (47176, 4), (49298, 4)])
+def test_main_pressure_reference_is_the_shared_8l6_flange(shot, physical_number):
+    geometry = main_gauge_port_reference(shot)
+    assert geometry["port"] == "8L6"
+    assert geometry["physical_gauge_number"] == physical_number
+    assert geometry["r_m"] == pytest.approx(0.6475)
+    assert geometry["z_m"] == pytest.approx(-0.9795)
+    assert geometry["phi_rad"] == pytest.approx(2 * np.pi / 3)
+    assert "CF6 flange outer face" in geometry["reference_plane"]
+    assert geometry["cad_sources"][0]["occurrences"] == [3606, 3224, 2864, 2850]
+
+
+def test_port_geometry_provenance_is_isolated_between_loads():
+    geometry = main_gauge_port_reference(46992)
+    geometry["cad_sources"][0]["occurrences"].clear()
+    assert main_gauge_port_reference(46993)["cad_sources"][0]["occurrences"]
+
+
 def _fake_raw(monkeypatch, volts: float = 3.0) -> None:
     time = np.linspace(0.0, 0.5, 501)
     monkeypatch.setattr(
@@ -102,6 +121,7 @@ def test_the_written_ods_carries_the_era_identity(monkeypatch, shot, name, index
     assert ods["barometry.gauge.0.type.index"] == index
     assert ods["barometry.gauge.0.type.name"] == type_name
     assert model in ods["barometry.gauge.0.type.description"]
+    assert "barometry.gauge.0.position" not in ods
 
 
 @pytest.mark.parametrize("shot", [46992, 46993])
