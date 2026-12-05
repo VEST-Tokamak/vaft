@@ -16,13 +16,52 @@ with `cadquery-ocp`.
 | Bore axis | misses the machine axis by 0.005 mm; axial component 0 | CAD |
 | Direction | (k_R, k_phi, k_Z) = (−1, 0, 0), so both steering angles are 0 | CAD |
 | Polarization | TE10 E-field vertical: the WR340 narrow wall spans Z and the broad wall spans phi | CAD |
-| Quartz window | R = 0.873–0.883 m on axis | CAD |
+| Quartz window | R = 0.873–0.883 m on axis, centre R ≈ 0.878 m | CAD |
 | WR284 end | R = 0.893 m | CAD |
 | phi | 210° | Port map (`5ML10`, clock 5; clock numbers run clockwise, so IMAS phi = (−30° × clock) mod 360°, `vaft.machine_mapping.conventions`); the CAD has no toroidal datum |
 
-The following points are provisional until the EC officer confirms them:
+## Operator response and coordinate cross-check
 
-- The z value assumes that the shield's local +Y axis points up and that the shield centre is
-  the midplane. Lower tier −360 mm agrees with the port name.
-- The installation is assumed to apply to every shot that has ECH power recorded (from about
-  shot 29500 on).
+The 2026-09-21 attachment was retrieved and the STEP SHA-256 matched the
+recorded revision. OpenCascade reran the extractor on this exact file and
+reproduced the mapped launch position and the wall-exit and window stations.
+The tiny CAD tangential component of the inward bore direction
+(`k_phi = -6e-6`, bore-axis miss 0.005 mm) is represented by zero steering.
+
+The EC officer's 2026-09-21 response identifies the installed 2.45 GHz, 6 kW head
+as GS06520 (TMH66), with SM1280 power supply. The GS10040 (TM100) drawing is
+reference hardware. The response specifies nominal X-mode launch with no
+separate antenna after the window. The CAD vertical TE10 E-field corroborates
+that nominal polarization for a toroidal magnetic field. A shot-dependent
+mode fraction still needs the field and polarization at launch.
+
+The response gives the quartz-window centre as (R, theta, Z) =
+(0.88 m, 2.61 rad, -0.36 m) and window dimensions 10 mm thick by
+82.1 mm toroidally by 44 mm vertically. The STEP quartz solid projects to
+10.000 x 82.136 x 44.036 mm along the radial, toroidal and vertical axes.
+The on-axis centre is about 0.878 m, 2 mm from the reported value.
+The vessel-wall tube exit at R = 0.8021 m defines the mapped launch point.
+
+At 5 o'clock, a clockwise angle from 12 o'clock is 150 degrees (2.618 rad).
+VAFT uses the counter-clockwise IMAS angle 210 degrees (3.665 rad). If the
+window theta uses that same origin and clockwise sign, 2.61 rad transforms
+to 210.46 degrees. The 0.46 degree residual is consistent with a nominal
+port angle. The STEP assembly does not independently establish the azimuth
+origin or sign, so the mapper uses the port map. The matching -0.36 m values
+support the lower-tier assignment. The CAD still assumes shield local +Y
+is machine up and the shield centre is the midplane.
+
+The detector pair samples the directional coupler after the circulator and
+before the 3-stub tuner, WR340-WR284 transition and quartz window. Fields
+27/28 record voltage through the ZX47-40+ chain and fields 103/104 store W.
+The operator confirmed the legacy voltage-to-kW formula. The attached
+ZX47-40+ datasheet gives a typical -25 mV/dB detector slope and -40 to
++15 dBm range at 1-5 GHz. The SM1280 manual lists separate configurable
+analog monitor outputs. The net power at the upstream reference plane
+excludes downstream losses. Absolute calibration still needs the
+individual forward/reflected coupling and loss budgets.
+
+The first and last shots with this exact installation are unverified.
+The geometry revision begins at shot 29500 as a provisional boundary.
+See [CAD review #266](https://github.com/VEST-Tokamak/vaft/issues/266#issuecomment-5856634275)
+and [power-chain review #165](https://github.com/VEST-Tokamak/vaft/issues/165#issuecomment-5856634419).

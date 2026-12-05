@@ -1,8 +1,8 @@
 """VEST 6 kW 2.45 GHz ECH power mapped into the IMAS ``ec_launchers`` IDS.
 
 The source is the pair of slow-DAQ log-detector voltages on the ECH line at
-port 5ML10: field 27 (forward) and field 28 (reflected), 25 kHz over 0-1 s,
-recorded from shot ~29500 onward.  Both go through the legacy
+port 5ML10: field 27 (forward) and field 28 (reflected), typically at 25 kHz.
+Archived channels predate the provisional #29500 geometry boundary. Both use the legacy
 VFIT transfer function declared in ``vest.yaml``.
 
 The data dictionary has no forward/reflected leaves, so the IDS stores the net
@@ -47,6 +47,11 @@ BEAM_IDENTIFIER = "5ML10"
 BEAM_FREQUENCY_HZ = 2.45e9
 #: Key of the 6 kW line in ``vest.yaml`` ``0: ec_launchers: beams``.
 BEAM_KEY = "ech_6kw"
+_MEASUREMENT_PLANE = "Directional coupler upstream of the vessel"
+_INSTALLED_MEASUREMENT_PLANE = (
+    "Directional coupler after the circulator and before the 3-stub tuner, "
+    "WR284 transition and quartz window"
+)
 
 
 def steering_angles_from_direction(direction: Any) -> tuple[float, float]:
@@ -113,7 +118,8 @@ def resolve_ec_launcher_geometry(
         ``r``, ``z`` [m], ``phi`` [rad, from the port map], ``direction`` and
         ``polarization`` (unit ``(R, phi, Z)`` vectors) [-],
         ``steering_angle_pol``/``steering_angle_tor`` [rad], ``status``,
-        ``source``, ``launch_plane``, ``port`` and the applied revision.
+        ``source``, ``launch_plane``, ``port``, ``nominal_launch_mode`` (operator
+        description, if configured), and the applied revision.
         ``None`` when no geometry revision covers ``shot``.
     """
     content = load_yaml(_resolve_info_file_path(info_file))
@@ -162,6 +168,7 @@ def resolve_ec_launcher_geometry(
         "status": str(resolved.get("geometry_status", "unspecified")),
         "source": str(resolved.get("source", "")),
         "launch_plane": str(resolved.get("launch_plane", "")),
+        "nominal_launch_mode": resolved.get("nominal_launch_mode"),
         "revision": provenance,
     }
 
@@ -319,7 +326,7 @@ def vest_ec_power(
     Raises
     ------
     vaft.database.raw.RawSignalUnavailableError
-        Field 27 or 28 is absent for the shot (before ~29500).
+        Field 27 or 28 is absent for the shot.
     """
     return _ec_power_on(int(shot), raw_source, time)
 
@@ -374,11 +381,15 @@ def vest_ec_directional_power(
     geometry = resolve_ec_launcher_geometry(shot)
     if geometry is not None:
         source.update(port=geometry["port"], geometry_status=geometry["status"])
+        if geometry["nominal_launch_mode"] is not None:
+            source["nominal_launch_mode"] = geometry["nominal_launch_mode"]
     return {
         "schema_version": 1,
         "shot": int(shot),
         "source": source,
-        "measurement_plane": "Directional coupler upstream of the vessel; downstream losses excluded",
+        "measurement_plane": (
+            _INSTALLED_MEASUREMENT_PLANE if geometry is not None else _MEASUREMENT_PLANE
+        ),
         "time_convention": "daq",
         "requested_window_s": [tstart, tend],
         "traces": traces,
@@ -389,6 +400,7 @@ def _comment(power: Mapping[str, Any], geometry: Mapping[str, Any] | None) -> st
     fields = power["fields"]
     low, high = power["valid_input_range"]["forward"]
     calibration = power["calibration"]
+    plane = _INSTALLED_MEASUREMENT_PLANE if geometry is not None else _MEASUREMENT_PLANE
     return (
         f"VEST {BEAM_NAME} (port {BEAM_IDENTIFIER}) from slow-DAQ log-detector "
         f"voltages: field {fields['forward']} forward, field {fields['reflected']} "
@@ -396,10 +408,9 @@ def _comment(power: Mapping[str, Any], geometry: Mapping[str, Any] | None) -> st
         f"{calibration['scale']:g} * {calibration['base']:g}**((V - "
         f"{calibration['input_offset']:g}) / {calibration['slope']:g}). Detector "
         f"voltages outside [{low:g}, {high:g}] V are masked to NaN. "
-        "beam.power_launched is a net launched-power estimate, forward minus "
-        "reflected, measured upstream of the vessel and NaN where either is "
-        "masked; the calibration is uncertified and values above the 6 kW "
-        "rating occur. "
+        "beam.power_launched estimates net power as forward minus reflected. "
+        f"Measurement plane: {plane}. NaN marks samples where either detector is "
+        "masked. The calibration is uncertified and values above the 6 kW rating occur. "
         + _geometry_comment(geometry)
     )
 
@@ -407,12 +418,14 @@ def _comment(power: Mapping[str, Any], geometry: Mapping[str, Any] | None) -> st
 def _geometry_comment(geometry: Mapping[str, Any] | None) -> str:
     if geometry is None:
         return "Launching position and steering are unset: no geometry era covers this shot."
+    mode = geometry.get("nominal_launch_mode")
+    mode_comment = f"Operator-reported nominal {mode}-mode launch. " if mode else ""
     return (
         f"Launching position ({geometry['launch_plane']}) and steering from "
         f"{geometry['source']}, status {geometry['status']}: z assumes the CAD "
         "shield centre is the midplane and its +Y is up, phi comes from the "
-        f"port map ({geometry['port']}). Mode, O-mode fraction, spot and phase "
-        "are not mapped."
+        f"port map ({geometry['port']}). {mode_comment}"
+        "The IDS mode, O-mode fraction, spot and phase fields are unset."
     )
 
 

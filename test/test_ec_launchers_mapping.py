@@ -237,6 +237,7 @@ def test_diagnostics_stage_maps_ec_launchers_on_the_ec_power_policy(tmp_path):
     with gzip.open(companion, "rt", encoding="utf-8") as handle:
         archive = json.load(handle)
     assert archive["input"]["raw_sha256"] == diagnostics_manifest["input"]["raw_sha256"]
+    assert archive["source"]["nominal_launch_mode"] == "X"
     forward_trace = archive["traces"]["forward"]
     reflected_trace = archive["traces"]["reflected"]
     assert forward_trace["field"] == 27
@@ -316,6 +317,7 @@ def test_6kw_launch_condition_is_the_cad_port_axis_at_the_vessel_wall():
     assert geometry["z"] == pytest.approx(-0.360)
     # phi is the port map's, not a number copied into the launcher block.
     assert geometry["port"] == "5ML10"
+    assert geometry["nominal_launch_mode"] == "X"
     assert geometry["phi"] == pytest.approx(port_phi("5ML10"))
     assert np.rad2deg(geometry["phi"]) == pytest.approx(210.0)
     # Radial, horizontal bore: no steering, and exactly zero rather than -0.0.

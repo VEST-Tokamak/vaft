@@ -2062,11 +2062,14 @@
   #     z, and the first flips its sign. Lower tier agrees with the port name
   #     5ML10.
   #   - phi: the CAD has no toroidal datum; it comes from the port map.
-  #   - era: this installation is assumed for every shot with ECH power
-  #     recorded (fields 27/28 from ~29500); an earlier launcher is not known.
-  # Mode, O-mode fraction, spot and phase are deliberately absent. The TE10
-  # E-field is vertical (WR340 broad wall toroidal, 86.4 mm), recorded below as
-  # hardware polarization only: the O/X split depends on the local field pitch.
+  #   - era: 29500 is the provisional boundary for this installation. Earlier
+  #     27/28 waveforms do not establish the launcher position for those shots.
+  # The operator's 2026-09-21 response identifies the installed head as
+  # GS06520 (TMH66) and the launcher as nominal X-mode. The vertical TE10
+  # E-field and nominal mode describe the hardware. The IDS does not carry
+  # a shot-specific O/X fraction, beam spot or phase. The response's window
+  # azimuth of 2.61 rad is consistent with clockwise port angle; its datum
+  # and sign are not established by the STEP file. Use the IMAS port map.
   ec_launchers:
     beams:
       ech_6kw:
@@ -2074,7 +2077,7 @@
         # TM066/SM1280) live in the module beside the power mapping.
         port: 5ML10
         # The whole geometry is era-bound: a shot outside every era has none.
-        era_only_keys: [geometry_status, source, launch_plane, launching_position, direction, polarization, stations]
+        era_only_keys: [geometry_status, source, launch_plane, launching_position, direction, polarization, nominal_launch_mode, stations]
         revisions:
           - from_shot: 29500
             geometry_status: provisional
@@ -2086,6 +2089,7 @@
             # TE10 E-field direction (e_R, e_phi, e_Z); provenance only, no
             # IMAS node carries it.
             polarization: [0.0, 0.0, 1.0]
+            nominal_launch_mode: X  # EC officer, 2026-09-21
             # Upstream stations on the same axis (on-axis R), provenance only.
             stations:
               quartz_window_r: [0.873, 0.883]
