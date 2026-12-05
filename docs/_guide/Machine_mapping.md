@@ -180,9 +180,12 @@ found 62 supported estimates, 17 provisional estimates, and 57 unresolved cases.
 and timing evidence. Each power mapping also requires a verified forward/reflected channel pair, its applicable
 RF chain calibration, and a transfer to the antenna feed.
 
-- **18610, 28 February 2018.** The contemporary campaign figure matches the MSO58 CH3 Kly_FW monitor with a
-  scope-zero offset of about +281.86 ms. The separate MDO4104B CH1 trace matches at +280.00 ms. Treat these
-  as instrument-specific alignments. The 23 and 27 February absolute offsets remain unresolved.
+- **18610, 28 February 2018 (first pilot candidate).** The campaign figure matches MSO58 CH3 at a scope-zero offset
+  of +281.86 ms and the separate MDO4104B CH1 trace at +280.00 ms. The same-shot Origin project labels
+  the MSO58 pairs CH1/CH2 `Kly_FW`/`Kly_RF` and CH3/CH4 `Kly_After_FW`/`Kly_After_RF`.
+  All four MSO58 exports share the anchored time grid. The February 28 workbooks record correction terms
+  but do not bind them to 18610's monitor channels or to the antenna feed. The pilot remains on hold for
+  that calibration. The 23 and 27 February absolute offsets remain unresolved.
 - **19562, 30 May 2018.** The 10,000-point antenna-envelope capture gives a response-based scope-zero estimate
   of +280.1 ms. Its separate pickup-carrier capture uses +304 ms.
 - **22645, 22 May 2019.** The RF figure and ShotLog tie the experiment to this shot. The inspected sources

@@ -1,11 +1,16 @@
 import json
-from dataclasses import replace
+from dataclasses import asdict, replace
+from importlib.util import module_from_spec, spec_from_file_location
+from pathlib import Path
 
 import numpy as np
 from omas import ODS, load_omas_json, save_omas_json
 import pytest
 
+from vaft.database.filedb import FileDB
+from vaft.database.sources import replication_for_stage
 from vaft.machine_mapping import LHFWPowerProvenance, write_lh_antenna_power
+from vaft.omas import load, save
 
 
 @pytest.fixture
@@ -98,3 +103,46 @@ def test_schema_checked_round_trip_preserves_power_and_provenance(power_input, t
     np.testing.assert_array_equal(
         restored["lh_antennas.antenna.0.power_reflected.data"], power_input["reflected_w"]
     )
+
+
+def test_corrective_ingest_is_explicit_and_preserves_diagnostics(power_input, tmp_path):
+    script = Path(__file__).resolve().parents[1] / (
+        "workflow/automatic_pipeline_2_corrective_data_update/ingest_external_diagnostics.py"
+    )
+    spec = spec_from_file_location("test_lhfw_ingest", script)
+    ingest = module_from_spec(spec)
+    spec.loader.exec_module(ingest)
+    db = FileDB(tmp_path)
+    baseline_path = db.omas_product("diagnostics", shot=1)
+    baseline_path.parent.mkdir(parents=True)
+    baseline = ODS(consistency_check=True)
+    baseline["magnetics.ids_properties.comment"] = "Existing magnetics"
+    save(baseline, baseline_path)
+    original = baseline_path.read_bytes()
+
+    qualified = tmp_path / "legacy/lh_antennas/1/qualified_power.json"
+    qualified.parent.mkdir(parents=True)
+    payload = dict(power_input, schema_version=1, provenance=asdict(power_input["provenance"]))
+    for field in ("time_s", "forward_w", "reflected_w"):
+        payload[field] = payload[field].tolist()
+    qualified.write_text(json.dumps(payload), encoding="utf-8")
+
+    product = db.omas_product("lh_antennas", shot=1)
+    assert ingest.main(["--root", str(tmp_path)]) == 0
+    assert not product.exists()
+
+    assert ingest.main(["--root", str(tmp_path), "--diagnostic", "lh_antennas", "--shot", "1"]) == 0
+    first = product.stat()
+    restored = load(product, imas_version="3.41.0")
+    assert set(restored.keys()) == {"lh_antennas"}
+    antenna = restored["lh_antennas.antenna.0"]
+    for key, values in (("power_forward", "forward_w"), ("power_reflected", "reflected_w")):
+        np.testing.assert_array_equal(antenna[f"{key}.time"], power_input["time_s"])
+        np.testing.assert_array_equal(antenna[f"{key}.data"], power_input[values])
+    assert ingest.ingest(tmp_path, ["lh_antennas"], shots=[1])["skipped"] == 1
+    assert product.stat().st_mtime_ns == first.st_mtime_ns
+    assert baseline_path.read_bytes() == original
+    publication = replication_for_stage("lh_antennas")
+    assert publication.ids == ("lh_antennas",)
+    assert publication.source == "main"
+    assert "magnetics" in replication_for_stage("diagnostics").ids
