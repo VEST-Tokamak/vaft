@@ -305,7 +305,7 @@ paths are **category-prefixed**; flat calls such as `data_path("39915.json")` ar
 | Call | Content |
 |---|---|
 | `vaft.data.sample(39915)` | ODS sample (also `41524` and `41672` — see `vaft.data.available_samples()`) |
-| `vaft.data.sample(39915, representation="imas")` | the same shot as an IMAS NetCDF container (repository checkout only: the wheel ships the OMAS form, which `vaft.imas.load` also reads) |
+| `vaft.data.sample(39915, representation="imas")` | the same shot as an IMAS NetCDF container (a Release asset outside the wheel, downloaded once into the shared cache; the wheel ships the OMAS form, which `vaft.imas.load` also reads) |
 | `data_path("efit/g039915.00319")` | GEQDSK sample |
 | `data_path("legacy/shot_44740.json.gz")` | gzipped raw-DAQ dump used by the offline loader |
 

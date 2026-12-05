@@ -310,6 +310,21 @@ def check_catalog_coverage(track: Track, env: dict[str, str], *, quiet: bool = F
                 print(f"      {line}")
 
 
+def _released_sample_digests(root: Path) -> dict[str, str]:
+    """``vaft/data/samples/<shot>/<file> -> sha256`` for every released file the lock of ``root`` records."""
+    lock = root / "vaft" / "data" / "samples" / "release_lock.yaml"
+    if not lock.is_file():
+        return {}
+    digests = {}
+    for entry in (_load_yaml(lock) or {}).get("references") or []:
+        if entry.get("status") != "published" or entry.get("current") is not True:
+            continue  # a superseded entry's path now names its successor's bytes
+        directory = Path(str(entry["manifest"])).parent.as_posix()
+        for asset in entry.get("assets") or []:
+            digests[f"vaft/data/{directory}/{asset['path']}"] = str(asset["sha256"])
+    return digests
+
+
 def _verify_generated_from_track(track: Track, snapshot: Path, module: str) -> None:
     """Prove the generator read *this* tree and not another installed copy.
 
@@ -321,8 +336,19 @@ def _verify_generated_from_track(track: Track, snapshot: Path, module: str) -> N
     pairs = _declared_sources(snapshot)
     if not pairs:
         raise BuildError(f"{track.name}: {snapshot.name} records no source checksums to verify")
+    released = _released_sample_digests(track.root)
     for relative, recorded in pairs:
         source = track.root / relative
+        if not source.is_file() and relative in released:
+            # A reference-sample file whose bytes live on the Release, not in
+            # this tree (#2331, #207): the track's own lock pins them, and the
+            # generator resolved them through the verified cache.
+            if released[relative] != recorded:
+                raise BuildError(
+                    f"{track.name}: {snapshot.name} records {relative} as {recorded[:12]} but the "
+                    f"track's release lock pins {released[relative][:12]}."
+                )
+            continue
         if not source.is_file():
             raise BuildError(f"{track.name}: {snapshot.name} names a missing source {relative}")
         actual = hashlib.sha256(source.read_bytes()).hexdigest()
