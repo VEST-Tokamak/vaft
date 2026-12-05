@@ -184,3 +184,51 @@ measured coupling and attenuation in dB and convert explicitly with
 applicable shot era, and uncertainty with the coefficients. Use the
 vendor curve as a starting point for the fit. [Mini-Circuits application
 note AN47-001](https://www.minicircuits.com/appdoc/AN47-001.html)
+
+### NAS plots and the 44276 transient
+
+Searches of the campaign author's NAS power and oscilloscope folders,
+shot-number filenames, and adjacent operations decks did not identify a
+separate scope trace or reference-meter export for shots 44275–44277.
+The November 4 operations presentation
+(`EBW20241104PF2ForceBalance.v3.pptx`, slides 8–10) shows upper EC power
+in kW and cumulative energy in kW·s for 44276, 44277 and 44278. The
+44276/44277 curves end around 0.029–0.030 kW·s at 305 ms. The figures
+are embedded images with no attached numeric workbook or meter file.
+A replay with the mW-to-W correction and trial phase exclusion gives
+0.0302 and 0.0308 kW·s over 295–305 ms, respectively, using linear
+interpolation for this comparison only. The figures corroborate the
+scale used in the campaign analysis. Their meter provenance is unknown.
+
+The 44276 candidate peak occurs at 300.212 ms. Field 228 falls to
+0.7066 V for one native sample, and field 230 changes at the same sample.
+The candidate net is 23.94 kW, between 4.17 and 3.84 kW on adjacent
+samples. Fields 228 and 230 share the native 40.0016 µs clock. Their
+largest positive excursions recur every five samples (200.008 µs).
+The same phase pattern occurs in shots 44286 and 44291 with the ShotLog
+marking no ECH, and in shot 44292 with a failed HV application. In the
+296–304 ms window on 44276, all 65 steps above 0.28 V on both channels
+have the same sign. The evidence favors shared electrical pickup in
+the measurement chain. A synchronized independent capture is still
+needed to isolate the component producing it.
+
+Trial exclusion of native sample index modulo five equal to zero on
+44276 changes its net median from 2.89 to 2.95 kW and reduces its
+maximum from 23.94 to 12.49 kW. The residual peaks and the unverified
+hardware origin make this a diagnostic comparison. The replay applies
+its documented voltage cut and retains peak statistics.
+
+### Read-only verification for other EC channels
+
+Use `python -m vaft.validation.studies.ec_launcher_cad_266.verify_legacy_ec_power`
+with an archived shot, its raw dump, and the group `6kw`, `7.875ghz`,
+or `diagnostics`. This validation compares archived conversions on matching
+native clocks and reports missing inputs and coefficient mismatches.
+
+| Shot | Result |
+| --- | --- |
+| 23120 | Both 6 kW pairs match the catalogue. |
+| 28942 and 28956 | All three 7.875 GHz pairs match the historical coefficients. The latter stores tens of MW from near-zero voltages. |
+| 29032 | Raw 96–98 available; all three stored fields missing. |
+| 44261 | Oscillator 96 → 249 matches the catalogue variant; both directional pairs are missing. |
+| 3289 | All four 159–162 → 164–167 pairs match the catalogue; source assignments stay unresolved. |
