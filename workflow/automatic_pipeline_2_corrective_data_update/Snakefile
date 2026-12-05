@@ -28,8 +28,8 @@ from pathlib import Path
 # Command-line `--configfile` files are deep-merged over these.
 configfile: str(Path(workflow.basedir) / "config.yaml")
 
-SCRIPT_DIR = Path(workflow.basedir)
-PIPELINE1_DIR = SCRIPT_DIR.parent / "automatic_pipeline_1_routine_data_processing"
+SCRIPT_DIR = Path(workflow.basedir).as_posix()
+PIPELINE1_DIR = Path(SCRIPT_DIR).parent / "automatic_pipeline_1_routine_data_processing"
 sys.path.insert(0, str(PIPELINE1_DIR))
 from paths import (
     FILEDB,
@@ -234,14 +234,13 @@ rule generate_interferometer_ods:
         PATHS.shot_pattern("log", "generate_interferometer_ods")
     params:
         data_root=DATA_ROOT,
-        filedb_root=BASE_DIR,
-        script=(SCRIPT_DIR / "generate_interferometer_ods.py").as_posix()
+        filedb_root=BASE_DIR
     conda:
         CONDA if CONDA else None
     shell:
         """
         mkdir -p $(dirname {log:q})
-        python {params.script:q} \
+        python "{SCRIPT_DIR}/generate_interferometer_ods.py" \
             --shot {wildcards.shot} \
             --data-root={params.data_root:q} \
             --filedb-root {params.filedb_root:q} \
