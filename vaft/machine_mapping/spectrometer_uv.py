@@ -81,10 +81,12 @@ def resolve_filterscope_geometry(shot: int, *, info_file: str | None = None) -> 
     Path coordinates are (R, Z) in metres with a separately derived IMAS port
     phi in radians when the port is identified. Estimated paths carry their
     assumed ports separately. ShotLog adjustments retain the recorded units
-    alongside display estimates and do not identify a moved head.
+    alongside display estimates and do not identify a moved head. Survey
+    fields of view are registered in R-Z only, with source shot and slide.
     """
     config = resolve_vest_diagnostic(shot, "filterscope_geometry", info_file=info_file)
     paths = {}
+    survey_fields_of_view = {}
     for key, path in config["paths"].items():
         coordinates = np.asarray(path["rz_m"], dtype=float)
         if (coordinates.shape != (2, 2) or not np.isfinite(coordinates).all()
@@ -98,6 +100,30 @@ def resolve_filterscope_geometry(shot: int, *, info_file: str | None = None) -> 
                                   for candidate in path.get("candidate_ports", ())},
             "sources": {source: config["sources"][source] for source in path["source_keys"]},
         }
+        if "fov_rz" in path:
+            fov = path["fov_rz"]
+            survey = config["survey_fov"]
+            transform = survey["pixel_transform"]
+            x, y = np.asarray(fov["polygon_pixels"], dtype=float).T
+            digitized = np.column_stack((
+                (x - transform["r0_px"]) / transform["r_pixels_per_m"],
+                (transform["z0_px"] - y) / transform["z_pixels_per_m"],
+            ))
+            if not np.array_equal(np.round(digitized, 3), fov["polygon_m"]):
+                raise ValueError(f"Filterscope FOV coordinates disagree with slide pixels for {key}")
+            if key not in config["observations"].get(fov["shot"], ()):
+                raise ValueError(f"Filterscope FOV source shot does not use path {key}")
+            estimate = survey["toroidal_estimate"]
+            survey_fields_of_view[key] = {
+                **fov,
+                "value_kind": "schematic R–Z field of view digitized from slide shading",
+                "sources": {survey["source_key"]: config["sources"][survey["source_key"]]},
+                "pixel_transform": transform,
+                "toroidal_estimate": {
+                    **estimate,
+                    "half_angle_rad": float(np.deg2rad(estimate["half_angle_deg"])),
+                },
+            }
     observed = config["observations"].get(shot, ())
     for key in observed:
         if key not in paths:
@@ -145,6 +171,7 @@ def resolve_filterscope_geometry(shot: int, *, info_file: str | None = None) -> 
         "observation_sources": observation_sources,
         "adjustment": adjustment,
         "estimated_paths": estimates,
+        "survey_fields_of_view": survey_fields_of_view,
     }
 
 

@@ -476,13 +476,17 @@ def test_filterscope_schematic_ports_and_shot_settings():
     family = ("spectrometer_uv",)
     for shot, phis in ((40530, [210]), (41646, [270, 90]), (46642, [180])):
         data["dataset_description.data_entry.pulse"] = shot
-        records = machine_geometry_registry(data, families=family)
+        records = [record for record in machine_geometry_registry(data, families=family)
+                   if record.semantic == "trajectory"]
         np.testing.assert_allclose([np.rad2deg(record.phi[0]) for record in records], phis)
         assert all(project_machine_geometry(record, "3d") is not None for record in records)
         assert all("schematic" in record.label for record in records)
 
     data["dataset_description.data_entry.pulse"] = 40531
-    record, *estimates = machine_geometry_registry(data, families=family)
+    record, *estimates = (
+        record for record in machine_geometry_registry(data, families=family)
+        if record.semantic == "trajectory"
+    )
     assert record.phi is None and project_machine_geometry(record, "top") is None
     np.testing.assert_allclose([np.rad2deg(estimate.phi[0]) for estimate in estimates], [270, 90])
     assert all(json.loads(estimate.provenance_json)["port"] is None for estimate in estimates)
@@ -521,3 +525,44 @@ def test_filterscope_reference_vertical_paths_are_visible_in_top_view():
     assert sum(layer.kind == "points" for layer in model.layers) == 3
     assert any("HR4000 5T6" in layer.label for layer in model.layers)
     assert all("schematic" in layer.label for layer in model.layers)
+
+
+def test_filterscope_survey_fov_uses_the_source_shots_and_only_projects_to_rz():
+    from omas import ODS
+
+    from vaft.data import unified_diagnostics_fixture, unified_diagnostics_manifest
+    from vaft.machine_mapping.spectrometer_uv import resolve_filterscope_geometry
+
+    data = ODS()
+    data["dataset_description.data_entry.machine"] = "VEST"
+    family = ("spectrometer_uv",)
+    for shot, key, slide, port, candidates in (
+        (40529, "middle_survey", 7, None, ["6MR"]),
+        (40530, "top_survey", 9, "5T6", []),
+        (40531, "bottom_survey", 8, None, ["3B6", "9B6"]),
+    ):
+        data["dataset_description.data_entry.pulse"] = shot
+        fov, = (record for record in machine_geometry_registry(data, families=family)
+                if record.semantic == "poloidal_field_of_view")
+        project = project_machine_geometry(fov, "rz")
+        assert project.kind == "polygon"
+        configured = resolve_filterscope_geometry(shot)["survey_fields_of_view"][key]
+        np.testing.assert_allclose(np.column_stack((project.r, project.z)), configured["polygon_m"])
+        assert fov.phi is None
+        assert all(project_machine_geometry(fov, view) is None for view in ("top", "3d", "camera"))
+        provenance = json.loads(fov.provenance_json)
+        assert (provenance["source_shot"], provenance["slide"], provenance["port"]) == (shot, slide, port)
+        assert provenance["candidate_ports"] == candidates
+        assert len(provenance["sources"]["helium_survey"]["sha256"]) == 64
+        assert provenance["toroidal_estimate"]["status"] == "illustrative_assumption"
+        assert provenance["toroidal_estimate"]["half_angle_rad"] == np.deg2rad(5)
+
+    for shot in (40526, 40527, 46642, 46967):
+        data["dataset_description.data_entry.pulse"] = shot
+        assert all(record.semantic != "poloidal_field_of_view"
+                   for record in machine_geometry_registry(data, families=family))
+
+    composite = machine_geometry_view(
+        unified_diagnostics_fixture(), "rz", families=family, manifest=unified_diagnostics_manifest(),
+    )
+    assert sum(layer.kind == "polygon" for layer in composite.layers) == 3

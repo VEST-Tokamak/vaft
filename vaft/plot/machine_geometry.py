@@ -24,13 +24,14 @@ __all__ = ["MachineGeometry", "MACHINE_GEOMETRY_FAMILIES", "CROSS_SHOT_NOTICE",
 
 @dataclass(frozen=True)
 class MachineGeometry:
-    """One source point, trajectory, LOS, coil path, directed launch axis or toroidal ring.
+    """One machine geometry record in source coordinates.
 
     ``r``, ``z`` are metres; ``phi`` is radians or absent, never implicitly zero.
     A ``toroidal_ring`` is one (R, Z) standing for the full axisymmetric loop at
     that radius and height (a flux loop); it has no toroidal angle by
     construction, so ``phi`` must be absent, and no view may turn it into a
     point at an arbitrary angle.
+    A ``poloidal_field_of_view`` is a polygon defined only in the R-Z plane.
     ``direction_xyz`` is an explicit unit vector in machine Cartesian space for
     an axis. Provenance is serialized JSON so it cannot be mutated after the
     geometry is built. A source shot, era, and origin are supplied by the data
@@ -47,7 +48,8 @@ class MachineGeometry:
     direction_xyz: np.ndarray | None = None
 
     def __post_init__(self) -> None:
-        if self.semantic not in {"point", "trajectory", "line_of_sight", "coil_path", "directed_axis", "toroidal_ring"}:
+        if self.semantic not in {"point", "trajectory", "line_of_sight", "coil_path", "directed_axis",
+                                 "toroidal_ring", "poloidal_field_of_view"}:
             raise ValueError(f"unknown geometry semantic: {self.semantic}")
         for name in ("r", "z", "phi", "direction_xyz"):
             value = getattr(self, name)
@@ -68,6 +70,9 @@ class MachineGeometry:
                 raise ValueError("a toroidal ring needs a finite positive radius and a finite height")
         if self.semantic not in {"point", "directed_axis", "toroidal_ring"} and self.r.size < 2:
             raise ValueError("a path needs at least two positions")
+        if self.semantic == "poloidal_field_of_view":
+            if self.phi is not None or self.r.size < 3 or not np.isfinite(np.r_[self.r, self.z]).all():
+                raise ValueError("a poloidal field of view needs at least three finite R-Z vertices and no phi")
         if self.semantic == "directed_axis":
             if self.phi is None or self.direction_xyz is None or not np.isfinite(np.r_[self.r, self.z, self.phi]).all():
                 raise ValueError("an axis requires phi and an explicit Cartesian direction")
@@ -464,6 +469,28 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                            if composite else {"source_shot": reference_shot}),
                     }, sort_keys=True),
                 ))
+            for key, fov in geometry["survey_fields_of_view"].items():
+                if not composite and reference_shot != fov["shot"]:
+                    continue
+                path = paths[key]
+                r, z = zip(*fov["polygon_m"])
+                records.append(MachineGeometry(
+                    "spectrometer_uv", "poloidal_field_of_view", r, z,
+                    label=f"{path['label']} #{fov['shot']} (schematic FOV)",
+                    source_path=f"vest.yaml:diagnostics.filterscope_geometry.paths.{key}.fov_rz",
+                    provenance_json=json.dumps({
+                        "source_shot": fov["shot"],
+                        "sources": fov["sources"],
+                        "slide": fov["slide"],
+                        "pixel_transform": fov["pixel_transform"],
+                        "port": path.get("port"),
+                        "candidate_ports": path.get("candidate_ports", []),
+                        "value_kind": fov["value_kind"],
+                        "toroidal_estimate": fov["toroidal_estimate"],
+                        **({"physical_discharge": False, "geometry_reference": (manifest or {})["geometry_reference"]}
+                           if composite else {}),
+                    }, sort_keys=True),
+                ))
     if "camera_visible" in selected and not any(record.family == "camera_visible" for record in records):
         from vaft.machine_mapping.camera_visible import (
             CAMERA_OPTICAL_AXIS_SHOTS, CAMERA_PORT, calibrated_optical_axis,
@@ -507,6 +534,8 @@ def project_machine_geometry(record: MachineGeometry, view: str, *, projection: 
         raise ValueError("samples_per_segment must be at least two")
     label = f"{record.label or record.family} [{record.semantic}]"
     kind = "points" if record.semantic == "point" else "polyline"
+    if record.semantic == "poloidal_field_of_view":
+        return GeometryLayer(record.r, record.z, kind="polygon", label=label) if view == "rz" else None
     if record.semantic == "toroidal_ring":
         # R-Z: the loop's cross-section is its one (R, Z); every other view
         # draws the whole loop, never a point at an invented angle.
@@ -620,6 +649,8 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
         elif record.family == "spectrometer_uv" and record.source_path.startswith("vest.yaml:"):
             key = (record.family, record.label, False)
             name = record.label
+            if record.semantic == "poloidal_field_of_view":
+                style.update(linestyle="-.", lw=1.3)
             if ".estimate_models." in record.source_path:
                 style.update(linestyle=":", alpha=0.65)
             if view == "top" and np.allclose(record.r, record.r[0]) and np.allclose(record.phi, record.phi[0]):

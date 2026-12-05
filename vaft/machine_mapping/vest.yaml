@@ -80,6 +80,28 @@
           artifact: "ShotLog_2025_10 #46749-47002.xlsx"
           locator: 251021–251024
           sha256: 085d1f7ff0d119879825c11925582d8e82ba1d41461c1a1f674c48475063173b
+      survey_fov:
+        source_key: helium_survey
+        # Pixels refer to the slide crops aligned on the common chamber drawing.
+        pixel_transform: {r0_px: 548, r_pixels_per_m: 195, z0_px: 616, z_pixels_per_m: 164}
+        toroidal_estimate:
+          status: illustrative_assumption
+          half_angle_deg: 5.0
+          basis: Arbitrary half-angle for illustration. Installed clear aperture, lens prescription, and angular response are undocumented in the reviewed sources.
+          construction: At distance s along the R-Z centerline from the viewport, offset the schematic section by +/- s*tan(half_angle) along the local toroidal tangent. Use the named port or a separately identified port hypothesis for the section plane.
+          reviewed_sources:
+            - artifact: Kim (2023) VEST thesis, section 2.3.2 and figure 2.13
+              url: https://oak.go.kr/detail/detail.do?metadataSeq=46147879
+              scope: Routine midplane collection and detector layout
+            - artifact: Ocean Optics HR4000 manual, appendix B
+              url: https://www.oceanoptics.com/wp-content/uploads/2024/12/HR4000.pdf#page=24
+              scope: Spectrometer input slit and internal optics
+            - artifact: Z:/6. user/ws/code/IDS_first/Eom/IrradianceCalibration_THE.m
+              sha256: c0ad15c80a1ea66b45ed9f3446574c1791b43b6df68e8089d8a54b86b059f275
+              scope: Integrating-sphere intensity calibration
+            - artifact: Z:/6. user/ws/code/IDS_first/Eom/WavelengthCalibration_THE.m
+              sha256: 13f2e8f31ffe26c2c4b3c71b07cab8bc96d020291e994453b5b9e994ec8d0c15
+              scope: HR4000 wavelength calibration
       paths:
         midplane:
           label: Filterscope 6MR midplane
@@ -96,6 +118,11 @@
           source_keys: [port_status_2023, helium_survey]
           rz_m: [[0.43, 1.18], [0.43, 0.11]]
           basis: Approximate centerline of downward HR4000 fan on helium survey slide 9
+          fov_rz:
+            shot: 40530
+            slide: 9
+            polygon_pixels: [[626, 424], [634, 424], [688, 597], [572, 597]]
+            polygon_m: [[0.400, 1.171], [0.441, 1.171], [0.718, 0.116], [0.123, 0.116]]
         middle_survey:
           label: HR4000 middle survey
           candidate_ports: [6MR]
@@ -103,12 +130,22 @@
           rz_m: [[0.76, 0.0], [0.10, 0.0]]
           basis: Mid rectangular port on slide 7; no clock position was recorded for the HR4000
           display_reference: false  # same R-Z direction as the 6MR reference
+          fov_rz:
+            shot: 40529
+            slide: 7
+            polygon_pixels: [[695, 606], [695, 627], [570, 644], [570, 589]]
+            polygon_m: [[0.754, 0.061], [0.754, -0.067], [0.113, -0.171], [0.113, 0.165]]
         bottom_survey:
           label: HR4000 bottom survey (port unknown)
           candidate_ports: [3B6, 9B6]
           source_keys: [port_status_2023, helium_survey, lower_ces]
           rz_m: [[0.39, -1.18], [0.39, 1.18]]
           basis: Approximate upward path on slide 8; the documented lower OES/CES ports are candidates only
+          fov_rz:
+            shot: 40531
+            slide: 8
+            polygon_pixels: [[618, 810], [629, 810], [629, 424], [618, 424]]
+            polygon_m: [[0.359, -1.183], [0.415, -1.183], [0.415, 1.171], [0.359, 1.171]]
         bottom_ces_3:
           label: CES 3B6 bottom
           port: 3B6
