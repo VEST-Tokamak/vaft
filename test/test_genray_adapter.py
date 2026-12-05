@@ -481,3 +481,67 @@ def test_config_refuses_non_finite_numbers(field, value):
     """cold review 0.8.0 N2: ``inf`` would reach genray.dat as a bare token."""
     with pytest.raises(ValueError, match="finite"):
         GENRAYConfig(mode="O", time=0.3, **{field: value})
+
+def test_explicit_ray_only_output_preserves_absent_totals(tmp_path):
+    path = _write_genray_nc(tmp_path / "genray.nc", refl_loss=0.0)
+    with netCDF4.Dataset(path, "a") as data:
+        data.renameVariable("powtot_e", "unused_powtot_e")
+        data.renameVariable("power_total", "unused_power_total")
+
+    assert not read_genray_netcdf(path)["complete"]
+    parsed = read_genray_netcdf(path, ray_only=True)
+    assert parsed["complete"]
+    assert parsed["missing_totals"] == ["power_total", "powtot_e"]
+    ods = genray_to_waves(parsed, ODS(), time=0.3)
+    assert "waves.coherent_wave.0.beam_tracing.0.beam.0.length" in ods
+    assert "waves.coherent_wave.0.global_quantities.0.power" not in ods
+    assert json.loads(ods["waves.code.parameters"])["missing_totals"] == parsed["missing_totals"]
+
+
+def test_ray_only_output_still_requires_ray_stop_status(tmp_path):
+    path = _write_genray_nc(tmp_path / "genray.nc", totals=False)
+    assert not read_genray_netcdf(path, ray_only=True)["complete"]
+
+
+def test_genray_plot_apis_agree_for_netcdf_and_mapped_waves(tmp_path):
+    from matplotlib import pyplot as plt
+
+    from vaft.plot.genray import (
+        plot_ray_power, plot_ray_trajectories, plot_ray_wavevector, plot_wave_power_budget,
+    )
+
+    path = _write_genray_nc(tmp_path / "genray.nc", refl_loss=0.0)
+    ods = genray_to_waves(read_genray_netcdf(path), ODS(), time=0.3)
+
+    for plot, kwargs in (
+        (plot_ray_trajectories, {}),
+        (plot_ray_trajectories, {"projection": "xy"}),
+        (plot_ray_trajectories, {"projection": "3d"}),
+        (plot_ray_power, {}),
+        (plot_ray_wavevector, {"component": "k_tor"}),
+    ):
+        fig_raw, raw_ax = plot(path, **kwargs)
+        fig_imas, imas_ax = plot(ods, **kwargs)
+        if kwargs.get("projection") == "3d":
+            np.testing.assert_allclose(raw_ax.lines[0].get_data_3d(), imas_ax.lines[0].get_data_3d())
+        else:
+            np.testing.assert_allclose(raw_ax.lines[0].get_xydata(), imas_ax.lines[0].get_xydata())
+        plt.close(fig_raw)
+        plt.close(fig_imas)
+
+    fig, ax = plot_wave_power_budget(ods)
+    assert [bar.get_height() for bar in ax.patches] == pytest.approx([3000, 1500, 1500])
+    plt.close(fig)
+
+
+def test_genray_power_plots_keep_reflection_loss_distinct(tmp_path):
+    from matplotlib import pyplot as plt
+
+    from vaft.plot.genray import plot_ray_power
+
+    path = _write_genray_nc(tmp_path / "genray.nc", refl_loss=0.1)
+    fig, ax = plot_ray_power(path, quantity="remaining")
+    assert ax.lines[0].get_ydata() == pytest.approx([3000, 2000, 1500])
+    plt.close(fig)
+    with pytest.raises(ValueError, match="no absorbed data"):
+        plot_ray_power(path)

@@ -66,3 +66,74 @@ These are sensitivity results for the #48224 equilibrium and profiles,
 with assumed 1 kW at the #28942-era aperture. The wall/guide alignment and
 O/X hypotheses remain unverified for the historical shot.
 [Installation and input evidence in #2618](https://github.com/VEST-Tokamak/vaft/issues/2618#issuecomment-7441217099).
+
+## Upper 10 kW CF6 port comparison
+
+Run `python -m vaft.validation.studies.ec_launcher_cad_266.upper_cf6_sensitivity OUTPUT_DIR`
+with GENRAY installed. The study requests the #44261 launcher scenario
+for each of the seven operational-register CF6 candidates and uses one
+common axisymmetric plasma. No same-shot equilibrium and profiles were
+available in the inspected HSDS sources. The substitute uses sample
+#48224 at 300 ms, with the equilibrium and GEQDSK limiter translated
++0.62 m in Z and the original flux-surface electron profiles. Launch is
+horizontal and radially inward at R = 0.600 m and Z = +0.980 m,
+2.45 GHz nominal X-mode, with 4 kW assumed at the aperture.
+
+| Port | Nominal IMAS azimuth |
+| --- | ---: |
+| 1U6 | 330° |
+| 4U6 | 240° |
+| 5U6 | 210° |
+| 7U6 | 150° |
+| 8U6 | 120° |
+| 11U6 | 30° |
+| 12U6 | 0° |
+
+All seven rays entered at (R, Z) ≈ (0.55337, 0.97999) m, traced
+2.926 cm and stopped at the reflection limit. At matched ray points
+the largest R or Z spread was under 8e-15 m. Toroidal displacement
+relative to each port was about −0.195°, and all seven power histories
+remained at 4 kW. Changing the nominal port rotated the X–Y trajectory
+with the launch azimuth. Azimuth alone leaves the local ray unchanged
+in this axisymmetric comparison. Port-specific aperture, steering,
+polarization, obstructions and non-axisymmetric fields would be
+additional physics inputs.
+
+The default GENRAY profile writer evaluates a Z=0 chord and failed for
+the translated equilibrium. This sweep uses `GENRAYConfig(ray_only=True)`,
+which disables that aggregate/profile writer and preserves complete ray
+and stop output. Integrated absorption and deposition remain absent
+in this mode. Each run retains its `sensitivity` provenance in the
+NetCDF sidecar and in `waves`. The summary and the comparison plot are
+written under `OUTPUT_DIR`. [Upper launcher evidence in #2615](https://github.com/VEST-Tokamak/vaft/issues/2615#issuecomment-7440893727).
+
+## Plotting raw GENRAY or mapped IMAS results
+
+The API in `vaft.plot.genray` accepts a `genray.nc` path, parsed output,
+a `GENRAYResult`, or an ODS/VAFT IMAS entry with `waves`. Each call
+returns `(figure, axes)`. Supply an existing `ax` to overlay cases.
+
+```python
+from vaft.omas import load
+from vaft.plot.genray import (
+    plot_ray_power,
+    plot_ray_trajectories,
+    plot_ray_wavevector,
+    plot_wave_power_budget,
+)
+
+native = "OUTPUT_DIR/4U6/genray.nc"
+mapped = load("OUTPUT_DIR/4U6/waves_with_inputs.json")
+fig, ax = plot_ray_trajectories(mapped, projection="xy")
+fig, ax = plot_ray_trajectories(native, projection="3d")
+fig, ax = plot_ray_power(native, quantity="remaining")
+fig, ax = plot_ray_wavevector(mapped, component="n_parallel")
+fig, ax = plot_wave_power_budget(mapped)
+```
+
+Trajectory projections are `rz`, `xy`, and `3d`. Ray profiles use arc
+length inside the plasma. The native remaining-power trace can include
+reflection losses, so cumulative electron absorption is offered only
+when the output supports that interpretation. Budget bars are limited
+to available totals. For the IMAS representation, the input bar sums
+the initial powers of the traced rays in the selected beam-tracing entry.
