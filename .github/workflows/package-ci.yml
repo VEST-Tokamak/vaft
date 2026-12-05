@@ -113,14 +113,6 @@ jobs:
       - name: Check for undefined names
         run: python -m ruff check --select F821 --output-format concise vaft/formula/
 
-      # The checkout the history purge (#207) will leave (#2331): every file the
-      # Release lock records for a published reference is deleted from this
-      # workspace, so the lock check and the selection below run without the
-      # large sample bytes, resolving them through the cache instead. A test
-      # that still opens vaft/data/samples/<shot>/... directly fails here.
-      - name: Remove the released reference-sample bytes from the workspace
-        run: python workflow/reference_samples/drop_released_bytes.py
-
       # A reference_id names fixed bytes (#2328). On a pull request the lock is
       # also compared with the base branch's, so an entry cannot be dropped,
       # rewritten or marked published by hand; anything newly marked published
@@ -137,6 +129,18 @@ jobs:
           else
             python -m vaft.data.sample_release --check
           fi
+
+      # The checkout the history purge (#207) will leave (#2331): every file the
+      # Release lock records for a current published reference is deleted from
+      # this workspace, so the selection below runs without the large sample
+      # bytes, resolving them through the cache instead. A test that still
+      # opens vaft/data/samples/<shot>/... directly fails here. Only after the
+      # lock check above has hashed the committed bytes; the second check
+      # proves the lock stays valid without them.
+      - name: Remove the released reference-sample bytes from the workspace
+        run: |
+          python workflow/reference_samples/drop_released_bytes.py
+          python -m vaft.data.sample_release --check
 
       # Notebook output budget (#2597). Legacy notebooks above the budget are
       # reported; only a new notebook, or a changed one that grows above its
@@ -162,7 +166,8 @@ jobs:
       - name: Locate the reference-sample cache
         run: echo "VAFT_CACHE_DIR=$RUNNER_TEMP/vaft-cache" >> "$GITHUB_ENV"
 
-      - uses: actions/cache@v6
+      - uses: actions/cache/restore@v6
+        id: reference-cache
         with:
           path: ${{ runner.temp }}/vaft-cache
           key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml') }}
@@ -170,6 +175,15 @@ jobs:
 
       - name: Fetch the reference samples into the cache
         run: vaft data fetch
+
+      # Saved right after the fetch, not at the end of the job, so a red suite
+      # does not make every following run download the references again.
+      - uses: actions/cache/save@v6
+        if: steps.reference-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/vaft-cache
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml') }}
+          enableCrossOsArchive: true
 
       - name: Run the development-confidence selection
         # VAFT_OFFLINE: everything must resolve from the cache just filled. A
@@ -372,7 +386,10 @@ jobs:
       # The reference-sample cache core-test fills (#2331), restored only: this
       # leg still has the bytes in its checkout, so a fetch here resolves them
       # from the checkout and must not save an empty cache under the shared key.
-      # After the history purge (#207) the same steps serve the files.
+      # Until #207 the fetch is a verification of the checkout copies. The
+      # cache version includes the path, which differs per runner OS, so only
+      # the Linux leg can hit core-test's entry; after #207 the other legs
+      # download on every run until this saves per-OS entries.
       - name: Locate the reference-sample cache
         shell: bash
         run: echo "VAFT_CACHE_DIR=$RUNNER_TEMP/vaft-cache" >> "$GITHUB_ENV"

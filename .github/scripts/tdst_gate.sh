@@ -161,9 +161,10 @@ FAIL=0
 # footprint guard (#207): \$SRC is the merge commit, its first parent the base tip.
 step footprint python workflow/data_asset_audit/footprint_guard.py --base HEAD^1 --head HEAD || FAIL=1
 step ruff python -m ruff check --select F821 --output-format concise vaft/formula/ || FAIL=1
+step lock python -m vaft.data.sample_release --check || FAIL=1   # hashes the committed bytes
 step drop python workflow/reference_samples/drop_released_bytes.py || FAIL=1
+step lock_nobytes python -m vaft.data.sample_release --check || FAIL=1
 export VAFT_CACHE_DIR=$ROOT/reference-cache
-step lock python -m vaft.data.sample_release --check || FAIL=1
 step fetch vaft data fetch || FAIL=1
 step core env VAFT_OFFLINE=1 python -m pytest -q -m "core and not perf" --durations=25 -p no:cacheprovider --basetemp=\$TMPDIR/pytest || FAIL=1
 unset VAFT_CACHE_DIR

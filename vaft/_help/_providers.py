@@ -377,18 +377,26 @@ def data(topic, *, probe: bool = False) -> dict:
         manifest = resources.sample_manifest(shot)
         # Checkout/install first, then the reference cache (#2329); no hashing,
         # no network: this is a listing.
-        located = {
-            item.path: item.source
-            for item in reference_resolver.where(shot, verify_hash=False)
-        }
+        try:
+            located = {
+                item.path: (item.source, item.status)
+                for item in reference_resolver.where(shot, verify_hash=False)
+            }
+        except (OSError, ValueError):  # manifest/lock disagreement: still list the shot
+            located = {}
         parts = []
         for name, record in manifest["representations"].items():
-            source = located.get(str(record["path"]))
+            source, status = located.get(str(record["path"]), (None, None))
             if source is None:  # not pinned or released: a plain package file
                 source = "checkout" if resources.data_path(f"samples/{shot}/{record['path']}").is_file() else "missing"
-            state = {"checkout": "", "cache": ", cached"}.get(
-                source, f", not local: vaft data fetch {shot}"
-            )
+            if source == "checkout":
+                state = ""
+            elif source == "cache":
+                state = ", cached"
+            elif status == "published":
+                state = f", not local: vaft data fetch {shot}"
+            else:
+                state = ", not in this install"
             parts.append(f"{name} ({record.get('package', '?')}{state})")
         rows.append((str(shot), ", ".join(parts)))
     return {

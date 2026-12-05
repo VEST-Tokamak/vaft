@@ -356,3 +356,15 @@ def test_the_dropper_covers_every_published_asset_of_the_repository_lock():
         for path in dropper.released_files()
     }
     assert found == expected and len(expected) >= 19
+
+
+def test_the_dropper_keeps_the_pending_successor_of_a_superseded_reference(data_root):
+    dropper = _load_dropper()
+    lock = _published(data_root)
+    _sample(data_root, 11111, "test-11111-v2", payload=b'{"new": 1}')
+    lock = sample_release.build_lock(data_root, previous=lock)
+    status = {e["reference_id"]: (e["status"], e["current"]) for e in lock["references"]}
+    assert status == {"test-11111-v1": ("published", False), "test-11111-v2": ("pending", True)}
+    path = sample_release.lock_path(data_root)
+    path.write_text(sample_release.dump_lock(lock))
+    assert dropper.released_files(path) == []

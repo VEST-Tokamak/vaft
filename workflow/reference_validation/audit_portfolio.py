@@ -328,8 +328,8 @@ def _packaged_inventory(samples_root: Path) -> dict[int, dict]:
                 sample_path = reference_resolver.resolve(
                     shot, omas.get("path", "omas.json.gz"), download=False
                 ).path
-            except reference_resolver.ReferenceUnavailableError:
-                sample_path = None
+            except (reference_resolver.ReferenceUnavailableError, ValueError):
+                sample_path = None  # unknown here, unpublished, or not the registered bytes
         if sample_path is not None:
             entry["ids"] = _packaged_ids(sample_path)
         inventory[shot] = entry

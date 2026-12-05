@@ -71,7 +71,7 @@ none of them skips any more.
 | `test_magnetics_registry`, `test_nice_adapter` | `source/pipeline-until-efit.json.gz` (39915, 41524, 41672, 42962) | `ROOT/"vaft"/"data"/"samples"/...` | `sample_file` | required |
 | `test_local_importers`, `contracts/test_contract_samples` | 39915 `imas.nc`, `omas.json.gz` | module-level `DATA/"samples"/...` | `sample_file` at use | required |
 | `test_profile_gradient`, `test_probe_orientation_convention`, `test_tutorial05_mhd_sample` (source hash) | 39915 `omas.json.gz` | `data_path` / `require_repository_sample` | `sample_file` | required |
-| 21 plotting/table/IMAS modules (`test_cli_plot`, `test_database_plot_adapters`, `test_diagnostics_interactive`, `test_emission_selection`, `test_equilibrium_psi_styles`, `test_grad_shafranov_residual`, `test_imas_omas_plot_equivalence`, `test_imas_plot_adapters`, `test_mirnov_spatial_phase`, `test_plot_3d_adapters`, `test_plot_declared_bridge`, `test_plot_environment`, `test_plot_extract`, `test_plot_geometry_sets`, `test_plot_recipe_reads`, `test_plot_signal_selection`, `test_plotly_backend`, `test_signal_orientation`, `test_table_text_views`, `test_validation_verdict_table`, and the `_load(rel)` helpers of `test_camera_visible_image_api`, `test_equilibrium_interactive`, `test_equilibrium_slice_overview`, `test_plot_backend_access`, `test_synthetic_overlay`) | 39915 `omas.json.gz`/`imas.nc`, 41524 `imas.nc` | `vaft.data.data_path("samples/...")` | `vaft.data.sample_file(shot, file)` | required |
+| 25 plotting/table/IMAS modules (`test_cli_plot`, `test_database_plot_adapters`, `test_diagnostics_interactive`, `test_emission_selection`, `test_equilibrium_psi_styles`, `test_grad_shafranov_residual`, `test_imas_omas_plot_equivalence`, `test_imas_plot_adapters`, `test_mirnov_spatial_phase`, `test_plot_3d_adapters`, `test_plot_declared_bridge`, `test_plot_environment`, `test_plot_extract`, `test_plot_geometry_sets`, `test_plot_recipe_reads`, `test_plot_signal_selection`, `test_plotly_backend`, `test_signal_orientation`, `test_table_text_views`, `test_validation_verdict_table`, and the `_load(rel)` helpers of `test_camera_visible_image_api`, `test_equilibrium_interactive`, `test_equilibrium_slice_overview`, `test_plot_backend_access`, `test_synthetic_overlay`) | 39915 `omas.json.gz`/`imas.nc`, 41524 `imas.nc` | `vaft.data.data_path("samples/...")` | `vaft.data.sample_file(shot, file)` | required |
 | `test_consolidation_baseline_capture` | raw dumps of 39915, 41524, 41672, 42962 | `is_file()` on the checkout | `capture._raw_dump(shot).is_file()` | required |
 
 ### 3.2 Tests that already used the resolver but skipped silently
@@ -125,9 +125,9 @@ Workflow scripts that take an explicit `--case`/`--source` path
 
 | Job | Before | After |
 | --- | --- | --- |
-| `core-test` (develop gate) | full checkout | deletes the released files (`workflow/reference_samples/drop_released_bytes.py`), runs `sample_release --check` without them, restores/saves `actions/cache` of `$VAFT_CACHE_DIR` keyed on `hashFiles('vaft/data/samples/release_lock.yaml')`, `vaft data fetch`, then the selection with `VAFT_OFFLINE=1` |
-| `test-matrix` (main gate) | full checkout + LFS cache | unchanged LFS steps; restores (never saves) the same reference cache and runs `vaft data fetch`, which resolves from the checkout until #207 |
-| `.github/scripts/tdst_gate.sh` (cluster merge-gate) | full clone | same drop / lock check / fetch / offline core as `core-test`, cache in `$ROOT/reference-cache`; restores the files before the package build |
+| `core-test` (develop gate) | full checkout | runs `sample_release --check` on the committed bytes, deletes the released files of current published references (`workflow/reference_samples/drop_released_bytes.py`), runs `--check` again without them, restores `actions/cache` of `$VAFT_CACHE_DIR` keyed on `hashFiles('vaft/data/samples/release_lock.yaml')`, `vaft data fetch`, saves the cache right after the fetch on a miss, then the selection with `VAFT_OFFLINE=1` |
+| `test-matrix` (main gate) | full checkout + LFS cache | unchanged LFS steps; restores (never saves) the same reference cache and runs `vaft data fetch`, which verifies the checkout copies until #207. The cache version includes the path, so only the Linux leg can hit core-test's entry; per-OS entries are a #207 follow-up |
+| `.github/scripts/tdst_gate.sh` (cluster merge-gate) | full clone | same lock check / drop / lock check / fetch / offline core as `core-test`, cache in `$ROOT/reference-cache`; restores the files before the package build |
 
 ## 4. Skip decisions
 
@@ -153,6 +153,10 @@ Workflow scripts that take an explicit `--case`/`--source` path
 | `test_magnetics_geometry_registry` | archived IMPA sample 35376 | #2598 |
 | `test_ti_inferred_archive` | #1839 archive | #2598 |
 | `test_shafranov_integral`, `test_tglf_surrogate` | packaged g-file / aeq / TGLF input | small, stay in Git |
+| `test_camera_fluctuation_real` | VEST SQL archive (network) | not a packaged file |
+| `test_genray_integration` | `GENRAY_SOURCE_DIR` upstream case | external code |
+| `test_plot_declared_bridge` | a view the sample's paths cannot build | not a missing file |
+| `test_mcp_phase2`, `test_validation_credibility` | symlinks / optional `vaft.plot` | not data |
 
 ## 6. Proof
 
@@ -161,8 +165,9 @@ selection on a workspace without the 19 files, offline, from the cache. The
 same check locally, in a scratch worktree:
 
 ```bash
+python -m vaft.data.sample_release --check      # hashes the committed bytes
 python workflow/reference_samples/drop_released_bytes.py
-python -m vaft.data.sample_release --check
+python -m vaft.data.sample_release --check      # still valid without them
 VAFT_CACHE_DIR=/tmp/vaft-cache vaft data fetch
 VAFT_CACHE_DIR=/tmp/vaft-cache VAFT_OFFLINE=1 python -m pytest -q -m "core and not perf" -n 2
 git checkout -- vaft/data/samples
@@ -170,6 +175,8 @@ git checkout -- vaft/data/samples
 
 `sample_release --check` keeps the recorded size and SHA-256 of a published
 reference whose bytes are absent (checked against the manifest pin); present
-bytes are still hashed, and a pending reference still needs its bytes.
+bytes are still hashed, and a pending reference still needs its bytes. That is
+why CI runs the check on the full checkout first: the committed bytes are
+hashed against the lock before they are removed.
 
 The result of the local run on this branch is recorded in the pull request.

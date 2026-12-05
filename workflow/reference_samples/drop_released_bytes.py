@@ -1,7 +1,7 @@
 """Delete the released reference-sample bytes from a working tree (#2331).
 
 Every file the Release lock (``vaft/data/samples/release_lock.yaml``) records
-for a ``published`` reference is removed from ``vaft/data/samples/<shot>/``.
+for a current ``published`` reference is removed from ``vaft/data/samples/<shot>/``.
 What is left is the checkout the history purge (#207) will produce: manifests,
 small provenance records and everything that is not a Release asset. Tests and
 tools must then obtain the large files through :mod:`vaft.data.reference_resolver`
@@ -10,7 +10,9 @@ tools must then obtain the large files through :mod:`vaft.data.reference_resolve
 CI runs it in the ``core-test`` workspace before the development-confidence
 selection. Locally, in a scratch worktree (never a checkout with work in it)::
 
+    python -m vaft.data.sample_release --check   # hashes the committed bytes first
     python workflow/reference_samples/drop_released_bytes.py
+    python -m vaft.data.sample_release --check   # still valid without them
     VAFT_CACHE_DIR=/tmp/vaft-cache vaft data fetch
     VAFT_CACHE_DIR=/tmp/vaft-cache VAFT_OFFLINE=1 python -m pytest -q -m "core and not perf" -n 2
     git checkout -- vaft/data/samples        # put the bytes back
@@ -32,18 +34,26 @@ LOCK = SAMPLES / "release_lock.yaml"
 
 
 def released_files(lock_path: Path = LOCK) -> list[Path]:
-    """Working-tree paths of every asset of a published reference."""
+    """Working-tree paths of every asset of a current, published reference.
+
+    A superseded reference (``current: false``) keeps ``published`` in the lock
+    but its shot directory now holds the bytes of its successor, which may still
+    be pending and must stay. The directory is the one the entry's manifest
+    names, relative to ``vaft/data``.
+    """
     lock = yaml.safe_load(lock_path.read_text(encoding="utf-8")) or {}
+    data_root = lock_path.parent.parent
     paths = []
     for entry in lock.get("references") or []:
-        if entry.get("status") != "published":
+        if entry.get("status") != "published" or entry.get("current") is not True:
             continue
-        shot = str(int(entry["shot"]))
+        directory = PurePosixPath(str(entry["manifest"])).parent
+        for relative in [directory, *(PurePosixPath(str(a["path"])) for a in entry.get("assets") or [])]:
+            if relative.is_absolute() or ".." in relative.parts:
+                raise ValueError(f"unsafe path in {lock_path}: {relative}")
         for asset in entry.get("assets") or []:
             relative = PurePosixPath(str(asset["path"]))
-            if relative.is_absolute() or ".." in relative.parts:
-                raise ValueError(f"unsafe asset path in {lock_path}: {relative}")
-            paths.append(lock_path.parent / shot / Path(*relative.parts))
+            paths.append(data_root / Path(*directory.parts) / Path(*relative.parts))
     return sorted(set(paths))
 
 
