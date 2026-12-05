@@ -135,6 +135,13 @@
         46642: [midplane]
       observation_sources:
         40531: [hr4000_reader_40531]
+      estimate_models:
+        # Preserve both bottom candidates; their clock positions are opposite.
+        40531: {path: bottom_survey, use_candidate_ports: true}
+        # A schematic scenario for every explicitly logged adjustment only.
+        october_2025:
+          path: midplane
+          basis: Assume the 6MR reference plane and aperture as the pivot. Interpret positive angle toward +Z and reported height as the inboard endpoint Z. For a target or return-to-original note without a number, use the nominal midplane endpoints as a reference only.
       # These records do not identify the movable head, pivot, angular sense
       # or port. Logged heights are settings, not endpoint coordinates.
       adjustments:

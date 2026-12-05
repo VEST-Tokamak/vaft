@@ -482,14 +482,27 @@ def test_filterscope_schematic_ports_and_shot_settings():
         assert all("schematic" in record.label for record in records)
 
     data["dataset_description.data_entry.pulse"] = 40531
-    record, = machine_geometry_registry(data, families=family)
+    record, *estimates = machine_geometry_registry(data, families=family)
     assert record.phi is None and project_machine_geometry(record, "top") is None
+    np.testing.assert_allclose([np.rad2deg(estimate.phi[0]) for estimate in estimates], [270, 90])
+    assert all(json.loads(estimate.provenance_json)["port"] is None for estimate in estimates)
+    assert all("estimate" in estimate.label for estimate in estimates)
     assert project_machine_geometry(record, "rz").kind == "polyline"
     assert json.loads(record.provenance_json)["candidate_ports"] == ["3B6", "9B6"]
     assert "hr4000_reader_40531" in json.loads(record.provenance_json)["sources"]
     assert "hr4000_reader_40531" not in resolve_filterscope_geometry(40527)["observation_sources"]
 
-    data["dataset_description.data_entry.pulse"] = 46967
+    for shot, target_z in ((46967, 0.7 * np.tan(np.deg2rad(14))),
+                           (46960, -0.7 * np.tan(np.deg2rad(14))),
+                           (46969, 0.10), (46957, 0.0)):
+        data["dataset_description.data_entry.pulse"] = shot
+        estimate, = machine_geometry_registry(data, families=family)
+        np.testing.assert_allclose(estimate.z, [0, target_z])
+        np.testing.assert_allclose(estimate.phi, [np.pi, np.pi])
+        provenance = json.loads(estimate.provenance_json)
+        assert provenance["port"] is None and provenance["assumed_port"] == "6MR"
+        assert "estimate" in estimate.label
+    data["dataset_description.data_entry.pulse"] = 46968
     assert machine_geometry_registry(data, families=family) == ()
     zero_height = resolve_filterscope_geometry(46931)["adjustment"]
     zero_angle = resolve_filterscope_geometry(46966)["adjustment"]

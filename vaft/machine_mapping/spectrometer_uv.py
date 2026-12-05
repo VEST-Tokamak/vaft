@@ -79,9 +79,9 @@ def resolve_filterscope_geometry(shot: int, *, info_file: str | None = None) -> 
     """Resolve schematic optical paths, documented shot assignments, and LOS settings.
 
     Path coordinates are (R, Z) in metres with a separately derived IMAS port
-    phi in radians when the port is identified. Only a reference path can
-    supply display coordinates. ShotLog adjustments retain their recorded
-    units without creating endpoints or assuming the identity of a moved head.
+    phi in radians when the port is identified. Estimated paths carry their
+    assumed ports separately. ShotLog adjustments retain the recorded units
+    alongside display estimates and do not identify a moved head.
     """
     config = resolve_vest_diagnostic(shot, "filterscope_geometry", info_file=info_file)
     paths = {}
@@ -102,15 +102,49 @@ def resolve_filterscope_geometry(shot: int, *, info_file: str | None = None) -> 
     for key in observed:
         if key not in paths:
             raise ValueError(f"Unknown Filterscope path {key!r} for shot {shot}")
+    observation_sources = {
+        source: config["sources"][source]
+        for source in config.get("observation_sources", {}).get(shot, ())
+    }
     adjustment = config["adjustments"].get(shot)
+    estimates = {}
+    model = config["estimate_models"].get(shot)
+    if model is not None and model["use_candidate_ports"]:
+        path = paths[model["path"]]
+        for candidate, phi in path["candidate_phi_rad"].items():
+            estimates[f"{model['path']}_{candidate}"] = {
+                "label": f"HR4000 #{shot} bottom via {candidate}",
+                "assumed_port": candidate, "phi_rad": phi, "rz_m": path["rz_m"],
+                "value_kind": "port-hypothesis estimate",
+                "basis": path["basis"],
+                "sources": {**path["sources"], **observation_sources},
+            }
+    if adjustment is not None:
+        adjustment = {**adjustment, "source": config["sources"]["los_scan"]}
+        model = config["estimate_models"]["october_2025"]
+        path = paths[model["path"]]
+        (r_start, z_start), (r_end, z_end) = path["rz_m"]
+        value_kind = "nominal reference for unquantified setting"
+        if "angle_deg" in adjustment:
+            angle = np.deg2rad(adjustment["angle_deg"])
+            z_end = float(z_start + (r_start - r_end) * np.tan(angle))
+            value_kind = "estimated LOS using reported angle"
+        elif "reported_z_m" in adjustment:
+            z_end = float(adjustment["reported_z_m"])
+            value_kind = "estimated LOS using reported height"
+        estimates["october_2025"] = {
+            "label": f"Filterscope #{shot} 6MR",
+            "assumed_port": path["port"], "phi_rad": path["phi_rad"],
+            "rz_m": [[r_start, z_start], [r_end, z_end]],
+            "value_kind": value_kind, "basis": model["basis"],
+            "sources": {**path["sources"], "los_scan": adjustment["source"]},
+        }
     return {
         "paths": paths,
         "observed_path_keys": tuple(observed),
-        "observation_sources": {
-            source: config["sources"][source]
-            for source in config.get("observation_sources", {}).get(shot, ())
-        },
-        "adjustment": {**adjustment, "source": config["sources"]["los_scan"]} if adjustment else None,
+        "observation_sources": observation_sources,
+        "adjustment": adjustment,
+        "estimated_paths": estimates,
     }
 
 
@@ -167,6 +201,10 @@ def vfit_filterscope(
     if adjustment is not None:
         comment += "; ShotLog LOS setting (moved head unspecified): " + json.dumps(
             adjustment, ensure_ascii=False, sort_keys=True,
+        )
+        estimate = geometry["estimated_paths"]["october_2025"]
+        comment += "; display estimate: " + json.dumps(
+            {key: value for key, value in estimate.items() if key != "sources"}, sort_keys=True,
         )
     set_path(ods, "spectrometer_uv.ids_properties.comment", comment)
     set_path(ods, "spectrometer_uv.ids_properties.homogeneous_time", 1)

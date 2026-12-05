@@ -56,10 +56,14 @@ Call `vaft.machine_mapping.spectrometer_uv.resolve_filterscope_geometry(shot)`
 for the reference R-Z centerlines, named or candidate ports, derived IMAS
 azimuths, study assignments and per-shot adjustments. The named references
 are 6MR for the midplane, 5T6 for the upper view and 3B6/9B6 for the lower CES
-views. The HR4000 bottom survey has R-Z coordinates with an unresolved port.
-The 2025 ShotLog adjustments carry their original angle, height or target
-in the mapped IDS comment. These settings supply no calibrated endpoints.
-The routine spectral channels retain their nominal port azimuth.
+views. Shot #40531 also offers two estimated copies of the documented R-Z
+path at the candidate ports. A 2025 ShotLog adjustment carries its original
+value and a separate display estimate in the mapped IDS comment. The
+estimate uses the 6MR reference plane and interprets positive tilt as +Z.
+For settings without a numeric angle or height the plot shows the nominal
+midplane as a reference. The original angular convention, actual rotation
+axis and actual collecting head remain unresolved. The standard IDS
+endpoint fields retain their existing nominal port azimuth.
 
 The geometry additions are model/mapper records in the manifest when DD 3.41
 has no appropriate source leaf. Every such record cites its source key,

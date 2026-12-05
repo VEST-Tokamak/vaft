@@ -438,19 +438,27 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                 keys = tuple(key for key, path in paths.items() if path.get("display_reference", True))
             else:
                 keys = geometry["observed_path_keys"]
-            for key in keys:
-                path = paths[key]
+            display_paths = {f"paths.{key}": paths[key] for key in keys}
+            if not composite:
+                display_paths.update({
+                    f"estimate_models.{key}": estimate
+                    for key, estimate in geometry["estimated_paths"].items()
+                })
+            for key, path in display_paths.items():
                 r, z = zip(*path["rz_m"])
                 phi = path["phi_rad"]
+                is_estimate = "assumed_port" in path
+                qualifier = "estimate" if is_estimate else "schematic"
                 records.append(MachineGeometry(
                     "spectrometer_uv", "trajectory", r, z, [phi, phi] if phi is not None else None,
-                    f"{path['label']} (schematic)",
-                    f"vest.yaml:diagnostics.filterscope_geometry.paths.{key}",
+                    f"{path['label']} ({qualifier})",
+                    f"vest.yaml:diagnostics.filterscope_geometry.{key}",
                     json.dumps({
                         "sources": {**path["sources"], **geometry["observation_sources"]},
                         "port": path.get("port"),
+                        "assumed_port": path.get("assumed_port"),
                         "candidate_ports": path.get("candidate_ports", []),
-                        "value_kind": "schematic R–Z centerline",
+                        "value_kind": path.get("value_kind", "schematic R–Z centerline"),
                         "derivation": path["basis"],
                         **({"physical_discharge": False, "geometry_reference": (manifest or {})["geometry_reference"]}
                            if composite else {"source_shot": reference_shot}),
@@ -612,6 +620,8 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
         elif record.family == "spectrometer_uv" and record.source_path.startswith("vest.yaml:"):
             key = (record.family, record.label, False)
             name = record.label
+            if ".estimate_models." in record.source_path:
+                style.update(linestyle=":", alpha=0.65)
             if view == "top" and np.allclose(record.r, record.r[0]) and np.allclose(record.phi, record.phi[0]):
                 # Vertical paths project to the viewport position on the top view.
                 layer = replace(layer, r=layer.r[:1], z=layer.z[:1], kind="points")
