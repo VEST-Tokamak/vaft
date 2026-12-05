@@ -66,6 +66,7 @@ CORE_MODULES: tuple[str, ...] = (
     # Public API surface: catalogs, registries and the CLI must keep agreeing
     # with what the packages actually export.
     "test_cli.py",
+    "test_external_archive.py",
     "test_formula_catalog.py",
     "test_help.py",
     "test_hsds_configure.py",
