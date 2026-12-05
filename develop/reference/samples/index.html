@@ -1,0 +1,931 @@
+<!DOCTYPE HTML>
+<html lang="en" >
+    <head><meta charset="UTF-8">
+<meta content="text/html; charset=utf-8" http-equiv="Content-Type"><title>Reference samples · VAFT</title><meta http-equiv="X-UA-Compatible" content="IE=edge" />
+<meta name="description" content="VAFT is a standardized, verifiable, and interoperable scientific framework for machine-agnostic tokamak research. It integrates experimental data, reconstructed and simulated plasma states, and analysis workflows so that fusion science knowledge can be discovered, verified, compared, and studied, with its full implementation on the VEST tokamak at Seoul National University.
+"><meta name="generator" content="Jekyll (using style of GitBook 3.2.3)"><meta name="author" content="VEST-team"><meta name="robots" content="noindex, nofollow"><link rel="stylesheet" href="/vaft/develop/assets/gitbook/style.css">
+<link rel="stylesheet" href="/vaft/develop/assets/gitbook/gitbook-plugin-back-to-top-button/plugin.css">
+<link rel="stylesheet" href="/vaft/develop/assets/gitbook/gitbook-plugin-expandable-chapters-small2/expandable-chapters-small.css">
+<link rel="stylesheet" href="/vaft/develop/assets/gitbook/gitbook-plugin-fontsettings/website.css">
+<link rel="stylesheet" href="/vaft/develop/assets/gitbook/gitbook-plugin-search-pro/search.css">
+<link rel="stylesheet" href="/vaft/develop/assets/gitbook/gitbook-plugin-splitter/splitter.css">
+
+<link rel="stylesheet" href="/vaft/develop/assets/gitbook/rouge/monokai.css">
+
+<link rel="stylesheet" href="/vaft/develop/assets/gitbook/custom.css">
+<link rel="stylesheet" href="/vaft/develop/assets/gitbook/custom-local.css?v=20261007-1">
+
+<meta name="HandheldFriendly" content="true"/>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<link rel="apple-touch-icon-precomposed" sizes="152x152" href="/vaft/develop/assets/gitbook/images/apple-touch-icon-precomposed-152.png">
+<link rel="shortcut icon" href="/vaft/develop/assets/gitbook/images/favicon.ico" type="image/x-icon">
+
+
+
+<link rel="stylesheet" href="/vaft/develop/assets/animations/player.css">
+<link rel="stylesheet" href="/vaft/develop/assets/gallery/gallery.css">
+
+            <link rel="prev" href="/vaft/develop/reference/process/acquisition/" />
+        
+
+        
+            <link rel="next" href="/vaft/develop/reference/process/barometry/" />
+        
+    </head>
+    <body>
+        
+        
+        <div class="book has-page-toc"><div class="book-summary">
+    <script type="text/javascript">
+        // Fixes the page links scroll problem on both desktop and mobile browsers
+        function pageScrollToTop(element) {
+            // both mobile and non-mobile
+            $('div.body-inner').animate({scrollTop: 0});
+            $(element).parent().find('li>ul>li').removeClass('active');
+            return true;  // propagate
+        }
+        // Fixes the anchor links scroll problem on mobile browsers
+        function mobilePageScrollToAnchor(element) {
+            $(element).closest('nav').find('li').removeClass('active');
+            $(element).parent().addClass('active');
+            if ($(document).width() <= 1240) {
+                let target = $($(element).attr('href'));
+                if (target.length) {
+                    $('div.body-inner').animate({
+                        scrollTop: target.get(0).offsetTop,
+                    });
+                }
+            }
+            return true;
+        }
+    </script>
+
+    <nav role="navigation">
+        <div id="book-search-input" role="search">
+            <input type="text" placeholder="Type to search" />
+        </div>
+        <div id="book-search-input-link" role="search">
+            <a href="/vaft/develop/assets/search.html">Click to Search</a>
+        </div>
+        <ul class="summary">
+            
+            <li class="chapter" data-level="home.1" data-path="/vaft/develop">
+            
+                <a href="/vaft/develop/" onclick="pageScrollToTop(this)">
+                    VAFT
+                </a>
+            </li>
+
+            <li class="divider"></li>
+            
+                <li class="nav-section-label" data-nav-section="getting-started">Getting started</li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.getting-started.start-here" data-path="/vaft/develop/workflows/start-here/">
+                    
+                        <a href="/vaft/develop/workflows/start-here/" onclick="pageScrollToTop(this)">Start here</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.getting-started.notebooks" data-path="/vaft/develop/reference/notebooks/">
+                    
+                        <a href="/vaft/develop/reference/notebooks/" onclick="pageScrollToTop(this)">Notebooks</a>
+                    </li>
+                
+                <li class="divider"></li>
+            
+                <li class="nav-section-label" data-nav-section="workflows">Research workflows</li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.data-access-imas" data-path="/vaft/develop/workflows/data-access-imas/">
+                    
+                        <a href="/vaft/develop/workflows/data-access-imas/" onclick="pageScrollToTop(this)">Data access and IMAS</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.experimental-interpretation" data-path="/vaft/develop/workflows/experimental-interpretation/">
+                    
+                        <a href="/vaft/develop/workflows/experimental-interpretation/" onclick="pageScrollToTop(this)">Experimental interpretation</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.equilibrium-kinetic-profiles" data-path="/vaft/develop/workflows/equilibrium-kinetic-profiles/">
+                    
+                        <a href="/vaft/develop/workflows/equilibrium-kinetic-profiles/" onclick="pageScrollToTop(this)">Equilibrium and kinetic profiles</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.plasma-parameter-inference" data-path="/vaft/develop/workflows/plasma-parameter-inference/">
+                    
+                        <a href="/vaft/develop/workflows/plasma-parameter-inference/" onclick="pageScrollToTop(this)">Plasma parameter inference</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.electromagnetic-modeling" data-path="/vaft/develop/workflows/electromagnetic-modeling/">
+                    
+                        <a href="/vaft/develop/workflows/electromagnetic-modeling/" onclick="pageScrollToTop(this)">Electromagnetic modeling</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.mhd-stability" data-path="/vaft/develop/workflows/mhd-stability/">
+                    
+                        <a href="/vaft/develop/workflows/mhd-stability/" onclick="pageScrollToTop(this)">MHD stability</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.fluctuation-coherence" data-path="/vaft/develop/workflows/fluctuation-coherence/">
+                    
+                        <a href="/vaft/develop/workflows/fluctuation-coherence/" onclick="pageScrollToTop(this)">Cross-diagnostic fluctuation coherence</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.operations-statistical-analysis" data-path="/vaft/develop/workflows/operations-statistical-analysis/">
+                    
+                        <a href="/vaft/develop/workflows/operations-statistical-analysis/" onclick="pageScrollToTop(this)">Operations and statistical analysis</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.automated-pipelines" data-path="/vaft/develop/workflows/automated-pipelines/">
+                    
+                        <a href="/vaft/develop/workflows/automated-pipelines/" onclick="pageScrollToTop(this)">Automated pipelines</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.workflows.gui" data-path="/vaft/develop/workflows/gui/">
+                    
+                        <a href="/vaft/develop/workflows/gui/" onclick="pageScrollToTop(this)">Browser GUI</a>
+                    </li>
+                
+                <li class="divider"></li>
+            
+                <li class="nav-section-label" data-nav-section="architecture">Framework and scientific architecture</li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.scientific-architecture" data-path="/vaft/develop/reference/scientific-architecture/">
+                    
+                        <a href="/vaft/develop/reference/scientific-architecture/" onclick="pageScrollToTop(this)">Scientific architecture</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.design-principles" data-path="/vaft/develop/reference/design-principles/">
+                    
+                        <a href="/vaft/develop/reference/design-principles/" onclick="pageScrollToTop(this)">Design principles and foundations</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.research-domains" data-path="/vaft/develop/reference/research-domains/">
+                    
+                        <a href="/vaft/develop/reference/research-domains/" onclick="pageScrollToTop(this)">Research domains</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.computational-layers" data-path="/vaft/develop/reference/computational-layers/">
+                    
+                        <a href="/vaft/develop/reference/computational-layers/" onclick="pageScrollToTop(this)">Computational layers</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.credibility-applicability" data-path="/vaft/develop/reference/credibility-applicability/">
+                    
+                        <a href="/vaft/develop/reference/credibility-applicability/" onclick="pageScrollToTop(this)">Credibility and applicability</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.scientific-contracts" data-path="/vaft/develop/reference/scientific-contracts/">
+                    
+                        <a href="/vaft/develop/reference/scientific-contracts/" onclick="pageScrollToTop(this)">Scientific contracts</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.plasma-models" data-path="/vaft/develop/reference/plasma-models/">
+                    
+                        <a href="/vaft/develop/reference/plasma-models/" onclick="pageScrollToTop(this)">Plasma models: audit record</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.dependency-graph" data-path="/vaft/develop/reference/dependency-graph/">
+                    
+                        <a href="/vaft/develop/reference/dependency-graph/" onclick="pageScrollToTop(this)">Dependency explorer</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.pipeline-graph" data-path="/vaft/develop/reference/pipeline-graph/">
+                    
+                        <a href="/vaft/develop/reference/pipeline-graph/" onclick="pageScrollToTop(this)">Pipeline lineage explorer</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.ontology" data-path="/vaft/develop/reference/ontology/">
+                    
+                        <a href="/vaft/develop/reference/ontology/" onclick="pageScrollToTop(this)">Scientific ontology explorer</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.architecture.diagrams" data-path="/vaft/develop/reference/diagrams/">
+                    
+                        <a href="/vaft/develop/reference/diagrams/" onclick="pageScrollToTop(this)">Scientific diagrams</a>
+                    </li>
+                
+                <li class="divider"></li>
+            
+                <li class="nav-section-label" data-nav-section="plasma-physics">Plasma physics and models</li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.plasma-model-guide" data-path="/vaft/develop/reference/plasma-model-guide/">
+                    
+                        <a href="/vaft/develop/reference/plasma-model-guide/" onclick="pageScrollToTop(this)">Plasma models: a guide</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.reduced-representations" data-path="/vaft/develop/reference/reduced-representations/">
+                    
+                        <a href="/vaft/develop/reference/reduced-representations/" onclick="pageScrollToTop(this)">Reduced representations</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.particle-motion" data-path="/vaft/develop/guide/particle-motion/">
+                    
+                        <a href="/vaft/develop/guide/particle-motion/" onclick="pageScrollToTop(this)">Particle motion and invariants</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.geometric-approximations" data-path="/vaft/develop/reference/geometric-approximations/">
+                    
+                        <a href="/vaft/develop/reference/geometric-approximations/" onclick="pageScrollToTop(this)">Geometric approximations</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.characteristic-scales" data-path="/vaft/develop/reference/characteristic-scales/">
+                    
+                        <a href="/vaft/develop/reference/characteristic-scales/" onclick="pageScrollToTop(this)">Characteristic scales and orderings</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.asymptotic-orderings" data-path="/vaft/develop/reference/asymptotic-orderings/">
+                    
+                        <a href="/vaft/develop/reference/asymptotic-orderings/" onclick="pageScrollToTop(this)">Asymptotic orderings</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.reduced-stability-diagnostics" data-path="/vaft/develop/reference/reduced-stability-diagnostics/">
+                    
+                        <a href="/vaft/develop/reference/reduced-stability-diagnostics/" onclick="pageScrollToTop(this)">Reduced stability diagnostics</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.ballooning-formulations" data-path="/vaft/develop/reference/ballooning-formulations/">
+                    
+                        <a href="/vaft/develop/reference/ballooning-formulations/" onclick="pageScrollToTop(this)">Ballooning formulations</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.equilibrium-representations" data-path="/vaft/develop/reference/equilibrium-representations/">
+                    
+                        <a href="/vaft/develop/reference/equilibrium-representations/" onclick="pageScrollToTop(this)">Equilibrium representations</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.gyrokinetic-results" data-path="/vaft/develop/reference/gyrokinetic-results/">
+                    
+                        <a href="/vaft/develop/reference/gyrokinetic-results/" onclick="pageScrollToTop(this)">Gyrokinetic scientific results</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.wall-modes" data-path="/vaft/develop/reference/wall-modes/">
+                    
+                        <a href="/vaft/develop/reference/wall-modes/" onclick="pageScrollToTop(this)">Wall eigenmodes</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.plasma-physics.wall-reduction" data-path="/vaft/develop/reference/wall-reduction/">
+                    
+                        <a href="/vaft/develop/reference/wall-reduction/" onclick="pageScrollToTop(this)">Reduced-wall order study</a>
+                    </li>
+                
+                <li class="divider"></li>
+            
+                <li class="nav-section-label" data-nav-section="vest-imas-data">VEST and IMAS data</li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.vest-imas-data.imas-concepts" data-path="/vaft/develop/reference/imas-concepts/">
+                    
+                        <a href="/vaft/develop/reference/imas-concepts/" onclick="pageScrollToTop(this)">Fusion data structure and IMAS concepts</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.vest-imas-data.database-data-sources" data-path="/vaft/develop/reference/database-data-sources/">
+                    
+                        <a href="/vaft/develop/reference/database-data-sources/" onclick="pageScrollToTop(this)">Database and data sources</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.vest-imas-data.vest-tokamak-physics" data-path="/vaft/develop/reference/vest-tokamak-physics/">
+                    
+                        <a href="/vaft/develop/reference/vest-tokamak-physics/" onclick="pageScrollToTop(this)">VEST and tokamak physics background</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.vest-imas-data.vest-diagnostics" data-path="/vaft/develop/reference/vest-diagnostics/">
+                    
+                        <a href="/vaft/develop/reference/vest-diagnostics/" onclick="pageScrollToTop(this)">VEST diagnostics and data availability</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.vest-imas-data.kinetic-profile-files" data-path="/vaft/develop/reference/kinetic-profile-files/">
+                    
+                        <a href="/vaft/develop/reference/kinetic-profile-files/" onclick="pageScrollToTop(this)">Kinetic profile file formats</a>
+                    </li>
+                
+                    
+                    <li class="chapter active" data-level="nav.v1.vest-imas-data.reference-samples" data-path="/vaft/develop/reference/samples/">
+                    
+                        <a href="/vaft/develop/reference/samples/" onclick="pageScrollToTop(this)">Reference samples</a>
+                    </li>
+                
+                <li class="divider"></li>
+            
+                <li class="nav-section-label" data-nav-section="apis-visualization">APIs and visualization</li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.apis-visualization.api" data-path="/vaft/develop/reference/api/">
+                    
+                        <a href="/vaft/develop/reference/api/" onclick="pageScrollToTop(this)">VAFT API</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.apis-visualization.formula-reference" data-path="/vaft/develop/reference/formula/">
+                    
+                        <a href="/vaft/develop/reference/formula/" onclick="pageScrollToTop(this)">Formula reference</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.apis-visualization.process-reference" data-path="/vaft/develop/reference/process/">
+                    
+                        <a href="/vaft/develop/reference/process/" onclick="pageScrollToTop(this)">Process reference</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.apis-visualization.plot-reference" data-path="/vaft/develop/reference/plot/">
+                    
+                        <a href="/vaft/develop/reference/plot/" onclick="pageScrollToTop(this)">Plot reference</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.apis-visualization.diagram-reference" data-path="/vaft/develop/reference/diagram/">
+                    
+                        <a href="/vaft/develop/reference/diagram/" onclick="pageScrollToTop(this)">Diagram gallery</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.apis-visualization.animation-reference" data-path="/vaft/develop/reference/animation/">
+                    
+                        <a href="/vaft/develop/reference/animation/" onclick="pageScrollToTop(this)">Animation gallery</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.apis-visualization.gyrokinetic-plotting" data-path="/vaft/develop/reference/gyrokinetic-plotting/">
+                    
+                        <a href="/vaft/develop/reference/gyrokinetic-plotting/" onclick="pageScrollToTop(this)">Gyrokinetic plotting</a>
+                    </li>
+                
+                <li class="divider"></li>
+            
+                <li class="nav-section-label" data-nav-section="software-integrations">Software and integrations</li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.software-integrations.software-dependencies" data-path="/vaft/develop/reference/software-dependencies/">
+                    
+                        <a href="/vaft/develop/reference/software-dependencies/" onclick="pageScrollToTop(this)">Software dependencies</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.software-integrations.external-codes" data-path="/vaft/develop/reference/external-codes/">
+                    
+                        <a href="/vaft/develop/reference/external-codes/" onclick="pageScrollToTop(this)">External scientific codes</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.software-integrations.mcp" data-path="/vaft/develop/reference/mcp/">
+                    
+                        <a href="/vaft/develop/reference/mcp/" onclick="pageScrollToTop(this)">MCP server for agents</a>
+                    </li>
+                
+                <li class="divider"></li>
+            
+                <li class="nav-section-label" data-nav-section="resources">Resources and support</li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.resources.references" data-path="/vaft/develop/reference/references/">
+                    
+                        <a href="/vaft/develop/reference/references/" onclick="pageScrollToTop(this)">References</a>
+                    </li>
+                
+                    
+                    <li class="chapter" data-level="nav.v1.resources.contacts" data-path="/vaft/develop/reference/contacts/">
+                    
+                        <a href="/vaft/develop/reference/contacts/" onclick="pageScrollToTop(this)">Contacts</a>
+                    </li>
+                
+                
+            
+        </ul>
+    </nav>
+</div>
+<div class="book-body">
+                <div class="book-header" role="navigation">
+                    
+                    <a class="btn pull-right page-toc-toggle js-page-toc-toggle" href="#page-toc" role="button" aria-label="Toggle page table of contents" aria-controls="page-toc" aria-expanded="false">
+                        <i class="fa fa-list-ul" aria-hidden="true"></i>
+                    </a>
+                    
+                    <!-- Title -->
+                    <h1>
+                        <i class="fa fa-circle-o-notch fa-spin"></i>
+                        
+                            <a href="." >Reference samples</a>
+                        
+                    </h1>
+                </div>
+
+                <div class="body-inner"><div class="vaft-track-banner" role="note" aria-label="Documentation track">
+  <strong>Development documentation.</strong>
+  Built from <code>develop</code> at
+  <code>1c1fdc0</code>. What is described
+  here may change before it is released.
+  <a href="https://vest-tokamak.github.io/vaft/">Read the stable documentation instead</a>.
+</div>
+<style>
+.vaft-track-banner{max-width:800px;margin:1rem auto 0;padding:.7rem 1rem;
+  border:1px solid #d9a441;border-left-width:4px;border-radius:3px;
+  background:#fdf6e3;color:#5a4413;font-size:.9rem;line-height:1.5}
+.vaft-track-banner code{background:rgba(0,0,0,.06);padding:0 .25em;border-radius:2px}
+.vaft-track-banner a{color:#8a5a00;text-decoration:underline}
+</style><div class="page-wrapper" tabindex="-1" role="main">
+    
+
+    <div class="page-inner">
+        <div id="book-search-results">
+            <div class="search-noresults">
+                <section class="normal markdown-section">
+                    
+                        <h1 id="/reference/Reference_samples">Reference samples</h1>
+                    
+<aside class="guide-overview" aria-labelledby="guide-overview-title">
+  <h2 id="guide-overview-title">At a glance</h2>
+  <dl>
+    <dt>Architecture position</dt><dd>Generated catalog of the registered VEST reference samples, their scientific identity and where their bytes are published.</dd>
+    <dt>Prerequisites / inputs</dt><dd>None to browse; vaft to load a sample.</dd>
+    <dt>Expected result</dt><dd>Which samples exist, what each reference_id contains, its checksums, and whether it can be downloaded yet.</dd>
+    <dt>Status</dt><dd>Maintained against the pinned develop baseline.</dd>
+  </dl>
+</aside>
+
+<p class="ref-intro">Generated by <code>python -m vaft.data.sample_catalog</code> from the sample manifests,
+the packaged wheel projection and <code>vaft/data/samples/release_lock.yaml</code>:
+<strong>7</strong> registered references,
+<strong>7</strong> published,
+<strong>0</strong> pending,
+<strong>1</strong> packaged with the wheel.
+Nothing on this page is written by hand.</p>
+
+<p>A reference sample is identified by its <code class="language-plaintext highlighter-rouge">reference_id</code>, not by its shot number. A <code class="language-plaintext highlighter-rouge">reference_id</code> names
+exact bytes: every file it contains is listed below with its SHA-256, and those bytes never change.
+A regenerated sample gets a new <code class="language-plaintext highlighter-rouge">reference_id</code>. The large files are published as assets of the
+<a href="https://github.com/VEST-Tokamak/vaft/releases/tag/samples-v1"><code class="language-plaintext highlighter-rouge">samples-v1</code></a> GitHub Release, outside the Git history.
+Each sample’s <code class="language-plaintext highlighter-rouge">manifest.yaml</code> stays in the repository and in the package.</p>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="kn">import</span> <span class="n">vaft</span>
+
+<span class="n">path</span> <span class="o">=</span> <span class="n">vaft</span><span class="p">.</span><span class="n">data</span><span class="p">.</span><span class="nf">sample</span><span class="p">(</span><span class="mi">39915</span><span class="p">)</span>                  <span class="c1"># a local path to the OMAS representation
+</span><span class="n">manifest</span> <span class="o">=</span> <span class="n">vaft</span><span class="p">.</span><span class="n">data</span><span class="p">.</span><span class="nf">sample_manifest</span><span class="p">(</span><span class="mi">39915</span><span class="p">)</span>     <span class="c1"># identity, provenance and checksums
+</span></code></pre></div></div>
+
+<p><strong>Status.</strong> <em>Published</em> means the lock records the asset as uploaded and verified, and the download links
+below work. <em>Pending</em> means the sample is registered and stored in the repository, but its Release
+asset has not been uploaded yet. A pending sample has no download link here. It is still available
+from a repository checkout.</p>
+
+<h2 id="fetching-caching-and-offline-use">Fetching, caching and offline use</h2>
+
+<p><code class="language-plaintext highlighter-rouge">vaft.data.sample()</code> and <code class="language-plaintext highlighter-rouge">vaft.data.sample_file()</code> always return a local path to bytes whose SHA-256
+matches the registered <code class="language-plaintext highlighter-rouge">reference_id</code>. They look in this order:</p>
+
+<ol>
+  <li>the repository checkout or installed package, if its copy hashes correctly;</li>
+  <li>the shared cache, <code class="language-plaintext highlighter-rouge">$VAFT_CACHE_DIR/references/samples/</code> (platform cache when unset), one entry per asset;</li>
+  <li>the published Release asset, downloaded once, checked for size and SHA-256 while streaming, then moved
+into the cache atomically (safe with parallel test workers and notebooks);</li>
+  <li>otherwise a <code class="language-plaintext highlighter-rouge">FileNotFoundError</code> that names the shot, <code class="language-plaintext highlighter-rouge">reference_id</code>, expected SHA-256 and the command to run.</li>
+</ol>
+
+<p>A hash mismatch is always an error: VAFT never substitutes another <code class="language-plaintext highlighter-rouge">reference_id</code> or unverified bytes, and a
+corrupt cache entry is reported rather than downloaded again. Pending (not yet uploaded) samples are
+available only from a repository checkout.</p>
+
+<div class="language-bash highlighter-rouge"><div class="highlight"><pre class="highlight"><code>vaft data fetch 39915 41524      <span class="c"># pre-populate the cache before going offline (no SHOT: every sample)</span>
+vaft data verify                 <span class="c"># re-hash every local copy, checkout and cache</span>
+vaft data where 39915            <span class="c"># where each registered file resolves; never downloads</span>
+<span class="nb">export </span><span class="nv">VAFT_OFFLINE</span><span class="o">=</span>1            <span class="c"># forbid downloads: a cache miss becomes the explicit error</span>
+</code></pre></div></div>
+
+<div class="language-python highlighter-rouge"><div class="highlight"><pre class="highlight"><code><span class="n">src</span> <span class="o">=</span> <span class="n">vaft</span><span class="p">.</span><span class="n">data</span><span class="p">.</span><span class="nf">sample_file</span><span class="p">(</span><span class="mi">39915</span><span class="p">,</span> <span class="sh">"</span><span class="s">source/pipeline-until-efit.json.gz</span><span class="sh">"</span><span class="p">)</span>  <span class="c1"># any released file of a sample
+</span></code></pre></div></div>
+
+<p>Cached copies are disposable: <code class="language-plaintext highlighter-rouge">vaft cache list --type references</code> shows them and
+<code class="language-plaintext highlighter-rouge">vaft cache clear --type references --entry &lt;asset&gt;</code> removes one.</p>
+
+<h2 id="packaged-with-the-wheel">Packaged with the wheel</h2>
+
+<p>These need no download. They are installed with <code class="language-plaintext highlighter-rouge">pip install vaft</code> as <code class="language-plaintext highlighter-rouge">vaft/data/samples/&lt;shot&gt;</code>.</p>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>Shot</th><th><code>reference_id</code></th><th>Projection of</th><th>IMAS DD</th><th>Representations</th></tr></thead>
+<tbody>
+<tr><td>39915</td><td><code>vest-39915-until-efit-v5-wheel</code></td><td><code>vest-39915-until-efit-v5</code></td><td>3.41.0</td><td>imas, omas</td></tr>
+</tbody>
+</table></div>
+
+<h2 id="registered-references">Registered references</h2>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>Shot</th><th><code>reference_id</code></th><th>Source</th><th>IMAS DD</th><th>Representations</th><th>Size</th><th>Status</th></tr></thead>
+<tbody>
+<tr><td>39915</td><td><a href="#vest-39915-until-efit-v5"><code>vest-39915-until-efit-v5</code></a></td><td>pipeline-until-efit</td><td>3.41.0</td><td>imas, omas</td><td>62.0 MiB</td><td>published</td></tr>
+<tr><td>40600</td><td><a href="#vest-40600-camera-fluctuation-v2"><code>vest-40600-camera-fluctuation-v2</code></a></td><td>camera-fluctuation-sample</td><td>3.41.0</td><td>omas</td><td>20.3 MiB</td><td>published</td></tr>
+<tr><td>41524</td><td><a href="#vest-41524-pipeline-full-imas-v6"><code>vest-41524-pipeline-full-imas-v6</code></a></td><td>pipeline-until-efit</td><td>3.41.0</td><td>imas, omas</td><td>100.4 MiB</td><td>published</td></tr>
+<tr><td>41672</td><td><a href="#vest-41672-pipeline-full-imas-v6"><code>vest-41672-pipeline-full-imas-v6</code></a></td><td>pipeline-until-efit</td><td>3.41.0</td><td>imas, omas</td><td>109.5 MiB</td><td>published</td></tr>
+<tr><td>42962</td><td><a href="#vest-42962-pipeline-full-imas-v1"><code>vest-42962-pipeline-full-imas-v1</code></a></td><td>pipeline-until-efit</td><td>3.41.0</td><td>imas, omas</td><td>118.8 MiB</td><td>published</td></tr>
+<tr><td>45531</td><td><a href="#vest-45531-fluctuation-v2"><code>vest-45531-fluctuation-v2</code></a></td><td>fluctuation-diagnostics-sample</td><td>3.41.0</td><td>omas</td><td>43.8 MiB</td><td>published</td></tr>
+<tr><td>48224</td><td><a href="#vest-48224-kinetic-300ms-v2"><code>vest-48224-kinetic-300ms-v2</code></a></td><td>kinetic-profile-sample</td><td>3.41.0</td><td>omas</td><td>697.3 KiB</td><td>published</td></tr>
+</tbody>
+</table></div>
+
+<h3 id="vest-39915-until-efit-v5">vest-39915-until-efit-v5</h3>
+
+<p>Shot 39915 · VEST · IMAS DD 3.41.0 · source <code class="language-plaintext highlighter-rouge">pipeline-until-efit</code> ·
+generated at commit <code class="language-plaintext highlighter-rouge">c9213921f</code> · manifest <code class="language-plaintext highlighter-rouge">vaft/data/samples/39915/manifest.yaml</code></p>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Download</th></tr></thead>
+<tbody>
+<tr><td><code>imas.nc</code></td><td>10.9 MiB</td><td><code>cd6c7e076d2f8d9c49fa3b3add1542d7770b39402dbaa31f91dfc878cabb4397</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-39915-until-efit-v5__imas.nc">vest-39915-until-efit-v5__imas.nc</a></td></tr>
+<tr><td><code>omas.json.gz</code></td><td>10.5 MiB</td><td><code>70920441fd942ef10df841a06c392e7a2f016702f01af41ad4ad0d3362c9f5cb</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-39915-until-efit-v5__omas.json.gz">vest-39915-until-efit-v5__omas.json.gz</a></td></tr>
+<tr><td><code>source/pipeline-until-efit.json.gz</code></td><td>34.9 MiB</td><td><code>035ac79e667dac45dd0dc9de5fac5c5656a3097f443a8f3a4ccebdb7356205b2</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-39915-until-efit-v5__source__pipeline-until-efit.json.gz">vest-39915-until-efit-v5__source__pipeline-until-efit.json.gz</a></td></tr>
+<tr><td><code>source/vest_39915_daq_raw.json.gz</code></td><td>5.6 MiB</td><td><code>ac94261a218fbd9f4a84f94fc6d0ccf5dcde99ef4df2b6a8b12f5def616bf07e</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-39915-until-efit-v5__source__vest_39915_daq_raw.json.gz">vest-39915-until-efit-v5__source__vest_39915_daq_raw.json.gz</a></td></tr>
+</tbody>
+</table></div>
+
+<h3 id="vest-40600-camera-fluctuation-v2">vest-40600-camera-fluctuation-v2</h3>
+
+<p>Shot 40600 · VEST · IMAS DD 3.41.0 · source <code class="language-plaintext highlighter-rouge">camera-fluctuation-sample</code> ·
+generated at commit <code class="language-plaintext highlighter-rouge">not recorded</code> · manifest <code class="language-plaintext highlighter-rouge">vaft/data/samples/40600/manifest.yaml</code></p>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Download</th></tr></thead>
+<tbody>
+<tr><td><code>omas.json.gz</code></td><td>20.3 MiB</td><td><code>7c8c863e39839bb99333a0fad66dad3bc4518c8f7ab70582111eb53f7c292418</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-40600-camera-fluctuation-v2__omas.json.gz">vest-40600-camera-fluctuation-v2__omas.json.gz</a></td></tr>
+</tbody>
+</table></div>
+
+<h3 id="vest-41524-pipeline-full-imas-v6">vest-41524-pipeline-full-imas-v6</h3>
+
+<p>Shot 41524 · VEST · IMAS DD 3.41.0 · source <code class="language-plaintext highlighter-rouge">pipeline-until-efit</code> ·
+generated at commit <code class="language-plaintext highlighter-rouge">c9213921f</code> · manifest <code class="language-plaintext highlighter-rouge">vaft/data/samples/41524/manifest.yaml</code></p>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Download</th></tr></thead>
+<tbody>
+<tr><td><code>imas.nc</code></td><td>26.4 MiB</td><td><code>9a27fba43962fe828a61386109cbabe749ca8718f1102303882cff1f5a5bf744</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-41524-pipeline-full-imas-v6__imas.nc">vest-41524-pipeline-full-imas-v6__imas.nc</a></td></tr>
+<tr><td><code>omas.json.gz</code></td><td>34.4 MiB</td><td><code>d560035e42292cf120ee30845da8c332f94da87fbed4c80bd8dd4d7e44af8e33</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-41524-pipeline-full-imas-v6__omas.json.gz">vest-41524-pipeline-full-imas-v6__omas.json.gz</a></td></tr>
+<tr><td><code>source/pipeline-until-efit.json.gz</code></td><td>34.4 MiB</td><td><code>f9e9b597ba3b7467cbaba4a999c1e01c6f0376eceda1a5761d863477e9e90f4d</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-41524-pipeline-full-imas-v6__source__pipeline-until-efit.json.gz">vest-41524-pipeline-full-imas-v6__source__pipeline-until-efit.json.gz</a></td></tr>
+<tr><td><code>source/vest_41524_daq_raw.json.gz</code></td><td>5.3 MiB</td><td><code>8d3f9448b0ef351b70b469f303666467bac39c157afd00eddc6617dd8abfb91b</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-41524-pipeline-full-imas-v6__source__vest_41524_daq_raw.json.gz">vest-41524-pipeline-full-imas-v6__source__vest_41524_daq_raw.json.gz</a></td></tr>
+</tbody>
+</table></div>
+
+<h3 id="vest-41672-pipeline-full-imas-v6">vest-41672-pipeline-full-imas-v6</h3>
+
+<p>Shot 41672 · VEST · IMAS DD 3.41.0 · source <code class="language-plaintext highlighter-rouge">pipeline-until-efit</code> ·
+generated at commit <code class="language-plaintext highlighter-rouge">c9213921f</code> · manifest <code class="language-plaintext highlighter-rouge">vaft/data/samples/41672/manifest.yaml</code></p>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Download</th></tr></thead>
+<tbody>
+<tr><td><code>imas.nc</code></td><td>29.8 MiB</td><td><code>7027c0ab0113ec129e0d4ea5aa4af7ce2e48c00c0fe6825396134bc817e43f91</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-41672-pipeline-full-imas-v6__imas.nc">vest-41672-pipeline-full-imas-v6__imas.nc</a></td></tr>
+<tr><td><code>omas.json.gz</code></td><td>37.1 MiB</td><td><code>3728e3b65ed3118e2b8746670ece4350d7253e036e491f3fc687240cbc19ce90</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-41672-pipeline-full-imas-v6__omas.json.gz">vest-41672-pipeline-full-imas-v6__omas.json.gz</a></td></tr>
+<tr><td><code>source/pipeline-until-efit.json.gz</code></td><td>37.2 MiB</td><td><code>d1a5baf40ed5a588292287acfabd0b6976a421201a1ec93f93a60f7f9e1040ee</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-41672-pipeline-full-imas-v6__source__pipeline-until-efit.json.gz">vest-41672-pipeline-full-imas-v6__source__pipeline-until-efit.json.gz</a></td></tr>
+<tr><td><code>source/vest_41672_daq_raw.json.gz</code></td><td>5.5 MiB</td><td><code>23183daf68a5fad3af5790cf25c2d93155dda8a6df43b4f14c34a20d80fdd7f4</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-41672-pipeline-full-imas-v6__source__vest_41672_daq_raw.json.gz">vest-41672-pipeline-full-imas-v6__source__vest_41672_daq_raw.json.gz</a></td></tr>
+</tbody>
+</table></div>
+
+<h3 id="vest-42962-pipeline-full-imas-v1">vest-42962-pipeline-full-imas-v1</h3>
+
+<p>Shot 42962 · VEST · IMAS DD 3.41.0 · source <code class="language-plaintext highlighter-rouge">pipeline-until-efit</code> ·
+generated at commit <code class="language-plaintext highlighter-rouge">f6e685ca8</code> · manifest <code class="language-plaintext highlighter-rouge">vaft/data/samples/42962/manifest.yaml</code></p>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Download</th></tr></thead>
+<tbody>
+<tr><td><code>imas.nc</code></td><td>28.0 MiB</td><td><code>8965b80024a5847765bebc83eef17b572777ba87ca32887477dd9ac99983c077</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-42962-pipeline-full-imas-v1__imas.nc">vest-42962-pipeline-full-imas-v1__imas.nc</a></td></tr>
+<tr><td><code>omas.json.gz</code></td><td>43.0 MiB</td><td><code>533de4695403c73952e4fc41c58860aaf0485e96fc6414adc975cc3de15450f9</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-42962-pipeline-full-imas-v1__omas.json.gz">vest-42962-pipeline-full-imas-v1__omas.json.gz</a></td></tr>
+<tr><td><code>source/pipeline-until-efit.json.gz</code></td><td>42.8 MiB</td><td><code>083f70a90ceacbd0be6cb46187280f40a2a4d1c9ed057762b25f31b8b8b31a70</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-42962-pipeline-full-imas-v1__source__pipeline-until-efit.json.gz">vest-42962-pipeline-full-imas-v1__source__pipeline-until-efit.json.gz</a></td></tr>
+<tr><td><code>source/vest_42962_daq_raw.json.gz</code></td><td>5.0 MiB</td><td><code>ea83d2b7c891f9a8a4145f28770f7a745e18265ac72ae64c7ee4f444340a2776</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-42962-pipeline-full-imas-v1__source__vest_42962_daq_raw.json.gz">vest-42962-pipeline-full-imas-v1__source__vest_42962_daq_raw.json.gz</a></td></tr>
+</tbody>
+</table></div>
+
+<h3 id="vest-45531-fluctuation-v2">vest-45531-fluctuation-v2</h3>
+
+<p>Shot 45531 · VEST · IMAS DD 3.41.0 · source <code class="language-plaintext highlighter-rouge">fluctuation-diagnostics-sample</code> ·
+generated at commit <code class="language-plaintext highlighter-rouge">not recorded</code> · manifest <code class="language-plaintext highlighter-rouge">vaft/data/samples/45531/manifest.yaml</code></p>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Download</th></tr></thead>
+<tbody>
+<tr><td><code>omas.json.gz</code></td><td>43.8 MiB</td><td><code>41b62e19c41da83d62d9f3d4b0bb5359641ef67b28bbcaeb5dee3c872878f21f</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-45531-fluctuation-v2__omas.json.gz">vest-45531-fluctuation-v2__omas.json.gz</a></td></tr>
+</tbody>
+</table></div>
+
+<h3 id="vest-48224-kinetic-300ms-v2">vest-48224-kinetic-300ms-v2</h3>
+
+<p>Shot 48224 · VEST · IMAS DD 3.41.0 · source <code class="language-plaintext highlighter-rouge">kinetic-profile-sample</code> ·
+generated at commit <code class="language-plaintext highlighter-rouge">not recorded</code> · manifest <code class="language-plaintext highlighter-rouge">vaft/data/samples/48224/manifest.yaml</code></p>
+
+<div class="ref-table-wrap"><table class="ref-table">
+<thead><tr><th>File</th><th>Size</th><th>SHA-256</th><th>Download</th></tr></thead>
+<tbody>
+<tr><td><code>omas.json.gz</code></td><td>697.3 KiB</td><td><code>2fa450061498cc6b40db3d648b5bc3bc829b39ef87bd717a2710d5237b1b75b7</code></td><td><a href="https://github.com/VEST-Tokamak/vaft/releases/download/samples-v1/vest-48224-kinetic-300ms-v2__omas.json.gz">vest-48224-kinetic-300ms-v2__omas.json.gz</a></td></tr>
+</tbody>
+</table></div>
+
+<h2 id="how-this-page-stays-honest">How this page stays honest</h2>
+
+<ul>
+  <li><strong>Single source.</strong> The list comes from the manifests and the release lock. A sample is added by
+registering its manifest and regenerating the lock (<code class="language-plaintext highlighter-rouge">python -m vaft.data.sample_release --write</code>),
+never by editing this page.</li>
+  <li><strong>Links only for verified uploads.</strong> A download link appears only after
+<code class="language-plaintext highlighter-rouge">workflow/reference_samples/publish_release.py</code> has uploaded the asset, downloaded it again, and
+matched its SHA-256. That script then marks the lock entry <code class="language-plaintext highlighter-rouge">published</code>.</li>
+  <li><strong>Bytes cannot change under an id.</strong> The develop gate runs <code class="language-plaintext highlighter-rouge">python -m vaft.data.sample_release --check</code>
+against the target branch’s lock. It fails when a manifest’s bytes or file set change under an
+existing <code class="language-plaintext highlighter-rouge">reference_id</code>, when two manifests (or the wheel projection) share one <code class="language-plaintext highlighter-rouge">reference_id</code>, when
+a lock entry is removed, or when a status moves backwards. A reference newly marked published
+must exist on the Release with its recorded sizes.</li>
+  <li><strong>Storage policy.</strong> Where each kind of data lives is in <code class="language-plaintext highlighter-rouge">docs/architecture/data_assets/storage_policy.md</code>
+in the repository (#2307).</li>
+</ul>
+
+
+<section class="related-resources" aria-labelledby="related-resources-title">
+  <h2 id="related-resources-title">Related resources</h2>
+  <div class="related-resources-grid">
+    
+    
+    
+    <div class="related-resource-group" data-resource-kind="data-sources">
+      <h3>Input data</h3>
+      <ul>
+        
+          
+          <li data-resource-id="sample-ods"><strong>Packaged offline sample ODS</strong><br><span>Deterministic sample data available without credentials.</span></li>
+        
+      </ul>
+    </div>
+    
+    
+  </div>
+</section>
+
+</section>
+            </div><div class="search-results">
+    <div class="has-results">
+        <h1 class="search-results-title"><span class='search-results-count'></span> results matching "<span class='search-query'></span>"</h1>
+        <ul class="search-results-list"></ul>
+    </div>
+    <div class="no-results">
+        <h1 class="search-results-title">No results matching "<span class='search-query'></span>"</h1>
+    </div>
+</div></div>
+    </div>
+</div>
+
+<!-- introduce mathjax support -->
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [ ['$', '$'], ['\\(', '\\)'] ]
+  },
+  svg: {
+    fontCache: 'global'
+  }
+};
+</script>
+<script
+  type="text/javascript" id="MathJax-script" async
+  src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js">
+</script>
+
+
+<!-- introduce per-page mermaid support -->
+
+
+<!-- introduce mathjax support -->
+<script>
+    function fixes_chrome_anchors() {
+        let chrome = /Chrome/.test(navigator.userAgent) && /Google Inc/.test(navigator.vendor);
+        if (window.location.hash && chrome) {
+            setTimeout(function () {
+                var hash = window.location.hash;
+                window.location.hash = "";
+                window.location.hash = hash;
+            }, 300);
+        }
+    }
+
+    if (document.readyState === "loading") {
+        // Loading hasn't finished yet
+        document.addEventListener("DOMContentLoaded", fixes_chrome_anchors);
+    } else {
+        // `DOMContentLoaded` has already fired
+        fixes_chrome_anchors();
+    }
+</script>
+
+
+                        <a href="/vaft/develop/reference/process/acquisition/" class="navigation navigation-prev navigation-unique" aria-label="Previous page: Process reference: acquisition">
+                            <i class="fa fa-angle-left"></i>
+                        </a>
+                    
+
+                    
+                        <a href="/vaft/develop/reference/process/barometry/" class="navigation navigation-next navigation-unique" aria-label="Next page: Process reference: barometry">
+                            <i class="fa fa-angle-right"></i>
+                        </a>
+                    
+                </div>
+            </div>
+
+            
+                <aside id="page-toc" class="page-toc" aria-label="On this page" tabindex="-1">
+    <div class="page-toc-header">
+        <span>On this page</span>
+        <button type="button" class="page-toc-close js-page-toc-toggle" aria-label="Close page table of contents" aria-controls="page-toc" aria-expanded="false">
+            <i class="fa fa-times" aria-hidden="true"></i>
+        </button>
+    </div>
+    <nav class="page-toc-nav" aria-label="Page table of contents">
+        <ul class="page-toc-list"><li class="page-toc-item page-toc-level-2"><a href="#fetching-caching-and-offline-use" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">Fetching, caching and offline use</a></li><li class="page-toc-item page-toc-level-2"><a href="#packaged-with-the-wheel" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">Packaged with the wheel</a></li><li class="page-toc-item page-toc-level-2"><a href="#registered-references" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">Registered references</a><ul class="page-toc-submenu page-toc-level-2"><li class="page-toc-item page-toc-level-3"><a href="#vest-39915-until-efit-v5" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">vest-39915-until-efit-v5</a></li><li class="page-toc-item page-toc-level-3"><a href="#vest-40600-camera-fluctuation-v2" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">vest-40600-camera-fluctuation-v2</a></li><li class="page-toc-item page-toc-level-3"><a href="#vest-41524-pipeline-full-imas-v6" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">vest-41524-pipeline-full-imas-v6</a></li><li class="page-toc-item page-toc-level-3"><a href="#vest-41672-pipeline-full-imas-v6" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">vest-41672-pipeline-full-imas-v6</a></li><li class="page-toc-item page-toc-level-3"><a href="#vest-42962-pipeline-full-imas-v1" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">vest-42962-pipeline-full-imas-v1</a></li><li class="page-toc-item page-toc-level-3"><a href="#vest-45531-fluctuation-v2" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">vest-45531-fluctuation-v2</a></li><li class="page-toc-item page-toc-level-3"><a href="#vest-48224-kinetic-300ms-v2" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">vest-48224-kinetic-300ms-v2</a></li></ul></li><li class="page-toc-item page-toc-level-2"><a href="#how-this-page-stays-honest" onclick="mobilePageScrollToAnchor(this)"  class="page-toc-link">How this page stays honest</a></li></ul>
+    </nav>
+</aside>
+
+            
+
+            <script>
+            var gitbook = gitbook || [];
+            gitbook.push(function() {
+                gitbook.page.hasChanged({
+    "page": {
+        "title": "Introduction",
+        "level": "1.1",
+        "depth": 1,
+        
+        "next": {
+            "title": "Process reference: barometry",
+            "level": "1.2",
+            "depth": 1,
+            "path": "_guide/Process_reference_barometry.md",
+            "ref": "_guide/Process_reference_barometry.md",
+            "articles": []
+        },
+        
+        "dir": "ltr"
+    },    "config": {
+        "plugins": ["fontsettings", "highlight", "livereload", "lunr", "search", "sharing", "theme-default", "livereload"],
+        "styles": {
+            "ebook": "styles/ebook.css",
+            "epub": "styles/epub.css",
+            "mobi": "styles/mobi.css",
+            "pdf": "styles/pdf.css",
+            "print": "styles/print.css",
+            "website": "styles/website.css"
+        },
+        "pluginsConfig": {
+            "expandable-chapter-small2": {
+                "articlesExpand": true,
+            },
+            "fontsettings": {
+                "family": "sans",
+                "size": 2,
+                "theme": "white"
+            },
+            "highlight": {},
+            "livereload": {},
+            "lunr": {
+                "ignoreSpecialCharacters": false,
+                "maxIndexSize": 1000000
+            },
+            "search": {},            "sharing": {
+                "facebook": true,
+
+                "google": false,
+
+                "github": true,
+              
+                "github_link": "https://github.com",
+              
+
+                "telegram": false,
+                "telegram_link": "https://t.me",
+
+                "instapaper": false,
+
+                "twitter": true,
+              
+
+                "vk": false,
+
+                "weibo": false,
+
+                "all": ["facebook", "google", "twitter", "weibo", "instapaper", "github", "telegram"]
+            },
+"theme-default": {
+                "showLevel": false,
+                "styles": {
+                    "ebook": "styles/ebook.css",
+                    "epub": "styles/epub.css",
+                    "mobi": "styles/mobi.css",
+                    "pdf": "styles/pdf.css",
+                    "print": "styles/print.css",
+                    "website": "styles/website.css"
+                }
+            },
+        },
+        "theme": "default",
+        "author": "Tao He",
+        "pdf": {
+            "pageNumbers": true,
+            "fontSize": 12,
+            "fontFamily": "Arial",
+            "paperSize": "a4",
+            "chapterMark": "pagebreak",
+            "pageBreaksBefore": "/",
+            "margin": {
+                "right": 62,
+                "left": 62,
+                "top": 56,
+                "bottom": 56
+            }
+        },
+        "structure": {
+            "langs": "LANGS.md",
+            "readme": "README.md",
+        },
+        "variables": {},
+        "title": "VAFT",
+        "language": "en",
+        "gitbook": "*"
+    },
+    "file": {
+        "path": "_guide/Reference_samples.md",
+        "mtime": "2026-11-25 12:00:00 +0900",
+        "type": "markdown"
+    },
+    "gitbook": {
+        "version": "3.2.3",
+        "time": "2026-12-06 04:47:52 +0900"
+    },
+    "basePath": "/vaft/develop",
+    "book": {
+        "language": ""
+    }
+});
+            });
+            </script>
+        </div><script src="/vaft/develop/assets/gitbook/gitbook.js"></script>
+<script src="/vaft/develop/assets/gitbook/theme.js"></script>
+
+<script src="/vaft/develop/assets/gitbook/gitbook-plugin-back-to-top-button/plugin.js"></script>
+<script src="/vaft/develop/assets/gitbook/gitbook-plugin-copy-code-button/toggle.js"></script>
+<script src="/vaft/develop/assets/gitbook/gitbook-plugin-expandable-chapters-small2/expandable-chapters-small.js"></script>
+<script src="/vaft/develop/assets/gitbook/gitbook-plugin-fontsettings/fontsettings.js"></script>
+<script src="/vaft/develop/assets/gitbook/gitbook-plugin-search-pro/jquery.mark.min.js"></script>
+<script src="/vaft/develop/assets/gitbook/gitbook-plugin-search-pro/search.js"></script>
+<script src="/vaft/develop/assets/gitbook/gitbook-plugin-sharing/buttons.js"></script>
+<script src="/vaft/develop/assets/gitbook/gitbook-plugin-splitter/splitter.js"></script>
+
+<!--
+<script src="../gitbook/gitbook-plugin-lunr/lunr.min.js"></script>
+<script src="../gitbook/gitbook-plugin-lunr/search-lunr.js"></script>
+<script src="../gitbook/gitbook-plugin-search/search-engine.js"></script>
+<script src="../gitbook/gitbook-plugin-search/search.js"></script>
+-->
+
+<script src="/vaft/develop/assets/gitbook/custom.js"></script>
+<script src="/vaft/develop/assets/gitbook/custom-local.js?v=20260921-1"></script>
+
+<script src="/vaft/develop/assets/animations/loader.js"></script>
+<script src="/vaft/develop/assets/gallery/gallery.js"></script>
+<script src="/vaft/develop/assets/gitbook/adaptive.js"></script>
+</body>
+</html>
