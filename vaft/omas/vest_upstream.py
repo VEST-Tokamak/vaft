@@ -1194,6 +1194,7 @@ def build_diagnostics_ods(
     # recorded on; `pig_summary` stays None when nothing is archived. Its own
     # sample times are kept, so only gauge.0 follows the barometry grid.
     pig_summary: dict[str, Any] | None = None
+    main_gauge_quality: dict[str, Any] = {}
 
     def map_barometry(component: ODS) -> None:
         nonlocal pig_summary
@@ -1205,9 +1206,12 @@ def build_diagnostics_ods(
             barometry_policy.dt,
             raw_source=raw_path,
             pig_data_root=barometry_pig_root,
+            main_gauge_quality=main_gauge_quality,
         )
 
     run_component("barometry", ("barometry",), map_barometry)
+    if main_gauge_quality:
+        statuses["barometry"].update(status="partial", main_gauge=main_gauge_quality)
     if pig_summary is not None and statuses["barometry"]["status"] != "unavailable":
         statuses["barometry"]["pig"] = pig_summary
     record_realized_grid("barometry", "barometry", "barometry.gauge.0.pressure.time")
@@ -1456,7 +1460,7 @@ def build_diagnostics_ods(
             ),
             "repaired": tf_repaired,
             "disabled": _disabled_pf_coils(shot),
-            "rejected": [],
+            "rejected": ["barometry:gauge.0"] if main_gauge_quality else [],
             "unavailable": unavailable,
         },
     }
