@@ -6,6 +6,13 @@ repos:
         entry: python notebooks/_clean_outputs.py
         language: system
         files: ^notebooks/.*\.ipynb$
+      # Read-only output budget (#2597): new or growing notebooks above
+      # notebooks/_clean_outputs.py NOTEBOOK_BUDGET_BYTES fail, legacy debt warns.
+      - id: check-notebook-output-budget
+        name: check notebook output budget
+        entry: python notebooks/_clean_outputs.py --check
+        language: system
+        files: ^notebooks/.*\.ipynb$
       - id: verify-tutorial
         name: verify tutorial source and artifacts
         entry: python test/verify_tutorial.py

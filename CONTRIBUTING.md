@@ -475,8 +475,32 @@ with `pre-commit install`; the hook retains only static text and image results.
 To normalize notebooks manually, run:
 
 ```bash
-python notebooks/_clean_outputs.py notebooks/*.ipynb
+python notebooks/_clean_outputs.py notebooks/
 ```
+
+Directories are searched recursively. Two read-only modes measure and police
+the stored outputs (#2597):
+
+```bash
+python notebooks/_clean_outputs.py --report --assess-png --json report.json
+```
+
+```bash
+python notebooks/_clean_outputs.py --check --base-ref origin/develop
+```
+
+`--report` breaks every notebook down by cell, output and MIME type (encoded
+and decoded image bytes, dimensions, largest outputs, repeated figures).
+`--check` runs in the pre-commit hook and in `core-test`: a notebook above
+`NOTEBOOK_BUDGET_BYTES` (3 MB, below the repository-wide 5 MB review) fails
+only when it is new or grew; legacy notebooks above it are reported. A
+notebook that must stay larger gets an entry in `BUDGET_EXCEPTIONS` with its
+own ceiling and the reason. Oversized images are reported, never resized.
+`--optimize-png` re-encodes PNG outputs losslessly (Pillow, already a
+Matplotlib dependency) and keeps a result only when it is smaller and decodes
+to identical pixels, mode, size and metadata; it is opt-in, because rewriting
+an unchanged notebook adds a blob to history for a ~0.2 % saving.
+`tutorial/` notebooks keep their no-output policy and are not in scope.
 
 ## Issue studies
 

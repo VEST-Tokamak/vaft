@@ -130,6 +130,21 @@ jobs:
             python -m vaft.data.sample_release --check
           fi
 
+      # Notebook output budget (#2597). Legacy notebooks above the budget are
+      # reported; only a new notebook, or a changed one that grows above its
+      # ceiling or is left un-normalized, fails. Without a base (push) the
+      # check compares with HEAD, i.e. reports only.
+      - name: Check the notebook output budget
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            python notebooks/_clean_outputs.py --check --base-ref "origin/$BASE_REF"
+          else
+            python notebooks/_clean_outputs.py --check
+          fi
+
       - name: Run the development-confidence selection
         # This job is NOT a Linux platform-support claim. Linux is simply the
         # canonical environment the development-confidence suite runs in; the
