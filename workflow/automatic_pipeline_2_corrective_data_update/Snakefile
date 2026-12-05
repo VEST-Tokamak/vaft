@@ -1,5 +1,5 @@
 ###############################################################################
-#  Pipeline 2 -- the Thomson lineage
+#  Pipeline 2 -- corrective diagnostic uploads and kinetic profiles
 #  Usage: snakemake --snakefile Snakefile --configfile config.yaml --cores 8
 ###############################################################################
 #
@@ -46,6 +46,7 @@ config.update(expand_config_environment(config))
 
 from vaft.database.corrective_lineage import CORRECTIVE_LINEAGE, scoped, stage_scope
 from vaft.database.sources import replicable_stages
+from vaft.machine_mapping.interferometer import interferometer_uploads
 
 PATHS = PipelinePaths.from_config(config)
 if PATHS.layout != FILEDB:
@@ -141,7 +142,7 @@ REPLICATION_RETRY_DELAY = HSDS_CONFIG.get("retry_delay", 5.0)
 REPLICATION_CONCURRENCY = HSDS_CONFIG.get("concurrency", 4)
 workflow.global_resources.setdefault("hsds", REPLICATION_CONCURRENCY)
 
-# The Thomson lineage: a deliberate *subset* of the corrective stages, not all
+# This DAG builds a deliberate subset of the corrective stages, not all
 # of them. Soft X-ray and camera are ingested by
 # `ingest_external_diagnostics.py`, and `neoclassical` and `turbulent_transport`
 # belong to the GACODE chain, so each has its own producer and none of them
@@ -150,9 +151,8 @@ workflow.global_resources.setdefault("hsds", REPLICATION_CONCURRENCY)
 # Named here rather than derived, because "which stages does this pipeline
 # build" is a real decision -- but checked against the registry, so a stage
 # renamed or retired there fails the run instead of silently dropping out of it.
-THOMSON_LINEAGE = CORRECTIVE_LINEAGE
 _CORRECTIVE = frozenset(replicable_stages(produced_by="corrective"))
-_UNREGISTERED = tuple(stage for stage in THOMSON_LINEAGE if stage not in _CORRECTIVE)
+_UNREGISTERED = tuple(stage for stage in CORRECTIVE_LINEAGE if stage not in _CORRECTIVE)
 if _UNREGISTERED:
     raise WorkflowError(
         "These stages are not registered as corrective products in "
@@ -221,6 +221,33 @@ rule generate_thomson_ods:
             --output {output.ods} \
             --metadata {output.manifest} \
             > {log} 2>&1
+        """
+
+
+rule generate_interferometer_ods:
+    input:
+        lambda wc: list(map(str, interferometer_uploads(int(wc.shot), DATA_ROOT).values())) if DATA_ROOT else []
+    output:
+        ods=PATHS.shot_pattern("interferometer_ods"),
+        manifest=PATHS.shot_pattern("interferometer_manifest")
+    log:
+        PATHS.shot_pattern("log", "generate_interferometer_ods")
+    params:
+        data_root=DATA_ROOT,
+        filedb_root=BASE_DIR,
+        script=(SCRIPT_DIR / "generate_interferometer_ods.py").as_posix()
+    conda:
+        CONDA if CONDA else None
+    shell:
+        """
+        mkdir -p $(dirname {log:q})
+        python {params.script:q} \
+            --shot {wildcards.shot} \
+            --data-root={params.data_root:q} \
+            --filedb-root {params.filedb_root:q} \
+            --output {output.ods:q} \
+            --metadata {output.manifest:q} \
+            > {log:q} 2>&1
         """
 
 

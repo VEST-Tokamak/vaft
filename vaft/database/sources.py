@@ -996,6 +996,13 @@ STAGE_REPLICATION: Mapping[str, StageReplication] = {
         produced_by="corrective",
         note="sparse optional diagnostic; an ineligible product is recorded, not raised",
     ),
+    "interferometer": StageReplication(
+        source=DEFAULT_SOURCE,
+        ids=("interferometer",),
+        optional=True,
+        produced_by="corrective",
+        note="externally uploaded line-integrated density",
+    ),
     "camera_visible": StageReplication(
         source=DEFAULT_SOURCE,
         ids=("camera_visible",),

@@ -7,6 +7,7 @@ import pytest
 import scipy.io as sio
 from omas import ODS
 
+from vaft.database.filedb import FileDB
 from vaft.data.resources import data_path, require_repository_sample
 from vaft.machine_mapping.interferometer import (
     interferometer,
@@ -240,18 +241,20 @@ def test_validity_and_fringe_fields_remain_unset(tmp_path):
 
 
 def test_single_system_builders_are_homogeneous_time(tmp_path):
-    mat_h = tmp_path / "h.mat"
-    mat_v = tmp_path / "v.mat"
+    shot_root = FileDB(tmp_path).legacy("interferometer", SHOT)
+    shot_root.mkdir(parents=True)
+    mat_h = shot_root / f"{SHOT}_056789_LID.mat"
+    mat_v = shot_root / f"{SHOT}_ALL_LID.mat"
     time_h, _ = _write_94ghz_mat(mat_h)
     time_v, _ = _write_282ghz_mat(mat_v)
 
     ods_h = ODS()
-    interferometer_94ghz(ods_h, SHOT, mat_file=str(mat_h))
+    interferometer_94ghz(ods_h, SHOT, data_root=tmp_path)
     assert ods_h["interferometer.ids_properties.homogeneous_time"] == 1
     np.testing.assert_allclose(ods_h["interferometer.time"], time_h)
 
     ods_v = ODS()
-    interferometer_282ghz(ods_v, SHOT, mat_file=str(mat_v))
+    interferometer_282ghz(ods_v, SHOT, data_root=tmp_path)
     assert ods_v["interferometer.ids_properties.homogeneous_time"] == 1
     np.testing.assert_allclose(ods_v["interferometer.time"], time_v)
 

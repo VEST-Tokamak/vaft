@@ -216,6 +216,9 @@ STAGE_VALIDATION_PLOTS: dict[str, tuple[ValidationPlot, ...]] = {
         ValidationPlot("thomson_scattering_time_electron_temperature", "thomson_te_time.png", required=False),
         ValidationPlot("thomson_scattering_time_electron_density", "thomson_ne_time.png", required=False),
     ),
+    "interferometer": (
+        ValidationPlot("interferometer_overview", required=False),
+    ),
     "ces": (
         ValidationPlot("charge_exchange_time_ion_temperature", "ces_ti_time.png", required=False),
     ),

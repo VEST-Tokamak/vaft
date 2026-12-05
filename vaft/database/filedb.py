@@ -112,6 +112,7 @@ class OMASStage(str, Enum):
     # coexist rather than overwrite each other.
     TURBULENT_TRANSPORT = "turbulent_transport"
     SOFT_X_RAYS = "soft_x_rays"
+    INTERFEROMETER = "interferometer"
     CAMERA_VISIBLE = "camera_visible"
     # The >= 50 kfps acquisitions are the same instrument and the same IDS as
     # routine camera, so they share a mapping -- but two stages cannot own one
@@ -316,6 +317,7 @@ OMAS_PRODUCT_SUFFIX = ".json.gz"
 #: cannot, and is what HSDS stores natively.
 OMAS_PRODUCT_SUFFIXES: dict[str, str] = {
     "soft_x_rays": ".h5",
+    "interferometer": ".h5",
     "camera_visible": ".h5",
     "camera_visible_fluctuation": ".h5",
 }

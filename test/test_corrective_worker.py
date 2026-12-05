@@ -146,6 +146,20 @@ def test_the_scanner_groups_thomson_and_ces_files_by_shot(tmp_path):
     assert [name for name, _, _ in found[41000].files] == [os.path.join("thomson_scattering", "41000_NeTe.mat")]
 
 
+def test_lid_uploads_are_discovered_and_track_changes(tmp_path):
+    (tmp_path / "interferometry").mkdir()
+    lid = tmp_path / "interferometry" / "48755_056789_LID.mat"
+    lid.write_bytes(b"horizontal")
+    (tmp_path / "48755_ALL_LID.mat").write_bytes(b"vertical")
+    (tmp_path / "48755_interferometer.txt").write_bytes(b"historical")
+    scanner = cw.UploadScanner(tmp_path)
+    before = scanner.scan()[48755]
+    assert len(before.files) == 2
+    lid.write_bytes(b"corrected horizontal")
+    assert scanner.scan()[48755].digest != before.digest
+    assert cw.UploadScanner(tmp_path, interferometer=False).scan() == {}
+
+
 def test_a_replaced_or_touched_upload_changes_the_signature(tmp_path):
     root = tmp_path / "incoming"
     root.mkdir()
@@ -397,13 +411,15 @@ def test_recover_puts_interrupted_shots_back_and_unlocks_a_stale_lock(config, ha
 # --- the runner command ----------------------------------------------------------------------------
 
 
-def test_a_forced_plan_adds_forcerun_for_the_two_root_rules_after_everything_else(config, pipeline_config):
+def test_a_forced_plan_adds_forcerun_for_the_upload_rules_after_everything_else(config, pipeline_config):
     runner = cw.CorrectiveRunner(config, pipeline_config)
     plain = runner.command(cw.CorrectivePlan(run_id=1, full_shots=(48226,)), Path("c.yaml"))
     forced = runner.command(cw.CorrectivePlan(run_id=1, full_shots=(48226,), force=True), Path("c.yaml"))
     assert "--forcerun" not in plain
     assert forced[: len(plain)] == plain
-    assert forced[len(plain):] == ["--forcerun", "generate_thomson_ods", "generate_ces_ods"]
+    assert forced[len(plain):] == [
+        "--forcerun", "generate_thomson_ods", "generate_ces_ods", "generate_interferometer_ods",
+    ]
     assert forced[1] == "all"
     # a plain RunPlan (the routine worker's) is unaffected
     assert "--forcerun" not in runner.command(RunPlan(run_id=2, full_shots=(1,)), Path("c.yaml"))
