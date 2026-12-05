@@ -858,7 +858,8 @@ MACHINE_DIAGNOSTICS = (
     "interferometer", "langmuir_probes",
 )
 MACHINE_OVERLAYS = ("coils", "passive", "wall", "diagnostics", *MACHINE_DIAGNOSTICS,
-                    "coils_non_axisymmetric", "ec_launchers", "nbi", "equilibrium_section")
+                    "coils_non_axisymmetric", "ec_launchers", "nbi", "equilibrium_section",
+                    "helicity_injection", "movable_limiter", "gas_injection", "ec_launcher_hypotheses")
 DEFAULT_MACHINE_OVERLAYS = ("coils", "passive", "wall", "diagnostics")
 
 

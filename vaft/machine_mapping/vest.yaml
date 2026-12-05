@@ -40,6 +40,64 @@
 
   # Canonical raw-field-first diagnostic definitions.
   diagnostics:
+    helicity_injection_geometry:
+      records:
+        - label: HI lower gun
+          shots: [13768]
+          rz_m: [0.25, -0.804]
+          source:
+            artifact: 2015ISTW_VEST_HI_JYP.pptx
+            locator: slide 9 and HI campaign shot association
+            sha256: 58ddc1c871431c21f87b9121a891a6f47a91141b9023b82630ab0f76948d1f33
+        - label: HI lower gun
+          shots: [25216, 25217, 25218, 25219]
+          rz_m: [0.30, -0.80]
+          source:
+            artifact: "Z:/6. user/JYP/HI_Exp_200312-17_JYP.pptx"
+            locator: slide 2 and scope experiment association in HI recovery
+            sha256: 7c650a6737a8c72491190be86c66596d580f3c86000d97c1a666737b36b2f5ec
+        - label: HI gun tips, April 2024 installation
+          reference_date: "2024-04-05"
+          rz_m: [0.27, -0.964]
+          ports:
+            - {mount: 5L6, tip_clock: 4.5}
+            - {mount: 11L6, tip_clock: 10.5}
+          source:
+            artifact: "Z:/6. user/TK/240405_HI_GUN_진공작업결과.pptx"
+            locator: slide 2, lower chamber 6-inch ports and 15-degree displacements toward preceding clock positions
+            sha256: 39b4843db7c17cb77d9abcadfa96881a394388e445827ab2a5bee1e2989f36f2
+        - label: HI reported gun setting
+          shots: [44352]
+          rz_m: [0.27, -0.84]
+          source: &hi_november_2024
+            artifact: 241111 운영미팅 자료 ohmic HI exp result TK.pptx
+            locator: slide 5, 2024-11-05 experiment
+            sha256: 3d6df1ff1e52b8e7950bc1ef6478122de80bf06e884d8f814803b20536dee3db
+        - label: HI reported gun setting
+          shots: [44353]
+          rz_m: [0.27, -0.89]
+          source: *hi_november_2024
+    movable_limiter_geometry:
+      records:
+        - label: Movable graphite limiter, boronization installation
+          reference_date: "2025 publication"
+          rz_m: [0.74, 0.0]
+          ports: [{mount: 5MM10}]
+          feedthrough_port: 5MU10
+          movement_axis: nominal radial axis from the 2022 actuator drawing
+          stroke_m: null
+          source:
+            artifact: Jeong et al. Nuclear Fusion 65 (2025) 076021
+            url: https://doi.org/10.1088/1741-4326/addedc
+            locator: section 2 and figure 2(b), graphite tile installation at the 5 o'clock outboard midplane
+            design:
+              artifact: 220325 Carbon limiter.pptx
+              locator: slide 5, actuator assembly and radial-build schematic
+              sha256: 9f2af927024beb7e1dcebf4dd6643793d15abc6f0febf56db0417da151d74f5c
+            port_status:
+              artifact: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+              locator: port inventory, 5MM10 carbon limiter and 5MU10 feed-through
+              sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
     filterscope_geometry:
       # Reference centerlines are schematic R-Z coordinates [m]. Phi is
       # resolved from the named port; a blank port never defaults to 6MR.

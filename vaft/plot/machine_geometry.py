@@ -136,7 +136,9 @@ _FAMILY_IDS = {family: "magnetics" for family in (*_MAGNETIC_RINGS, *_MAGNETIC_P
 # Only the interferometer line of sight has a reflection point in the DD.
 _REFLECTED_LOS = {"interferometer"}
 MACHINE_GEOMETRY_FAMILIES = (*_POINTS, *_LOS, "coils_non_axisymmetric", "ec_launchers", "nbi",
-                             *_MAGNETIC_RINGS, *_MAGNETIC_POINTS, "camera_visible")
+                             *_MAGNETIC_RINGS, *_MAGNETIC_POINTS, "camera_visible",
+                             "helicity_injection", "movable_limiter", "ec_launcher_hypotheses",
+                             "gas_injection")
 _FAMILY_LABELS = {
     "thomson_scattering": "Thomson channel sites",
     "charge_exchange": "CX measurement sites",
@@ -153,6 +155,10 @@ _FAMILY_LABELS = {
     "bolometer": "Bolometer LOS",
     "spectrometer_uv": "UV spectrometer LOS",
     "camera_visible": "FAST camera principal optical axis",
+    "helicity_injection": "HI gun tips",
+    "movable_limiter": "Movable limiter",
+    "ec_launcher_hypotheses": "EC launcher hypotheses",
+    "gas_injection": "Gas injection pipe exits",
 }
 
 
@@ -206,7 +212,8 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
     record. The FAST camera axis uses a packaged calibration for the data shot
     or the explicit cross-shot geometry reference.
     """
-    selected = MACHINE_GEOMETRY_FAMILIES if families is None else families
+    selected = (tuple(family for family in MACHINE_GEOMETRY_FAMILIES if family != "ec_launcher_hypotheses")
+                if families is None else families)
     unknown = set(selected) - set(MACHINE_GEOMETRY_FAMILIES)
     if unknown:
         raise ValueError(f"unsupported geometry families: {sorted(unknown)}")
@@ -322,6 +329,14 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                     f"{label} launch axis", f"{beam}.steering_angle_pol/tor",
                     provenance(family, ""), direction,
                 ))
+        elif family == "gas_injection":
+            for index in range(count(data, "gas_injection.pipe")):
+                pipe = f"gas_injection.pipe.{index}"
+                position = _position(data, f"{pipe}.exit_position")
+                if position is not None:
+                    add(family, f"{pipe}.exit_position", "point", [position],
+                        str(get(data, f"{pipe}.name", f"Gas pipe {index}")),
+                        str(get(data, f"{pipe}.identifier", "")))
         elif family == "nbi":
             for unit in range(count(data, "nbi.unit")):
                 for group in range(count(data, f"nbi.unit.{unit}.beamlets_group")):
@@ -429,13 +444,67 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
             provenance_json=json.dumps(source, sort_keys=True),
             direction_xyz=entry.get("direction_xyz"),
         ))
+    composite = (manifest or {}).get("kind") == "cross-shot-diagnostic-fixture"
+    machine = get(data, "dataset_description.data_entry.machine")
+    shot = get(data, "dataset_description.data_entry.pulse")
+    vest_shot = str(machine).upper() == "VEST" and isinstance(shot, (int, np.integer)) and shot > 0
+    if composite or vest_shot:
+        from vaft.machine_mapping.engineering_geometry import resolve_engineering_positions
+
+        for family in ("helicity_injection", "movable_limiter"):
+            if family not in selected:
+                continue
+            for position in resolve_engineering_positions(family, None if composite else int(shot)):
+                r, z = position["rz_m"]
+                phi = position["phi_rad"]
+                port = position["mount"]
+                reference = position.get("reference_date")
+                label = position["label"] + (f" ({port})" if port else "")
+                extra = {key: position[key] for key in
+                         ("tip_clock", "feedthrough_port", "movement_axis", "stroke_m") if key in position}
+                add(family, f"vest.yaml:diagnostics.{family}_geometry.records.{position['index']}",
+                    "point", [(r, z, phi)], label, extra={
+                        **extra, "sources": {"installation": position["source"]},
+                        "mount_port": port, "reference_date": reference,
+                        "value_kind": "installation reference" if reference else "shot-reported position",
+                        "source_shot": None if composite else int(shot),
+                    })
+        if "ec_launcher_hypotheses" in selected:
+            from vaft.machine_mapping.ec_scenarios import ec_scenario_catalog, resolve_ec_scenario
+
+            for scenario, entry in ec_scenario_catalog().items():
+                fields = entry["fields"]
+                first, last = fields["shots"]["value"]
+                study_shot = first if composite else int(shot)
+                if not first <= study_shot <= last:
+                    continue
+                ports = fields["port"]["value"]
+                if isinstance(ports, str):
+                    ports = [ports]
+                for port in ports:
+                    resolved = resolve_ec_scenario(scenario, study_shot, fields["mode"]["value"][0], port=port)
+                    phi = np.deg2rad(resolved["fields"]["phi_deg"]["value"])
+                    kr, kphi, kz = fields["direction_r_phi_z"]["value"]
+                    direction = [kr * np.cos(phi) - kphi * np.sin(phi),
+                                 kr * np.sin(phi) + kphi * np.cos(phi), kz]
+                    records.append(MachineGeometry(
+                        "ec_launcher_hypotheses", "directed_axis",
+                        [fields["r_m"]["value"]], [fields["z_m"]["value"]], [phi],
+                        f"{entry['name']} · {port} (hypothesis)",
+                        f"ec_scenarios.yaml:{scenario}",
+                        json.dumps({
+                            **json.loads(provenance("ec_launcher_hypotheses", "")),
+                            "sources": {"scenario": "vaft/machine_mapping/ec_scenarios.yaml"},
+                            "port": port, "value_kind": "launch hypothesis",
+                            "scenario": scenario, "study_shot": None if composite else study_shot,
+                            "fields": {**fields, "phi_deg": resolved["fields"]["phi_deg"]},
+                        }, sort_keys=True),
+                        direction_xyz=direction,
+                    ))
     if "spectrometer_uv" in selected and not any(record.family == "spectrometer_uv" for record in records):
         from vaft.machine_mapping.spectrometer_uv import resolve_filterscope_geometry
 
-        composite = (manifest or {}).get("kind") == "cross-shot-diagnostic-fixture"
-        machine = get(data, "dataset_description.data_entry.machine")
-        shot = get(data, "dataset_description.data_entry.pulse")
-        if composite or (str(machine).upper() == "VEST" and isinstance(shot, (int, np.integer)) and shot > 0):
+        if composite or vest_shot:
             reference_shot = (manifest or {})["geometry_reference"]["source_shot"] if composite else int(shot)
             geometry = resolve_filterscope_geometry(reference_shot)
             paths = geometry["paths"]
@@ -646,6 +715,12 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
         elif record.family == "nbi":
             name = ("NBI model beam axis" if record.semantic in {"trajectory", "directed_axis"}
                     else "NBI model source")
+        elif record.family in {"helicity_injection", "movable_limiter", "gas_injection",
+                              "ec_launcher_hypotheses"}:
+            key = (record.family, record.label, False)
+            name = record.label
+            if record.family == "ec_launcher_hypotheses":
+                style.update(linestyle=":", alpha=0.75)
         elif record.family == "spectrometer_uv" and record.source_path.startswith("vest.yaml:"):
             key = (record.family, record.label, False)
             name = record.label

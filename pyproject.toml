@@ -229,6 +229,7 @@ include-package-data = false
 vaft = [
   ".hscfg.example",
   "machine_mapping/vest.yaml",
+  "machine_mapping/ec_scenarios.yaml",
   "code/nice/*.xml",
   "code/nice/*.h",
   "data/geometry/Coil_info.mat",

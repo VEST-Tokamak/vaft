@@ -135,7 +135,8 @@ def test_small_fixture_sources_and_reflected_chord():
     records = machine_geometry_registry(data, manifest=manifest)
     assert set(data.flat()) == before
     assert {record.family for record in records} == {"thomson_scattering", "charge_exchange", "langmuir_probes", "interferometer", "soft_x_rays", "coils_non_axisymmetric", "ec_launchers", "nbi",
-                                                    "flux_loop", "b_field_pol_probe", "camera_visible", "spectrometer_uv"}
+                                                    "flux_loop", "b_field_pol_probe", "camera_visible", "spectrometer_uv",
+                                                    "helicity_injection", "movable_limiter"}
     chords = [record for record in records if record.family == "interferometer"]
     assert [record.r.size for record in chords] == [3, 2]
     assert [next(iter(json.loads(record.provenance_json)["sources"])) for record in chords] == [
@@ -150,7 +151,7 @@ def test_small_fixture_sources_and_reflected_chord():
             assert record.semantic == "point" and record.phi is None
     assert machine_geometry_registry({}, families=("interferometer",)) == ()
     with pytest.raises(ValueError, match="unsupported"):
-        machine_geometry_registry({}, families=("gas_injection",))
+        machine_geometry_registry({}, families=("unknown_geometry",))
 
 
 def test_fixture_derived_paths_and_sources_are_numerically_consistent():
@@ -566,3 +567,66 @@ def test_filterscope_survey_fov_uses_the_source_shots_and_only_projects_to_rz():
         unified_diagnostics_fixture(), "rz", families=family, manifest=unified_diagnostics_manifest(),
     )
     assert sum(layer.kind == "polygon" for layer in composite.layers) == 3
+
+
+def test_engineering_positions_keep_reference_poses_out_of_shot_data():
+    from omas import ODS
+
+    from vaft.data import unified_diagnostics_fixture, unified_diagnostics_manifest
+
+    families = ("helicity_injection", "movable_limiter")
+    guns = machine_geometry_registry(
+        unified_diagnostics_fixture(), families=families, manifest=unified_diagnostics_manifest(),
+    )
+    first, opposite, limiter = guns
+    for record, port, phi in zip(guns, ("5L6", "11L6", "5MM10"), (225, 45, 210)):
+        np.testing.assert_allclose(np.rad2deg(record.phi), [phi])
+        assert json.loads(record.provenance_json)["mount_port"] == port
+        assert all(project_machine_geometry(record, view) is not None for view in ("rz", "top", "3d"))
+    np.testing.assert_allclose([first.z[0], opposite.z[0], limiter.z[0]], [-.964, -.964, 0])
+    assert json.loads(limiter.provenance_json)["feedthrough_port"] == "5MU10"
+
+    data = ODS()
+    data["dataset_description.data_entry.machine"] = "VEST"
+    for shot, expected in ((13768, (.25, -.804)), (25216, (.30, -.80)),
+                           (44352, (.27, -.84)), (44353, (.27, -.89))):
+        data["dataset_description.data_entry.pulse"] = shot
+        point, = machine_geometry_registry(data, families=families)
+        np.testing.assert_allclose([point.r[0], point.z[0]], expected)
+        assert point.phi is None
+        assert project_machine_geometry(point, "top") is None
+    data["dataset_description.data_entry.pulse"] = 48790
+    assert machine_geometry_registry(data, families=families) == ()
+
+
+def test_ec_launch_hypotheses_are_explicit_and_respect_shot_bounds():
+    from omas import ODS
+
+    data = ODS()
+    data["dataset_description.data_entry.machine"] = "VEST"
+    data["dataset_description.data_entry.pulse"] = 44261
+    records = machine_geometry_registry(data, families=("ec_launcher_hypotheses",))
+    assert len(records) == 7
+    np.testing.assert_allclose(np.rad2deg([record.phi[0] for record in records]),
+                               [330, 240, 210, 150, 120, 30, 0])
+    for record in records:
+        source = json.loads(record.provenance_json)
+        assert source["value_kind"] == "launch hypothesis"
+        assert source["fields"]["r_m"]["status"] == "assumed"
+        assert source["fields"]["z_m"]["status"] == "documented"
+        np.testing.assert_allclose(record.direction_xyz, [-np.cos(record.phi[0]), -np.sin(record.phi[0]), 0])
+    assert all(record.family != "ec_launcher_hypotheses" for record in machine_geometry_registry(data))
+    data["dataset_description.data_entry.pulse"] = 44305
+    assert machine_geometry_registry(data, families=("ec_launcher_hypotheses",)) == ()
+
+
+def test_gas_injection_plot_reads_existing_pipe_exit_geometry():
+    from omas import ODS
+
+    from vaft.machine_mapping.gas_injection import gas_injection_static
+
+    data = ODS()
+    gas_injection_static(data)
+    records = machine_geometry_registry(data, families=("gas_injection",))
+    np.testing.assert_allclose([record.r[0] for record in records], [.40, .13, .17])
+    np.testing.assert_allclose(np.rad2deg([record.phi[0] for record in records]), [270, 240, 180])
