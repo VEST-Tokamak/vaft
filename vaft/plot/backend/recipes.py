@@ -7893,7 +7893,60 @@ def _build_camera_visible_image(ods: Any, **options: Any) -> Image2D:
     if ("machine_geometry" in overlays or any(name in MACHINE_GEOMETRY_FAMILIES for name in overlays)) and geometry_manifest and geometry_manifest.get("kind") == "cross-shot-diagnostic-fixture":
         from vaft.plot.machine_geometry import cross_shot_notice
         title += "\n" + cross_shot_notice(geometry_manifest["geometry_reference"]["source_shot"])
-    return Image2D(values=image, value_label="Digital levels", title=title, overlays=tuple(layers))
+    vmin, vmax, value_label = _camera_colour_scale(image, options, label="Digital levels")
+    return Image2D(
+        values=image, value_label=value_label, title=title, overlays=tuple(layers),
+        vmin=vmin, vmax=vmax,
+    )
+
+
+def _explicit_colour_limits(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The caller's ``vmin``/``vmax``, refused unless finite numbers."""
+    given = {name: options.get(name) for name in ("vmin", "vmax")}
+    for name, value in given.items():
+        if value is not None and not (
+            isinstance(value, (int, float, np.integer, np.floating))
+            and not isinstance(value, bool) and np.isfinite(value)
+        ):
+            raise ValueError(f"{name} must be a finite number; got {value!r}")
+    return given
+
+
+def _camera_colour_scale(
+    image: np.ndarray, options: Mapping[str, Any], *, label: str, symmetric: bool = False,
+) -> tuple[float | None, float | None, str]:
+    """``(vmin, vmax, colour-bar label)`` of a camera image (#2533).
+
+    The default range comes from percentiles, not the raw extremes, so a few
+    hot or saturated pixels do not set the colour bar; a signed image gets a
+    range symmetric about zero, so a diverging map's centre colour is zero.
+    An explicit ``vmin=``/``vmax=`` wins on its own side, and the label says
+    when any side was clipped.
+    """
+    from vaft.plot.color_limits import (
+        robust_limits,
+        robust_range_note,
+        symmetric_limits,
+        symmetric_range_note,
+    )
+
+    given = _explicit_colour_limits(options)
+    if given["vmin"] is not None and given["vmax"] is not None:
+        if not given["vmin"] < given["vmax"]:
+            raise ValueError(f"vmin must be below vmax; got {given['vmin']!r}, {given['vmax']!r}")
+        return float(given["vmin"]), float(given["vmax"]), label
+    low, high = symmetric_limits(image) if symmetric else robust_limits(image)
+    if low is None:
+        return given["vmin"], given["vmax"], label
+    vmin = low if given["vmin"] is None else float(given["vmin"])
+    vmax = high if given["vmax"] is None else float(given["vmax"])
+    if not vmin < vmax:
+        raise ValueError(
+            f"the explicit {'vmin' if given['vmin'] is not None else 'vmax'}={vmin if given['vmin'] is not None else vmax!r} "
+            f"leaves no range against the default {'vmax' if given['vmin'] is not None else 'vmin'}; pass both"
+        )
+    note = symmetric_range_note() if symmetric else robust_range_note()
+    return vmin, vmax, f"{label} ({note})"
 
 
 def _field_line_layers(
@@ -8052,10 +8105,31 @@ def _build_camera_visible_animation_frames(ods: Any, **options: Any) -> ImageSeq
     if not frames:
         raise ValueError("No camera_visible frames available to animate.")
 
+    # One scale over the sequence by the single-frame rule: the widest of
+    # the frames' robust ranges, so no frame's hot pixels set it (#2533).
+    # An explicit vmin=/vmax= wins on its own side.
+    from vaft.plot.color_limits import robust_limits, robust_range_note
+
+    ranges = [r for r in (robust_limits(frame) for frame in frames) if r[0] is not None]
+    explicit = _explicit_colour_limits(options)
+    value_label = "Digital levels"
+    vmin = vmax = None
+    if ranges:
+        vmin = min(low for low, _ in ranges)
+        vmax = max(high for _, high in ranges)
+        if explicit["vmin"] is None or explicit["vmax"] is None:
+            value_label += f" ({robust_range_note()}, widest frame)"
+    if explicit["vmin"] is not None:
+        vmin = float(explicit["vmin"])
+    if explicit["vmax"] is not None:
+        vmax = float(explicit["vmax"])
+    if vmin is not None and vmax is not None and not vmin < vmax:
+        raise ValueError(f"vmin must be below vmax; got {vmin!r}, {vmax!r}")
     return ImageSequence(
         frames=tuple(frames),
         time=np.asarray(times, dtype=float),
-        value_label="Digital levels",
+        value_label=value_label,
+        vmin=vmin, vmax=vmax,
     )
 
 
@@ -8123,16 +8197,22 @@ def _build_camera_visible_image_fluctuation(ods: Any, **options: Any) -> Image2D
     # narrower window whenever the record is shorter than the one asked for.
     fluctuation = subtract_temporal_background(cube, window_frames=window)
     channel_name = _camera_visible_channel_name(ods, channel)
+    # Two lines: one line is wider than a 1024-column frame's axes (#2533).
     title = options.get(
         "title",
-        f"{channel_name} frame {idx} @ t={resolved_time:.4f}s "
-        f"-- {window}-frame background removed",
+        f"{channel_name} frame {idx} @ t={resolved_time:.4f}s\n"
+        f"{window}-frame background removed",
+    )
+    values = fluctuation[idx - first]
+    vmin, vmax, value_label = _camera_colour_scale(
+        values, options, label="Digital levels, background removed", symmetric=True,
     )
     return Image2D(
-        values=fluctuation[idx - first],
-        value_label="Digital levels, background removed",
+        values=values,
+        value_label=value_label,
         title=title,
         cmap=options.get("cmap", "RdBu_r"),
+        vmin=vmin, vmax=vmax,
     )
 
 
@@ -10141,6 +10221,15 @@ def rational_surface_reads(name: str) -> tuple[str, ...]:
     return tuple(reads)
 
 
+#: Camera image plots whose builder takes an explicit colour range (#2533).
+CAMERA_COLOUR_LIMIT_PLOTS = frozenset({
+    "camera_visible_image", "camera_visible_image_frame", "camera_visible_image_efit_overlay",
+    "camera_visible_image_field_line", "camera_visible_image_vacuum_field_line",
+    "camera_visible_image_fluctuation", "camera_visible_animation_frames",
+})
+CAMERA_COLOUR_LIMIT_OPTIONS = ("vmin", "vmax")
+
+
 def declares_option(name: str, option: str) -> bool:
     """Whether plot ``name`` declares the declared-only ``option``."""
     if option in RATIONAL_SURFACE_OPTIONS:
@@ -10159,6 +10248,8 @@ def declares_option(name: str, option: str) -> bool:
         return name in KINETIC_STATE_PLOTS
     if option in SEPARATRIX_BALANCE_OPTIONS:
         return name in SEPARATRIX_BALANCE_PLOTS
+    if option in CAMERA_COLOUR_LIMIT_OPTIONS:
+        return name in CAMERA_COLOUR_LIMIT_PLOTS
     if sequence_declaration_for(name, option) is not None:
         return True
     return choice_options_for(name, option) is not None
