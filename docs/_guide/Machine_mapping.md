@@ -509,6 +509,40 @@ Doppler spectroscopy exports, and `read_doppler_single` / `read_doppler_profile`
 load Doppler data directly. These two IDSs are the kinetic input to profile fitting —
 [`profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/main/notebooks/profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb).
 
+### IDS and CES raw spectra
+
+Install the Andor reader with `pip install 'vaft[spectroscopy]'`. The reader uses
+`VAFT_FILEDB_DIR` by default. Pass an explicit `FileDB` to read another root.
+
+<!-- docs-snippet: skip needs-raw-source (reads original VEST SIF records from FileDB) -->
+```python
+from vaft.machine_mapping import read_doppler_raw
+
+ids = read_doppler_raw(36492, diagnostic="ids")
+ces = read_doppler_raw(47514, diagnostic="ces")
+ces_electrons = read_doppler_raw(47514, diagnostic="ces", source="47514_ec.sif")
+ids.samples.shape  # (frame, detector row, pixel)
+ids.camera_time_s  # camera-relative seconds, or None when unavailable
+```
+
+IDS acquisitions come from `legacy/spectroscopy/<shot>/acquisition/<sha256>`.
+Select the digest with `source=` when a shot has multiple acquisitions. CES reads
+the shot-named SIF by default and supports explicit filenames for other saved
+representations. `read_doppler_sif` reads a SIF by explicit path, including one
+with an unresolved shot association. `read_doppler_asc` reads explicit ASC exports
+in the order supplied by the caller. ASC exports leave the camera time and
+unit unknown unless the unit is supplied from an independent source.
+
+`map_doppler_spectrum` writes `charge_exchange.channel[:].spectrum[:]`. Pass a
+`DopplerCalibration` containing the wavelength axis in metres, discharge-referenced
+frame times, bias, and the effective conversion from the saved detector unit to
+photoelectrons. Supply both reference identifiers and the zero-based ODS channel
+index for each detector row. The mapped signal is in photoelectrons/s with
+`(wavelength, time)` axes. For a source verified as photoelectrons per exposure,
+use a conversion factor of one and zero bias if the source already includes the
+required corrections. Native counts, camera-relative times, and stored electron
+exports are available for inspection even when some mapping inputs are unknown.
+
 ## pf_passive and em_coupling
 
 These two are **not measured** — they are machine constants. Both are copied from a packaged reference ODS
