@@ -137,7 +137,7 @@ def _entry_point(name: str, status: str) -> dict:
 THUMBNAILS = Path("docs") / "assets" / "plots"
 
 
-def _thumbnails(specs) -> tuple[dict[str, dict], list[Path]]:
+def _thumbnails(specs) -> tuple[dict[str, dict], dict[str, Path]]:
     """``name -> thumbnail row`` from the committed manifest, and the files that decide it.
 
     Reads files only: whether a thumbnail is stale is judged from the sample and
@@ -152,10 +152,10 @@ def _thumbnails(specs) -> tuple[dict[str, dict], list[Path]]:
 
     manifest = _ROOT / THUMBNAILS / docs_thumbnails.MANIFEST
     if not manifest.is_file():
-        return {}, []
+        return {}, {}
     recorded = json.loads(manifest.read_text(encoding="utf-8")).get("plots", {})
     rows: dict[str, dict] = {}
-    sources = [manifest]
+    sources = {_relative(manifest): manifest}
     for spec in specs:
         entry = recorded.get(spec.name)
         if entry is None:
@@ -173,9 +173,13 @@ def _thumbnails(specs) -> tuple[dict[str, dict], list[Path]]:
         if entry["status"] == "rendered":
             row["png"] = (THUMBNAILS.relative_to("docs") / f"{spec.name}.png").as_posix()
             try:
-                sources.append(Path(vaft.data.sample(entry["shot"])).resolve())
+                sample = Path(vaft.data.sample(entry["shot"])).resolve()
             except Exception:  # a removed sample is reported as stale above
                 pass
+            else:
+                # Recorded under its registered repository path wherever the
+                # verified bytes came from (checkout or reference cache, #2331).
+                sources[f"vaft/data/samples/{int(entry['shot'])}/{sample.name}"] = sample
         rows[spec.name] = row
     return rows, sources
 
@@ -209,8 +213,10 @@ def documentation_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         "schema_version": SCHEMA_VERSION,
         "generator": _GENERATOR,
         "source": [
-            {"path": _relative(path), "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-            for path in sorted({*_source_files(), *thumbnail_sources}, key=_relative)
+            {"path": name, "sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
+            for name, path in sorted(
+                ({_relative(path): path for path in _source_files()} | thumbnail_sources).items()
+            )
         ],
         "views": list(registry.VIEWS),
         "subjects": [
