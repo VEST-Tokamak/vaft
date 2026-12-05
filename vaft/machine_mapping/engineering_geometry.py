@@ -50,6 +50,31 @@ def resolve_mach_probe_settings(shot: int, *, info_file: str | None = None) -> d
     }
 
 
+def movable_limiter_tile_vertices(position: dict) -> np.ndarray:
+    """Return the two graphite envelopes as (tile, vertex, XYZ) in metres.
+
+    Each tile starts with the four plasma-facing corners in perimeter order,
+    followed by their four partners on the back face.
+    """
+    tile = position["tile_geometry"]
+    r, z = position["rz_m"]
+    phi = position["phi_rad"]
+    radial = np.array([np.cos(phi), np.sin(phi), 0.0])
+    toroidal = np.array([-np.sin(phi), np.cos(phi), 0.0])
+    seam = r * radial + np.array([0.0, 0.0, z])
+    height = np.array([0.0, 0.0, tile["tile_height_m"] / 2])
+    fold = np.deg2rad((180 - tile["face_included_angle_deg"]) / 2)
+    # Radial translation leaves the rear seam shared and gives the specified
+    # thickness measured normal to each sloped face.
+    thickness = radial * (tile["tile_thickness_m"] / np.cos(fold))
+    vertices = []
+    for sign in (-1, 1):
+        edge = tile["tile_length_toroidal_m"] * (np.sin(fold) * radial + sign * np.cos(fold) * toroidal)
+        front = np.array([seam - height, seam + edge - height, seam + edge + height, seam + height])
+        vertices.append(np.concatenate((front, front + thickness)))
+    return np.array(vertices)
+
+
 def resolve_see_detector_geometry(*, info_file: str | None = None) -> dict:
     """Return the schematic SEE aperture and axis and nominal CAD feed-through.
 

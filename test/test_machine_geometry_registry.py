@@ -578,13 +578,22 @@ def test_engineering_positions_keep_reference_poses_out_of_shot_data():
     guns = machine_geometry_registry(
         unified_diagnostics_fixture(), families=families, manifest=unified_diagnostics_manifest(),
     )
-    first, opposite, limiter = guns
-    for record, port, phi in zip(guns, ("5L6", "11L6", "5MM10"), (225, 45, 210)):
+    first, opposite, *tiles = guns
+    for record, port, phi in zip((first, opposite), ("5L6", "11L6"), (225, 45)):
         np.testing.assert_allclose(np.rad2deg(record.phi), [phi])
         assert json.loads(record.provenance_json)["mount_port"] == port
         assert all(project_machine_geometry(record, view) is not None for view in ("rz", "top", "3d"))
-    np.testing.assert_allclose([first.z[0], opposite.z[0], limiter.z[0]], [-.964, -.964, 0])
-    assert json.loads(limiter.provenance_json)["feedthrough_port"] == "5MU10"
+    np.testing.assert_allclose([first.z[0], opposite.z[0]], [-.964, -.964])
+    assert len(tiles) == 2
+    for record in tiles:
+        assert record.semantic == "surface_outline"
+        assert json.loads(record.provenance_json)["feedthrough_port"] == "5MU10"
+        assert all(project_machine_geometry(record, view).kind == "polyline"
+                   for view in ("rz", "top", "3d"))
+        np.testing.assert_allclose(record.xyz[0], [.74 * np.cos(np.deg2rad(210)),
+                                                  .74 * np.sin(np.deg2rad(210)), -.06])
+        np.testing.assert_allclose(np.linalg.norm(record.xyz[1] - record.xyz[0]), .160)
+        np.testing.assert_allclose(np.nanmax(record.z) - np.nanmin(record.z), .120)
 
     data = ODS()
     data["dataset_description.data_entry.machine"] = "VEST"

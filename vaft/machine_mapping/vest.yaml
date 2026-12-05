@@ -202,13 +202,22 @@
           feedthrough_port: 5MU10
           movement_axis: nominal radial axis from the 2022 actuator drawing
           stroke_m: null
+          tile_geometry:
+            tile_length_toroidal_m: 0.160
+            tile_height_m: 0.120
+            tile_thickness_m: 0.017
+            face_included_angle_deg: 170
+            datum: The front seam is placed at the published R-Z reference. The two flat tile envelopes meet at the seam and open outward toward the backing plate.
+            value_kind: approximate graphite tile envelopes based on published dimensions and design fold
+            design_projected_width_m: 0.306
           source:
             artifact: Jeong et al. Nuclear Fusion 65 (2025) 076021
             url: https://doi.org/10.1088/1741-4326/addedc
             locator: section 2 and figure 2(b), graphite tile installation at the 5 o'clock outboard midplane
+            sha256: 37b47cca2f625e19a59208c84d48bebcc1f0cccdf58cca3c1fd1fe6bd7dfc830
             design:
               artifact: 220325 Carbon limiter.pptx
-              locator: slide 5, actuator assembly and radial-build schematic
+              locator: slides 3–5, two tile faces, 170 degree fold and actuator assembly
               sha256: 9f2af927024beb7e1dcebf4dd6643793d15abc6f0febf56db0417da151d74f5c
             port_status:
               artifact: 20231124_PresentPortStatus_ForUpdate_rev8.pptx

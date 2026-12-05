@@ -32,6 +32,7 @@ class MachineGeometry:
     construction, so ``phi`` must be absent, and no view may turn it into a
     point at an arbitrary angle.
     A ``poloidal_field_of_view`` is a polygon defined only in the R-Z plane.
+    A ``surface_outline`` contains the wireframe edges of a component in 3D.
     ``direction_xyz`` is an explicit unit vector in machine Cartesian space for
     an axis. Provenance is serialized JSON so it cannot be mutated after the
     geometry is built. A source shot, era, and origin are supplied by the data
@@ -49,7 +50,7 @@ class MachineGeometry:
 
     def __post_init__(self) -> None:
         if self.semantic not in {"point", "trajectory", "line_of_sight", "coil_path", "directed_axis",
-                                 "toroidal_ring", "poloidal_field_of_view"}:
+                                 "toroidal_ring", "poloidal_field_of_view", "surface_outline"}:
             raise ValueError(f"unknown geometry semantic: {self.semantic}")
         for name in ("r", "z", "phi", "direction_xyz"):
             value = getattr(self, name)
@@ -483,7 +484,9 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                 "internal_cable_route": see["internal_cable_route"],
             })
     if composite or vest_shot:
-        from vaft.machine_mapping.engineering_geometry import resolve_engineering_positions
+        from vaft.machine_mapping.engineering_geometry import (
+            movable_limiter_tile_vertices, resolve_engineering_positions,
+        )
 
         for family in ("helicity_injection", "movable_limiter", "mach_probe"):
             if family not in selected:
@@ -496,15 +499,28 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                 label = position["label"] + (f" ({port})" if port else "")
                 extra = {key: position[key] for key in
                          ("tip_clock", "feedthrough_port", "movement_axis", "stroke_m") if key in position}
-                add(family, f"vest.yaml:diagnostics.{family}_geometry.records.{position['index']}",
-                    "point", [(r, z, phi)], label, extra={
-                        **extra, "sources": {"installation": position["source"]},
-                        "mount_port": port, "reference_date": reference,
-                        "value_kind": position.get(
-                            "value_kind", "installation reference" if reference else "shot-reported position",
-                        ),
-                        "source_shot": None if composite else int(shot),
-                    })
+                path = f"vest.yaml:diagnostics.{family}_geometry.records.{position['index']}"
+                details = {
+                    **extra, "sources": {"installation": position["source"]},
+                    "mount_port": port, "reference_date": reference,
+                    "value_kind": position.get(
+                        "value_kind", "installation reference" if reference else "shot-reported position",
+                    ),
+                    "source_shot": None if composite else int(shot),
+                }
+                if family == "movable_limiter" and "tile_geometry" in position:
+                    tile = position["tile_geometry"]
+                    details.update(tile_geometry=tile, value_kind=tile["value_kind"])
+                    edges = ((0, 1, 2, 3, 0), (4, 5, 6, 7, 4), (0, 4), (1, 5), (2, 6), (3, 7))
+                    for index, vertices in enumerate(movable_limiter_tile_vertices(position), start=1):
+                        xyz = np.vstack([np.vstack((vertices[list(edge)], np.full(3, np.nan)))
+                                         for edge in edges])
+                        positions = list(zip(np.hypot(xyz[:, 0], xyz[:, 1]), xyz[:, 2],
+                                             np.arctan2(xyz[:, 1], xyz[:, 0]) % (2 * np.pi)))
+                        add(family, f"{path}.tile_geometry", "surface_outline", positions,
+                            f"Graphite limiter tile {index} ({port})", extra=details)
+                else:
+                    add(family, path, "point", [(r, z, phi)], label, extra=details)
         if "ec_launcher_hypotheses" in selected:
             from vaft.machine_mapping.ec_scenarios import ec_scenario_catalog, resolve_ec_scenario
 
