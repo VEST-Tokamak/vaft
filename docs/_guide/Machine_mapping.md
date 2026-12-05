@@ -516,7 +516,7 @@ Use `read_doppler_raw` for both instruments.
 
 <!-- docs-snippet: skip needs-raw-source (reads original VEST records from FileDB) -->
 ```python
-from vaft.machine_mapping import read_doppler_raw
+from vaft.machine_mapping.charge_exchange import read_doppler_raw
 
 ids = read_doppler_raw(36492, diagnostic="ids")
 ces = read_doppler_raw(47514, diagnostic="ces")

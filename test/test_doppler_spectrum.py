@@ -11,7 +11,12 @@ from omas import ODS
 import pytest
 
 from vaft.database.filedb import FileDB
-from vaft.machine_mapping import DopplerCalibration, map_doppler_spectrum, read_doppler_raw
+from vaft import machine_mapping
+from vaft.machine_mapping.charge_exchange import (
+    DopplerCalibration,
+    map_doppler_spectrum,
+    read_doppler_raw,
+)
 
 
 @pytest.fixture
@@ -44,6 +49,12 @@ def archive(tmp_path, monkeypatch):
 
     monkeypatch.setitem(sys.modules, "sif_parser", SimpleNamespace(np_open=decode))
     return db, ids, samples
+
+
+def test_machine_mapping_exports_use_charge_exchange():
+    assert machine_mapping.read_doppler_raw is read_doppler_raw
+    assert machine_mapping.map_doppler_spectrum is map_doppler_spectrum
+    assert machine_mapping.DopplerCalibration is DopplerCalibration
 
 
 def test_legacy_layouts_and_ces_representation(archive):
