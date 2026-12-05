@@ -92,8 +92,8 @@ def test_equilibrium_probe_families_sit_where_the_figure_puts_them(family, clock
     assert np.rad2deg(port_toroidal_angle(clock)) == pytest.approx(phi_deg)
 
 
-def test_the_side_family_agrees_with_the_port_document():
-    """4 o'clock is ``4ML10 : Magnetic probe 1`` -- an independent source."""
+def test_the_side_family_agrees_with_the_rev7_port_placement():
+    """Rev7 located Magnetic probe 1 at 4ML10."""
     assert port_toroidal_angle(EQUILIBRIUM_PROBE_CLOCK["side"]) == pytest.approx(port_phi("4ML10"))
 
 

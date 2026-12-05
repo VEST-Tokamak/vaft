@@ -27,6 +27,7 @@ def main() -> int:
     parser.add_argument("--metadata", required=True, type=Path, help="Output stage manifest JSON.")
     parser.add_argument("--data-root", default=None, help="Directory the uploads are searched under.")
     parser.add_argument("--mat-file", default=None, help="Explicit .mat file, overriding the search.")
+    parser.add_argument("--source-system", help="Acquisition system confirmed by the source: IDS 4, IDS 10 or CES 4.")
     parser.add_argument(
         "--options",
         default="ces",
@@ -45,6 +46,7 @@ def main() -> int:
             mat_file=args.mat_file or None,
             options=args.options,
             run=args.run,
+            source_system=args.source_system,
         )
     except Exception as error:  # noqa: BLE001 - the containment is the point
         LOGGER.exception("CES stage failed for shot %s; recording and continuing", args.shot)

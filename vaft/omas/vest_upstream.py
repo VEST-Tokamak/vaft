@@ -2229,6 +2229,7 @@ def build_ces_ods(
     mat_file: str | Path | None = None,
     options: str = "ces",
     run: int = 1,
+    source_system: str | None = None,
 ) -> tuple[ODS, dict[str, Any]]:
     """Build the standalone charge-exchange product for one shot.
 
@@ -2256,11 +2257,15 @@ def build_ces_ods(
     )
     manifest = _external_profile_manifest("ces", shot, run, era.name)
     manifest["configuration"]["options"] = options
+    if source_system is not None:
+        manifest["configuration"]["source_system"] = source_system
     if mat_file is not None:
         manifest["input"]["mat_file"] = str(mat_file)
 
     try:
-        charge_exchange(ods, shot, options=options, data_root=data_root, mat_file=mat_file)
+        charge_exchange(
+            ods, shot, options=options, data_root=data_root, mat_file=mat_file, source_system=source_system,
+        )
     except FileNotFoundError as error:
         manifest["error"] = f"{type(error).__name__}: {error}"
         return ods, manifest

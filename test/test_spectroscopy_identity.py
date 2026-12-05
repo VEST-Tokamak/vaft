@@ -60,6 +60,117 @@ def test_c_three_is_not_c_three_plus():
     assert parse_species("C3+").ionization_stage == 4
 
 
+@pytest.mark.parametrize(
+    "embedded,explicit,expected_deg",
+    [
+        (None, None, 60),
+        ("unrecorded", None, 60),
+        ("IDS 4", None, 240),
+        ("IDS 10", None, 60),
+        (None, "IDS 4", 240),
+        (None, "IDS 10", 60),
+    ],
+)
+def test_ids_mat_source_system_selects_phi(tmp_path, embedded, explicit, expected_deg):
+    import numpy as np
+    from scipy.io import savemat
+
+    from vaft.machine_mapping.charge_exchange import charge_exchange
+    from vaft.ods_access import get_path
+
+    source = tmp_path / "IDS_99999.mat"
+    mat = {
+        "Rposition": [0.4, 0.5],
+        "time_IDS": [300, 301, 302],
+        **{
+            field: np.ones((2, 3))
+            for field in (
+                "temperature", "temperature_err", "velocity", "velocity_err",
+                "emissivity", "emissivity_err",
+            )
+        },
+    }
+    if embedded is not None:
+        mat["source_system"] = embedded
+    savemat(source, mat)
+    ods = {}
+    charge_exchange(ods, 99999, options="ids", data_root=tmp_path, source_system=explicit)
+
+    for channel in range(2):
+        phi = get_path(ods, f"charge_exchange.channel.{channel}.position.phi.data")
+        np.testing.assert_allclose(np.rad2deg(phi), [expected_deg] * 3)
+    if embedded == "IDS 4":
+        with pytest.raises(ValueError, match="Conflicting source_system"):
+            charge_exchange({}, 99999, options="ids", data_root=tmp_path, source_system="IDS 10")
+
+
+@pytest.mark.parametrize(
+    "shot,fixture,expected_deg",
+    [(47518, "legacy/IDS_47518.mat", 60), (48224, "kineticEfit/IDS_48224.mat", 240)],
+)
+def test_archived_ids_uses_verified_file_identity(tmp_path, shot, fixture, expected_deg):
+    import numpy as np
+    from scipy.io import loadmat, savemat
+
+    from vaft.data import data_path
+    from vaft.machine_mapping.charge_exchange import charge_exchange
+    from vaft.ods_access import get_path
+
+    source = data_path(fixture)
+    if not source.is_file():
+        pytest.skip(f"IDS fixture unavailable: {fixture}")
+    relocated = tmp_path / "relocated.mat"
+    relocated.write_bytes(source.read_bytes())
+    same_shot_other_export = tmp_path / f"IDS_{shot}.mat"
+    mat = {key: value for key, value in loadmat(source).items() if not key.startswith("__")}
+    mat["temperature"][0, 0] += 1
+    savemat(same_shot_other_export, mat)
+
+    for path, angle in [(relocated, expected_deg), (same_shot_other_export, 60)]:
+        ods = {}
+        charge_exchange(ods, shot, options="ids", mat_file=path)
+        channels = get_path(ods, "charge_exchange.channel")
+        assert len(channels) == 40
+        for channel in channels:
+            np.testing.assert_allclose(np.rad2deg(channel["position"]["phi"]["data"]), angle)
+
+    conflicting_system = "IDS 4" if expected_deg == 60 else "IDS 10"
+    with pytest.raises(ValueError, match="vs archived"):
+        charge_exchange({}, shot, options="ids", mat_file=relocated, source_system=conflicting_system)
+
+
+@pytest.mark.parametrize(
+    "case,expected_deg",
+    [("archived", 240), ("near_match", 270), ("partial", 270), ("labelled", 240)],
+)
+def test_ces_mat_only_uses_port_4_for_confirmed_source(tmp_path, case, expected_deg):
+    import numpy as np
+    from scipy.io import loadmat, savemat
+
+    from vaft.data import data_path
+    from vaft.omas.vest_upstream import build_ces_ods
+
+    source = data_path("legacy/CES_47514.mat")
+    explicit = None
+    if case != "archived":
+        mat = {key: value for key, value in loadmat(source).items() if not key.startswith("__")}
+        if case == "partial":
+            mat = {key: value[:-1] for key, value in mat.items()}
+        else:
+            mat["LOS"][0, 0] += 1e-6  # Beyond the calibration table's rounding interval.
+        if case == "labelled":
+            explicit = "CES 4"
+        source = tmp_path / "CES_47514.mat"
+        savemat(source, mat)
+    ods, manifest = build_ces_ods(shot=47514, mat_file=source, source_system=explicit)
+
+    assert manifest["status"] == "success"
+    assert manifest["configuration"].get("source_system") == explicit
+    for channel in range(manifest["channels"]):
+        phi = ods[f"charge_exchange.channel.{channel}.position.phi.data"]
+        np.testing.assert_allclose(np.rad2deg(phi), [expected_deg])
+
+
 def test_charge_may_be_written_on_either_side_of_the_sign():
     assert parse_species("C2+") == parse_species("C+2")
 

@@ -2,13 +2,16 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
+from hashlib import sha256
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
 import numpy as np
 import scipy.io
 
-from .registry import port_phi
+from .registry import load_diagnostic_registry, port_phi
 from .utils import resolve_data_root, set_path
 
 try:
@@ -38,18 +41,13 @@ def _uarray_or_values(values: Any, errors: Any) -> Any:
     return unumpy.uarray(values, errors)
 
 
-#: Ion Doppler spectroscopy looks through 10MR, which the port-status document
-#: lists as "Interferometry / IDS" -- IDS being this diagnostic, not the IMAS
-#: sense of the acronym.  Its toroidal angle follows from the port name through
-#: the clock-to-IMAS-phi convention of :mod:`vaft.machine_mapping.conventions`.
+#: IDS 10 uses 10MR, also the historical fallback for unlabelled IDS inputs.
 ION_DOPPLER_PORT = "10MR"
 
-#: The two bottom ports the port-status document lists CES at.  Nothing in the
-#: data files says which one a given channel belongs to.
+#: The two bottom ports historically listed for CES.
 CES_CANDIDATE_PORTS = ("3B6", "9B6")
 
-#: PROVISIONAL (Open: #746, no installation record): which of the two CES ports the channels view
-#: through.
+#: Historical fallback for CES files without a confirmed source.
 #:
 #: Chosen on beam geometry, not on an installation record.  CES views the
 #: neutral beam; the beam enters at 2MR (phi = 300 deg) and runs toward
@@ -61,6 +59,39 @@ CES_CANDIDATE_PORTS = ("3B6", "9B6")
 #: instrument is.  If both ports carry channels at once, one constant is wrong
 #: for half of them and this needs to become a per-channel assignment.
 CES_PORT = "3B6"
+
+@lru_cache(maxsize=1)
+def _toroidal_mapping() -> dict[str, dict[str, Any]]:
+    registry = load_diagnostic_registry()
+    return {
+        "ids": registry["charge_exchange.ion_doppler"]["mapping"]["toroidal"],
+        "ces": registry["charge_exchange.ces"]["mapping"]["toroidal"],
+    }
+
+
+def _system_key(value: str) -> str:
+    return value.casefold().replace(" ", "").replace("_", "").replace("-", "")
+
+
+def _mat_source_system(
+    mat: dict[str, Any], *, mode: str, source_system: str | None, source_path: Path
+) -> str | None:
+    """Resolve a documented caller label or a scalar MAT source_system label."""
+    config = _toroidal_mapping()
+    known = config["ids"]["systems"].keys() | config["ces"]["systems"].keys()
+    requested = _system_key(source_system) if source_system is not None else None
+    if requested is not None and requested not in known:
+        raise ValueError(f"Unknown source_system {source_system!r}; expected IDS 4, IDS 10 or CES 4")
+    label = np.asarray(mat.get("source_system", ""))
+    embedded = _system_key(str(label.item())) if label.size == 1 and label.dtype.kind == "U" else ""
+    if embedded not in known:
+        embedded = ""
+    if requested is not None and embedded and requested != embedded:
+        raise ValueError(f"Conflicting source_system labels for {source_path}: {requested} and {embedded}")
+    system = requested or embedded
+    if system and not system.startswith(mode):
+        raise ValueError(f"Source system {system!r} does not match the {mode.upper()} format of {source_path}")
+    return system or None
 
 
 def _require_pandas():
@@ -199,6 +230,8 @@ def read_doppler_ids_mat(
     mat_file: str | Path | None = None,
     data_root: str | Path | None = None,
     line: str = "C3+",
+    *,
+    source_system: str | None = None,
 ) -> None:
     if line not in ION_METADATA:
         raise ValueError(f"Unsupported ion line: {line}")
@@ -213,7 +246,8 @@ def read_doppler_ids_mat(
             # Prefer caller-relative path when it exists, then fall back to data_root.
             source_path = source_path if source_path.exists() else resolve_data_root(data_root) / source_path
 
-    mat = scipy.io.loadmat(str(source_path))
+    payload = source_path.read_bytes()
+    mat = scipy.io.loadmat(BytesIO(payload))
 
     required_keys = (
         "Rposition",
@@ -229,6 +263,14 @@ def read_doppler_ids_mat(
     if missing:
         raise KeyError(f"Missing required IDS keys in {source_path}: {missing}")
 
+    system = _mat_source_system(mat, mode="ids", source_system=source_system, source_path=source_path)
+    geometry = _toroidal_mapping()["ids"]
+    archived = geometry["verified_mat"].get(sha256(payload).hexdigest())
+    archived_system = archived["system"] if archived else None
+    if archived_system and system and system != archived_system:
+        raise ValueError(f"Conflicting source_system for {source_path}: {system} vs archived {archived_system}")
+    system = system or archived_system
+    phi = port_phi(geometry["systems"][system] if system else ION_DOPPLER_PORT)
     r_position = np.asarray(mat["Rposition"], dtype=float).reshape(-1)
     times_ms = np.asarray(mat["time_IDS"], dtype=float).reshape(-1)
     # Keep charge_exchange.time in seconds for process/plot consistency.
@@ -275,7 +317,7 @@ def read_doppler_ids_mat(
         set_path(
             ods,
             f"{channel_prefix}.position.phi.data",
-            np.full(n_times, port_phi(ION_DOPPLER_PORT), dtype=float),
+            np.full(n_times, phi, dtype=float),
         )
         _set_ion_metadata(ods, f"{channel_prefix}.ion.0", line)
         set_path(
@@ -297,6 +339,8 @@ def read_charge_exchange_ces_mat(
     data_root: str | Path | None = None,
     line: str = "C3+",
     default_time_s: float = 0.300,
+    *,
+    source_system: str | None = None,
 ) -> None:
     if line not in ION_METADATA:
         raise ValueError(f"Unsupported ion line: {line}")
@@ -317,6 +361,17 @@ def read_charge_exchange_ces_mat(
         raise KeyError(f"Missing required CES keys in {source_path}: {missing}")
 
     los = np.asarray(mat["LOS"], dtype=float).reshape(-1)
+    system = _mat_source_system(mat, mode="ces", source_system=source_system, source_path=source_path)
+    # Require the full calibration vector. The slide reports positions to
+    # 0.001 mm, so a match allows at most half that rounding interval.
+    geometry = _toroidal_mapping()["ces"]
+    calibration = geometry["ces4_calibration"]
+    los_reference = np.asarray(calibration["los_m"], dtype=float)
+    if system is None and los.shape == los_reference.shape and np.allclose(
+        np.sort(los), los_reference, rtol=0.0, atol=calibration["rounding_atol_m"],
+    ):
+        system = "ces4"
+    phi = port_phi(geometry["systems"][system] if system else CES_PORT)
     los_err = np.asarray(mat["LOS_err"], dtype=float).reshape(-1)
     temperature = np.asarray(mat["temperature"], dtype=float).reshape(-1)
     temperature_err = np.asarray(mat["temperature_err"], dtype=float).reshape(-1)
@@ -352,7 +407,7 @@ def read_charge_exchange_ces_mat(
         set_path(
             ods,
             f"{channel_prefix}.position.phi.data",
-            np.full(1, port_phi(CES_PORT), dtype=float),
+            np.full(1, phi, dtype=float),
         )
         _set_ion_metadata(ods, f"{channel_prefix}.ion.0", line)
         set_path(
@@ -373,16 +428,26 @@ def vfit_charge_exchange(
     options: str = "ces",
     data_root: str | Path | None = None,
     mat_file: str | Path | None = None,
+    *,
+    source_system: str | None = None,
 ) -> None:
+    """Map a diagnostic file with optional verified IDS 4, IDS 10 or CES 4 provenance.
+
+    MAT files may also declare a scalar text `source_system`. Verified IDS
+    exports are identified by their file digest, and CES inputs can match
+    the documented full LOS calibration vector. Unresolved files keep the
+    legacy port for their format.
+    """
     mode = _resolve_mode(options)
     set_path(ods, "charge_exchange.ids_properties.homogeneous_time", 1)
     if mode == "ces":
-        if mat_file is not None:
+        if mat_file is not None or source_system is not None:
             read_charge_exchange_ces_mat(
                 ods,
                 shotnumber=shotnumber,
                 mat_file=mat_file,
                 data_root=data_root,
+                source_system=source_system,
             )
         else:
             read_doppler_profile(ods, shotnumber, data_root=data_root)
@@ -392,6 +457,7 @@ def vfit_charge_exchange(
             shotnumber=shotnumber,
             mat_file=mat_file,
             data_root=data_root,
+            source_system=source_system,
         )
 
 
@@ -401,6 +467,8 @@ def vfit_ion_doppler_spectroscophy(
     options: str = "ces",
     data_root: str | Path | None = None,
     mat_file: str | Path | None = None,
+    *,
+    source_system: str | None = None,
 ) -> None:
     vfit_charge_exchange(
         ods,
@@ -408,6 +476,7 @@ def vfit_ion_doppler_spectroscophy(
         options=options,
         data_root=data_root,
         mat_file=mat_file,
+        source_system=source_system,
     )
 
 
@@ -417,6 +486,8 @@ def charge_exchange(
     options: str = "ces",
     data_root: str | Path | None = None,
     mat_file: str | Path | None = None,
+    *,
+    source_system: str | None = None,
 ) -> None:
     vfit_charge_exchange(
         ods,
@@ -424,6 +495,7 @@ def charge_exchange(
         options=options,
         data_root=data_root,
         mat_file=mat_file,
+        source_system=source_system,
     )
 
 

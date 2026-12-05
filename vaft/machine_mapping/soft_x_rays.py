@@ -49,19 +49,12 @@ DEFAULT_SAMPLE_RATE = DEFAULT_SAMPLE_RATES["22577"]
 # coordinates -- 0 is its own reflection -- and agrees with the port-status
 # document's `12MM10 : Soft X-ray`. That one is right however it was meant.
 #
-# DAQ 22577 (bottom, lowermid) carries 120, and this is the PROVISIONAL part
-# (Open: #746, no installation record). Reading it as a clock angle makes it
-# 4 o'clock, hence phi = 240, and that is the reading taken here because every
-# other legacy angle checked against the port table was a clock angle written into an IMAS field -- the interferometer's
-# 5.240 rad and all three Mirnov arrays. But the port document lists soft X-ray
-# only at 12MM10, 1T6 and 12T6, so 4 o'clock is not corroborated; if the column
-# was in fact already IMAS phi, the right answer is 120 and this conversion is
-# wrong for these two arrays. Either way the document does not record an SXR
-# array where this one sits, so it is likely out of date for this system.
+# DAQ 22577 (bottom, lowermid) carries 120. Rev8 assigns 4ML10 to SXR,
+# and the 2026-07-27 operation meeting (slide 4) lists lowermid and bottom
+# under SXR 4. This supports reading 120 as a clock angle, yielding phi = 240.
+# The exact bottom flange and array survey coordinates remain unverified.
 SXR_GEOMETRY_PHI_IS_VEST_CLOCK_ANGLE = True
-"""PROVISIONAL (see the note above): the geometry table's ``phi`` column is read as a
-VEST clock angle and negated into IMAS phi. Set ``False`` if the SXR
-installation record shows the column was already IMAS phi."""
+"""The geometry table's ``phi`` column is read as a VEST clock angle."""
 DEFAULT_TIME_OFFSET = 0.0
 DEFAULT_ENERGY_BAND = (0.0, 20_000.0)
 PACKAGED_GEOMETRY_TABLE = "geometry/line_of_sight_endpoints.csv"
