@@ -104,7 +104,7 @@ RUNTIME_ROLES = {
     "xarray": ("tabular", "labelled arrays for plotting and export"),
     "openpyxl": ("tabular", "Excel shot logs and summary sheets"),
     "scikit-image": ("images", "contours of flux surfaces and images"),
-    "opencv-python": ("images", "visible-camera frames and geometry"),
+    "opencv-python-headless": ("images", "visible-camera frames and geometry"),
     "h5py": ("storage", "HDF5 files"),
     "h5pyd": ("storage", "the HSDS service, pinned because newer releases empty attributes on it"),
     "cryptography": ("storage", "decrypting the stored raw-database credentials"),

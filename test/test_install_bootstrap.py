@@ -233,7 +233,7 @@ def test_python_version_bounds_are_parsed():
 
 
 def test_requires_python_is_read_from_the_checkout():
-    assert checker.read_requires_python() == ">=3.10,<3.15"
+    assert checker.read_requires_python() == ">=3.11,<3.15"
 
 
 @pytest.mark.parametrize("version", [(3, 9), (3, 15)])
@@ -561,6 +561,15 @@ def test_environment_does_not_duplicate_project_dependencies():
         f"{sorted(overlap)} appear in both environment.yml and pyproject.toml; "
         "pyproject.toml is the single source of truth"
     )
+
+
+def test_environment_supplies_compiled_dependencies_pypi_lacks_wheels_for():
+    """snakemake needs immutables, and immutables 0.21 has no cp314/cp315 wheel.
+
+    Without the conda-forge build, pip compiles the sdist, which fails without
+    a C compiler. Remove this check and the entry when PyPI ships the wheels.
+    """
+    assert "immutables" in _conda_package_names(_environment_specification())
 
 
 # ---------------------------------------------------------------------------
