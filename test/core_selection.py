@@ -218,6 +218,8 @@ CORE_MODULES: tuple[str, ...] = (
     # formalism record: file read plus two registry imports.
     "test_docs_plasma_model_guide.py",
     "test_formula_docstrings.py",
+    # vaft/data/legacy registry (#2598): every file classified, pinned bytes unchanged.
+    "test_legacy_registry.py",
     "test_notebook_outputs.py",
     # Notebook output cleaner, inventory and budget (#2597): JSON reads, small
     # synthetic PNGs and a throw-away git repository; no kernel.
