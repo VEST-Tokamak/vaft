@@ -202,7 +202,7 @@ def test_the_cluster_gate_runs_the_same_steps():
     reason="this branch has no Package CI workflow or develop ruleset",
 )
 def test_merge_gate_is_required_and_posted_only_after_both_jobs():
-    """The ruleset requires `merge-gate`; Actions posts it only after package + core-test."""
+    """The ruleset requires `merge-gate`; Actions posts it only after package + core-test + footprint."""
     import json
 
     import yaml
@@ -224,7 +224,19 @@ def test_merge_gate_is_required_and_posted_only_after_both_jobs():
     assert posting == ["merge-gate"], posting
     job = jobs["merge-gate"]
     needs = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
-    assert set(needs) == {"package", "core-test"}, needs
+    assert set(needs) == {"package", "core-test", "footprint"}, needs
+    # The footprint guard (#207) must report on every run, or merge-gate would
+    # wait on a job that never ran: no `if:`, and a checkout deep enough for
+    # the merge commit's first parent.
+    footprint = jobs["footprint"]
+    assert "if" not in footprint, footprint.get("if")
+    checkout = next(step for step in footprint["steps"] if "actions/checkout" in str(step.get("uses", "")))
+    depth = int(checkout.get("with", {}).get("fetch-depth", 1))
+    assert depth == 0 or depth >= 2, depth
+    assert "footprint_guard.py --base HEAD^1 --head HEAD" in " ".join(str(st.get("run", "")) for st in footprint["steps"])
+    # The cluster route posts the same status, so it runs the same guard.
+    tdst = (REPO_ROOT / ".github" / "scripts" / "tdst_gate.sh").read_text(encoding="utf-8")
+    assert "footprint_guard.py --base HEAD^1 --head HEAD" in tdst
     # Without a status function, `if:` is ANDed with success(): a failed,
     # cancelled or skipped need skips the job. Any of these would post anyway.
     condition = str(job.get("if", ""))
