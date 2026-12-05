@@ -1,4 +1,6 @@
-"""Source-backed VEST gun-tip and movable-limiter locations."""
+"""Source-backed VEST engineering geometry."""
+
+import numpy as np
 
 from .conventions import port_toroidal_angle
 from .registry import port_phi
@@ -30,3 +32,37 @@ def resolve_engineering_positions(family: str, shot: int | None, *, info_file: s
                 "tip_clock": placement.get("tip_clock"),
             })
     return tuple(positions)
+
+
+def resolve_see_detector_geometry(*, info_file: str | None = None) -> dict:
+    """Return the schematic SEE aperture and axis and nominal CAD feed-through.
+
+    Both locations are references without a shot validity range. The axis
+    points from the aperture toward the neutral-beam entry. Coordinates are
+    in metres with IMAS phi in radians and a unit Cartesian direction.
+    """
+    content = load_yaml(_resolve_info_file_path(info_file))
+    defaults = content.get(0) or content.get("0")
+    config = defaults["diagnostics"]["nbi_see_geometry"]
+    aperture = config["aperture"]
+    center = np.asarray(aperture["center_px"])
+    scale = aperture["radius_reference_m"] / np.linalg.norm(aperture["radius_reference_px"] - center)
+    aperture_xy, port_xy = (np.asarray([aperture["aperture_px"], aperture["nbi_opening_midpoint_px"]])
+                            - center) * [scale, -scale]
+    rotation = port_phi(aperture["nbi_port"], info_file) - np.arctan2(port_xy[1], port_xy[0])
+    rotation_matrix = np.array([[np.cos(rotation), -np.sin(rotation)],
+                                [np.sin(rotation), np.cos(rotation)]])
+    x, y = rotation_matrix @ aperture_xy
+    delta = rotation_matrix @ (port_xy - aperture_xy)
+    distance = np.linalg.norm(delta)
+    feedthrough = config["feedthrough"]
+    return {
+        **config,
+        "aperture": {
+            **aperture, "r_m": float(np.hypot(x, y)),
+            "phi_rad": float(np.arctan2(y, x) % (2 * np.pi)),
+            "direction_xyz": [*map(float, delta / distance), 0.0],
+            "schematic_nbi_port_distance_m": float(distance),
+        },
+        "feedthrough": {**feedthrough, "phi_rad": port_phi(feedthrough["port"], info_file)},
+    }

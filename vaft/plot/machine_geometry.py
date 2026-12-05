@@ -138,7 +138,7 @@ _REFLECTED_LOS = {"interferometer"}
 MACHINE_GEOMETRY_FAMILIES = (*_POINTS, *_LOS, "coils_non_axisymmetric", "ec_launchers", "nbi",
                              *_MAGNETIC_RINGS, *_MAGNETIC_POINTS, "camera_visible",
                              "helicity_injection", "movable_limiter", "ec_launcher_hypotheses",
-                             "gas_injection")
+                             "gas_injection", "nbi_see")
 _FAMILY_LABELS = {
     "thomson_scattering": "Thomson channel sites",
     "charge_exchange": "CX measurement sites",
@@ -159,6 +159,7 @@ _FAMILY_LABELS = {
     "movable_limiter": "Movable limiter",
     "ec_launcher_hypotheses": "EC launcher hypotheses",
     "gas_injection": "Gas injection pipe exits",
+    "nbi_see": "NBI SEE detector",
 }
 
 
@@ -448,6 +449,38 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
     machine = get(data, "dataset_description.data_entry.machine")
     shot = get(data, "dataset_description.data_entry.pulse")
     vest_shot = str(machine).upper() == "VEST" and isinstance(shot, (int, np.integer)) and shot > 0
+    if composite and "nbi_see" in selected:
+        from vaft.machine_mapping.engineering_geometry import resolve_see_detector_geometry
+
+        see = resolve_see_detector_geometry()
+        aperture = see["aperture"]
+        position = (aperture["r_m"], aperture["plane_z_m"], aperture["phi_rad"])
+        path = "vest.yaml:diagnostics.nbi_see_geometry"
+        details = {
+            "sources": {"paper": aperture["source"]},
+            "value_kind": "registered publication schematic",
+            "reference_date": see["reference_date"],
+            "nbi_port": aperture["nbi_port"],
+            "schematic_nbi_port_distance_m": aperture["schematic_nbi_port_distance_m"],
+            "reported_nbi_port_distance_m": aperture["reported_nbi_port_distance_m"],
+            "internal_cable_route": see["internal_cable_route"],
+            **see["instrument"],
+        }
+        add("nbi_see", f"{path}.aperture", "point", [position],
+            "SEE aperture (2021 schematic)", extra=details)
+        records.append(MachineGeometry(
+            "nbi_see", "directed_axis", [position[0]], [position[1]], [position[2]],
+            "SEE collection axis toward 2MR (2021 schematic)", f"{path}.aperture.direction_xyz",
+            records[-1].provenance_json, direction_xyz=aperture["direction_xyz"],
+        ))
+        feedthrough = see["feedthrough"]
+        r, z = feedthrough["rz_m"]
+        add("nbi_see", f"{path}.feedthrough", "point", [(r, z, feedthrough["phi_rad"])],
+            "SEE feed-through 5MU10 (vessel CAD origin)", extra={
+                "sources": feedthrough["sources"], "port": feedthrough["port"],
+                "value_kind": "nominal CAD origin", "reference_date": see["reference_date"],
+                "internal_cable_route": see["internal_cable_route"],
+            })
     if composite or vest_shot:
         from vaft.machine_mapping.engineering_geometry import resolve_engineering_positions
 
@@ -715,12 +748,16 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
         elif record.family == "nbi":
             name = ("NBI model beam axis" if record.semantic in {"trajectory", "directed_axis"}
                     else "NBI model source")
-        elif record.family in {"helicity_injection", "movable_limiter", "gas_injection",
+        elif record.family in {"helicity_injection", "movable_limiter", "gas_injection", "nbi_see",
                               "ec_launcher_hypotheses"}:
             key = (record.family, record.label, False)
             name = record.label
             if record.family == "ec_launcher_hypotheses":
                 style.update(linestyle=":", alpha=0.75)
+            if record.family == "nbi_see":
+                style.update(color="#a8365c")
+                if record.label.startswith("SEE feed-through"):
+                    style["marker"] = "D"
         elif record.family == "spectrometer_uv" and record.source_path.startswith("vest.yaml:"):
             key = (record.family, record.label, False)
             name = record.label

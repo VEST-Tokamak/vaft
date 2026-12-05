@@ -859,7 +859,7 @@ MACHINE_DIAGNOSTICS = (
 )
 MACHINE_OVERLAYS = ("coils", "passive", "wall", "diagnostics", *MACHINE_DIAGNOSTICS,
                     "coils_non_axisymmetric", "ec_launchers", "nbi", "equilibrium_section",
-                    "helicity_injection", "movable_limiter", "gas_injection", "ec_launcher_hypotheses")
+                    "helicity_injection", "movable_limiter", "gas_injection", "ec_launcher_hypotheses", "nbi_see")
 DEFAULT_MACHINE_OVERLAYS = ("coils", "passive", "wall", "diagnostics")
 
 

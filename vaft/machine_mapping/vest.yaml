@@ -77,6 +77,47 @@
           shots: [44353]
           rz_m: [0.27, -0.89]
           source: *hi_november_2024
+    nbi_see_geometry:
+      # Dated geometry reference only. The published detector position is a
+      # digitized schematic, and the feed-through origin comes from vessel CAD.
+      reference_date: "2021 publication and 2021–2023 port inventories"
+      instrument:
+        aperture_diameter_m: 0.003
+        aperture_to_emitter_m: 0.040
+      aperture:
+        source:
+          artifact: Commissioning and initial heating results of the neutral beam injection system in Versatile Experiment Spherical Torus
+          url: https://doi.org/10.1016/j.fusengdes.2021.112735
+          locator: section 2.1 and figures 1–2, page 2
+          sha256: 3154d4493bac95af4e6c6149e8cb6d930e6a8f83511eeb4c123e0e686eb87317
+        # Figure 2 rendered at 4 pixels per PDF point from page box
+        # [299, 521, 548, 709]. Pixel y increases downwards.
+        center_px: [303, 408]
+        radius_reference_px: [72, 408]
+        radius_reference_m: 0.8
+        aperture_px: [190, 610]
+        nbi_opening_midpoint_px: [496.5, 293]
+        nbi_port: 2MR
+        plane_z_m: 0.0
+        reported_nbi_port_distance_m: 1.50
+      feedthrough:
+        port: 5MU10
+        rz_m: [0.8364, 0.360]
+        sources:
+          port_status_2021:
+            artifact: 20210719_PresentPortStatus_ForUpdate_sckim수정_ecJung .pptx
+            locator: slide 2, Limiter and SEE detector feed-through
+            sha256: 51e5b8e8603ecd86625e4adec84f12c30844c78e377ebe2fe3379398e649f5f6
+          port_status_2023:
+            artifact: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+            locator: slide 4, Limiter and SEE detector feed-through
+            sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+          vessel_cad:
+            artifact: ALL_ASSY.stp
+            locator: 2019 assembly, MIDDLE ASSY / CF10 ASSY:18, ITEM_DEFINED_TRANSFORMATION #100
+            sha256: 39e6d3d272dbd534179258f3ab04b11b33ed45a6e8b7af6e7e9a30f99780176f
+            basis: Component origin at local (-724.344, 227, -418.200) mm. Midplane is local Y=587 mm and upper tier is toward negative Y. Local X and Z register to IMAS phi using the neighboring 4MU10 and 7M12 references.
+      internal_cable_route: null
     movable_limiter_geometry:
       records:
         - label: Movable graphite limiter, boronization installation

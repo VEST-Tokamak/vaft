@@ -136,7 +136,7 @@ def test_small_fixture_sources_and_reflected_chord():
     assert set(data.flat()) == before
     assert {record.family for record in records} == {"thomson_scattering", "charge_exchange", "langmuir_probes", "interferometer", "soft_x_rays", "coils_non_axisymmetric", "ec_launchers", "nbi",
                                                     "flux_loop", "b_field_pol_probe", "camera_visible", "spectrometer_uv",
-                                                    "helicity_injection", "movable_limiter"}
+                                                    "helicity_injection", "movable_limiter", "nbi_see"}
     chords = [record for record in records if record.family == "interferometer"]
     assert [record.r.size for record in chords] == [3, 2]
     assert [next(iter(json.loads(record.provenance_json)["sources"])) for record in chords] == [
@@ -630,3 +630,25 @@ def test_gas_injection_plot_reads_existing_pipe_exit_geometry():
     records = machine_geometry_registry(data, families=("gas_injection",))
     np.testing.assert_allclose([record.r[0] for record in records], [.40, .13, .17])
     np.testing.assert_allclose(np.rad2deg([record.phi[0] for record in records]), [270, 240, 180])
+
+
+def test_see_schematic_axis_and_cad_feedthrough_are_distinct_references():
+    from vaft.data import unified_diagnostics_fixture, unified_diagnostics_manifest
+    from vaft.machine_mapping.engineering_geometry import resolve_see_detector_geometry
+
+    see = resolve_see_detector_geometry()
+    data = unified_diagnostics_fixture()
+    assert machine_geometry_registry(data, families=("nbi_see",)) == ()
+    detector, axis, feedthrough = machine_geometry_registry(
+        data, families=("nbi_see",), manifest=unified_diagnostics_manifest(),
+    )
+    np.testing.assert_allclose([detector.r[0], detector.z[0]], [.80, 0], atol=.005)
+    np.testing.assert_allclose(np.rad2deg(detector.phi), [150], atol=1)
+    np.testing.assert_allclose([feedthrough.r[0], feedthrough.z[0]], [.8364, .36])
+    np.testing.assert_allclose(np.rad2deg(feedthrough.phi), [210])
+    assert see["aperture"]["schematic_nbi_port_distance_m"] == pytest.approx(1.50, abs=.04)
+    axis_end = axis.xyz[0] + axis.direction_xyz * see["aperture"]["schematic_nbi_port_distance_m"]
+    assert np.rad2deg(np.arctan2(axis_end[1], axis_end[0])) % 360 == pytest.approx(300)
+    assert all(project_machine_geometry(record, "3d") is not None for record in (detector, axis, feedthrough))
+    assert all(json.loads(record.provenance_json)["internal_cable_route"] is None
+               for record in (detector, axis, feedthrough))
