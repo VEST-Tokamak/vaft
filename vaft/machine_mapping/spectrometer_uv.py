@@ -106,6 +106,10 @@ def resolve_filterscope_geometry(shot: int, *, info_file: str | None = None) -> 
     return {
         "paths": paths,
         "observed_path_keys": tuple(observed),
+        "observation_sources": {
+            source: config["sources"][source]
+            for source in config.get("observation_sources", {}).get(shot, ())
+        },
         "adjustment": {**adjustment, "source": config["sources"]["los_scan"]} if adjustment else None,
     }
 

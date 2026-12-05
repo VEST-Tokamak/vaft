@@ -56,6 +56,10 @@
           artifact: 230817 He plasma operation meeting
           locator: slides 6–9 and ShotLog 230810
           sha256: 0b9ac8e1465f035a67895eed43bdd290e642807fd84563e638675c25a83d12a4
+        hr4000_reader_40531:
+          artifact: SpectrumSurvey_He_40528.m
+          locator: lines 1–8, active shot 40531 and input pattern 40531_00250.txt
+          sha256: 8164e12d04c1be072eaec1ee264d77ac8089b3b9332b38485cd1ed6dc09a429a
         midplane_design:
           artifact: Dissertation_SNU_sckim_Final.pdf
           locator: section 2.3.2 and Figure 2.13
@@ -129,6 +133,8 @@
         41646: [bottom_ces_3, bottom_ces_9]
         41649: [bottom_ces_3, bottom_ces_9]
         46642: [midplane]
+      observation_sources:
+        40531: [hr4000_reader_40531]
       # These records do not identify the movable head, pivot, angular sense
       # or port. Logged heights are settings, not endpoint coordinates.
       adjustments:

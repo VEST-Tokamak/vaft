@@ -447,7 +447,8 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                     f"{path['label']} (schematic)",
                     f"vest.yaml:diagnostics.filterscope_geometry.paths.{key}",
                     json.dumps({
-                        "sources": path["sources"], "port": path.get("port"),
+                        "sources": {**path["sources"], **geometry["observation_sources"]},
+                        "port": path.get("port"),
                         "candidate_ports": path.get("candidate_ports", []),
                         "value_kind": "schematic R–Z centerline",
                         "derivation": path["basis"],

@@ -486,6 +486,8 @@ def test_filterscope_schematic_ports_and_shot_settings():
     assert record.phi is None and project_machine_geometry(record, "top") is None
     assert project_machine_geometry(record, "rz").kind == "polyline"
     assert json.loads(record.provenance_json)["candidate_ports"] == ["3B6", "9B6"]
+    assert "hr4000_reader_40531" in json.loads(record.provenance_json)["sources"]
+    assert "hr4000_reader_40531" not in resolve_filterscope_geometry(40527)["observation_sources"]
 
     data["dataset_description.data_entry.pulse"] = 46967
     assert machine_geometry_registry(data, families=family) == ()
