@@ -125,9 +125,9 @@ positive initial toroidal wave-vector component.
 
 The mapper rejects shots outside the 5ML10 geometry revision. The early
 2.45 GHz and pulsed magnetron launch locations are unresolved, the 10 kW
-upper system has a published height but lacks a verified aperture and
-steering, and the 7.875 GHz 4MU10 port has a surveyed bore but lacks a
-verified launcher pose. Use the corresponding measured aperture and
+upper system has a [surveyed candidate bore row](upper_ec_geometry.md)
+with an unresolved mounted aperture, and the 7.875 GHz 4MU10 port has a
+surveyed bore but lacks a verified launcher pose. Use the corresponding measured aperture and
 direction once the installation records establish the shot ranges.
 
 See [CAD review #266](https://github.com/VEST-Tokamak/vaft/issues/266#issuecomment-5856634275)
