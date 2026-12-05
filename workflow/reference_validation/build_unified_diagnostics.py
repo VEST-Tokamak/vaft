@@ -122,17 +122,24 @@ def _geometry_records() -> list[dict]:
     z = float(mapped[f"{group}.position.z"])
     tangent = float(mapped[f"{group}.tangency_radius"])
     sense = int(mapped[f"{group}.direction"])
-    # NUBEAM source and aperture are both at z=0; verify the raw model input,
-    # rather than inferring a horizontal axis from source elevation alone.
     model_text = (ROOT / "nubeam/vest_case/mdescr_VEST_190307.dat").read_text()
-    aperture_height = re.search(r"^\s*Zbap\(1\)\s*=\s*([-+\d.]+)", model_text, re.M)
-    if aperture_height is None or float(aperture_height[1]) != z:
-        raise ValueError("NUBEAM aperture elevation does not match source")
-    distance = float(np.sqrt(r * r - tangent * tangent))
+    model = {}
+    for key in ("Zbsc", "Zbap", "Lbsctan", "Lbscap"):
+        match = re.search(rf"^\s*{key}\(1\)\s*=\s*([-+\d.]+)", model_text, re.M)
+        if match is None:
+            raise ValueError(f"NUBEAM beam B_001 has no {key} in mdescr_VEST_190307.dat")
+        model[key] = float(match[1])
+    distance = model["Lbsctan"]
+    aperture_distance = model["Lbscap"]
+    if (model["Zbsc"] != z or model["Zbap"] != z
+            or not 0.0 < aperture_distance < distance
+            or not np.isclose(np.hypot(distance, tangent), r, rtol=0, atol=1e-10)):
+        raise ValueError("NUBEAM beam geometry disagrees with the mapped horizontal source")
     foot_phi = phi + sense * float(np.arctan2(distance, tangent))
     source_xy = r * np.array([np.cos(phi), np.sin(phi)])
     foot_xy = tangent * np.array([np.cos(foot_phi), np.sin(foot_phi)])
-    along = (foot_xy - source_xy) / np.linalg.norm(foot_xy - source_xy)
+    aperture_xy = source_xy + (aperture_distance / distance) * (foot_xy - source_xy)
+    beam_xy = np.stack((source_xy, aperture_xy, foot_xy))
     records.append({
         "family": "nbi", "semantic": "point", "label": "NBI B_001 source (NUBEAM model)",
         "r_m": [r], "z_m": [z], "phi_rad": [phi], "source_keys": ["nbi_model"],
@@ -140,11 +147,12 @@ def _geometry_records() -> list[dict]:
         "derivation": "nbi mapper source position from vest.yaml/mdescr model",
     })
     records.append({
-        "family": "nbi", "semantic": "directed_axis", "label": "NBI B_001 beam axis (NUBEAM model; displayed extent only)",
-        "r_m": [r], "z_m": [z], "phi_rad": [phi],
-        "direction_xyz": [float(along[0]), float(along[1]), 0.0],
-        "source_keys": ["nbi_model"], "value_kind": "NUBEAM model-derived beam direction, not as-built",
-        "derivation": "nbi mapper source r/phi, model tangency radius and clockwise sense; source Zbsc(1) and aperture Zbap(1) both 0 in mdescr_VEST_190307.dat",
+        "family": "nbi", "semantic": "trajectory", "label": "NBI B_001 beam axis (source to tangency)",
+        "r_m": np.hypot(beam_xy[:, 0], beam_xy[:, 1]).tolist(),
+        "z_m": [z, model["Zbap"], z],
+        "phi_rad": np.mod(np.arctan2(beam_xy[:, 1], beam_xy[:, 0]), 2 * np.pi).tolist(),
+        "source_keys": ["nbi_model"], "value_kind": "NUBEAM model-derived centreline, not as-built",
+        "derivation": "NUBEAM source, aperture and tangency; Lbscap and Lbsctan from mdescr_VEST_190307.dat; clockwise in the IMAS frame.",
     })
     return records
 

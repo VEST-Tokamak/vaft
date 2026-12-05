@@ -199,21 +199,29 @@ def test_fixture_derived_paths_and_sources_are_numerically_consistent():
     np.testing.assert_allclose(ec_axis.direction_xyz, [kr * np.cos(phi) - kphi * np.sin(phi), kr * np.sin(phi) + kphi * np.cos(phi), kz])
     assert "provisional" in json.loads(ec_axis.provenance_json)["value_kind"]
 
-    nbi_axis, = (record for record in records if record.family == "nbi" and record.semantic == "directed_axis")
+    nbi_axis, = (record for record in records if record.family == "nbi" and record.semantic == "trajectory")
     nbi_source, = (record for record in records if record.family == "nbi" and record.semantic == "point")
-    np.testing.assert_allclose(nbi_axis.xyz[0], nbi_source.xyz[0])
-    assert nbi_axis.direction_xyz[2] == 0
+    source, aperture, tangent = nbi_axis.xyz
+    np.testing.assert_allclose(source, nbi_source.xyz[0])
+    np.testing.assert_allclose(nbi_axis.z, 0.0)
     nbi_provenance = json.loads(nbi_axis.provenance_json)
     assert "source_shot" not in nbi_provenance["sources"]["nbi_model"]
     assert "not as-built" in nbi_provenance["value_kind"]
-    # The model axis reaches the stated tangency radius and its velocity is
-    # clockwise. This checks direction independently of any renderer output.
-    xy = nbi_source.xyz[0, :2]
-    velocity = nbi_axis.direction_xyz[:2]
-    along = -np.dot(xy, velocity)
-    foot = xy + along * velocity
-    np.testing.assert_allclose(np.linalg.norm(foot), .22129, atol=1e-10)
-    assert xy[0] * velocity[1] - xy[1] * velocity[0] < 0
+
+    direction = (tangent - source) / 2.625867
+    np.testing.assert_allclose(np.linalg.norm(direction), 1.0, atol=1e-10)
+    np.testing.assert_allclose(aperture, source + 1.8 * direction, atol=1e-10)
+    np.testing.assert_allclose(np.hypot(*tangent[:2]), 0.22129, atol=1e-10)
+    np.testing.assert_allclose(np.dot(tangent, direction), 0.0, atol=1e-10)
+    assert np.cross(source, direction)[2] < 0
+
+    from vaft.machine_mapping.registry import port_phi
+    incoming_distance = 2.625867 - np.sqrt(0.8**2 - 0.22129**2)
+    crossing = source + incoming_distance * direction
+    np.testing.assert_allclose(crossing[:2], 0.8 * np.array([np.cos(port_phi("2MR")), np.sin(port_phi("2MR"))]), atol=1e-10)
+
+    projected = project_machine_geometry(nbi_axis, "top", axis_length=0.25, samples_per_segment=2)
+    np.testing.assert_allclose([projected.r[-1], projected.z[-1]], tangent[:2], atol=1e-10)
     assert manifest["camera_calibration_reference"]["camera_shot"] == 39915
     from vaft.omas.process_wrapper import camera_projection_for
     camera = camera_projection_for(39915)

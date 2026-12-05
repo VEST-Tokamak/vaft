@@ -304,23 +304,25 @@ geometry_records:
   value_kind: NUBEAM model-derived geometry, not as-built
   derivation: nbi mapper source position from vest.yaml/mdescr model
 - family: nbi
-  semantic: directed_axis
-  label: NBI B_001 beam axis (NUBEAM model; displayed extent only)
+  semantic: trajectory
+  label: NBI B_001 beam axis (source to tangency)
   r_m:
-  - 2.6351749023146454
+  - 2.635174902314646
+  - 0.8550003308706963
+  - 0.22129
   z_m:
+  - 0.0
+  - 0.0
   - 0.0
   phi_rad:
   - 5.4321805634053115
-  direction_xyz:
-  - -0.7200442232069938
-  - 0.6939281782909792
-  - 0.0
+  - 5.254456085250496
+  - 3.945458699211441
   source_keys:
   - nbi_model
-  value_kind: NUBEAM model-derived beam direction, not as-built
-  derivation: nbi mapper source r/phi, model tangency radius and clockwise sense;
-    source Zbsc(1) and aperture Zbap(1) both 0 in mdescr_VEST_190307.dat
+  value_kind: NUBEAM model-derived centreline, not as-built
+  derivation: NUBEAM source, aperture and tangency; Lbscap and Lbsctan from mdescr_VEST_190307.dat;
+    clockwise in the IMAS frame.
 camera_calibration_reference:
   camera_shot: 39915
   meaning: Calibration for geometric projection only; no camera frame copied or simultaneous

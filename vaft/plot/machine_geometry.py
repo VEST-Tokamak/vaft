@@ -538,7 +538,7 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
             name = ("EC launch axis (provisional CAD)" if record.semantic == "directed_axis"
                     else "EC launch position (provisional CAD)")
         elif record.family == "nbi":
-            name = ("NBI model beam axis" if record.semantic == "directed_axis"
+            name = ("NBI model beam axis" if record.semantic in {"trajectory", "directed_axis"}
                     else "NBI model source")
         elif record.family == "coils_non_axisymmetric" and view == "rz":
             name = "3-D coil filament (R-Z projection)"
