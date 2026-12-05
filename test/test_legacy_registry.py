@@ -1,0 +1,106 @@
+"""The repository legacy-directory registry (#2598) covers what the tree holds.
+
+``docs/architecture/data_assets/legacy_registry.yaml`` classifies every file
+under ``vaft/data/legacy/`` by scientific role and retention. These checks keep
+it complete and keep its recorded identities true; they do not enforce the
+policy itself (rejecting new binary or full-dataset payloads is the #207 guard,
+which reads the same registry).
+"""
+
+from __future__ import annotations
+
+import hashlib
+from pathlib import Path
+
+import pytest
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+REGISTRY = ROOT / "docs" / "architecture" / "data_assets" / "legacy_registry.yaml"
+LEGACY = ROOT / "vaft" / "data" / "legacy"
+
+
+def _registry() -> dict:
+    return yaml.safe_load(REGISTRY.read_text(encoding="utf-8"))
+
+
+def _entries() -> list[dict]:
+    return _registry()["files"]
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def test_vocabularies_are_closed():
+    data = _registry()
+    assert data["schema_version"] == 1
+    roles = set(data["vocabularies"]["role"])
+    retention = set(data["vocabularies"]["retention"])
+    access = set(data["vocabularies"]["access"])
+    for entry in _entries():
+        assert entry["role"] in roles, entry["path"]
+        assert entry["retention"] in retention, entry["path"]
+        assert set(entry["access"]) <= access, entry["path"]
+
+
+def test_every_file_in_the_directory_is_registered_once():
+    paths = [entry["path"] for entry in _entries()]
+    assert len(paths) == len(set(paths)), "a path is registered twice"
+    on_disk = {
+        f"vaft/data/legacy/{p.name}" for p in LEGACY.iterdir() if p.is_file()
+    }
+    assert on_disk == set(paths), (
+        f"unregistered: {sorted(on_disk - set(paths))}; "
+        f"registered but absent: {sorted(set(paths) - on_disk)}"
+    )
+
+
+@pytest.mark.parametrize("entry", _entries(), ids=lambda e: Path(e["path"]).name)
+def test_recorded_identity_matches_the_file(entry):
+    path = ROOT / entry["path"]
+    assert path.stat().st_size == entry["size"], (
+        f"{entry['path']}: size {path.stat().st_size}, registry says {entry['size']}"
+    )
+    if entry["sha256_policy"] == "pinned":
+        actual = _sha256(path)
+        assert actual == entry["sha256"], (
+            f"{entry['path']} changed (sha256 {actual}); a pinned legacy payload "
+            "never changes in place -- see storage_policy.md section 10"
+        )
+
+
+def test_only_registered_lightweight_text_stays():
+    """Retained files are text, and only roles the policy allows stay in Git."""
+    data = _registry()
+    limit = data["limits"]["retained_file_bytes"]
+    allowed = set(data["limits"]["retained_roles"])
+    for entry in _entries():
+        if entry["retention"] != "keep_in_git":
+            continue
+        assert entry["role"] in allowed, entry["path"]
+        path = ROOT / entry["path"]
+        assert entry["size"] <= limit, entry["path"]
+        head = path.read_bytes()[:65536]
+        assert b"\x00" not in head, f"{entry['path']} is retained but is not text"
+
+
+def test_every_unresolved_entry_names_an_owner_question():
+    questions = {q["id"] for q in _registry()["owner_questions"]}
+    for entry in _entries():
+        for qid in entry.get("questions", []):
+            assert qid in questions, (entry["path"], qid)
+        if entry["status"] == "owner_question":
+            assert entry.get("questions"), entry["path"]
+
+
+def test_proposed_destinations_name_a_reference_id():
+    proposals = {p["reference_id"] for p in _registry()["proposed_references"]}
+    for entry in _entries():
+        destination = entry["destination"]
+        if destination.startswith("release:"):
+            assert destination.removeprefix("release:") in proposals, entry["path"]

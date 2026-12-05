@@ -25,7 +25,8 @@ Status: **proposed** under #2307, for approval on #2304. Evidence: [`inventory.y
 | Persistent experimental/computational data | FileDB / HSDS | HSDS local cache (#964, #2317) | complete pipeline products (not in the repository) |
 | External public dataset | Upstream source, pinned in `vaft/data/public` | `VAFT_PUBLIC_DATA_DIR` or `VAFT_CACHE_DIR/public` | registry only in the repository |
 | Documentation media | #2117 (docs-media release, gh-pages) | – | `docs.media`, `history.gh_pages_current`, `history.gh_pages_backups` |
-| Decision backlog | unchanged until decided | – | `samples.shot.stage_products`, `legacy.raw_fixtures`, `notebooks.outputs`, `workflow.results` |
+| Repository legacy directory | Git for registered runtime text resources; the rest follows its role (§10) | – | `legacy.raw_fixtures`, classified per file in [`legacy_registry.yaml`](legacy_registry.yaml) |
+| Decision backlog | unchanged until decided | – | `samples.shot.stage_products`, `notebooks.outputs`, `workflow.results` |
 
 Cache paths are the names #2317 proposes. The resolver itself is #2317's job.
 
@@ -181,7 +182,7 @@ None of these may be treated as disposable before it is decided.
 
 | Item | Size | Question | Proposed owner |
 | --- | --- | --- | --- |
-| `legacy.raw_fixtures` | 193.5 MB tree, 120 MB history | SXR digitizer CSVs (pinned by the 45531 manifest), `41514.h5`, shot JSON, camera PNGs and IMPA `.mat` files: which are references (move with #2328), which are fixtures (stay)? `41514.h5` and the PNGs have no textual consumer; check for paths built at run time first. | #2328 |
+| `legacy.raw_fixtures` | 193.5 MB tree, 120 MB history | Classified by #2598 (§10). Open: the owner questions Q1–Q6 in [`legacy_registry.yaml`](legacy_registry.yaml) (41514.h5 archive or retire, publication rights, independent archive copies, the four small MAT products, the superseded raw blobs, the digitizer distribution form). | #2598 |
 | `notebooks.outputs` | 53.5 MB tree, 279 MB history | Notebooks keep normalized outputs on purpose. Each re-run stores a full new version (`conference_operational_space_atlas.ipynb`: 10 MB per version). Neither #2117 nor #2304 owns this. | new issue, or #2117 |
 | `workflow.results` | 20.4 MB | Dated study outputs (`.xlsx`, `.csv`) next to workflows: results to publish, or fixtures? Some are provenance records. | unowned (new issue) |
 | Release asset format | – | Decided for now in #2328: assets are published byte for byte as committed (gzip / netCDF), so their SHA-256 equals the manifest's. #1718's benchmark (xz OMAS JSON 2.2–2.9× smaller for 39915/45531, 1.5× for 41672) would need a loader change (`vaft/database/_local.py` reads only `.json.gz`) and new `reference_id`s. Revisit with #2329. | #2329 |
@@ -194,3 +195,47 @@ None of these may be treated as disposable before it is decided.
 - **#2117: documentation media.** `docs/assets`, the `docs-media` release and the gh-pages refs belong to #2117. This audit only measures them. The current `origin/gh-pages` is already one commit, with 5 MB not shared with code branches. The 245 MB is on a backup branch and an archive tag, so recovering it is a retention decision (§8), not a site-build change. Reference-sample Releases use their own tag namespace, separate from `docs-media`. If #2133 merges, they reuse its download and checksum code.
 - **#964: HSDS cache lifecycle.** Unchanged. #2317 adds the shared root without changing the HSDS default path.
 - **Retention vs #207.** #207 may purge only what this policy has placed outside Git, after #2331 has migrated the consumers and after §4.2's archive step. Items in §8 are excluded until decided.
+
+## 10. Repository legacy directory
+
+Added by #2598 (policy approved 2026-12-05). The per-file record is [`legacy_registry.yaml`](legacy_registry.yaml), written by `workflow/data_asset_audit/legacy_registry.py` and checked by `test/test_legacy_registry.py` (develop gate).
+
+### 10.1. Roles
+
+A file's role decides where it lives. Its format and size do not: a full raw record stays out of Git even when it is text, and a small binary product is still a product.
+
+| Role | Meaning | Placement |
+| --- | --- | --- |
+| `raw_acquisition` | An experimental record as acquired: a DAQ dump or digitizer record, complete or a field subset | Authority: FileDB / the VEST archive. Distribution: a Release reference, if authorized |
+| `processed_product` | Output of a processing or mapping step for one shot: fitted profiles, a mapped IDS, frame exports | A Release reference, or archived/retired if nothing reads it |
+| `scientific_reference` | A processed product that a registered reference set or study pins as its input | A Release reference, with its pins unchanged |
+| `runtime_resource` | A lightweight text table the library reads at run time: lookup, calibration or configuration | Stays in `vaft/data/legacy/` and ships in the wheel and sdist |
+| `minimal_fixture` | A small, justified extract or synthetic file used only by tests | `test/data/`, with provenance and a size limit; not `vaft/data/legacy/` |
+| `unknown` | The role is not yet established | Stays where it is; nothing moves until it is classified |
+
+### 10.2. Rules
+
+- **What may stay.** `vaft/data/legacy/` keeps only entries whose registry `retention` is `keep_in_git`. Those must be `runtime_resource` or `minimal_fixture`, text (no NUL byte), and at most 5 MiB each. Today that is four files, 0.83 MB: `sql_table.txt`, `diagnostic-trigger-settings.yaml`, `langmuir_probe_positions.csv` and `sxr_te_ratio_be_al.csv`.
+- **Every file is registered.** A file in the directory that has no registry entry fails the develop gate. #207's guard reads the same registry to reject new binary payloads and full datasets in this directory, whatever their extension. That guard applies to the repository directory only, never to FileDB's operational `legacy/<diagnostic>/` archive tree.
+- **Pinned bytes never change in place.** Payload entries carry `sha256_policy: pinned`. Regenerated text resources carry `recorded`, and the registry is refreshed together with the file.
+- **Destination by role.** Raw, processed and reference payloads go to Release references under the #2328 lock and the #2329 resolver. There is no second registry, cache or download path. Each reference keeps its role in its manifest.
+- **Exact bytes.** A partial raw archive is not equivalent to the complete FileDB dump or to a fresh SQL dump. `shot_45531.json.gz` is a 117-field subset of a 191-field dump. It is published under its own `reference_id`, never replaced by a re-dump.
+- **Container instead of CSV, losslessly.** For the 45531 SXR digitizer records, the #1186 container (`vaft.database.digitizer_hdf5`) is the distributed form, at 29.6 MB instead of 102.6 MB. The manifest keeps the original CSV SHA-256 (`sxr_sources`). `verify_container(asset, expected_sha256=<CSV sha256>)` is the byte-exact restoration check, verified for both records on 2026-12-05. The container's own SHA-256 depends on when it was packed, so the lock pins it separately. No new format or converter is introduced.
+- **Gates before removal.** A payload leaves Git only after all of these:
+  1. its owner questions are answered: publication rights, an independent archive copy, and archive or retirement;
+  2. its reference is published and verified (`publish_release.py`);
+  3. #2331 has moved its consumers to the resolver. A required regression must fail, not skip, when the reference is missing;
+  4. #207 removes it.
+
+  No history rewrite happens under #2598.
+
+### 10.3. Classification (2026-12-05)
+
+| Role | Files | Size | Examples |
+| --- | ---: | ---: | --- |
+| `raw_acquisition` | 4 | 125.0 MB | `digitizer_{17592,22577}_45531.csv`, `shot_44740.json.gz`, `shot_45531.json.gz` |
+| `processed_product` | 73 | 67.7 MB | `41514.h5`, 66 camera frames and `39915_bmp.txt`, `47230_*_LID_1_100.mat`, `CES_47514.mat`, `IDS_47518.mat`, `langmuir_probes_42699.json.gz` |
+| `scientific_reference` | 2 | 10 kB | `NeTe_Shot39915_v9_rev.mat`, `46051_NeTe.mat` |
+| `runtime_resource` | 4 | 0.83 MB | the four retained files above |
+
+History holds 90 blobs (120.4 MB packed locally) for this directory: the 83 current files plus 7 earlier versions. Two of those are superseded raw archives with a defective fast timebase (21.6 MB). The other five are small text generations of the trigger table and the SQL lookup.

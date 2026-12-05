@@ -93,6 +93,7 @@ SCHEMA_VERSION = 2
 AUDIT_PATHS = (
     "workflow/data_asset_audit/**",
     "test/test_data_asset_audit.py",
+    "test/test_legacy_registry.py",
     "docs/architecture/data_assets/**",
 )
 
@@ -130,6 +131,7 @@ CATEGORIES = {
     "public": "External public dataset (upstream registry + cache)",
     "docs_media": "Documentation media (#2117 policy)",
     "undecided": "Decision backlog: not classified, must not be treated as disposable",
+    "classified_per_file": "Mixed roles, classified file by file in a registry (vaft/data/legacy: legacy_registry.yaml, #2598)",
 }
 
 
@@ -357,12 +359,15 @@ GROUPS: tuple[Group, ...] = (
     Group(
         id="legacy.raw_fixtures",
         paths=("vaft/data/legacy/**",),
-        category="undecided",
+        category="classified_per_file",
         current_placement="git",
-        proposed_placement="decision backlog (likely github-release for the files above 5 MB)",
+        proposed_placement=(
+            "per file in docs/architecture/data_assets/legacy_registry.yaml: 4 runtime text "
+            "resources stay; raw/processed/reference payloads go to Release references"
+        ),
         retrieval="checkout",
-        migration=("#2328", "#207"),
-        decision="open",
+        migration=("#2598", "#2328", "#2329", "#2331", "#207"),
+        decision="proposed",
         consumers=(
             r"data/legacy/",
             r"digitizer_[0-9]+_[0-9]{5}",
@@ -370,9 +375,10 @@ GROUPS: tuple[Group, ...] = (
             r"LID_1_100",
         ),
         notes=(
-            "193 MB: SXR digitizer CSVs for 45531 (pinned by the 45531 manifest), 41514.h5, "
-            "shot_44740/45531 JSON, camera PNGs, IMPA .mat files. Several files have no textual "
-            "consumer (e.g. 41514.h5) and may be read through run-time paths; resolve before any move."
+            "193 MB: 45531 SXR digitizer CSVs and shot_44740/45531 DAQ JSON (raw acquisition), "
+            "41514.h5 (VFIT-era HSDS image, no reader), 39915 camera frames, Thomson/CES/IDS, "
+            "interferometer and Langmuir products. Per-file roles, consumers (dynamic paths "
+            "included) and destinations: legacy_registry.yaml (#2598)."
         ),
     ),
     Group(
