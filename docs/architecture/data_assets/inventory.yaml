@@ -29,7 +29,7 @@ excluded_audit_paths:
 - docs/architecture/data_assets/**
 totals:
   files: 3664
-  bytes: 945370233
+  bytes: 945378409
 groups:
 - id: samples.shot.manifests
   paths:
