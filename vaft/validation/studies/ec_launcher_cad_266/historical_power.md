@@ -117,6 +117,41 @@ samples and keep gaps explicit. Use a calibration fit for each channel,
 attenuation configuration and applicable campaign. Validate against
 shots and test records excluded from the fit.
 
+### Adopted candidate and independent checks
+
+The 10 kW mW interpretation is adopted for an opt-in study of shots
+44261–44304. The evaluator uses the raw directions even if the legacy
+stored fields are absent. It requires the caller's independently
+supported RF state and an explicit half-open DAQ window in seconds.
+It reports candidate coupler statistics and retains the peak as a
+quality diagnostic.
+
+```sh
+python -m vaft.validation.studies.ec_launcher_cad_266.upper_ec_candidate 44275 path/to/vest_44275_daq_raw.json.gz --window-s 0.296 0.304 --rf-state on
+```
+
+The November 2–3 ShotLog provides estimates for shots other than
+the original 44261 comparison. The replay used 296–304 ms, with a
+trial 0.50–2.10 V sample cut and no fitted scale factor.
+
+| Shot | ShotLog observation | Forward median (kW) | Paired net median (kW) |
+| --- | --- | ---: | ---: |
+| 44275 | About 4 kW | 3.61 | 3.58 |
+| 44276 | About 3 kW | 3.07 | 2.89 |
+| 44277 | About 3.5 kW | 2.99 | 2.97 |
+| 44291 | No ECH | — | — |
+
+The directional medians agree with the logged scale within about
+0.51 kW, and the off control gives no candidate power. Shot 44275
+has no stored 232/234; the replay derives the candidate from 228/230.
+The 44276 net peak is still 23.94 kW and illustrates the unresolved
+transient problem. The ShotLog does not identify an independent
+meter for the three estimates. The separate March 2024 commissioning
+report gives an average near 6 kW, but its measurement plot has no
+verified corresponding DAQ shot. The March 8 ShotLog sessions
+41967–41973 concern BES. A matched reference-meter trace or a bench run
+record remains needed for absolute validation.
+
 ### 7.875 GHz: establish activity before evaluating the conversion
 
 For the 100–360 ms sample window, the 2020 test shot 28942 has stored
