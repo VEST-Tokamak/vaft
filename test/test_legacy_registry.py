@@ -100,12 +100,19 @@ def test_only_registered_lightweight_text_stays():
 
 
 def test_every_unresolved_entry_names_an_owner_question():
-    questions = {q["id"] for q in _registry()["owner_questions"]}
+    owner_questions = _registry()["owner_questions"]
+    questions = {q["id"]: q for q in owner_questions}
+    for question in owner_questions:
+        assert question["status"] in {"open", "decided"}, question["id"]
+        if question["status"] == "decided":
+            assert question.get("decision"), question["id"]
     for entry in _entries():
         for qid in entry.get("questions", []):
             assert qid in questions, (entry["path"], qid)
         if entry["status"] == "owner_question":
-            assert entry.get("questions"), entry["path"]
+            assert any(
+                questions[qid]["status"] == "open" for qid in entry.get("questions", [])
+            ), f"{entry['path']} waits on no open question"
 
 
 def test_proposed_destinations_name_a_reference_id():

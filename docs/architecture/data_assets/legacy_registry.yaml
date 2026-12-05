@@ -73,6 +73,7 @@ owner_questions:
     predates every registered 41514-era product. Is the same run held in HSDS or FileDB?
   recommendation: archive (default of storage_policy section 4.2) unless the owner confirms an independent
     copy and no scientific use
+  status: open
 - id: Q2
   subject: publication rights
   question: Are the VEST raw DAQ records (44740, the 45531 subset), the 45531 SXR digitizer records, the
@@ -80,6 +81,7 @@ owner_questions:
     GitHub Release distribution, under the same authorization as samples-v1 (which already lists vest_39915_daq_raw.json.gz)?
     Anything restricted stays in authorized storage with an explicit access contract.
   recommendation: decide per reference_id before any upload
+  status: open
 - id: Q3
   subject: independent archive
   question: 'Confirm an authoritative copy outside Git for each: FileDB legacy/sxr for 45531 (or its #1186
@@ -87,6 +89,7 @@ owner_questions:
     source, and the originals of the MAT products. A Release asset is a distribution snapshot, not the
     sole copy.'
   recommendation: 'check on vestserver before #207 purges anything'
+  status: open
 - id: Q4
   subject: four small MAT profile products (19 kB)
   question: Publish NeTe_Shot39915_v9_rev.mat, 46051_NeTe.mat, CES_47514.mat and IDS_47518.mat as per-shot
@@ -94,16 +97,25 @@ owner_questions:
     fit products (not extracts), pinned by the EFIT reference set and the consolidation case manifest,
     and thomson_scattering finds two of them by default.
   recommendation: Release (complete products, not extracts); the size alone does not qualify them as fixtures
+  status: decided
+  decision: 'Release references (per-shot reference_ids above), not test/data fixtures (2026-12-06, owner
+    via the #2304 supervisor; recorded on #2602 and #2598)'
 - id: Q5
   subject: superseded two-rate raw archives in history
   question: Retire the pre-0ba223c0c shot_44740/shot_45531 blobs (13.4 + 8.2 MB, defective fast timebase,
     superseded by re-dumps of the same SQL records), or archive them?
   recommendation: 'retire with this reason recorded on #207'
+  status: decided
+  decision: 'retire both superseded blobs with the recorded reason; no archive (2026-12-06, owner via
+    the #2304 supervisor; recorded on #2602 and #2598)'
 - id: Q6
   subject: 45531 digitizer distribution form
   question: 'Publish only the #1186 lossless containers (29.6 MB instead of 102.6 MB; byte-exact CSV restoration
     verified), or the original CSVs too?'
   recommendation: containers only; the manifest keeps the original CSV SHA-256 and the restoration check
+  status: decided
+  decision: 'containers only; the manifest keeps the original CSV SHA-256 and the restoration check (2026-12-06,
+    owner via the #2304 supervisor; recorded on #2602 and #2598)'
 proposed_references:
 - reference_id: vest-45531-sxr-digitizer-v1
   kind: raw_acquisition
@@ -111,7 +123,8 @@ proposed_references:
   assets:
   - digitizer_17592_45531.h5
   - digitizer_22577_45531.h5
-  form: '#1186 lossless digitizer container (vaft.database.digitizer_hdf5), one per DAQ'
+  form: '#1186 lossless digitizer container (vaft.database.digitizer_hdf5), one per DAQ; containers only,
+    the CSVs are not published (Q6 decided)'
   restoration: verify_container(asset, expected_sha256=<original CSV sha256 below>) regenerates the CSV
     byte for byte; restore_csv() writes it
   pins: 'lock: container size + SHA-256 (fixed at packing time); manifest: original CSV size + SHA-256
@@ -183,7 +196,6 @@ proposed_references:
   pins: 'lock: size + SHA-256'
   replaces:
   - NeTe_Shot39915_v9_rev.mat
-  alternative: 'Q4: test/data minimal-fixture exception instead of a Release'
 - reference_id: vest-46051-thomson-ne-te-v1
   kind: scientific_reference
   shot: 46051
@@ -194,7 +206,6 @@ proposed_references:
   pins: 'lock: size + SHA-256'
   replaces:
   - 46051_NeTe.mat
-  alternative: Q4
 - reference_id: vest-47514-ces-v1
   kind: scientific_reference
   shot: 47514
@@ -205,7 +216,6 @@ proposed_references:
   pins: 'lock: size + SHA-256'
   replaces:
   - CES_47514.mat
-  alternative: Q4
 - reference_id: vest-47518-ids-v1
   kind: scientific_reference
   shot: 47518
@@ -216,7 +226,6 @@ proposed_references:
   pins: 'lock: size + SHA-256'
   replaces:
   - IDS_47518.mat
-  alternative: Q4
 files:
 - path: vaft/data/legacy/39915_305.2_ms.png
   size: 276852
@@ -1769,10 +1778,9 @@ files:
   publication: owner_question
   destination: release:vest-46051-thomson-ne-te-v1
   retention: migrate_release
-  status: owner_question
+  status: proposed
   questions:
   - Q2
-  - Q4
   sha256_policy: pinned
 - path: vaft/data/legacy/47230_056789_LID_1_100.mat
   size: 3878370
@@ -1858,10 +1866,9 @@ files:
   publication: owner_question
   destination: release:vest-47514-ces-v1
   retention: migrate_release
-  status: owner_question
+  status: proposed
   questions:
   - Q2
-  - Q4
   sha256_policy: pinned
 - path: vaft/data/legacy/IDS_47518.mat
   size: 8363
@@ -1886,10 +1893,9 @@ files:
   publication: owner_question
   destination: release:vest-47518-ids-v1
   retention: migrate_release
-  status: owner_question
+  status: proposed
   questions:
   - Q2
-  - Q4
   sha256_policy: pinned
 - path: vaft/data/legacy/NeTe_Shot39915_v9_rev.mat
   size: 8298
@@ -1920,10 +1926,9 @@ files:
   publication: owner_question
   destination: release:vest-39915-thomson-v9rev-v1
   retention: migrate_release
-  status: owner_question
+  status: proposed
   questions:
   - Q2
-  - Q4
   sha256_policy: pinned
 - path: vaft/data/legacy/diagnostic-trigger-settings.yaml
   size: 800608
@@ -1986,7 +1991,6 @@ files:
   questions:
   - Q2
   - Q3
-  - Q6
   sha256_policy: pinned
   notes: 'The #1186 lossless container qualifies: vaft.database.digitizer_hdf5.pack_digitizer_csv on this
     file gives 12,399,959 bytes (ratio 0.303) and verify_container(expected_sha256=<this sha256>) regenerates
@@ -2017,7 +2021,6 @@ files:
   questions:
   - Q2
   - Q3
-  - Q6
   sha256_policy: pinned
   notes: 'Container: 17,235,418 bytes (ratio 0.280), byte-exact restoration verified 2026-12-05 as for
     DAQ 17592.'
@@ -2248,8 +2251,8 @@ history:
   retention: history_only
   lineage: 'Older two-rate schema (''fast''/''slow'' only): every fast channel reconstructed at 250 kHz,
     which stretched the 2 MHz outboard-Mirnov timebase eightfold. Superseded by the 0ba223c0c re-dump.'
-  proposal: retire (defective timebase, superseded by a re-dump of the same SQL record) -- or archive
-    as vest-44740-daq-raw-v1
+  proposal: 'retire, no archive (Q5 decided): defective fast timebase, superseded by a re-dump of the
+    same SQL record'
   questions:
   - Q5
   purge_candidate: true
@@ -2261,7 +2264,7 @@ history:
   first_commit: 819ad0686d40b93ba435dd785fc88da23cfa5b42 2026-08-29
   retention: history_only
   lineage: Older two-rate schema, same 117 fields; superseded by the 0ba223c0c re-dump.
-  proposal: retire (defective timebase) -- or archive as vest-45531-daq-raw-partial-v0
+  proposal: 'retire, no archive (Q5 decided): defective fast timebase, superseded by the re-dump'
   questions:
   - Q5
   purge_candidate: true
