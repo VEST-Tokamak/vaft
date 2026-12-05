@@ -87,8 +87,9 @@ used to recover.
 
 The packaged sample follows the same OMAS/IMAS paths as a VEST shot. A `pip install vaft` ships
 shot 39915 in its OMAS form only (`omas.json.gz`, read by both `vaft.omas.load` and `vaft.imas.load`);
-its IMAS netCDF twin, `vaft.data.sample(39915, representation="imas")`, is downloaded once from the
-published Release into the shared cache (`vaft data fetch` does it ahead of time).
+its IMAS netCDF twin, `vaft.data.sample(39915, representation="imas")`, needs a repository checkout,
+where it comes from the published Release into the shared cache if its bytes are absent
+(`vaft data fetch` does it ahead of time).
 
 ```python
 import matplotlib.pyplot as plt

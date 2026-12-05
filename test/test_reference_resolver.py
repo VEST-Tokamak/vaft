@@ -286,8 +286,8 @@ def test_an_installed_projection_reaches_its_parents_released_files(env):
     sample = _write_root(env["root"], checkout=False, projection=True)
     lock_path = env["root"] / "samples" / "release_lock.yaml"
     lock = yaml.safe_load(lock_path.read_text(encoding="utf-8"))
-    files = [
-        {"path": "omas.json.gz", "size": len(OMAS), "sha256": _sha(OMAS)},
+    files = [  # the parent's omas differs from the projection's: never served for it
+        {"path": "omas.json.gz", "size": len(OMAS) + 1, "sha256": "f" * 64},
         {"path": "source/big.json.gz", "size": len(SOURCE), "sha256": _sha(SOURCE)},
     ]
     lock["references"].append({
@@ -297,7 +297,7 @@ def test_an_installed_projection_reaches_its_parents_released_files(env):
     lock_path.write_text(yaml.safe_dump(lock), encoding="utf-8")
 
     found = resolver.resolve(SHOT, "source/big.json.gz")
-    assert found.source == "cache" and found.path.read_bytes() == SOURCE
+    assert found.source == "download" and found.path.read_bytes() == SOURCE
     assert found.reference_id == REF  # the parent's asset, not the projection's
     assert env["requests"] == [sample_release.asset_name(REF, "source/big.json.gz")]
     # The projection's own file stays wheel-only: never fetched from the parent.

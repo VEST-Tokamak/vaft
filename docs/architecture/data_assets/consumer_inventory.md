@@ -191,9 +191,9 @@ captions, the audit script that reads git objects) needs no change.
 | `notebooks/magnetic_diagnostics_processing.ipynb` (cells 2, 11) | `data_path("samples/{shot}/source/vest_{shot}_daq_raw.json.gz")` | `sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz")` |
 | `notebooks/plotting_sample_using_vaft_plot_module.ipynb` (cell 69) | `data_path("samples/39915/imas.nc")` | `sample_file(39915, "imas.nc")` |
 | `notebooks/_plotting_revision_review.py` | checkout path of the 39915 OMAS | `sample_file(39915, "omas.json.gz")` |
-| `docs/_guide/Examples.md`, `Installation.md`, `Data_structures.md` | "`imas.nc` needs a repository checkout" | a Release asset fetched once into the cache, SHA-256 checked; offline with an empty cache it names `vaft data fetch 39915` |
+| `docs/_guide/Examples.md`, `Installation.md`, `Data_structures.md` | "`imas.nc` needs a repository checkout" | still checkout-only from a wheel (the projection's `imas.nc` differs from the released one and is not shipped); in a checkout without the bytes it is fetched once into the cache, SHA-256 checked, and offline with an empty cache the error names `vaft data fetch 39915` |
 | `docs/build.py` `_verify_generated_from_track` | a snapshot source missing from the track was a build error | a missing source that the track's Release lock pins for a current published reference is checked against the lock's SHA-256 instead of the file |
-| `vaft/data/reference_resolver.py` `expected_files` | an installed package's projection (`vest-39915-until-efit-v5-wheel`) exposed only the two files it ships | files the projection does not ship fall back to the published assets of the reference it projects, under that reference's id and status |
+| `vaft/data/reference_resolver.py` `expected_files` | an installed package's projection (`vest-39915-until-efit-v5-wheel`) exposed only the two files it ships | files the projection does not list fall back to the published assets of the reference it projects, under that reference's id and status; a file the projection lists (its own bytes) never does |
 
 Only source lines changed in the notebooks: outputs are byte-identical and
 `python notebooks/_clean_outputs.py --check --base-ref origin/develop` passes.
@@ -228,4 +228,10 @@ Built from a commit equal to this branch minus the 19 files (local only), with
   `notebooks/magnetic_diagnostics_processing.ipynb` (raw dumps of 39915,
   41524 and 41672 from the cache), `tutorial/01_getting_started_with_vaft.ipynb`
   and `tutorial/04_fluctuation_diagnostics_for_plasma_perturbations_and_transient_events.ipynb`
-  all execute.
+  all execute. `plotting_sample_using_vaft_plot_module.ipynb` reads `imas.nc`
+  and so stays checkout-only (it resolves from the cache in a checkout without
+  the bytes, like the docs build).
+- **Regression found on the way.** Part (a) routed `vaft.omas.sample`'s
+  manifest-declared equilibria through `sample_file`, which refuses the 48224
+  manifest's `../../kineticEfit/...` paths; those (never Release assets) take
+  the checkout route again.

@@ -213,7 +213,8 @@ def expected_files(shot: int) -> list[Expected]:
         pin_sha = pins.get(path)
         if lock_sha and pin_sha and lock_sha != pin_sha:
             raise ReferenceIntegrityError(
-                f"Sample {shot} ({reference_id}) {path}: the manifest pins SHA-256 "
+                f"Sample {shot} ({lock_record.get('_reference_id') or reference_id}) {path}: "
+                f"the manifest pins SHA-256 "
                 f"{pin_sha} but the Release lock records {lock_sha}. Regenerate the lock "
                 "with `python -m vaft.data.sample_release --write` or fix the manifest."
             )
