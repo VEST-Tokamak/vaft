@@ -83,7 +83,10 @@ def _make_table(directory: Path, *, nml=None, values=None, label="test-baseline"
     manifest = {
         "label": label,
         "machine": {"era": era},
-        "efund": {"config": EFUNDConfig(nw=3, nh=3).to_dict()},
+        "efund": {
+            "config": EFUNDConfig(nw=3, nh=3).to_dict(),
+            "input": {"name": "mhdin.dat", "sha256": hashlib.sha256((directory / "mhdin.dat").read_bytes()).hexdigest()},
+        },
         "table": {
             "identity": _table_digest(hashes),
             "files": {name: {"sha256": hashes[name], "size": len(data)} for name, data in files.items()},
@@ -196,6 +199,16 @@ def test_numbers_and_one_element_arrays_are_normalised():
     assert calculation_identity(_namelist(in3__zvs=[-0.0]), 3, 3) == calculation_identity(_namelist(), 3, 3)
 
 
+def test_array_offsets_are_part_of_the_identity():
+    shifted = f90nml.reads("&in3\n rf(2:3) = 1.0, 2.0\n/\n")
+    plain = f90nml.reads("&in3\n rf = 1.0, 2.0\n/\n")
+    explicit = f90nml.reads("&in3\n rf(1:2) = 1.0, 2.0\n/\n")
+    assert calculation_identity(shifted, 3, 3) != calculation_identity(plain, 3, 3)
+    assert calculation_identity(explicit, 3, 3) == calculation_identity(plain, 3, 3)
+    with pytest.raises(ValueError, match="more than once"):
+        calculation_identity(f90nml.reads("&in3\n rf = 1.0\n/\n&in3\n rf = 2.0\n/\n"), 3, 3)
+
+
 def test_the_payload_states_its_schema_and_refuses_bad_input():
     payload = calculation_identity_payload(_namelist(), 3, 3)
     assert payload["schema"] == efund_module.CALCULATION_IDENTITY_SCHEMA
@@ -228,10 +241,7 @@ def test_the_packaged_mhdin_and_todays_era_geometry_give_the_locked_identity():
     ods, manifest = build_static_ods(lock["baseline"]["era"])
     geometry = efund_geometry_from_static(ods, manifest=manifest)
     assert efund_module.geometry_calculation_identity(geometry, config) == identity
-    # The whole-file hashes the manifest recorded no longer match (#649, #965) ...
-    recorded = efund_module.read_table_manifest(PACKAGED)
-    assert recorded["efund"]["input"]["sha256"] != hashlib.sha256((PACKAGED / "mhdin.dat").read_bytes()).hexdigest()
-    # ... and the output digest is the one the storage policy names.
+    # The output digest is the one the storage policy names.
     assert lock["baseline"]["table_digest"].startswith("e28142c7")
 
 
@@ -324,21 +334,30 @@ def test_baseline_downloads_verifies_and_then_uses_the_cache(baseline, server, t
     (checkout / "rv33.ddd").write_bytes(b"version https://git-lfs.github.com/spec/v1\n")  # an LFS pointer
     resolved = tables.resolve_green_table(table_dir=checkout, lock=lock, base_url=server["url"])
     assert resolved.source == "baseline-download"
-    assert resolved.directory.parent == tmp_path / "cache" / "references" / "efit-baseline"
-    assert resolved.directory.name == resolved.identity[: tables.ENTRY_KEY_CHARS]
     for asset in lock["baseline"]["assets"]:
         assert hashlib.sha256((resolved.directory / asset["path"]).read_bytes()).hexdigest() == asset["sha256"]
-    # The companions EFIT reads come from the package, so the entry is runnable.
+    # EFIT gets a view: the verified tables plus this package's companions.
+    namespace = tmp_path / "cache" / "references" / "efit-baseline"
+    key = resolved.identity[: tables.ENTRY_KEY_CHARS]
+    assert resolved.directory.parent == namespace and resolved.directory.name.startswith(f"{key}-")
     assert (resolved.directory / "mhdin.dat").read_bytes() == (checkout / "mhdin.dat").read_bytes()
+    assert not (namespace / key / "mhdin.dat").exists()  # the downloaded entry holds the tables only
     assert resolved.runnable and resolved.record["table_digest"] == lock["baseline"]["table_digest"]
     count = len(server["requests"])
 
-    # The second resolve uses the cache, and refreshes a companion that changed.
-    _write_mhdin(_namelist(incheck__aminor_max=1.0), checkout / "mhdin.dat")
+    # Same companions: the same view, from the cache, without the network.
     again = tables.resolve_green_table(table_dir=checkout, lock=lock, base_url=server["url"])
     assert again.source == "baseline-cache" and again.directory == resolved.directory
     assert len(server["requests"]) == count
-    assert (again.directory / "mhdin.dat").read_bytes() == (checkout / "mhdin.dat").read_bytes()
+
+    # Changed companions (an &incheck edit) get a new view; the old one is untouched.
+    before = (resolved.directory / "mhdin.dat").read_bytes()
+    _write_mhdin(_namelist(incheck__aminor_max=1.0), checkout / "mhdin.dat")
+    third = tables.resolve_green_table(table_dir=checkout, lock=lock, base_url=server["url"])
+    assert third.directory != resolved.directory and third.directory.name.startswith(f"{key}-")
+    assert (third.directory / "mhdin.dat").read_bytes() == (checkout / "mhdin.dat").read_bytes()
+    assert (resolved.directory / "mhdin.dat").read_bytes() == before
+    assert len(server["requests"]) == count
 
 
 def test_a_checkout_whose_mhdin_describes_another_geometry_is_not_the_baseline(baseline, server):
@@ -354,7 +373,8 @@ def test_a_damaged_baseline_cache_entry_is_reported_not_returned(baseline, serve
     checkout, lock = baseline
     shutil.rmtree(checkout)
     resolved = tables.resolve_green_table(table_dir=checkout, lock=lock, base_url=server["url"])
-    (resolved.directory / "rv33.ddd").write_bytes(b"truncated")
+    path = resolved.directory / "rv33.ddd"
+    path.write_bytes(bytes(path.stat().st_size))  # same size, other bytes
     with pytest.raises(tables.GreenTableUnavailable, match="does not hold the locked baseline files"):
         tables.resolve_green_table(table_dir=checkout, lock=lock, base_url=server["url"])
 
@@ -478,6 +498,25 @@ def test_a_local_table_with_exactly_that_identity_is_used(baseline, other_identi
     assert (resolved.source, resolved.directory) == ("checkout", local)
 
 
+def test_an_edited_mhdin_beside_tables_built_from_another_is_refused(baseline, other_identity, monkeypatch):
+    checkout, lock = baseline
+    _no_efund(monkeypatch)
+    # The geometry was edited by hand; the tables are still the baseline's.
+    _write_mhdin(_namelist(in5__rleft=0.08), checkout / "mhdin.dat")
+    assert table_calculation_identity(checkout) == other_identity
+    with pytest.raises(tables.GreenTableUnavailable, match="built from another mhdin.dat"):
+        tables.resolve_green_table(other_identity, table_dir=checkout, lock=lock)
+
+
+def test_a_local_table_whose_bytes_left_its_manifest_is_refused(other_identity, monkeypatch, tmp_path, baseline):
+    _, lock = baseline
+    _no_efund(monkeypatch)
+    local = _make_table(tmp_path / "local", nml=_namelist(in5__rleft=0.08))
+    (local / "rv33.ddd").write_bytes(b"version https://git-lfs.github.com/spec/v1\n")
+    with pytest.raises(tables.GreenTableUnavailable, match="rv33.ddd is missing or not the size"):
+        tables.resolve_green_table(other_identity, table_dir=local, lock=lock)
+
+
 def test_a_cache_entry_with_the_wrong_identity_is_refused(baseline, other_identity, monkeypatch):
     checkout, lock = baseline
     _no_efund(monkeypatch)
@@ -519,6 +558,14 @@ def test_a_numerical_difference_is_measured_against_the_tolerance(tmp_path):
     record = strict["files"]["ec33.ddd"]["records"][1]
     assert record["max_abs"] == pytest.approx(2e-6) and record["scale"] == 2.0
     assert tables.compare_green_tables(a, b, tolerance=1e-5)["passed"]
+
+
+def test_a_nan_fails_and_is_not_hidden_in_the_summary(tmp_path):
+    values = np.linspace(-1.0, 2.0, 9)
+    broken = values.copy()
+    broken[3] = np.nan
+    report = tables.compare_green_tables(_make_table(tmp_path / "a", values=broken), _make_table(tmp_path / "b", values=values))
+    assert not report["passed"] and report["max_rel"] == float("inf")
 
 
 def test_missing_files_and_changed_integers_fail(tmp_path):

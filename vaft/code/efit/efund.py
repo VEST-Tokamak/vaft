@@ -483,14 +483,24 @@ def calculation_identity_payload(namelist: Mapping[str, Any], nw: int, nh: int) 
     for name, value in (("nw", nw), ("nh", nh)):
         if isinstance(value, bool) or not isinstance(value, Integral) or value <= 0:
             raise ValueError(f"{name} must be a positive integer, got {value!r}")
-    groups: dict[str, dict[str, list[Any]]] = {}
+    groups: dict[str, dict[str, Any]] = {}
     for group, values in namelist.items():
         key = str(group).lower()
         if key in EFIT_ONLY_GROUPS:
             continue
-        if key in groups:
-            raise ValueError(f"namelist group &{key} appears twice; its identity would be ambiguous")
-        groups[key] = {str(name).lower(): _canonical_value(item) for name, item in dict(values).items()}
+        if key in groups or isinstance(values, list):
+            raise ValueError(f"namelist group &{key} appears more than once; its identity would be ambiguous")
+        canonical: dict[str, Any] = {str(name).lower(): _canonical_value(item) for name, item in dict(values).items()}
+        # `rf(3:4) = ...` puts values at an offset f90nml keeps aside; without
+        # it two different arrays would hash alike.
+        offsets = {
+            str(name).lower(): [None if index is None else int(index) for index in indices]
+            for name, indices in (getattr(values, "start_index", None) or {}).items()
+            if any(index not in (None, 1) for index in indices)
+        }
+        if offsets:
+            canonical["__start_index__"] = dict(sorted(offsets.items()))
+        groups[key] = canonical
     if not groups:
         raise ValueError("the namelist has no group EFUND reads")
     return {
@@ -880,6 +890,7 @@ def write_table_manifest(
             "argv": config.argv,
             "stack_size_kb": config.stack_size_kb,
             "input": {"name": MHDIN_NAME, "sha256": inputs.mhdin_sha256},
+            "calculation_identity": geometry_calculation_identity(inputs.geometry, config),
             "config": config.to_dict(),
             "config_sha256": config.sha256,
         },

@@ -13,10 +13,18 @@ the published one):
 * **The baseline identity** -- the published bytes win:
 
   1. the checkout's ``vaft/data/efit`` when every baseline file there has the
-     locked size and SHA-256;
-  2. a verified copy in ``references/efit-baseline/<key>/``;
+     locked size and SHA-256 and its ``mhdin.dat`` has the baseline identity;
+  2. a copy in ``references/efit-baseline/<key>/``, re-hashed against the lock
+     on every use;
   3. a download of the Release assets into that namespace, verified by size
      and SHA-256 (on demand only; never at import, never when offline).
+
+  Cache entries are never modified once written. The baseline entry holds the
+  Green tables only; the inputs EFIT reads beside them
+  (:data:`BASELINE_COMPANIONS`) follow the installed package, so the directory
+  handed to EFIT is a *view* entry ``<key>-<companions digest>``: hard links to
+  the tables plus copies of those inputs. Two checkouts with different
+  ``lim.dat`` sharing one cache get two views and never rewrite each other's.
 
   EFUND is **not** used for the baseline: a regenerated table is a different
   generation (#695) and may stand in for it only after
@@ -24,8 +32,11 @@ the published one):
 
 * **Any other identity**:
 
-  1. the checkout (or ``table_dir``) when its ``mhdin.dat`` has that identity;
-  2. ``generated/efund/<key>/`` holding that identity;
+  1. the checkout (or ``table_dir``) when its ``mhdin.dat`` has that identity
+     *and* its manifest shows the tables were built from that very
+     ``mhdin.dat`` (input hash) and still hash to its ``table.files``;
+  2. ``generated/efund/<key>/`` holding that identity, checked the same way
+     (sizes instead of hashes: VAFT wrote it);
   3. EFUND generation into that namespace, when an executable is configured
      and the request names the era (so the geometry is known). The generated
      ``mhdin.dat`` must reproduce the requested identity, or nothing is kept.
@@ -49,11 +60,11 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import http.client
 import json
 import os
 import shutil
 import sys
-import tempfile
 import urllib.error
 import urllib.request
 from collections.abc import Iterable, Mapping, Sequence
@@ -120,8 +131,8 @@ ENTRY_KEY_CHARS = 16
 #: Files EFIT reads from the table directory beside the Green tables that are
 #: *not* part of the published baseline: ``mhdin.dat`` (its ``&incheck``
 #: changes without changing the tables, #649), the limiter, the probe list and
-#: the manifest. They follow the installed package and are refreshed in a
-#: cached baseline entry on every resolve.
+#: the manifest. They follow the installed package (see the view entries in
+#: the module docstring).
 BASELINE_COMPANIONS = (MHDIN_NAME, "lim.dat", "dprobe.dat", TABLE_MANIFEST_NAME)
 #: Table files whose first record is two ``integer*4`` (``mw, mh``).
 _RECORD_FILES_INT32_FIRST = ("ec",)
@@ -150,7 +161,11 @@ class GreenTableUnavailable(LookupError):
 
 
 def offline() -> bool:
-    """``True`` when ``VAFT_OFFLINE`` asks VAFT not to use the network."""
+    """``True`` when ``VAFT_OFFLINE`` asks VAFT not to use the network.
+
+    Same variable and semantics as ``vaft.data.reference_resolver.offline()``
+    (#2329, PR #2599); switch to that once it is on develop.
+    """
     return os.environ.get(OFFLINE_ENV, "").strip().lower() in _TRUE
 
 
@@ -350,25 +365,90 @@ def _missing_companions(directory: Path) -> tuple[str, ...]:
     return tuple(name for name in (MHDIN_NAME, "lim.dat") if not (directory / name).is_file())
 
 
-def _sync_companions(entry: Path, source: Path | None) -> None:
-    """Copy the package's companion inputs into a cached baseline entry when they differ."""
+def _companion_files(source: Path | None) -> dict[str, Path]:
     if source is None or not source.is_dir():
-        return
-    for name in BASELINE_COMPANIONS:
-        origin = source / name
-        if not origin.is_file():
-            continue
-        target = entry / name
-        if target.is_file() and _sha256(target) == _sha256(origin):
-            continue
-        handle, temporary = tempfile.mkstemp(dir=entry, prefix=f".{name}.", suffix=".tmp")
-        os.close(handle)
-        try:
-            shutil.copyfile(origin, temporary)
-            os.replace(temporary, target)
-        except BaseException:
-            Path(temporary).unlink(missing_ok=True)
-            raise
+        return {}
+    return {name: source / name for name in BASELINE_COMPANIONS if (source / name).is_file()}
+
+
+def _link_or_copy(origin: Path, target: Path) -> None:
+    try:
+        os.link(origin, target)
+    except OSError:  # another filesystem, or links not allowed
+        shutil.copyfile(origin, target)
+
+
+def _baseline_view(
+    entry: Path,
+    assets: Sequence[Mapping[str, Any]],
+    identity: str,
+    companions: Mapping[str, Path],
+    cache: str | os.PathLike[str] | None,
+) -> Path:
+    """The view entry: the verified tables of ``entry`` plus this package's companions."""
+    hashes = {name: _sha256(path) for name, path in sorted(companions.items())}
+    digest = hashlib.sha256(json.dumps(hashes, sort_keys=True).encode("utf-8")).hexdigest()
+    key = f"{entry.name}-{digest[:8]}"
+    view = storage.entry_path(BASELINE_NAMESPACE, key, cache)
+    if view is not None:
+        record = _entry_record(view)
+        if record.get("calculation_identity") == identity and record.get("companions") == hashes:
+            for asset in assets:
+                path = view / asset["path"]
+                same = path.is_file() and os.path.samefile(path, entry / asset["path"])
+                if not same and not _baseline_files_match(view, [asset], full=True):
+                    raise GreenTableUnavailable(f"cache entry {view} does not hold the locked baseline files; "
+                                                "remove it (`vaft cache`)")
+            for name, value in hashes.items():
+                if not (view / name).is_file() or _sha256(view / name) != value:
+                    raise GreenTableUnavailable(f"cache entry {view} has a changed {name}; remove it (`vaft cache`)")
+            storage.touch_entry(view)
+            return view
+        raise GreenTableUnavailable(f"cache entry {view} is not the expected view; remove it (`vaft cache`)")
+
+    def populate(directory: Path) -> None:
+        for asset in assets:
+            _link_or_copy(entry / asset["path"], directory / asset["path"])
+        for name, path in companions.items():
+            shutil.copyfile(path, directory / name)
+
+    record = {"calculation_identity": identity, "view_of": entry.name, "companions": hashes}
+    return storage.publish_entry(BASELINE_NAMESPACE, key, populate, record=record, override=cache)
+
+
+def _table_problem(directory: Path, identity: str, *, full: bool) -> str | None:
+    """Why ``directory`` cannot serve as the table for ``identity`` (``None``: it can).
+
+    ``mhdin.dat`` alone is not evidence: the tables beside it must have been
+    built from it (the manifest's input hash, and its recorded calculation
+    identity when present) and must still be the bytes the manifest lists.
+    """
+    if table_calculation_identity(directory) != identity:
+        return f"its {MHDIN_NAME} does not have identity {identity}"
+    manifest = read_table_manifest(directory)
+    if manifest is None:
+        return f"it has no {TABLE_MANIFEST_NAME}, so nothing shows its tables were built from its {MHDIN_NAME}"
+    efund = manifest.get("efund") or {}
+    if efund.get("calculation_identity") not in (None, identity):
+        return f"its manifest records identity {efund.get('calculation_identity')}"
+    if (efund.get("input") or {}).get("sha256") != _sha256(directory / MHDIN_NAME):
+        return f"its tables were built from another {MHDIN_NAME} (the manifest's input hash differs)"
+    table = manifest.get("table") or {}
+    files = table.get("files") or {}
+    if not files:
+        return "its manifest lists no table files"
+    hashes = {}
+    for name, entry in files.items():
+        path = directory / name
+        if not path.is_file() or path.stat().st_size != entry.get("size"):
+            return f"{name} is missing or not the size its manifest records"
+        if full:
+            hashes[name] = _sha256(path)
+            if hashes[name] != entry.get("sha256"):
+                return f"{name} does not hash to its manifest's sha256"
+    if full and _table_digest(hashes) != table.get("identity"):
+        return "its files do not reproduce the manifest's table digest"
+    return None
 
 
 def _download(url: str, destination: Path, size: int, sha256: str, *, timeout: float) -> None:
@@ -382,7 +462,7 @@ def _download(url: str, destination: Path, size: int, sha256: str, *, timeout: f
                     raise GreenTableUnavailable(f"{url} is larger than the locked {size} bytes")
                 digest.update(chunk)
                 stream.write(chunk)
-    except (urllib.error.URLError, OSError) as error:
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as error:
         raise GreenTableUnavailable(f"cannot download {url}: {error}") from error
     if written != size or digest.hexdigest() != sha256:
         raise GreenTableUnavailable(
@@ -406,9 +486,16 @@ def _resolve_baseline(
     # serve (or be copied into a cached entry) only when it describes the
     # baseline calculation; a hand-edited geometry would make EFIT read counts
     # that do not frame these tables.
-    companions = checkout if checkout is not None and table_calculation_identity(checkout) == identity else None
-    if companions is not None and _baseline_files_match(companions, assets, full=True):
-        return ResolvedGreenTable(companions, identity, "checkout", True, _missing_companions(companions))
+    source = checkout if checkout is not None and table_calculation_identity(checkout) == identity else None
+    if source is not None and _baseline_files_match(source, assets, full=True):
+        return ResolvedGreenTable(source, identity, "checkout", True, _missing_companions(source))
+    companions = _companion_files(source)
+
+    def finish(entry: Path, how: str) -> ResolvedGreenTable:
+        directory = _baseline_view(entry, assets, identity, companions, cache) if companions else entry
+        return ResolvedGreenTable(
+            directory, identity, how, True, _missing_companions(directory), _entry_record(entry)
+        )
 
     key = entry_key(identity)
     entry = storage.entry_path(BASELINE_NAMESPACE, key, cache)
@@ -419,14 +506,13 @@ def _resolve_baseline(
                 f"cache entry {entry} holds identity {record.get('calculation_identity')}, not {identity}; "
                 "remove it (`vaft cache`)"
             )
-        if not _baseline_files_match(entry, assets, full=False):
+        if not _baseline_files_match(entry, assets, full=True):
             # publish_entry would hand this entry back rather than replace it.
             raise GreenTableUnavailable(
                 f"cache entry {entry} does not hold the locked baseline files; remove it (`vaft cache`)"
             )
-        _sync_companions(entry, companions)
         storage.touch_entry(entry)
-        return ResolvedGreenTable(entry, identity, "baseline-cache", True, _missing_companions(entry), record)
+        return finish(entry, "baseline-cache")
 
     reasons = []
     if not download:
@@ -442,7 +528,6 @@ def _resolve_baseline(
                     else asset_url(asset["asset"], tag=lock["release_tag"], repository=lock["repository"])
                 )
                 _download(url, directory / asset["path"], int(asset["size"]), asset["sha256"], timeout=timeout)
-            _sync_companions(directory, companions)
 
         record = {
             "calculation_identity": identity,
@@ -451,9 +536,7 @@ def _resolve_baseline(
             "release_tag": lock["release_tag"],
         }
         entry = storage.publish_entry(BASELINE_NAMESPACE, key, populate, record=record, override=cache)
-        return ResolvedGreenTable(
-            entry, identity, "baseline-download", True, _missing_companions(entry), _entry_record(entry)
-        )
+        return finish(entry, "baseline-download")
     raise GreenTableUnavailable(
         f"the EFIT baseline table (identity {identity[:16]}..., {baseline['label']}) is not in this checkout "
         f"or the cache, and {'; '.join(reasons)}. Unset {OFFLINE_ENV} to download it once from the "
@@ -486,13 +569,19 @@ def _generate(
         staging = directory / "table"
         result = generate_era_table(era, staging, config=config, base_table_dir=checkout)
         if not result.ok:
-            raise GreenTableUnavailable(f"EFUND failed for era {era}: {result.reason}")
+            tail = (result.stderr or result.stdout or "").strip()[-2000:]
+            raise GreenTableUnavailable(
+                f"EFUND failed for era {era}: {result.reason}" + (f"\n--- efund output (tail) ---\n{tail}" if tail else "")
+            )
         for item in list(staging.iterdir()):
             os.replace(item, directory / item.name)
         staging.rmdir()
         for leftover in directory.glob(".table.lock"):
             leftover.unlink()
         produced = table_calculation_identity(directory)
+        problem = _table_problem(directory, identity, full=True) if produced == identity else None
+        if problem:
+            raise GreenTableUnavailable(f"the table EFUND wrote for era {era} is inconsistent: {problem}")
         if produced != identity:
             raise GreenTableUnavailable(
                 f"EFUND inputs for era {era} have identity {produced}, not the requested {identity}; "
@@ -569,16 +658,24 @@ def resolve_green_table(
             lock, identity, checkout, download=download, base_url=base_url, cache=baseline_cache, timeout=timeout
         )
 
+    local_problem = None
     if checkout is not None and table_calculation_identity(checkout) == identity:
-        return ResolvedGreenTable(checkout, identity, "checkout", False, _missing_companions(checkout))
+        local_problem = _table_problem(checkout, identity, full=True)
+        if local_problem is None:
+            return ResolvedGreenTable(checkout, identity, "checkout", False, _missing_companions(checkout))
     entry = storage.entry_path(GENERATED_NAMESPACE, entry_key(identity), generated_cache)
     if entry is not None:
         record = _entry_record(entry)
-        if record.get("calculation_identity") == identity and table_calculation_identity(entry) == identity:
+        problem = (
+            "its record names another identity"
+            if record.get("calculation_identity") != identity
+            else _table_problem(entry, identity, full=False)
+        )
+        if problem is None:
             storage.touch_entry(entry)
             return ResolvedGreenTable(entry, identity, "generated-cache", False, _missing_companions(entry), record)
         raise GreenTableUnavailable(
-            f"cache entry {entry} does not hold identity {identity}; remove it (`vaft cache`)"
+            f"cache entry {entry} does not hold identity {identity} ({problem}); remove it (`vaft cache`)"
         )
 
     from .toolchain import unconfigured_reason
@@ -598,6 +695,7 @@ def resolve_green_table(
         f"no EFIT Green table with identity {identity} is available: it is not the published baseline "
         f"({baseline}, {lock['baseline']['label']}, era {lock['baseline']['era']}), no local or cached "
         f"table has it, and {why}"
+        + (f". The local table {checkout} has that {MHDIN_NAME} but was refused: {local_problem}" if local_problem else "")
     )
 
 
@@ -618,11 +716,13 @@ def compare_green_tables(
 
     For each record the metric is ``max|candidate - reference| /
     max|reference|`` (a scale-relative maximum error; integer records must be
-    equal). ``passed`` is true only when both tables have the same files and
-    record shapes and every metric is at most ``tolerance``; that, reported,
+    equal; a NaN anywhere fails and makes ``max_rel`` infinite). ``passed`` is
+    true only when the candidate has every file of the compared set with the
+    same record shapes and every metric is at most ``tolerance``; that, reported,
     is the condition for a regenerated table to stand in for the baseline
-    (storage policy §5.3). ``files`` defaults to the reference manifest's
-    ``table.files`` minus the identity-excluded ones (``mhdout.dat``).
+    (storage policy §5.3). The compared set is ``files``, by default the
+    reference manifest's ``table.files`` minus the identity-excluded ones
+    (``mhdout.dat``); files only the candidate has are not compared.
     """
     a, b = Path(candidate).expanduser(), Path(reference).expanduser()
     if files is None:
@@ -663,8 +763,9 @@ def compare_green_tables(
                 scale = float(np.max(np.abs(fb))) if fb.size else 0.0
                 diff = float(np.max(np.abs(fa - fb))) if fb.size else 0.0
                 relative = diff / scale if scale > 0 else (0.0 if diff == 0 else float("inf"))
-                item.update(max_abs=diff, scale=scale, max_rel=relative, passed=bool(relative <= tolerance))
-                worst = max(worst, relative)
+                finite = bool(np.isfinite(relative))
+                item.update(max_abs=diff, scale=scale, max_rel=relative, passed=finite and relative <= tolerance)
+                worst = max(worst, relative) if finite else float("inf")
                 ok = ok and item["passed"]
             block["records"].append(item)
         block["passed"] = ok
@@ -711,7 +812,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 download=not arguments.no_download,
                 generate=not arguments.no_generate,
             )
-        except GreenTableUnavailable as error:
+        except (GreenTableUnavailable, ValueError) as error:
             print(f"error: {error}", file=sys.stderr)
             return 1
         print(json.dumps({**{k: str(v) if isinstance(v, Path) else v for k, v in resolved.__dict__.items()}}, indent=2))
