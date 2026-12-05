@@ -132,7 +132,7 @@ CATEGORIES = {
     "public": "External public dataset (upstream registry + cache)",
     "docs_media": "Documentation media (#2117 policy)",
     "undecided": "Decision backlog: not classified, must not be treated as disposable",
-    "classified_per_file": "Mixed roles, classified file by file in a registry (vaft/data/legacy: legacy_registry.yaml, #2598)",
+    "classified_per_file": "Mixed roles, classified file by file in a registry (vaft/data/legacy: legacy_registry.json, #2598)",
 }
 
 
@@ -363,7 +363,7 @@ GROUPS: tuple[Group, ...] = (
         category="classified_per_file",
         current_placement="git",
         proposed_placement=(
-            "per file in docs/architecture/data_assets/legacy_registry.yaml: 4 runtime text "
+            "per file in docs/architecture/data_assets/legacy_registry.json: 4 runtime text "
             "resources stay; raw/processed/reference payloads go to Release references"
         ),
         retrieval="checkout",
@@ -379,7 +379,7 @@ GROUPS: tuple[Group, ...] = (
             "193 MB: 45531 SXR digitizer CSVs and shot_44740/45531 DAQ JSON (raw acquisition), "
             "41514.h5 (VFIT-era HSDS image, no reader), 39915 camera frames, Thomson/CES/IDS, "
             "interferometer and Langmuir products. Per-file roles, consumers (dynamic paths "
-            "included) and destinations: legacy_registry.yaml (#2598)."
+            "included) and destinations: legacy_registry.json (#2598)."
         ),
     ),
     Group(

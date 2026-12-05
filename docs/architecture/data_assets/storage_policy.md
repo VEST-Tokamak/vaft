@@ -25,7 +25,7 @@ Status: **proposed** under #2307, for approval on #2304. Evidence: [`inventory.y
 | Persistent experimental/computational data | FileDB / HSDS | HSDS local cache (#964, #2317) | complete pipeline products (not in the repository) |
 | External public dataset | Upstream source, pinned in `vaft/data/public` | `VAFT_PUBLIC_DATA_DIR` or `VAFT_CACHE_DIR/public` | registry only in the repository |
 | Documentation media | #2117 (docs-media release, gh-pages) | – | `docs.media`, `history.gh_pages_current`, `history.gh_pages_backups` |
-| Repository legacy directory | Git for registered runtime text resources; the rest follows its role (§10) | – | `legacy.raw_fixtures`, classified per file in [`legacy_registry.yaml`](legacy_registry.yaml) |
+| Repository legacy directory | Git for registered runtime text resources; the rest follows its role (§10) | – | `legacy.raw_fixtures`, classified per file in [`legacy_registry.json`](legacy_registry.json) |
 | Decision backlog | unchanged until decided | – | `samples.shot.stage_products`, `notebooks.outputs`, `workflow.results` |
 
 Cache paths are the names #2317 proposes. The resolver itself is #2317's job.
@@ -182,7 +182,7 @@ None of these may be treated as disposable before it is decided.
 
 | Item | Size | Question | Proposed owner |
 | --- | --- | --- | --- |
-| `legacy.raw_fixtures` | 193.5 MB tree, 120 MB history | Classified by #2598 (§10). Open: owner questions Q1–Q3 in [`legacy_registry.yaml`](legacy_registry.yaml): whether to archive or retire 41514.h5, publication rights, and independent archive copies. Decided 2026-12-06: the four small MAT products become Release references (Q4); the superseded two-rate raw blobs are retired without an archive (Q5); the 45531 digitizer records are distributed as containers only (Q6). | #2598 |
+| `legacy.raw_fixtures` | 193.5 MB tree, 120 MB history | Classified by #2598 (§10). Open: owner questions Q1–Q3 in [`legacy_registry.json`](legacy_registry.json): whether to archive or retire 41514.h5, publication rights, and independent archive copies. Decided 2026-12-06: the four small MAT products become Release references (Q4); the superseded two-rate raw blobs are retired without an archive (Q5); the 45531 digitizer records are distributed as containers only (Q6). | #2598 |
 | `notebooks.outputs` | 53.5 MB tree, 279 MB history | Notebooks keep normalized outputs on purpose. Each re-run stores a full new version (`conference_operational_space_atlas.ipynb`: 10 MB per version). Neither #2117 nor #2304 owns this. | new issue, or #2117 |
 | `workflow.results` | 20.4 MB | Dated study outputs (`.xlsx`, `.csv`) next to workflows: results to publish, or fixtures? Some are provenance records. | unowned (new issue) |
 | Release asset format | – | Decided for now in #2328: assets are published byte for byte as committed (gzip / netCDF), so their SHA-256 equals the manifest's. #1718's benchmark (xz OMAS JSON 2.2–2.9× smaller for 39915/45531, 1.5× for 41672) would need a loader change (`vaft/database/_local.py` reads only `.json.gz`) and new `reference_id`s. Revisit with #2329. | #2329 |
@@ -198,7 +198,7 @@ None of these may be treated as disposable before it is decided.
 
 ## 10. Repository legacy directory
 
-Added by #2598, whose decision the #2304 supervisor approved on 2026-12-05. That approval covers this section only; the rest of this document keeps its status above. The per-file record is [`legacy_registry.yaml`](legacy_registry.yaml), written by `workflow/data_asset_audit/legacy_registry.py` and checked by `test/test_legacy_registry.py` (develop gate).
+Added by #2598, whose decision the #2304 supervisor approved on 2026-12-05. That approval covers this section only; the rest of this document keeps its status above. The per-file record is [`legacy_registry.json`](legacy_registry.json), written by `workflow/data_asset_audit/legacy_registry.py` and checked by `test/test_legacy_registry.py` (develop gate).
 
 ### 10.1. Roles
 
