@@ -19,7 +19,7 @@ The two branches answer different questions, and they are gated accordingly.
 
 | | `develop` | `main` |
 | --- | --- | --- |
-| Required checks | `merge-gate` (= `package` + `core-test`, on Actions or on the lab cluster) | `package`, `test`, `tutorial` |
+| Required checks | `merge-gate` (= `package` + `core-test` + `footprint`, on Actions or on the lab cluster) | `package`, `test`, `tutorial` |
 | Test selection | `pytest -m "core and not perf"` on Linux | the whole suite on Linux **and** Windows, `slow` tests included |
 | Answers | development confidence | release confidence and supported-platform qualification |
 | Measured wall clock | ~4 min | ~35 min |
@@ -48,10 +48,10 @@ The develop ruleset requires a single commit status, `merge-gate`, on the PR
 head. Two routes post it, and whichever passes first unblocks the merge:
 
 1. **GitHub Actions.** The `post merge-gate` job in `Package CI` runs after
-   `package` and `core-test` and posts `merge-gate: success` only when both
-   passed.
+   `package`, `core-test` and `footprint` and posts `merge-gate: success` only
+   when all three passed.
 2. **The lab Slurm cluster (tdst).** When the Actions queue is backed up,
-   `.github/scripts/tdst_gate.sh <PR>` runs the same steps — ruff F821,
+   `.github/scripts/tdst_gate.sh <PR>` runs the same steps — footprint guard, ruff F821,
    `pytest -m "core and not perf"`, build + `twine check` + `verify_dist.py` +
    wheel smoke — on GitHub's own merge ref `refs/pull/<PR>/merge`, inside one
    Slurm allocation, and on a pass posts `merge-gate: success`. Its verdict
@@ -97,7 +97,7 @@ What `develop.json` enforces:
 
 | Rule | Effect |
 | --- | --- |
-| `required_status_checks` | The `merge-gate` commit status must be `success` before anything merges into `develop`; it means `core-test` and `package` passed, on Actions or on the lab cluster (see "Two ways to satisfy the develop gate"). |
+| `required_status_checks` | The `merge-gate` commit status must be `success` before anything merges into `develop`; it means `core-test`, `package` and the footprint guard passed, on Actions or on the lab cluster (see "Two ways to satisfy the develop gate"). |
 | `deletion` | `develop` cannot be deleted. |
 | `non_fast_forward` | `develop` cannot be force-pushed. |
 | `bypass_actors` | The Admin repository role may bypass the above, for repository recovery only — see below. |
@@ -515,6 +515,36 @@ in the wheel unless it is added to `[tool.setuptools.packages.find]`,
 `MANIFEST.in` and `test/verify_dist.py` together; notes, run records and
 inputs that are not in the repository never do, and a script that needs such
 a file takes its path as a command-line argument.
+
+## Large files and repository footprint
+
+The storage policy (`docs/architecture/data_assets/storage_policy.md`, #2304)
+keeps the repository for code, small fixtures and pinned metadata. The
+`footprint` job of `Package CI` (part of `merge-gate`) enforces its size rule
+on every pull request, judging only what the change adds, so files already in
+the tree never fail an unrelated PR:
+
+| Rule | Fails when the diff |
+| --- | --- |
+| `large-blob` | adds or modifies a file of 5 MB (5,000,000 bytes) or more whose path is not in the allow-list, or exceeds the entry's `max_bytes`; regenerating a tracked large file counts. Research notebooks (`notebooks/**/*.ipynb`) follow the notebook output budget (#2597) instead |
+| `lfs-pointer`, `lfs-rule` | adds or modifies a Git LFS pointer, or adds a `filter=lfs` rule to any `.gitattributes` |
+| `directory-growth` | grows one directory (with its subdirectories) by 5 MB or more net, outside an allow-listed directory budget |
+| `legacy` | adds or modifies anything under `vaft/data/legacy/` that is not a registered lightweight text resource (#2598) |
+
+Where a large asset goes instead: a reference sample or reference table to a
+versioned GitHub Release through the sample release lock (#2328); experimental
+or computed data to FileDB/HSDS; anything regenerable to the local cache. When
+a file genuinely belongs in Git, add an entry (path, max bytes, reason, issue)
+to `workflow/data_asset_audit/footprint_allowlist.json` in the same PR, where
+the reviewer sees it. The guard runs locally the same way:
+
+```bash
+python workflow/data_asset_audit/footprint_guard.py --base origin/develop --head HEAD
+```
+
+`pre-commit install` also runs it on what is staged. The rules, the legacy
+registry and the request procedure are in
+`docs/architecture/data_assets/footprint_guard.md`.
 
 ## Running the tests
 

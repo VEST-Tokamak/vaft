@@ -156,6 +156,8 @@ step import python -c "import vaft; assert vaft.__file__.startswith('\$SRC/'), v
 
 # core-test
 FAIL=0
+# footprint guard (#207): \$SRC is the merge commit, its first parent the base tip.
+step footprint python workflow/data_asset_audit/footprint_guard.py --base HEAD^1 --head HEAD || FAIL=1
 step ruff python -m ruff check --select F821 --output-format concise vaft/formula/ || FAIL=1
 step core python -m pytest -q -m "core and not perf" --durations=25 -p no:cacheprovider --basetemp=\$TMPDIR/pytest || FAIL=1
 

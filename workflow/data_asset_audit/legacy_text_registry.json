@@ -1,0 +1,438 @@
+{
+  "_comment": [
+    "Role registry for the repository fixture directory vaft/data/legacy/ (#2598, enforced by footprint_guard.py, #207).",
+    "Not the operational FileDB legacy layout. Only 'resources' may be added or modified: lightweight text, each under its max_bytes.",
+    "'datasets' are recorded debt that leaves this directory through #2598; the guard rejects edits to them. Roles were seeded 2026-12-05 from the tree and are provisional until #2598 classifies each file.",
+    "Deleting a file never needs an entry. Adding a resource needs a role, a max_bytes, a reason and an issue, reviewed in the PR that adds it."
+  ],
+  "directory": "vaft/data/legacy/",
+  "resources": [
+    {
+      "path": "vaft/data/legacy/39915_bmp.txt",
+      "role": "dataset-metadata",
+      "max_bytes": 10000,
+      "reason": "GX-8 camera header for the 39915 frames; classification pending #2598",
+      "issue": "#2598"
+    },
+    {
+      "path": "vaft/data/legacy/diagnostic-trigger-settings.yaml",
+      "role": "runtime-resource",
+      "max_bytes": 1000000,
+      "reason": "diagnostic trigger configuration by shot range",
+      "issue": "#2598"
+    },
+    {
+      "path": "vaft/data/legacy/langmuir_probe_positions.csv",
+      "role": "runtime-resource",
+      "max_bytes": 100000,
+      "reason": "Langmuir probe geometry table",
+      "issue": "#2598"
+    },
+    {
+      "path": "vaft/data/legacy/sql_table.txt",
+      "role": "runtime-resource",
+      "max_bytes": 50000,
+      "reason": "SQL lookup/configuration text",
+      "issue": "#2598"
+    },
+    {
+      "path": "vaft/data/legacy/sxr_te_ratio_be_al.csv",
+      "role": "runtime-resource",
+      "max_bytes": 10000,
+      "reason": "SXR Be/Al filter-ratio Te lookup table",
+      "issue": "#2598"
+    }
+  ],
+  "datasets": [
+    {
+      "path": "vaft/data/legacy/39915_305.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 276852
+    },
+    {
+      "path": "vaft/data/legacy/39915_305.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 276948
+    },
+    {
+      "path": "vaft/data/legacy/39915_306.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 282094
+    },
+    {
+      "path": "vaft/data/legacy/39915_306.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 290079
+    },
+    {
+      "path": "vaft/data/legacy/39915_306.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 304467
+    },
+    {
+      "path": "vaft/data/legacy/39915_307.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 330188
+    },
+    {
+      "path": "vaft/data/legacy/39915_307.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 357856
+    },
+    {
+      "path": "vaft/data/legacy/39915_308.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 366629
+    },
+    {
+      "path": "vaft/data/legacy/39915_308.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 366565
+    },
+    {
+      "path": "vaft/data/legacy/39915_308.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 364299
+    },
+    {
+      "path": "vaft/data/legacy/39915_309.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 371003
+    },
+    {
+      "path": "vaft/data/legacy/39915_309.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 362344
+    },
+    {
+      "path": "vaft/data/legacy/39915_310.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 364910
+    },
+    {
+      "path": "vaft/data/legacy/39915_310.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 367646
+    },
+    {
+      "path": "vaft/data/legacy/39915_310.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 366184
+    },
+    {
+      "path": "vaft/data/legacy/39915_311.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 365994
+    },
+    {
+      "path": "vaft/data/legacy/39915_311.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 367848
+    },
+    {
+      "path": "vaft/data/legacy/39915_312.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 367885
+    },
+    {
+      "path": "vaft/data/legacy/39915_312.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 371919
+    },
+    {
+      "path": "vaft/data/legacy/39915_312.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 380024
+    },
+    {
+      "path": "vaft/data/legacy/39915_313.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 380593
+    },
+    {
+      "path": "vaft/data/legacy/39915_313.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 376921
+    },
+    {
+      "path": "vaft/data/legacy/39915_314.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 385290
+    },
+    {
+      "path": "vaft/data/legacy/39915_314.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 376804
+    },
+    {
+      "path": "vaft/data/legacy/39915_314.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 381786
+    },
+    {
+      "path": "vaft/data/legacy/39915_315.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 376943
+    },
+    {
+      "path": "vaft/data/legacy/39915_315.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 366467
+    },
+    {
+      "path": "vaft/data/legacy/39915_316.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 368272
+    },
+    {
+      "path": "vaft/data/legacy/39915_316.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 357047
+    },
+    {
+      "path": "vaft/data/legacy/39915_316.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 363835
+    },
+    {
+      "path": "vaft/data/legacy/39915_317.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 360089
+    },
+    {
+      "path": "vaft/data/legacy/39915_317.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 364567
+    },
+    {
+      "path": "vaft/data/legacy/39915_318.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 362066
+    },
+    {
+      "path": "vaft/data/legacy/39915_318.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 352647
+    },
+    {
+      "path": "vaft/data/legacy/39915_318.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 352031
+    },
+    {
+      "path": "vaft/data/legacy/39915_319.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 353644
+    },
+    {
+      "path": "vaft/data/legacy/39915_319.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 353536
+    },
+    {
+      "path": "vaft/data/legacy/39915_320.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 349888
+    },
+    {
+      "path": "vaft/data/legacy/39915_320.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 357151
+    },
+    {
+      "path": "vaft/data/legacy/39915_320.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 351855
+    },
+    {
+      "path": "vaft/data/legacy/39915_321.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 351734
+    },
+    {
+      "path": "vaft/data/legacy/39915_321.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 348298
+    },
+    {
+      "path": "vaft/data/legacy/39915_322.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 351685
+    },
+    {
+      "path": "vaft/data/legacy/39915_322.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 342437
+    },
+    {
+      "path": "vaft/data/legacy/39915_322.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 334605
+    },
+    {
+      "path": "vaft/data/legacy/39915_323.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 336592
+    },
+    {
+      "path": "vaft/data/legacy/39915_323.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 334526
+    },
+    {
+      "path": "vaft/data/legacy/39915_324.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 333512
+    },
+    {
+      "path": "vaft/data/legacy/39915_324.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 329912
+    },
+    {
+      "path": "vaft/data/legacy/39915_324.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 331158
+    },
+    {
+      "path": "vaft/data/legacy/39915_325.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 329586
+    },
+    {
+      "path": "vaft/data/legacy/39915_325.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 325038
+    },
+    {
+      "path": "vaft/data/legacy/39915_326.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 323768
+    },
+    {
+      "path": "vaft/data/legacy/39915_326.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 323022
+    },
+    {
+      "path": "vaft/data/legacy/39915_326.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 321330
+    },
+    {
+      "path": "vaft/data/legacy/39915_327.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 396819
+    },
+    {
+      "path": "vaft/data/legacy/39915_327.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 320952
+    },
+    {
+      "path": "vaft/data/legacy/39915_328.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 315219
+    },
+    {
+      "path": "vaft/data/legacy/39915_328.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 312369
+    },
+    {
+      "path": "vaft/data/legacy/39915_328.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 309298
+    },
+    {
+      "path": "vaft/data/legacy/39915_329.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 304608
+    },
+    {
+      "path": "vaft/data/legacy/39915_329.6_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 300598
+    },
+    {
+      "path": "vaft/data/legacy/39915_330.0_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 295487
+    },
+    {
+      "path": "vaft/data/legacy/39915_330.4_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 296522
+    },
+    {
+      "path": "vaft/data/legacy/39915_330.8_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 280174
+    },
+    {
+      "path": "vaft/data/legacy/39915_331.2_ms.png",
+      "role": "camera-frame",
+      "bytes_at_seed": 279951
+    },
+    {
+      "path": "vaft/data/legacy/41514.h5",
+      "role": "experimental-raw",
+      "bytes_at_seed": 38287624
+    },
+    {
+      "path": "vaft/data/legacy/46051_NeTe.mat",
+      "role": "processed-diagnostic-data",
+      "bytes_at_seed": 1787
+    },
+    {
+      "path": "vaft/data/legacy/47230_056789_LID_1_100.mat",
+      "role": "processed-diagnostic-data",
+      "bytes_at_seed": 3878370
+    },
+    {
+      "path": "vaft/data/legacy/47230_ALL_LID_1_100.mat",
+      "role": "processed-diagnostic-data",
+      "bytes_at_seed": 2554339
+    },
+    {
+      "path": "vaft/data/legacy/CES_47514.mat",
+      "role": "processed-diagnostic-data",
+      "bytes_at_seed": 960
+    },
+    {
+      "path": "vaft/data/legacy/IDS_47518.mat",
+      "role": "processed-diagnostic-data",
+      "bytes_at_seed": 8363
+    },
+    {
+      "path": "vaft/data/legacy/NeTe_Shot39915_v9_rev.mat",
+      "role": "processed-diagnostic-data",
+      "bytes_at_seed": 8298
+    },
+    {
+      "path": "vaft/data/legacy/digitizer_17592_45531.csv",
+      "role": "experimental-raw",
+      "bytes_at_seed": 40954553
+    },
+    {
+      "path": "vaft/data/legacy/digitizer_22577_45531.csv",
+      "role": "experimental-raw",
+      "bytes_at_seed": 61657607
+    },
+    {
+      "path": "vaft/data/legacy/langmuir_probes_42699.json.gz",
+      "role": "experimental-raw",
+      "bytes_at_seed": 364524
+    },
+    {
+      "path": "vaft/data/legacy/shot_44740.json.gz",
+      "role": "experimental-raw",
+      "bytes_at_seed": 13446367
+    },
+    {
+      "path": "vaft/data/legacy/shot_45531.json.gz",
+      "role": "experimental-raw",
+      "bytes_at_seed": 8906771
+    }
+  ]
+}

@@ -14,6 +14,8 @@ This folder holds the evidence and the policy that the data-distribution work un
 | [`storage_policy.md`](storage_policy.md) | Categories, placement and retention rules, the EFUND baseline contract, historical references, conflicts with earlier decisions. | B |
 | [`migration_matrix.md`](migration_matrix.md) | Each asset group: where it is, where it goes, who depends on it, which issue moves it, and what must pass first. | C |
 | [`measurements/2026-11-25.json`](measurements/2026-11-25.json) | Dated tree, history, LFS, sample-version, package and GitHub sizes. | D |
+| [`measurements/2026-12-05.json`](measurements/2026-12-05.json) | The same measurement, rerun when the footprint guard landed (#207). | D |
+| [`footprint_guard.md`](footprint_guard.md) | How the 5 MB, LFS and legacy rules are enforced on each pull request (#207). | – |
 
 Everything here is produced by [`workflow/data_asset_audit/audit_assets.py`](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/data_asset_audit/audit_assets.py). The script only runs Git plumbing against a ref and never touches the working tree, so it also works in a sparse checkout. It does not import `vaft`.
 
@@ -34,6 +36,17 @@ python workflow/data_asset_audit/audit_assets.py measure \
 - **Reads the committed ref.** The script reads the ref, not the working tree. After changing it or its groups, commit first, then regenerate and commit the inventory.
 - **Ignores its own files.** The audit leaves its own files (this folder, the script, its test) out of every count, so a regenerated inventory does not depend on itself.
 - **Not a CI gate.** `inventory --check` is a review aid. The consumer lists change whenever a test starts or stops naming a sample, so a CI gate would fail unrelated pull requests.
+
+## Measurements since the baseline
+
+Same script, same history scope (origin branches and tags). Rows are dated measurements, not policy; compare a row only with the baseline row of the same metric.
+
+| Date | develop tree | main tree | History, clone scope (packed / raw) | Git LFS, all history | GitHub repository size |
+| --- | --- | --- | --- | --- | --- |
+| 2026-11-25 (baseline) | f878d31ae: 941 MB, 3,497 files | 548d12d2e: 907 MB, 3,314 files | 3.01 GB / 14.58 GB, 75,801 blobs, 30 refs | 482.5 MB, 11 objects | 3.18 GB |
+| 2026-12-05 | fce00edee: 945 MB, 3,664 files | 548d12d2e: 907 MB, 3,314 files | 3.01 GB / 14.70 GB, 77,010 blobs, 32 refs | 482.5 MB, 11 objects | 3.19 GB |
+
+Ten days of develop added 167 files and 4.6 MB to the tree and 1,209 blobs (2.7 MB packed) to history; no LFS object was added. The footprint guard (`footprint_guard.md`) applies from the PR that added this row.
 
 ## Baseline measurement (2026-11-25)
 
