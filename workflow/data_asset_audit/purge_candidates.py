@@ -289,7 +289,10 @@ def classify(
     baseline = {a["sha256"]: (a["asset"], base.get("status", "unknown")) for a in base.get("assets", [])}
     lock_sizes = {a["size"] for ref in lock.get("references", []) for a in ref.get("assets", [])}
     efit_tag = (efit_lock or {}).get("release_tag", "EFIT baseline")
-    locked_ids = {ref["reference_id"] for ref in lock.get("references", [])}
+    # "Earlier bytes of a reused id": only ids the lock publishes, and only bytes no lock entry
+    # pins in any status -- a pending reference's bytes are its only copy.
+    locked_ids = {ref["reference_id"] for ref in lock.get("references", []) if ref.get("status") == "published"}
+    pinned = {a["sha256"] for ref in lock.get("references", []) for a in ref.get("assets", [])}
 
     # retirement_decisions.yaml: reference_id rules and EFIT LFS objects -> decision entry.
     sample_rules = []
@@ -299,8 +302,12 @@ def classify(
             ids = set(entry["reference_ids"])
             if entry.get("include_unpinned_bytes_of_locked_ids"):
                 ids |= locked_ids
-            sample_rules.append((entry, ids, set(entry.get("groups") or SAMPLE_GROUPS)))
+            # Default: representations and sources only, never layouts or projections.
+            rule_groups = set(entry.get("groups") or ("samples.shot.representations", "samples.shot.sources"))
+            sample_rules.append((entry, ids, rule_groups))
         for oid in entry.get("efit_lfs_objects", []):
+            if oid in baseline:
+                raise ValueError(f"decision {entry['id']} retires current EFIT baseline object {oid}")
             efit_retired[oid] = entry
 
     def decision_reason(entry: dict[str, Any]) -> str:
@@ -429,7 +436,7 @@ def classify(
             # A decision retires bytes only if every group and every attributed id is covered;
             # unattributed bytes and retired layouts keep needs_archive.
             for entry, ids, rule_groups in sample_rules:
-                if rids and set(gids) <= rule_groups and set(rids) <= ids:
+                if rids and sha not in pinned and set(gids) <= rule_groups and set(rids) <= ids:
                     row.update(status="retired", reason=f"{kind}; " + decision_reason(entry),
                                decision=entry["id"])
                     break

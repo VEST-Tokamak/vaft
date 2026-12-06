@@ -233,3 +233,60 @@ def test_efit_generations_follow_the_lock_and_the_decision(tmp_path, pc):
     assert rows[older]["status"] == "efit_baseline"
     pending = by_oid(pc.classify(repo, lock, registry, ["refs/heads/develop"], efit("pending"), None))
     assert {r["status"] for r in pending.values()} == {"efit_baseline"}
+
+
+def test_a_decision_never_reaches_projections_layouts_or_pending_bytes(tmp_path, pc):
+    repo = tmp_path / "proj"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "develop")
+    old = _write(repo, "vaft/data/wheel_samples/39915/omas.json.gz", _payload("wheel-old"))
+    _write(repo, "vaft/data/wheel_samples/39915/manifest.yaml",
+           f"reference_id: vest-x-v1\nrepresentations:\n  omas:\n    sha256: {old}\n".encode())
+    layout = _write(repo, "vaft/data/omas/39915.json", _payload("layout-v1"))
+    _write(repo, "vaft/data/samples/39915/manifest.yaml",
+           f"reference_id: vest-x-v1\nrepresentations:\n  omas:\n    sha256: {layout}\n".encode())
+    pending = _write(repo, "vaft/data/samples/39915/omas.json.gz", _payload("pending"))
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "one")
+    _write(repo, "vaft/data/wheel_samples/39915/omas.json.gz", _payload("wheel-new"))
+    _write(repo, "vaft/data/samples/39915/manifest.yaml",
+           f"reference_id: vest-x-v2\nrepresentations:\n  omas:\n    sha256: {pending}\n".encode())
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "two")
+    lock = {"release_min_bytes": MIN, "projections": [], "references": [
+        {"reference_id": "vest-x-v2", "status": "pending", "assets": [
+            {"asset": "a", "size": 1, "sha256": pending}]}]}
+    # No `groups`: the default must still exclude projections and layouts.
+    decisions = _decision(reference_ids=["vest-x-v1", "vest-x-v2"], include_unpinned_bytes_of_locked_ids=True)
+    rows = _by_sha(pc.classify(repo, lock, {}, [], None, decisions))
+    assert rows[old]["status"] == "needs_archive"          # superseded wheel projection
+    assert rows[layout]["status"] == "needs_archive"       # retired layout, attributed to a retired id
+    assert rows[pending]["status"] == "needs_archive"      # pinned by a pending lock entry
+
+
+def test_mixed_attribution_is_not_retired(history, pc, tmp_path):
+    repo, s, _, lock, registry = history
+    clone = tmp_path / "mixed"
+    subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
+    _git(clone, "checkout", "-q", "-B", "develop")
+    _write(clone, "vaft/data/samples/39915/manifest.yaml",
+           f"reference_id: vest-39915-other-v1\nrepresentations:\n  omas:\n    sha256: {s['old']}\n".encode())
+    _git(clone, "commit", "-qam", "second id for the old bytes")
+    rows = _by_sha(pc.classify(clone, lock, registry, [], None, _decision(reference_ids=["vest-39915-x-v1"])))
+    assert rows[s["old"]]["status"] == "needs_archive"
+
+
+def test_a_decision_may_not_retire_the_current_efit_baseline(history, pc):
+    repo, _, _, lock, registry = history
+    efit = {"baseline": {"status": "published", "assets": [{"asset": "x", "sha256": "c" * 64}]}}
+    with pytest.raises(ValueError, match="current EFIT baseline"):
+        pc.classify(repo, lock, registry, [], efit, _decision(efit_lfs_objects=["c" * 64]))
+
+
+def test_list_ids_can_leave_out_one_decision(pc, tmp_path):
+    out = tmp_path / "c.json"
+    out.write_text(__import__("json").dumps({"candidates": [
+        {"blob": "a", "scenario": "A", "decision": "d1"}, {"blob": "b", "scenario": "A"},
+        {"blob": "c", "scenario": "B"}]}))
+    assert pc.list_ids(out, "A", ["d1"]) == ["b"]
+    assert pc.list_ids(out, "B") == ["a", "b", "c"]
