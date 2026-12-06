@@ -64,7 +64,7 @@ need no namespace of their own. The high-frame-rate camera set owns the *same*
 cannot own one IDS in one source without the second replacing the first, and an
 occurrence split is closed off because lazy HSDS access reads occurrence 0 only.
 
-## Qualified LHFW antenna power
+## LHFW antenna power and scope captures
 
 The corrective ingest accepts a reviewed antenna-feed power package at
 `legacy/lh_antennas/{shot}/qualified_power.json`. Keep source recordings and
@@ -88,6 +88,25 @@ write when the product and manifest are present. Replication through the existin
 `replicate_to_hsds.py --stage lh_antennas` contract owns only `lh_antennas` in
 `main`. The routine diagnostics product and its `magnetics` IDS have their own
 paths and replication ownership.
+
+For a scope capture without a verified feed calibration, keep the original
+CSV export files and `monitor_scope.json` together under
+`legacy/lhfw_500mhz/monitor_scope/{shot}/`. The JSON contains `schema_version: 1`,
+`antenna_name`, `antenna_identifier`, and `provenance`. Provenance records the shot,
+frequency, VEST time offset in seconds, forward and reflected scope channels,
+their FileDB-relative CSV paths and SHA-256 values, and the reasons feed power is
+unavailable. Tektronix exports with a `TIME` header can store the two channels
+in separate CSVs, as in shot 18610, or in the same CSV. For older one-channel
+exports with five columns, set the channel's `scope_csv_layout` to
+`tektronix_five_column` and retain the original channel suffix in the filename.
+
+The same explicit corrective command checks the source hashes, the declared
+units, and the common time grid. It writes the aligned grid with missing power
+(`NaN`) and keeps per-channel `invalid` status in the IDS comment and processing
+manifest. The original voltages remain in the CSVs. A qualified power input takes
+precedence when available, and a scope-only input cannot replace a calibrated
+product. This ingest command writes FileDB products; HSDS replication is a
+separate action.
 
 ## The ShotLog
 
