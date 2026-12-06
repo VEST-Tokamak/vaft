@@ -315,7 +315,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--diagnostics-ods", default=None, type=Path, help="The diagnostics product the eddy product was computed from (default: --eddy-ods).")
     parser.add_argument("--shot", required=True, type=int)
     parser.add_argument("--efit", required=True, help="EFIT executable.")
-    parser.add_argument("--tables", default=str(Path(vaft.__file__).parent / "data" / "efit") + "/")
+    parser.add_argument("--tables", default=None, help="EFIT table directory (default: the packaged baseline, resolved by vaft.code.efit.tables.green_table_dir).")
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--cadences", default="1.0,0.4,0.2,0.08", help="ms, comma-separated.")
     parser.add_argument("--windows", default="0.5", help="Half-windows [ms] used with every cadence.")
@@ -324,6 +324,10 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--tend", type=float, default=None)
     parser.add_argument("--max-slices", type=int, default=None, help="Truncate every case to this many slices (smoke runs).")
     args = parser.parse_args(argv)
+    if args.tables is None:
+        from vaft.code.efit.tables import green_table_dir
+
+        args.tables = green_table_dir()
 
     # strict=False for the same reason as the A/B table harness: a study may be
     # pointed at assembled products, and the time-grid check still runs.

@@ -962,6 +962,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     domain = _module(DOMAIN_STUDY, "domain_grid")
     from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     resolved = resolve_toolchain()
     efit = resolved.get("efit")
@@ -969,7 +970,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print("no efit executable: set EFITHOME", file=sys.stderr)
         return 2
 
-    tables = {(ROUTINE_GRID, PACKAGED): str(Path(data_path("efit")).resolve()) + "/"}
+    tables = {(ROUTINE_GRID, PACKAGED): green_table_dir()}
     plan = configurations()
     generated = {ROUTINE_GRID: args.tables_generated_129, FINE_GRID: args.tables_generated_257}
     if all(generated.values()):

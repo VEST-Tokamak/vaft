@@ -382,6 +382,12 @@ def test_kfile_clamps_bpol_probe_to_the_real_machine_probe_count(full_constraint
     expmp2 = _extract_array(text, "EXPMP2", "BITMPI")
     fwtmp2 = _extract_array(text, "FWTMP2", "PLASMA")
 
+    # vaft/data/efit holds no Green tables since #2331: the k-file names the
+    # verified baseline view resolved for its mhdin.dat.
+    from vaft.code.efit.tables import green_table_dir
+
+    assert f"TABLE_DIR = '{green_table_dir()}'" in text
+
     assert len(expmp2) == efit_probes
     assert len(fwtmp2) == efit_probes
     assert all(np.isfinite(value) for value in expmp2)

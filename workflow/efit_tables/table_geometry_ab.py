@@ -241,6 +241,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.efit_home:
         os.environ["EFITHOME"] = str(Path(args.efit_home).expanduser())
 
+    from vaft.code.efit.tables import green_table_dir
     from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
     from vaft.data.resources import data_path
     from vaft.machine_mapping.efund_geometry import vest_acceptance_envelope
@@ -254,7 +255,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return 2
     efit = str(resolved["efit"])
 
-    packaged = (args.packaged.expanduser() if args.packaged else Path(data_path("efit"))).resolve()
+    packaged = (args.packaged.expanduser() if args.packaged else Path(green_table_dir())).resolve()
     regenerated = args.regenerated.expanduser().resolve()
     if packaged == regenerated or _same_tables(packaged, regenerated):
         print(

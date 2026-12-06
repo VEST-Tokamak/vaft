@@ -193,6 +193,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     seed_study = _module(SEED_STUDY, "seed_basin")
     from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     resolved = resolve_toolchain()
     efit = resolved.get("efit")
@@ -222,7 +223,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         if item["files"]["product"] and item["files"]["product"]["exists"]
     }
     shots = [int(v) for v in args.shots.split(",")] if args.shots else sorted(products)
-    tables = args.tables or str(Path(data_path("efit")).resolve()) + "/"
+    tables = args.tables or green_table_dir()
 
     output = args.output.expanduser()
     output.mkdir(parents=True, exist_ok=True)

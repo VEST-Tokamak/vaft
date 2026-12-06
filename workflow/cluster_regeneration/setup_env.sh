@@ -40,16 +40,34 @@ if [ ! -d "$SRC" ]; then
   git -C "$REPO" worktree add -q --detach "$SRC" refs/regen/pin
 fi
 [ "$(git -C "$SRC" rev-parse HEAD)" = "$SHA" ] || { echo "worktree $SRC is not at $SHA" >&2; exit 2; }
-# Real Green tables: each must hash to the oid its LFS pointer names.
-for f in ec129129.ddd ep129129.ddd rfcoil.ddd rv129129.ddd; do
-  oid=$(git -C "$SRC" show "HEAD:vaft/data/efit/$f" | sed -n 's/^oid sha256://p')
-  [ "$(sha256sum < "$ROOT/efit-ddd/$f" | cut -d' ' -f1)" = "$oid" ] || { echo "table $f != LFS oid $oid" >&2; exit 2; }
-  cp --remove-destination "$ROOT/efit-ddd/$f" "$SRC/vaft/data/efit/$f"
-done
 if [ ! -x "$ENV/bin/python" ]; then
   "$UV" venv -q -p "$PY" "$ENV"
 fi
 VIRTUAL_ENV=$ENV "$UV" pip install -q --python "$ENV/bin/python" --no-sources -e "$SRC" $PINS
+# Real Green tables (#2331): not in the Git tree; the efit-baseline-v1 Release
+# assets the pin's vaft/data/efit/baseline_lock.yaml records, materialized into
+# the worktree so run_lane.sh stages a complete table into the FileDB. Copies
+# pre-staged in $ROOT/efit-ddd are used when they hash to the lock (hosts
+# without network); otherwise the resolver downloads and verifies them once
+# into $ROOT/vaft-cache.
+VAFT_CACHE_DIR=$ROOT/vaft-cache "$ENV/bin/python" - "$SRC/vaft/data/efit" "$ROOT/efit-ddd" <<'PY' || exit 2
+import shutil, sys
+from pathlib import Path
+from vaft.code.efit import tables
+checkout, staged = Path(sys.argv[1]), Path(sys.argv[2])
+assets = tables.load_baseline_lock(checkout / tables.LOCK_NAME)["baseline"]["assets"]
+for asset in assets:
+    if (staged / asset["path"]).is_file():
+        shutil.copyfile(staged / asset["path"], checkout / asset["path"])
+resolved = tables.resolve_green_table(table_dir=checkout)
+if resolved.source != "checkout":
+    for asset in assets:
+        shutil.copyfile(resolved.directory / asset["path"], checkout / asset["path"])
+    resolved = tables.resolve_green_table(table_dir=checkout)
+if resolved.source != "checkout":
+    sys.exit(f"{checkout} does not hold the locked baseline tables")
+print(f"Green tables: {checkout} matches the baseline lock")
+PY
 ln -sfn "src-$S9" "$ROOT/src"
 ln -sfn "env-$S9" "$ROOT/env"
 echo "$SHA" > "$ROOT/PIN_SHA"

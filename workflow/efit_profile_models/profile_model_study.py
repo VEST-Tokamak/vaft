@@ -1632,6 +1632,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     resolved = resolve_toolchain()
     if resolved.get("efit") is None:
@@ -1646,7 +1647,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     report_path = args.markdown or output / "profile_model_study.md"
     for destination in (target, report_path):
         destination.parent.mkdir(parents=True, exist_ok=True)
-    source_tables = Path(args.tables).expanduser() if args.tables else Path(data_path("efit")).resolve()
+    source_tables = Path(args.tables).expanduser() if args.tables else Path(green_table_dir())
     if args.packaged_envelope:
         tables, table_record = source_tables, {"source": str(source_tables), "policy": "packaged envelope"}
     else:

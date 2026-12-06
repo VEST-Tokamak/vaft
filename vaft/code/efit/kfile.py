@@ -497,6 +497,15 @@ def generate_constraints_ods(
     if missing_inputs:
         raise MissingConstraintInputError(missing_inputs)
 
+    # The packaged vaft/data/efit holds the inputs EFIT reads beside the Green
+    # tables but not the tables themselves (#2331): point TABLE_DIR at the
+    # verified table resolved for its mhdin.dat. A directory that holds its
+    # own tables, or names none, is written as given.
+    if efit_table_dir:
+        from .tables import green_table_dir
+
+        efit_table_dir = green_table_dir(efit_table_dir, strict=False)
+
     # coilset_opt
     # "16_coils" : PF1 - 8 segments + PF5, 6, 9, 10 Upper and Lower Segments
     # "26_coils" : PF1 - 8 segments + PF2-10 Upper and Lower Segments
