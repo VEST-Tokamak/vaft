@@ -37,6 +37,7 @@ NEUTRAL = frozenset({
     "turbulent_transport_profile_energy_flux", "turbulent_transport_profile_particle_flux",
     "transport_hierarchy_profile_electron_energy_flux", "transport_hierarchy_profile_ion_energy_flux",
     "nbi_profile_electron_heating", "nbi_profile_ion_heating", "nbi_profile_current_drive",
+    "nbi_geometry_topview", "nbi_time_scope", "nbi_time_daq",
     "interferometer_spectrogram", "passive_structure_time_current",
     "impa_time_field", "impa_time_voltage", "impa_profile_field",
     "soft_x_rays_geometry_lines_of_sight", "coil_3d_geometry3d", "coil_3d_geometry_topview",
@@ -151,6 +152,31 @@ def _input_for(name: str, sample):
     return sample, {}
 
 
+def _stub_nbi_archive(name, monkeypatch):
+    # These read-contract tests exercise the IDS adapter. The NBI mapper and
+    # plot tests separately cover the FileDB bytes, timebase and calibration.
+    if name == "nbi_time_scope":
+        def load_scope(shot, *, filedb_root, time_reference):
+            assert shot == 43873
+            return {
+                "time_s": np.array([0.3, 0.301]),
+                "extracted_electrical_power_W": np.array([0.0, 20000.0]),
+                "provenance": {"sha256": "a" * 64},
+            }
+
+        monkeypatch.setattr("vaft.machine_mapping.nbi.load_nbi_scope", load_scope)
+    elif name == "nbi_time_daq":
+        def load_daq(shot, *, filedb_root):
+            assert shot == 24560
+            return {"channels": {138: {
+                "name": "plasma_electrode_voltage",
+                "time_s": np.array([0.3, 0.301]),
+                "raw_data": np.array([1.0, 2.0]),
+            }}}
+
+        monkeypatch.setattr("vaft.machine_mapping.nbi.load_nbi_daq", load_daq)
+
+
 def _quiet_build(name, ods, **options):
     with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()), contextlib.redirect_stdout(io.StringIO()):
         warnings.simplefilter("ignore")
@@ -207,6 +233,7 @@ def test_every_computed_view_has_an_input_to_record(sample):
 @pytest.mark.parametrize("name", sorted(NEUTRAL))
 def test_neutral_builders_read_only_what_they_declare(name, sample, monkeypatch):
     ods, options = _input_for(name, sample)
+    _stub_nbi_archive(name, monkeypatch)
     recipe = R.RECIPES[name]
     with accessor_reads(monkeypatch) as recorded:
         _quiet_build(name, ods, **options)
@@ -218,7 +245,7 @@ def test_neutral_builders_read_only_what_they_declare(name, sample, monkeypatch)
 @pytest.fixture(scope="module")
 def sample_entry():
     imas = pytest.importorskip("imas")
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     yield entry
     entry.close()
 
@@ -230,6 +257,8 @@ def test_neutral_builders_never_convert_an_imas_entry(name, sample, sample_entry
     import vaft.imas
 
     ods, options = _input_for(name, sample)
+    _stub_nbi_archive(name, monkeypatch)
+    entry_label = normalize_entries(ods)[0][0]
     with contextlib.ExitStack() as stack:
         if ods is sample:
             entry = sample_entry
@@ -245,7 +274,7 @@ def test_neutral_builders_never_convert_an_imas_entry(name, sample, sample_entry
         monkeypatch.setattr(IDSEntry, "as_ods_for", lambda self, names: pytest.fail(f"{name} converted {sorted(names)}"))
         with warnings.catch_warnings(), contextlib.redirect_stderr(io.StringIO()):
             warnings.simplefilter("ignore")
-            native = build_model(name, [("39915", bundle)], **options)
+            native = build_model(name, [(entry_label, bundle)], **options)
     expected = _quiet_build(name, ods, **options)
     assert_models_equal(native, expected, where=name)
 
@@ -346,7 +375,7 @@ def test_discovery_reports_the_classification():
     import vaft.imas
     from vaft.plot.backend.discovery import describe_one
 
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     entries = vaft.imas.normalize_entries(entry)
     neutral = describe_one("machine_geometry_poloidal", entries)
     assert neutral.computation["backend"] == "neutral"

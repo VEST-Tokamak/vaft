@@ -2,7 +2,7 @@
  "classification_counts": {
   "canonical": 39,
   "duplicate": 1,
-  "intentional_specialization": 39,
+  "intentional_specialization": 40,
   "legacy": 8,
   "unverified": 402
  },
@@ -2517,7 +2517,6 @@
    ],
    "callers": [
     "vaft.data.public.equilibria._read_vest_sample",
-    "vaft.mcp._tools.list_samples",
     "vaft.omas.sample.sample_ods",
     "vaft.plot.docs_catalog._thumbnails",
     "vaft.plot.docs_thumbnails._sample_sha256",
@@ -16807,6 +16806,37 @@
    "resolved_by": "",
    "scientific_risk": "low",
    "source_file": "workflow/confinement_scaling/tglf_link.py"
+  },
+  {
+   "algorithm_semantics": "calls  (not curated)",
+   "assets": [
+    "sql_table.txt"
+   ],
+   "audit_scope": "magnetics_asset_consumer",
+   "call_sites": [
+    {
+     "call": "<string literal sql_table.txt>",
+     "snippet": "sql_table.txt"
+    }
+   ],
+   "callers": [],
+   "classification": "intentional_specialization",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "workflow.data_asset_audit.legacy_registry.<module>",
+   "operation": [
+    "magnetics_asset_read"
+   ],
+   "owning_layer": "workflow_study",
+   "primitives": [],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "keep: sql_table.txt is the raw-database field-name table (a separate contract); #2181 checks it against all 75 registry labels.",
+   "related_issue": "",
+   "resolved_by": "#2158 (#2181, documented as a separate contract)",
+   "scientific_risk": "low",
+   "source_file": "workflow/data_asset_audit/legacy_registry.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp (not curated)",

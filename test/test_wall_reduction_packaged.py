@@ -198,10 +198,7 @@ def test_41672_needs_the_remapped_coupling_and_then_reduces_like_39915():
     import vaft
     import vaft.omas
 
-    try:
-        path = vaft.data.sample(41672, "imas")
-    except Exception:
-        pytest.skip("sample 41672 is not available in this checkout")
+    path = vaft.data.sample(41672, "imas")
     ods = vaft.omas.load(path)
     try:
         system = wr.wall_system(ods)

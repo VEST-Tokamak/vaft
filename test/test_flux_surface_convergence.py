@@ -359,10 +359,7 @@ def test_a_smooth_q_profile_is_not_flagged():
     from vaft.data._derived import rho_tor_profile
     from vaft.omas.sample import sample_ods
 
-    try:
-        profiles = sample_ods()["equilibrium.time_slice.0.profiles_1d"]
-    except Exception as exc:  # pragma: no cover - sample not packaged
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    profiles = sample_ods()["equilibrium.time_slice.0.profiles_1d"]
 
     import warnings as _warnings
 

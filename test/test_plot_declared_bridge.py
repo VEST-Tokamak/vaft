@@ -61,7 +61,7 @@ def lazy_entry():
         def as_ods_for(self, ids_names):
             raise NotImplementedError("a lazily loaded handle cannot supply a full copy (test double)")
 
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     yield Lazy(entry)
     entry.close()
 

@@ -32,6 +32,7 @@ from copy import deepcopy
 from typing import Any, Iterable
 
 from .batch import SourceWorkbook
+from ._legacy_nbi import with_reviewed_nbi_timing
 
 RECORD_VERSION = 1
 
@@ -168,6 +169,7 @@ def build_shot_records(
             "ambiguous": len(timings) > 1,
             "from_fallback": not primary,
         }
+        records[shot] = with_reviewed_nbi_timing(records[shot])
     return dict(sorted(records.items()))
 
 

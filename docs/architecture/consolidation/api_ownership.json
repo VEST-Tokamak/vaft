@@ -518,6 +518,7 @@
    ],
    "previous_implementations": [],
    "affected_callers": [
+    "vaft.machine_mapping.barometry.vfit_barometry_dynamic",
     "vaft.machine_mapping.magnetics.diamagnetic_saturation_report",
     "vaft.machine_mapping.magnetics.vest_diamagnetic_flux_detailed",
     "vaft.machine_mapping.magnetics.vest_diamagnetic_rogowski_current",

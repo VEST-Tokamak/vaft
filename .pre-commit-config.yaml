@@ -6,9 +6,24 @@ repos:
         entry: python notebooks/_clean_outputs.py
         language: system
         files: ^notebooks/.*\.ipynb$
+      # Read-only output budget (#2597): new or growing notebooks above
+      # notebooks/_clean_outputs.py NOTEBOOK_BUDGET_BYTES fail, legacy debt warns.
+      - id: check-notebook-output-budget
+        name: check notebook output budget
+        entry: python notebooks/_clean_outputs.py --check
+        language: system
+        files: ^notebooks/.*\.ipynb$
       - id: verify-tutorial
         name: verify tutorial source and artifacts
         entry: python test/verify_tutorial.py
         language: system
         files: ^(tutorial/|test/verify_tutorial\.py)
         pass_filenames: false
+      # Optional locally (CI runs the same rules on every PR): the repository
+      # footprint guard (#207) on what is staged. Install with `pre-commit install`.
+      - id: footprint-guard
+        name: repository footprint guard (5 MB rule, no new LFS, legacy text-only)
+        entry: python workflow/data_asset_audit/footprint_guard.py --staged
+        language: system
+        pass_filenames: false
+        always_run: true

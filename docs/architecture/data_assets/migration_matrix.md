@@ -29,10 +29,37 @@ These stay where they are until the decision in [policy §8](storage_policy.md#8
 
 | Group | Size | Consumers (files) | Owner | Note |
 | --- | --- | --- | --- | --- |
-| `legacy.raw_fixtures` | 83 files, 193.5 MB | 28: test 11, docs 7, notebooks 6, vaft 2, workflow 2 | #2328 | `41514.h5` (38 MB) and the 39915 camera PNGs have no textual consumer. The 45531 manifest pins the two digitizer CSVs. |
 | `samples.shot.stage_products` | 15 files, 12.5 MB | 3: tutorial 2, workflow 1 | #2328 | `39915/mhd_stability`, added 2026-11-24 (#2306). |
 | `notebooks.outputs` | 61 files, 53.5 MB | not searched | unowned | 279 MB of history. |
 | `workflow.results` | 24 files, 20.4 MB | not searched | unowned (new issue) | Some files are provenance records; do not treat them as disposable. |
+
+## `vaft/data/legacy/` by reference (#2598)
+
+The group `legacy.raw_fixtures` is classified file by file in [`legacy_registry.json`](legacy_registry.json) ([policy §10](storage_policy.md#10-repository-legacy-directory)). Four runtime text resources stay. Everything else goes to the references below. These are **proposals**: nothing is uploaded or removed under #2598. The owner decided Q4–Q6 on 2026-12-06, accepting the recommendations, and decided Q1 the same day: `41514.h5` is retired without an archive. These decisions are recorded on #2602 and #2598. Q2 and Q3 remain open, and every Release row still waits on them.
+
+Consumers here were found by reading the loaders, not only by text search. The search covered literal, `data_path(...)`, `resolve_data_root()` and glob-built paths. "(fails)" and "(skips)" say what the consumer does today when the file is absent.
+
+| Proposed `reference_id` | Role | Files → assets | Consumers #2331 must migrate | Gate |
+| --- | --- | --- | --- | --- |
+| `vest-45531-sxr-digitizer-v1` | raw | 2 CSVs, 102.6 MB → 2 #1186 containers, 29.6 MB | `soft_x_rays._digitizer_file_candidates` default lookup; `samples/45531/manifest.yaml` `sxr_sources` (keep the CSV SHA-256 and add the container pin); `test_digitizer_hdf5.py` real-record round trip (skips → must fail); `test_plot_machine_overview.py` (skips); `soft_x_ray_signal_analysis.ipynb`, `fluctuation_diagnostics_analysis.ipynb` | Q2, Q3. Containers only, the CSVs are not published (Q6 decided). Byte-exact restoration via `verify_container(expected_sha256=…)` against the manifest pin |
+| `vest-45531-daq-raw-partial-v1` | raw (117-field subset) | `shot_45531.json.gz`, 8.9 MB | `fluctuation_diagnostics_analysis.ipynb`, `publication_figures.ipynb` (raw-source template); `test_toroidal_array_eras.py` (skips) | Q2, Q3. Never replaced by the complete dump or a re-dump |
+| `vest-44740-daq-raw-v2` | raw | `shot_44740.json.gz`, 13.4 MB | `contracts/test_models_uncertainty.py` (cwd-relative path, **core gate**, fails); `test_mirnov_pipeline.py` (fails); `test_impa_mapping.py`, `test_toroidal_array_eras.py` (skip); `vest_raw_signal_sql_database.ipynb`; the `${VAFT_DATA_DIR}/legacy/shot_{shot}.json.gz` archive-mode template (unused: every config uses `sql`) | Q2, Q3. The 44740 Mirnov native-timebase checks must not turn into skips |
+| `vest-39915-camera-visible-frames-v1` | processed | 66 PNG + `39915_bmp.txt`, 22.6 MB | `vaft.data.sample_camera_visible_frame_paths` (public API, globs the directory); `test_equilibrium_camera_section.py`, `test_startup_plots.py` (fail); `fast_camera_video_analysis.ipynb` (also reads `39915_bmp.txt`), `equilibrium_representation_reference.ipynb`, tutorials 02 and 03 | Q2, Q3. Narrow the `legacy/*.txt` package-data glob, which ships `39915_bmp.txt` by accident |
+| `vest-47230-interferometer-lid-1-100-v1` | scientific reference | 2 MAT, 6.4 MB | `test_interferometer_mapping.py` (fails); `build_unified_diagnostics.py`; `unified/vest_diagnostics/manifest.yaml` source pins | Q2, Q3 |
+| `vest-42699-langmuir-probes-ids-v1` | scientific reference | 1 JSON.gz, 0.36 MB | `build_unified_diagnostics.py` only; `unified/vest_diagnostics/manifest.yaml` source pin | Q2 |
+| `vest-39915-thomson-v9rev-v1`, `vest-46051-thomson-ne-te-v1` | scientific reference | 2 MAT, 10 kB | `thomson_scattering` default discovery (searches `legacy/`); `test_thomson_mat_resolve.py` (fails); `consolidation/case_manifest.yaml` + `efit_reference_set.json` (exist + sha256); `build_reference_set.py`, `thomson_pressure_check.py`; `verify_exist_shot_and_load.ipynb` | Q2. Release references, not `test/data` fixtures (Q4 decided) |
+| `vest-47514-ces-v1`, `vest-47518-ids-v1` | scientific reference | 2 MAT, 9 kB | `charge_exchange` through an explicit `mat_file`; `case_manifest.yaml` pins; `profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb` | Q2 (Q4 decided: Release) |
+| none: retired (Q1 decided) | processed, historical | `41514.h5`, 38.3 MB | none (no literal, dynamic or glob reader; `_local._native_image` rejects `h5image` files) | #207 records the reason and removes it; no archive, no publication |
+
+Lock entries follow the #2328 schema: one entry per `reference_id`, `status: pending` until `publish_release.py` verifies the upload, with assets named `<reference_id>__<file>`. These references have no shot `manifest.yaml` under `samples/`, so `sample_release.py` must learn a second manifest location before it can lock them. That extension belongs to #2328/#2329, not to a new registry. Each manifest records role, source and lineage, original path, size and SHA-256, and for the digitizer containers the source CSV SHA-256 and the restoration command.
+
+**#207 purge candidates** (local packed sizes; a repack changes them):
+
+| Item | Packed | Prerequisite |
+| --- | ---: | --- |
+| The 79 current payloads above | 98.7 MB | Published and verified, consumers migrated, Q2–Q3 answered (`41514.h5`: retirement reason recorded on #207 only) |
+| Superseded `shot_44740.json.gz` (be3be688b) and `shot_45531.json.gz` (819ad0686): two-rate schema, stretched fast timebase | 21.6 MB | **Retire, no archive** (Q5 decided 2026-12-06). #207 records the reason: defective fast timebase, superseded by re-dumps of the same SQL records. No archive prerequisite. |
+| Earlier `sql_table.txt` and trigger-table generations | < 0.1 MB | Not candidates: small text that deltas well |
 
 ## Groups that stay in Git
 
@@ -64,6 +91,6 @@ These stay where they are until the decision in [policy §8](storage_policy.md#8
 | #2328 (I-3) | Publish the representations and sources of the 7 registered samples; archive the 17 superseded `reference_id`s (or record their retirement); CI checks against reused and shared `reference_id`s; a distinct id for the wheel projection; extend `manifest.yaml` (39915 lacks `source.kind`); decide the asset format, the `legacy.raw_fixtures` split, the stage products, and how `source.filedb_root` appears in the public catalog. |
 | #2329 (I-4) | A resolver behind the unchanged sample API. A checkout hit comes first, so existing clones keep working during migration. MCP gets an explicit no-download mode. The wheel projection and the Release reference are told apart by `reference_id`, not by shot. |
 | #2330 (I-5) | Baseline = all six files of `table.files`, identity `e28142c7…`, valid only for era `vest-pre-43017-pf1906`. The identity function hashes the content EFUND reads from each input, and must reproduce `e28142c7…` from today's `mhdin.dat` and static geometry. For the baseline identity, published bytes win over local generation. Archive the two earlier generations under a separate tag after checking LFS server availability. Remove both `.gitattributes` LFS rules (`vaft/data/efit_table/**` names a directory that does not exist). Update `workflow/cluster_regeneration`. |
-| #2331 (I-6) | The 38 test files that skip on missing data (`data_dependent_skips`); the stale source pins of `unified/vest_diagnostics`; `test/lfs_assets.py`; the LFS cache in `package-ci.yml`; `filter: blob:none` for the three `fetch-depth: 0` checkouts (`docs.yml` ×2, `bootstrap-ci.yml`). |
+| #2331 (I-6) | The `vaft/data/legacy/` consumers listed by reference above, including the core-gate `test_models_uncertainty.py` and the public `sample_camera_visible_frame_paths`. The 38 test files that skip on missing data (`data_dependent_skips`); the stale source pins of `unified/vest_diagnostics`; `test/lfs_assets.py`; the LFS cache in `package-ci.yml`; `filter: blob:none` for the three `fetch-depth: 0` checkouts (`docs.yml` ×2, `bootstrap-ci.yml`). |
 | #2117 | The retention decision for `backup/gh-pages-20261021` and `archive/gh-pages-develop` (245 MB). |
-| #207 | Purge the sample representations, the sources, the retired layouts and the LFS pointers, after #2331's gate and the archive step. Estimated ~2.1 GB of the ~3.0 GB clone. Add the 5 MB size guard with its allow-list ([policy §2](storage_policy.md#size-rule-for-new-files)). |
+| #207 | Purge the sample representations, the sources, the retired layouts and the LFS pointers, after #2331's gate and the archive step. Estimated ~2.1 GB of the ~3.0 GB clone. Add the 5 MB size guard with its allow-list ([policy §2](storage_policy.md#size-rule-for-new-files)), and the `vaft/data/legacy/` rule, which reads `legacy_registry.json` ([policy §10](storage_policy.md#10-repository-legacy-directory)). Purge the legacy payloads listed above once their gates pass. |

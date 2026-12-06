@@ -14,7 +14,7 @@ unless that source says so.  Index ``0`` is not a gauge type in the DD; it was
 written by VAFT before issue #2589 and reads as "unspecified" on old products.
 
 ``barometry.gauge.0`` is the routine main-chamber gauge (PKR 251, IKR 251 from
-46993) read from DAQ field 12.  ``barometry.gauge.1`` is the VEST in-house
+46993) read from the era's pressure DAQ field.  ``barometry.gauge.1`` is the VEST in-house
 in-situ Penning ion gauge (PIG), recorded on an oscilloscope only on some shots
 and archived under FileDB ``legacy/barometry_pig/{shot}/``; it is mapped only
 when that archive exists (:func:`barometry_pig`), and never alters gauge.0.
@@ -34,7 +34,7 @@ import numpy as np
 from scipy.signal import medfilt
 
 from vaft.database import raw as raw_db
-from vaft.process.signal_processing import resample_to_time
+from vaft.process.signal_processing import detect_clipped_samples, resample_to_time
 
 from .utils import (
     PRESSURE_UNIT_TO_PA,
@@ -161,7 +161,9 @@ def vfit_barometry_dynamic(
     *,
     raw_source: raw_db.RawSource | None = None,
     target_time: np.ndarray | None = None,
+    main_gauge_quality: dict[str, Any] | None = None,
 ) -> None:
+    """Map main-gauge pressure and report any measured waveform rejection."""
     config = resolve_vest_diagnostic(shot, "barometry_main")
     # Resolved before the raw read, so a misconfigured era fails as such.
     identity = resolve_gauge_identity(
@@ -185,13 +187,38 @@ def vfit_barometry_dynamic(
     # recorded in vest.yaml), so its identity -- name, type identifier and
     # description -- is written with the shot's calibration.
     _write_gauge_identity(ods, 0, identity)
-    pressure_torr = calibrate_vest_signal(source_data, config["calibration"])
-    # medfilt is a de-spiker for the gauge's digitiser glitches, not an
-    # anti-alias filter -- it has no defined stopband.  The rate change below is
-    # handled separately.
-    pressure_torr = medfilt(pressure_torr, kernel_size=int(processing["median_kernel"]))
-    pressure_pa = pressure_torr * float(processing["unit_conversion"]["factor"])
-    data = resample_to_time(source_time, pressure_pa, time)
+    rail_check = processing["adc_rail_check"]
+    finite_voltage = source_data[np.isfinite(source_data)]
+    stuck_rail = next(
+        (
+            float(rail_v)
+            for rail_v in rail_check["levels_v"]
+            if finite_voltage.size >= 2
+            and detect_clipped_samples(
+                finite_voltage, clip_values=rail_v, tolerance=float(rail_check["tolerance_v"])
+            ).all()
+        ),
+        None,
+    )
+    if stuck_rail is not None:
+        # The pressure IDS has no validity field. Keep the time axis and mask
+        # the pressure so consumers cannot use the rail as a calibrated value.
+        data = np.full(time.shape, np.nan)
+        if main_gauge_quality is not None:
+            main_gauge_quality.update(
+                status="invalid",
+                reason="adc_rail_stuck",
+                field=field,
+                rail_v=stuck_rail,
+                raw_samples=int(source_data.size),
+                finite_samples=int(finite_voltage.size),
+            )
+    else:
+        pressure_torr = calibrate_vest_signal(source_data, config["calibration"])
+        # The median filter removes spikes. Resampling handles anti-aliasing.
+        pressure_torr = medfilt(pressure_torr, kernel_size=int(processing["median_kernel"]))
+        pressure_pa = pressure_torr * float(processing["unit_conversion"]["factor"])
+        data = resample_to_time(source_time, pressure_pa, time)
 
     set_path(ods, "barometry.gauge.0.pressure.time", time)
     set_path(ods, "barometry.gauge.0.pressure.data", data)
@@ -498,6 +525,7 @@ def barometry(
     raw_source: raw_db.RawSource | None = None,
     target_time: np.ndarray | None = None,
     pig_data_root: str | Path | None = None,
+    main_gauge_quality: dict[str, Any] | None = None,
 ) -> dict[str, Any] | None:
     """Map gauge.0 (main gauge) and, when archived, gauge.1 (PIG).
 
@@ -507,10 +535,13 @@ def barometry(
     (:func:`barometry_pig`) is returned with ``status: success``; an archived
     record that cannot be mapped (an excluded shot, an unreadable file) leaves
     gauge.0 in place and is returned as ``status: unavailable`` with the reason.
+    Pass an empty ``main_gauge_quality`` dict to receive details if gauge.0's
+    raw waveform is rejected.
     """
     vfit_barometry_static(ods)
     vfit_barometry_dynamic(
-        ods, shot, tstart, tend, dt, raw_source=raw_source, target_time=target_time
+        ods, shot, tstart, tend, dt, raw_source=raw_source, target_time=target_time,
+        main_gauge_quality=main_gauge_quality,
     )
     if not pig_archive_exists(shot, pig_data_root):
         return None
@@ -533,7 +564,11 @@ def barometry_from_raw_database(
 ) -> None:
     raw_source = options.get("raw_source") if options else None
     pig_data_root = options.get("pig_data_root") if options else None
-    barometry(ods, shot, tstart, tend, dt, raw_source=raw_source, pig_data_root=pig_data_root)
+    main_gauge_quality = options.get("main_gauge_quality") if options else None
+    barometry(
+        ods, shot, tstart, tend, dt, raw_source=raw_source, pig_data_root=pig_data_root,
+        main_gauge_quality=main_gauge_quality,
+    )
 
 
 __all__ = [

@@ -38,6 +38,14 @@ _ALLOWED_DATA_FILES = {
     "samples/48224/manifest.yaml",
     # Which Release asset holds each reference sample (#2328); read by the resolver.
     "samples/release_lock.yaml",
+    # The EFIT baseline lock and the small inputs EFIT reads beside the Green
+    # tables, so an installed package can download the baseline and run EFIT
+    # against it (#2330); the tables themselves are Release assets.
+    "efit/baseline_lock.yaml",
+    "efit/efund_table_manifest.json",
+    "efit/mhdin.dat",
+    "efit/lim.dat",
+    "efit/dprobe.dat",
 }
 
 # The compact variant setup.py swaps in for ``samples/39915``. The sdist must

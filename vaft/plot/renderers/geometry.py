@@ -33,6 +33,7 @@ __all__ = [
     "machine_geometry3d",
     "machine_geometry_poloidal",
     "machine_geometry_topview",
+    "nbi_geometry_topview",
     "magnetics_geometry_poloidal",
     "passive_structure_geometry_poloidal",
     "passive_structure_geometry_wall_mode",
@@ -491,6 +492,34 @@ def machine_geometry_topview(
     model: GeometryLayers, *, ax: Axes | None = None, show: bool = False, **style: Any
 ) -> tuple[Figure, Axes]:
     """Composed machine top view."""
+    return render_geometry_layers(model, ax=ax, show=show, **style)
+
+
+@_geometry_renderer(
+    domain="nbi", subject="nbi", quantity="topview",
+    description="Plan view of the NBI source and beam axis with optional wall context.",
+    ids=("nbi", "wall"),
+    required_paths=("nbi.unit.{i}.beamlets_group.{j}.position.r",
+                    "nbi.unit.{i}.beamlets_group.{j}.position.phi"),
+    optional_paths=("nbi.unit.{i}.beamlets_group.{j}.tangency_radius",
+                    "nbi.unit.{i}.beamlets_group.{j}.direction",
+                    "wall.description_2d.{i}.limiter.unit.{j}.outline.r"),
+)
+def nbi_geometry_topview(
+    model: GeometryLayers, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw the beam source and horizontal axis in the machine top view.
+
+    Interpretation
+    --------------
+    The beam axis passes the machine axis at the mapped tangency radius.
+    The source marker and wall rings show where it enters the machine.
+
+    Limitations
+    -----------
+    The VEST geometry is derived from a NUBEAM model. This plan view
+    describes a centreline and supplies no beam footprint or vertical tilt.
+    """
     return render_geometry_layers(model, ax=ax, show=show, **style)
 
 

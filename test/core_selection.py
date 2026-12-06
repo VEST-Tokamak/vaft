@@ -66,6 +66,7 @@ CORE_MODULES: tuple[str, ...] = (
     # Public API surface: catalogs, registries and the CLI must keep agreeing
     # with what the packages actually export.
     "test_cli.py",
+    "test_external_archive.py",
     "test_formula_catalog.py",
     "test_help.py",
     "test_hsds_configure.py",
@@ -211,15 +212,26 @@ CORE_MODULES: tuple[str, ...] = (
     "test_audit_issue_refs.py",
     "test_data_resources.py",
     "test_docstring_engine.py",
+    # Repository-footprint guard (#207): every rule on synthetic git repositories.
+    "test_footprint_guard.py",
     # The plasma-model guide's generated tables and glossary against the
     # formalism record: file read plus two registry imports.
     "test_docs_plasma_model_guide.py",
     "test_formula_docstrings.py",
+    # vaft/data/legacy registry (#2598): every file classified, pinned bytes unchanged.
+    "test_legacy_registry.py",
     "test_notebook_outputs.py",
+    # Notebook output cleaner, inventory and budget (#2597): JSON reads, small
+    # synthetic PNGs and a throw-away git repository; no kernel.
+    "test_notebook_output_budget.py",
+    "test_notebook_output_cleaner.py",
     "test_packaging_issue45.py",
     "test_process_docstrings.py",
     # Reference-sample release lock: a reference_id never names new bytes (#2328).
     "test_sample_release.py",
+    # EFIT Green-table baseline lock, calculation identity and resolution order,
+    # with EFUND and the Release mocked (#2330).
+    "test_efit_tables.py",
     # ML backbone. The framework-free lifecycle -- group split, fingerprint,
     # hash-pinned artifact, registry resolution -- on the NumPy backend, and the
     # scikit-learn (ONNX) and PyTorch backends, which skip where not installed;

@@ -16,6 +16,7 @@ _COMMANDS = {
     "raw-redump": (".raw_redump", "serial, restartable VEST raw-DAQ exports"),
     "raw-upgrade": (".raw_upgrade", "in-place timebase upgrade for legacy raw dumps"),
     "raw-legacy-import": (".raw_legacy_import", "import pre-SQL per-field CSV shots into a FileDB"),
+    "external-archive": (".external_archive", "archive, look up, convert and apply externally recorded diagnostics"),
     "sxr-pack": (".sxr_pack", "pack soft X-ray digitizer CSVs into lossless HDF5"),
     "barometry-pig": (".barometry_pig", "archive in-situ Penning gauge exports and add them as barometry.gauge.1"),
     "compare-ods": (".compare_ods", "compare two local ODS products"),
@@ -26,6 +27,7 @@ _COMMANDS = {
     "export": (".export", "export one shot as IMAS/OMAS/GEQDSK files"),
     "hsds": (".hsds", "configure HSDS credentials without echoing secrets"),
     "cache": (".cache", "inspect, prune and cap the local HSDS domain cache"),
+    "data": (".data", "fetch, verify and locate Release-hosted reference samples"),
     "pipeline-worker": (".pipeline_worker", "poll VEST SQL and run the routine pipeline on new shots"),
     "corrective-worker": (".corrective_worker", "watch Thomson/CES uploads and run the corrective pipeline"),
     "help": (".help", "what VAFT can do: topics, defaults and setup status"),
@@ -40,7 +42,7 @@ _COMMANDS = {
 #: command sits in exactly one group; the order within a group is display order.
 _GROUPS = (
     ("Scientific analysis", ("plot", "compare-ods", "summary")),
-    ("Data access and interoperability", ("export", "filedb", "hsds", "cache")),
+    ("Data access and interoperability", ("export", "filedb", "hsds", "cache", "data")),
     ("Research interfaces and environment", ("help", "setup", "mcp", "gui")),
     (
         "VEST infrastructure and operations",
@@ -49,6 +51,7 @@ _GROUPS = (
             "raw-redump",
             "raw-upgrade",
             "raw-legacy-import",
+            "external-archive",
             "sxr-pack",
             "barometry-pig",
             "vest-upstream",

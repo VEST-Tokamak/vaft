@@ -38,7 +38,7 @@ def ods():
 @pytest.fixture(scope="module")
 def entry():
     imas = pytest.importorskip("imas")
-    return imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    return imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
 
 
 def _stems(module, prefix):
