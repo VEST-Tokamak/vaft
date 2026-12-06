@@ -10,7 +10,7 @@
   "docs/architecture/data_assets/legacy_registry.json": "0bf7e9230d04203c7cad1ddb7f15fbce58938e4fda407d73419de4570c5bdf57",
   "vaft/data/samples/legacy_release_lock.yaml": "527ceedea6485e8ecce7d51cb881cd56a664ecfe6b8a0cc08ea36c49a9dd3838",
   "vaft/data/efit/baseline_lock.yaml": "8a59e3df8496004c7ce174cec27b075bd1cc7c90da39c5e457a864abbb760bcf",
-  "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml": "c2239d24a07ac602d888883b92dcba54869366f41c800a505b25d5e69fa90e86"
+  "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml": "f3d6265a7ac52edf6f3984ccbd76ba008e633ab20838518219c69edaf622ff50"
  },
  "efit_lock_status": "published",
  "scope": {
@@ -2698,7 +2698,7 @@
     "bytes": 19305664
    },
    "status": "retired",
-   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620",
+   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331",
    "decision": "efit-earlier-table-generations",
    "at_tips": [],
    "first_commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",
@@ -2722,7 +2722,7 @@
     "bytes": 19305664
    },
    "status": "retired",
-   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620",
+   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331",
    "decision": "efit-earlier-table-generations",
    "at_tips": [],
    "first_commit": "be3be688b092e42d76f221906c52601554a2d79c",
@@ -2746,7 +2746,7 @@
     "bytes": 9984616
    },
    "status": "retired",
-   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620",
+   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331",
    "decision": "efit-earlier-table-generations",
    "at_tips": [],
    "first_commit": "be3be688b092e42d76f221906c52601554a2d79c",
@@ -2769,7 +2769,7 @@
     "bytes": 9616
    },
    "status": "retired",
-   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620",
+   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331",
    "decision": "efit-earlier-table-generations",
    "at_tips": [],
    "first_commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",
@@ -2793,7 +2793,7 @@
     "bytes": 9616
    },
    "status": "retired",
-   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620",
+   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331",
    "decision": "efit-earlier-table-generations",
    "at_tips": [],
    "first_commit": "be3be688b092e42d76f221906c52601554a2d79c",
@@ -2817,7 +2817,7 @@
     "bytes": 134383248
    },
    "status": "retired",
-   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620",
+   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331",
    "decision": "efit-earlier-table-generations",
    "at_tips": [],
    "first_commit": "be3be688b092e42d76f221906c52601554a2d79c",
@@ -2840,7 +2840,7 @@
     "bytes": 134383248
    },
    "status": "retired",
-   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620",
+   "reason": "earlier EFUND generation (LFS pointer); retired by owner decision efit-earlier-table-generations (2026-12-06): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331",
    "decision": "efit-earlier-table-generations",
    "at_tips": [],
    "first_commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",

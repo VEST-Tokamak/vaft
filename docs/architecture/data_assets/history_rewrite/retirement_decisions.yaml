@@ -39,7 +39,7 @@ decisions:
 
 - id: efit-earlier-table-generations
   decided: 2026-12-06
-  record: https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620
+  record: https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331  # also #2330#issuecomment-7448140620
   # The history-only LFS objects of earlier EFUND table generations (~317 MB) and the
   # pointer blobs that name them. The current baseline is efit-baseline-v1 and follows
   # baseline_lock.yaml's status instead.
