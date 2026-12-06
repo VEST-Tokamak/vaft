@@ -1,14 +1,15 @@
 {
  "scenario": "A",
+ "excluded_decisions": [],
  "mirror_refs": 1396,
- "mirror_size_pack_kib": 3146834,
+ "mirror_size_pack_kib": 3142013,
  "filter_repo_version": "a40bce548d2c",
  "git_version": "git version 2.55.0",
- "stripped_blob_ids": 22,
- "filter_repo_seconds": 31.3,
+ "stripped_blob_ids": 131,
+ "filter_repo_seconds": 18.5,
  "commit_map": {
-  "commits": 6630,
-  "rewritten": 6630,
+  "commits": 6633,
+  "rewritten": 6633,
   "unchanged": 0,
   "pruned_to_null": 0
  },
@@ -35,6 +36,7 @@
      "refs/heads/claude/cad-machine-mesh-1100",
      "refs/heads/claude/camera-port-cad-recalibration",
      "refs/heads/claude/efit-baseline-publish",
+     "refs/heads/claude/issue-207-rehearsal-a77ab8",
      "refs/heads/claude/issue-2325-migration-2dceb4",
      "refs/heads/claude/issue-2331-efit-step",
      "refs/heads/claude/issue-2331-part-b",
@@ -48,7 +50,6 @@
      "refs/heads/claude/wheel-portability-ci",
      "refs/heads/codex/hxr-corrective",
      "refs/heads/codex/interferometer-corrective",
-     "refs/heads/codex/lhfw-corrective-monitor-ingest",
      "refs/heads/codex/nas-reference-cleanup",
      "refs/heads/codex/raw-doppler-spectra",
      "refs/heads/codex/sxr-mapping-review",
@@ -1401,114 +1402,120 @@
    "2636",
    "2637",
    "2638",
-   "2639"
+   "2639",
+   "2641"
   ]
  },
- "gc_seconds": 228.7,
- "size_pack_kib": 2397237,
- "fresh_clone_size_pack_kib": 2378014,
+ "gc_seconds": 230.7,
+ "size_pack_kib": 906076,
+ "fresh_clone_size_pack_kib": 886764,
  "fresh_clone_refs": 49,
  "largest_blobs": [
   {
-   "path": "vaft/data/samples/45531/omas.json.gz",
-   "blob": "ff34f0ed01e72a2e2d9de90a1b788943d19e77aa",
-   "raw_bytes": 45916317,
-   "packed_bytes": 43981138
+   "path": "vaft/data/imas/vest_imas_3.40.1.nc",
+   "blob": "e243b899445a8535afd863cc0bc6660979972d05",
+   "raw_bytes": 32649657,
+   "packed_bytes": 31640105
   },
   {
-   "path": "vaft/data/samples/41672/source/pipeline-until-efit.json.gz",
-   "blob": "733c1a0d4d0b4e77a1ad6160564426782a4cc606",
-   "raw_bytes": 39051679,
-   "packed_bytes": 38145208
+   "path": "vaft/data/omas/41524.json",
+   "blob": "567c6b1b26c41676800dd3cf166a2f896c790822",
+   "raw_bytes": 84719314,
+   "packed_bytes": 30930811
   },
   {
-   "path": "vaft/data/samples/41672/source/pipeline-until-efit.json.gz",
-   "blob": "72aa9de6a6d1bf96fdd280245379162bf68edcd1",
-   "raw_bytes": 39015860,
-   "packed_bytes": 38105983
+   "path": "vaft/data/omas/41524.json",
+   "blob": "96008b633e7b69eb6bba5366c16bf478d77fdffd",
+   "raw_bytes": 84719186,
+   "packed_bytes": 30930737
   },
   {
-   "path": "vaft/data/samples/41672/source/pipeline-until-efit.json.gz",
-   "blob": "a331d010eef177f5bd7359ce265ef19360745c17",
-   "raw_bytes": 38961190,
-   "packed_bytes": 38067294
+   "path": "notebooks/fast_camera_video_analysis.ipynb",
+   "blob": "240fe45216b6c77eb1773ed4c3be49f8bd235aeb",
+   "raw_bytes": 38566722,
+   "packed_bytes": 29144584
   },
   {
-   "path": "vaft/data/samples/41672/omas.json.gz",
-   "blob": "15c25ee837b146de80f877bd3cf8f8d0cb17f48f",
-   "raw_bytes": 38967523,
-   "packed_bytes": 38043555
+   "path": "vaft/data/omas/41672.json",
+   "blob": "42bb4128b227c04d4e963281f1d42d485fb979b8",
+   "raw_bytes": 77412050,
+   "packed_bytes": 28912805
   },
   {
-   "path": "vaft/data/samples/41672/omas.json.gz",
-   "blob": "555472d9a976ae17f5ca604d49359e4969a41868",
-   "raw_bytes": 38930228,
-   "packed_bytes": 38007128
+   "path": "vaft/data/omas/41672.json",
+   "blob": "3996f30fcbdccfcbb3cca4fe82f3b555efdd1262",
+   "raw_bytes": 77411922,
+   "packed_bytes": 28912786
   },
   {
-   "path": "vaft/data/samples/41672/omas.json.gz",
-   "blob": "5826ea539ee8a680479dfd937a53ae8a7f4cd3a9",
-   "raw_bytes": 38871658,
-   "packed_bytes": 37960856
+   "path": "vaft/data/legacy/digitizer_22577_45531.csv",
+   "blob": "8cc44884f7bd0cd63b7b69624649bbf78e17a6da",
+   "raw_bytes": 61657607,
+   "packed_bytes": 24067989
   },
   {
-   "path": "vaft/data/samples/41672/omas.json.gz",
-   "blob": "36c3bf5c2ba4d86b61bb927e4dd53570a7f26bb8",
-   "raw_bytes": 38871718,
-   "packed_bytes": 37960691
+   "path": "vaft/data/44740_imas_equilibrium.h5",
+   "blob": "10011f6e4e7f35cbff6f74c72845c728b25c0e9a",
+   "raw_bytes": 70646424,
+   "packed_bytes": 22965548
   },
   {
-   "path": "vaft/data/samples/41672/source/pipeline-until-efit.json.gz",
-   "blob": "15622cfd24f11ea7e0b3f3d16d9c206defa6fe24",
-   "raw_bytes": 38922191,
-   "packed_bytes": 37957306
+   "path": "vaft/data/39916.json",
+   "blob": "2fa82b6a39ffb882ace0afb9fb23dc8d6ab34fcf",
+   "raw_bytes": 62863713,
+   "packed_bytes": 20148646
   },
   {
-   "path": "vaft/data/samples/41672/source/pipeline-until-efit.json.gz",
-   "blob": "db80b279fb016b7a7bc7953305257c553dab8fcc",
-   "raw_bytes": 38922048,
-   "packed_bytes": 37956604
+   "path": "vaft/data/omas/39915.json",
+   "blob": "2364f0e8ec09d6afeab02f2f5821f58106a3cfb7",
+   "raw_bytes": 86604240,
+   "packed_bytes": 19225355
   },
   {
-   "path": "vaft/data/samples/41672/omas.json.gz",
-   "blob": "591724c5c867c3682823ca3d0266d357a5493770",
-   "raw_bytes": 38871647,
-   "packed_bytes": 37955153
+   "path": "vaft/data/omas/39915.json",
+   "blob": "9aa678f68fed04bd12041afb557c65b3485a67d4",
+   "raw_bytes": 86604112,
+   "packed_bytes": 19225337
   },
   {
-   "path": "vaft/data/samples/41672/source/pipeline-until-efit.json.gz",
-   "blob": "b36187779ee2b3e8ec0dc4065121bb0bfe82d613",
-   "raw_bytes": 38920728,
-   "packed_bytes": 37946863
+   "path": "vaft/data/39915.json",
+   "blob": "12c72223a415b564c7003a229c02fb27f41d1482",
+   "raw_bytes": 56898013,
+   "packed_bytes": 18091172
   },
   {
-   "path": "vaft/data/samples/41672/source/pipeline-until-efit.json.gz",
-   "blob": "d0bf00e534843faa4d28c2f3954d9be8c05ee611",
-   "raw_bytes": 38909012,
-   "packed_bytes": 37940397
+   "path": "vaft/data/39917.json",
+   "blob": "22bf1600fd9bff4916e496ceb368076f07b6dd65",
+   "raw_bytes": 56897399,
+   "packed_bytes": 18084315
   },
   {
-   "path": "vaft/data/samples/39915/source/pipeline-until-efit.json.gz",
-   "blob": "5cdf69604046dd6eba72d406438ed74b5db6f525",
-   "raw_bytes": 36713389,
-   "packed_bytes": 35979108
+   "path": "vaft/data/legacy/digitizer_17592_45531.csv",
+   "blob": "bc14e8109cc471eb1964519573ca7173b4e4b809",
+   "raw_bytes": 40954553,
+   "packed_bytes": 17006279
   },
   {
-   "path": "vaft/data/samples/39915/source/pipeline-until-efit.json.gz",
-   "blob": "da07508589b09782ea6e7996b8174b6c7ab97fcd",
-   "raw_bytes": 36687253,
-   "packed_bytes": 35954261
+   "path": "vaft/data/imas/equilibrium.h5",
+   "blob": "14a6686bccb0e96f305e94b9e104fea200ea9a65",
+   "raw_bytes": 16059812,
+   "packed_bytes": 15326151
   }
  ],
  "develop": {
   "old": "180999ce959c77483f68b0324ba85e295995013a",
-  "new": "defa34af8b8195632d52988a2805fa8959e89355",
+  "new": "3ef463bc1b049c683c6f923d59c43ae166da6687",
   "tree": {
-   "deleted": 20,
+   "deleted": 25,
    "deleted_not_purged": [],
    "modified": [],
    "added": [],
    "deleted_paths": [
+    "vaft/data/efit/brzgfc.dat",
+    "vaft/data/efit/ec129129.ddd",
+    "vaft/data/efit/ep129129.ddd",
+    "vaft/data/efit/rfcoil.ddd",
+    "vaft/data/efit/rv129129.ddd",
     "vaft/data/legacy/41514.h5",
     "vaft/data/samples/39915/imas.nc",
     "vaft/data/samples/39915/omas.json.gz",
@@ -1534,13 +1541,18 @@
  },
  "main": {
   "old": "548d12d2ea15524c3eaf19b7b9348480f830bb31",
-  "new": "e6edd4b8436f49867ee36b9dab8340d40ece7f21",
+  "new": "e6dd9f51fe3d24c0cd0271bd158c5a37a4d76030",
   "tree": {
-   "deleted": 20,
+   "deleted": 25,
    "deleted_not_purged": [],
    "modified": [],
    "added": [],
    "deleted_paths": [
+    "vaft/data/efit/brzgfc.dat",
+    "vaft/data/efit/ec129129.ddd",
+    "vaft/data/efit/ep129129.ddd",
+    "vaft/data/efit/rfcoil.ddd",
+    "vaft/data/efit/rv129129.ddd",
     "vaft/data/legacy/41514.h5",
     "vaft/data/samples/39915/imas.nc",
     "vaft/data/samples/39915/omas.json.gz",
@@ -1565,7 +1577,5 @@
   }
  },
  "stripped_ids_still_present": 0,
- "seconds": 289.6,
- "measured_on": "2026-12-06",
- "note": "Rehearsal on a disposable mirror; new SHAs are rehearsal-only (history keeps moving). Nothing was pushed."
+ "seconds": 266.6
 }

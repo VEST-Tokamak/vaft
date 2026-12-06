@@ -11,6 +11,9 @@ purge"). The list is generated, never hand-edited, from:
 * ``vaft/data/efit/baseline_lock.yaml`` -- the #2330 EFIT baseline assets and status;
 * ``docs/architecture/data_assets/legacy_registry.json`` -- the #2598
   per-file roles, owner questions and decisions for ``vaft/data/legacy/``;
+* ``docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml`` --
+  owner retirements recorded on #207/#2330 (superseded sample ``reference_id``s,
+  earlier EFIT table generations), each with the comment that records it;
 * every sample ``manifest.yaml`` ever committed, to name the ``reference_id``
   that recorded a historical blob;
 * the asset groups of ``audit_assets.py`` (reused, not copied), to say which
@@ -19,14 +22,15 @@ purge"). The list is generated, never hand-edited, from:
 
 Statuses (``STATUSES``) and the rehearsal scenario each belongs to:
 
-``published``           bytes are a ``samples-v1`` asset (SHA-256 in the lock)          A
+``published``           bytes are a ``samples-v1`` asset, or an EFIT baseline asset whose
+                        lock says ``published`` (SHA-256 / LFS oid in the lock)          A
 ``retired``             retired by a recorded owner decision (no archive)               A
 ``needs_archive``       superseded sample/projection bytes or a retired layout whose
                         bytes are not published: archive Release first (or record a
                         retirement on #207)                                             B
 ``blocked_owner``       ``vaft/data/legacy`` payload waiting on open owner questions    B
-``efit_baseline``       EFUND table bytes/pointers waiting on the #2330 baseline upload
-                        (current set) or its separate archive tag (earlier generations) B
+``efit_baseline``       EFUND table bytes/pointers waiting on the #2330 baseline lock
+                        (current set) or on a decision (earlier generations)            B
 
 Scenario A = what may go today; scenario B = A plus everything that becomes
 removable once every pending archive and decision is done.
@@ -43,7 +47,7 @@ Usage::
     git clone --mirror https://github.com/VEST-Tokamak/vaft.git /scratch/vaft.git
     python workflow/data_asset_audit/purge_candidates.py --repo /scratch/vaft.git \\
         --output docs/architecture/data_assets/history_rewrite/purge_candidates.json
-    # blob ids for git filter-repo --strip-blobs-with-ids
+    # blob ids for the rewrite callback (never --strip-blobs-with-ids, see the runbook)
     python workflow/data_asset_audit/purge_candidates.py --list \\
         docs/architecture/data_assets/history_rewrite/purge_candidates.json --scenario A
 """
@@ -65,21 +69,28 @@ import yaml
 HERE = Path(__file__).resolve().parent
 REPO_ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
-import audit_assets  # noqa: E402  (reused: groups, glob matching, batch readers)
+import audit_assets
 
 LOCK = "vaft/data/samples/release_lock.yaml"
 EFIT_LOCK = "vaft/data/efit/baseline_lock.yaml"
 LEGACY_REGISTRY = "docs/architecture/data_assets/legacy_registry.json"
+DECISIONS = "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml"
 OUTPUT = "docs/architecture/data_assets/history_rewrite/purge_candidates.json"
 
 STATUSES: dict[str, dict[str, str]] = {
     "published": {
         "scenario": "A",
-        "meaning": "Bytes are a published samples-v1 asset (SHA-256 recorded in release_lock.yaml).",
+        "meaning": (
+            "Bytes are a published samples-v1 asset (SHA-256 in release_lock.yaml), or an "
+            "efit-baseline-v1 asset while baseline_lock.yaml says published."
+        ),
     },
     "retired": {
         "scenario": "A",
-        "meaning": "Retired without an archive by a recorded owner decision (legacy_registry.json owner_questions).",
+        "meaning": (
+            "Retired without an archive by a recorded owner decision: legacy_registry.json "
+            "owner_questions, or an entry of retirement_decisions.yaml (row field 'decision')."
+        ),
     },
     "needs_archive": {
         "scenario": "B",
@@ -95,8 +106,8 @@ STATUSES: dict[str, dict[str, str]] = {
     "efit_baseline": {
         "scenario": "B",
         "meaning": (
-            "EFUND table bytes or LFS pointers: the current set waits on the #2330 baseline upload "
-            "(efit-baseline-v1, not approved); earlier generations on their separate archive tag."
+            "EFUND table bytes or LFS pointers: the current set waits until baseline_lock.yaml "
+            "says published (#2330); an earlier generation no decision retires waits on one."
         ),
     },
 }
@@ -264,6 +275,7 @@ def classify(
     registry: dict[str, Any],
     keep_tips: list[str],
     efit_lock: dict[str, Any] | None = None,
+    decisions: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     min_bytes = int(lock.get("release_min_bytes", 1_048_576))
     published = {
@@ -276,6 +288,23 @@ def classify(
     base = (efit_lock or {}).get("baseline") or {}
     baseline = {a["sha256"]: (a["asset"], base.get("status", "unknown")) for a in base.get("assets", [])}
     lock_sizes = {a["size"] for ref in lock.get("references", []) for a in ref.get("assets", [])}
+    efit_tag = (efit_lock or {}).get("release_tag", "EFIT baseline")
+    locked_ids = {ref["reference_id"] for ref in lock.get("references", [])}
+
+    # retirement_decisions.yaml: reference_id rules and EFIT LFS objects -> decision entry.
+    sample_rules = []
+    efit_retired: dict[str, dict[str, Any]] = {}
+    for entry in (decisions or {}).get("decisions", []):
+        if entry.get("reference_ids"):
+            ids = set(entry["reference_ids"])
+            if entry.get("include_unpinned_bytes_of_locked_ids"):
+                ids |= locked_ids
+            sample_rules.append((entry, ids, set(entry.get("groups") or SAMPLE_GROUPS)))
+        for oid in entry.get("efit_lfs_objects", []):
+            efit_retired[oid] = entry
+
+    def decision_reason(entry: dict[str, Any]) -> str:
+        return f"retired by owner decision {entry['id']} ({entry['decided']}): {entry['record']}"
 
     # Legacy registry: blob -> (status, reason, questions)
     decided = {q["id"]: q for q in registry.get("owner_questions", []) if q.get("status") == "decided"}
@@ -314,7 +343,6 @@ def classify(
 
     occ = blob_occurrences(repo)
     attribution = manifest_attribution(repo, occ)
-    protected: dict[str, set[str]] = defaultdict(set)
     tips: dict[str, dict[str, set[str]]] = {}
     for ref in keep_tips:
         tips[ref] = tip_blobs(repo, ref)
@@ -367,12 +395,19 @@ def classify(
                 row["lfs_object"] = {"sha256": pointer["oid"].removeprefix("sha256:"), "bytes": pointer["size"]}
             obj = pointer["oid"].removeprefix("sha256:") if pointer else sha
             kind = "LFS pointer" if pointer else "plain Git"
-            if obj in baseline:
+            if pointer and obj in efit_retired:
+                entry = efit_retired[obj]
+                row.update(status="retired", reason=f"earlier EFUND generation ({kind}); "
+                           + decision_reason(entry), decision=entry["id"])
+            elif obj in baseline and baseline[obj][1] == "published":
+                row.update(status="published", reason=f"{efit_tag} asset {baseline[obj][0]} ({kind})")
+            elif obj in baseline:
                 asset, state = baseline[obj]
-                reason = f"current baseline ({kind}): {asset}, lock status {state}; consumers move in #2331"
+                row.update(status="efit_baseline",
+                           reason=f"current baseline ({kind}): {asset}, lock status {state}")
             else:
-                reason = f"earlier EFUND generation ({kind}): archive under its own tag (#2330)"
-            row.update(status="efit_baseline", reason=reason)
+                row.update(status="efit_baseline",
+                           reason=f"earlier EFUND generation ({kind}): no recorded decision (#2330)")
         elif sha in published:
             rid, asset = published[sha]
             row.update(status="published", reason=f"samples-v1 asset {asset}", reference_ids=[rid])
@@ -391,6 +426,13 @@ def classify(
             if "samples.wheel_projection" in gids:
                 kind = "superseded wheel projection"
             row.update(status="needs_archive", reason=kind, reference_ids=rids)
+            # A decision retires bytes only if every group and every attributed id is covered;
+            # unattributed bytes and retired layouts keep needs_archive.
+            for entry, ids, rule_groups in sample_rules:
+                if rids and set(gids) <= rule_groups and set(rids) <= ids:
+                    row.update(status="retired", reason=f"{kind}; " + decision_reason(entry),
+                               decision=entry["id"])
+                    break
         # Protection: a kept tip holds the blob under a path that is not a candidate path.
         held = []
         for ref, blobs in tips.items():
@@ -423,7 +465,10 @@ def classify(
     for r in rows:
         if r.get("protected_by"):
             continue
-        for key in (f"status:{r['status']}", f"scenario:{r['scenario']}"):
+        keys = [f"status:{r['status']}", f"scenario:{r['scenario']}"]
+        if r.get("decision"):
+            keys.append(f"decision:{r['decision']}")
+        for key in keys:
             summary[key]["blobs"] += 1
             summary[key]["raw_bytes"] += r["raw_bytes"]
             summary[key]["packed_bytes"] += r["packed_bytes"]
@@ -444,8 +489,12 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     lock = yaml.safe_load(lock_path.read_text())
     registry = json.loads(registry_path.read_text())
     efit_path = REPO_ROOT / EFIT_LOCK
+    if args.efit_lock:
+        efit_path = Path(args.efit_lock)
     efit_lock = yaml.safe_load(efit_path.read_text()) if efit_path.is_file() else None
-    result = classify(Path(args.repo), lock, registry, args.keep_tip, efit_lock)
+    decisions_path = REPO_ROOT / DECISIONS
+    decisions = yaml.safe_load(decisions_path.read_text()) if decisions_path.is_file() else None
+    result = classify(Path(args.repo), lock, registry, args.keep_tip, efit_lock, decisions)
     refs = git(Path(args.repo), "for-each-ref", "--format=%(refname)").decode().split()
     return {
         "_comment": [
@@ -458,7 +507,9 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
             LOCK: file_sha256(lock_path),
             LEGACY_REGISTRY: file_sha256(registry_path),
             EFIT_LOCK: file_sha256(efit_path) if efit_lock else None,
+            DECISIONS: file_sha256(decisions_path) if decisions else None,
         },
+        "efit_lock_status": ((efit_lock or {}).get("baseline") or {}).get("status"),
         "scope": {
             "refs": len(refs),
             "pull_refs": sum(r.startswith("refs/pull/") for r in refs),
@@ -473,10 +524,13 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     }
 
 
-def list_ids(path: Path, scenario: str) -> list[str]:
+def list_ids(path: Path, scenario: str, exclude_decisions: list[str] | tuple[str, ...] = ()) -> list[str]:
     data = json.loads(path.read_text())
     wanted = {"A": {"A"}, "B": {"A", "B"}}[scenario]
-    return [r["blob"] for r in data["candidates"] if r["scenario"] in wanted and not r.get("protected_by")]
+    return [
+        r["blob"] for r in data["candidates"]
+        if r["scenario"] in wanted and not r.get("protected_by") and r.get("decision") not in exclude_decisions
+    ]
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -485,6 +539,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--keep-tip", action="append", default=None,
                         help="ref whose tree is protected (repeatable; default refs/heads/develop, refs/heads/main)")
     parser.add_argument("--output", default=None, help=f"write JSON here (default stdout); usual: {OUTPUT}")
+    parser.add_argument("--efit-lock", help=f"read the EFIT lock from this file instead of {EFIT_LOCK}")
     parser.add_argument("--list", metavar="JSON", help="print blob ids of a generated list and exit")
     parser.add_argument("--scenario", choices=("A", "B"), default="A",
                         help="with --list: A = archive complete today; B = A + all pending")

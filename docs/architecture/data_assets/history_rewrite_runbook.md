@@ -1,9 +1,3 @@
----
-layout: post
-title: "#207 history rewrite runbook"
-permalink: /architecture/data_assets/history_rewrite_runbook/
----
-
 # #207 history rewrite runbook
 
 Status: **draft, rehearsed only.** Nothing in this document has been executed against GitHub. Every step that changes the remote is an owner approval gate (#2304, gate 5), and needs its own explicit "yes": the force-push, deleting remote refs or tags, deleting LFS objects, uploading archive Releases, and contacting GitHub Support.
@@ -23,22 +17,22 @@ The measured rehearsal behind this runbook is in [`history_rewrite/rehearsal.md`
 
 | # | Gate | Check | State 2026-12-06 |
 | --- | --- | --- | --- |
-| P1 | Every scenario-A item is archived or retired | `purge_candidates.json` status `published` / `retired` only; each retirement recorded **on #207** (policy §4.2) | published part holds; the Q5 (two-rate raw archives) and Q1 (`41514.h5`) retirements are recorded on #2598/#2602/#2635 and still have to be recorded on #207 |
+| P1 | Every scenario-A item is archived or retired | `purge_candidates.json` status `published` / `retired` only; each retirement recorded **on #207** (policy §4.2) | holds for the decisions taken so far: the 17 superseded sample `reference_id`s and earlier bytes of reused ids ([#207 comment](https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7448340355)), the 7 earlier EFIT table generations ([#2330 comment](https://github.com/VEST-Tokamak/vaft/issues/2330#issuecomment-7448140620), to be mirrored on #207), Q5 and Q1 (#2598/#2602/#2635, to be mirrored on #207). The generator reads them from `history_rewrite/retirement_decisions.yaml` and `legacy_registry.json` |
 | P2 | Consumers resolve released files through the resolver, and packaging builds without them | `core-test` runs with the bytes dropped (`drop_released_bytes.py`); `python -m build` + `verify_dist.py` on a checkout without them | tests hold for samples (#2331a); **not** for legacy payloads (83 core failures in the rehearsal) or EFIT tables. **Packaging fails**: `verify_dist.py` requires `samples/39915/omas.json.gz` in the sdist (rehearsal.md) |
 | P3 | `main` can live without the purged bytes in its tree | `main` carries `vaft data fetch` and the resolver | **does not hold**: `main` is 0.9.0 (548d12d2e), no resolver, and holds the 19 published sample files. Release 0.10 first (§2) |
-| P4 | Every `needs_archive` item archived (scenario B) | archive Release(s) under a distinct tag, lock/manifest per policy §7, re-download + hash match | not started |
+| P4 | Every `needs_archive` item archived or retired (scenario B) | archive Release(s) under a distinct tag, lock/manifest per policy §7, re-download + hash match; or a decision added to `retirement_decisions.yaml` | not started: retired layouts (27 blobs), superseded wheel projections (16), one unattributed source blob, two earlier plain-Git `brzgfc.dat` generations (`efit_baseline`, not named by the EFIT decision) |
 | P5 | Legacy owner questions answered, legacy references published | `legacy_registry.json` owner_questions | Q1 decided 2026-12-06 (retire `41514.h5`); Q2, Q3 open; no legacy reference published |
-| P6 | EFIT baseline published, lock `published`, consumers moved, earlier generations archived | `vaft/data/efit/baseline_lock.yaml`, #2331 EFIT step | Release assets exist (2026-12-06 00:05 UTC); lock still `pending`; consumers not moved |
+| P6 | EFIT baseline published, lock `published`, consumers moved, earlier generations archived or retired | `vaft/data/efit/baseline_lock.yaml`, #2331 EFIT step | Release assets exist (2026-12-06 00:05 UTC); lock `published` in PR #2636 (open); earlier LFS generations retired by decision. Consumers move in PR #2639 (#2331 EFIT step: `resolve_green_table`, `.ddd` files and LFS rules leave the tree). **Scenario A precondition:** #2639 merged into `develop`, and its forward-port to `main` (or `main` excluded from tree deletion, §1 P3) |
 | P7 | gh-pages backup ref/tag retention decided (#2117) | owner decision | open |
 | P8 | Footprint guard in `merge-gate` | #2600 | merged |
 | P9 | Candidate list regenerated on the day, from a fresh mirror | §3 step 2; its `inputs` hashes match the merged lock/registry | to do on the day |
 
-A partial rewrite (scenario A now, B later) costs collaborators two re-clones and invalidates SHAs twice. Prefer **one** rewrite once P1–P7 hold, unless the owner decides the scenario-A saving justifies two.
+A partial rewrite (scenario A now, B later) costs collaborators two re-clones and invalidates SHAs twice. Since the decisions of 2026-12-06, scenario A removes 1.82 GiB of B's 2.29 GiB candidate bytes (rehearsal: fresh clone 866 MiB against B's 363 MiB). The owner chooses between one rewrite at A once P1–P3, P5 (for A's items) and P6 hold, accepting that B's remaining 478 MiB stay in history or need a second rewrite, and one rewrite at B once P1–P7 hold.
 
 ## 2. Before the window
 
 1. **Release 0.10 to `main`** (P3) with the resolver and the drop-tested consumers, so that `main`'s tip can lose the sample bytes. Without it the rewrite must keep every blob `main`'s tip holds, and scenario A removes nothing from `main`.
-2. **Archive Releases** (P4): one tag per archive family, never reusing `samples-v1` or `efit-baseline-v1`, for example `samples-archive-v1` (superseded `reference_id`s and earlier bytes of reused ids, retired layouts, superseded wheel projections) and `efit-archive-v1` (the two earlier table generations). Each asset gets the manifest fields of policy §7 including `first_commit` and `last_removed_commit`, which the candidate list already records (pre-rewrite SHAs).
+2. **Archive Releases** (P4): one tag per archive family, never reusing `samples-v1` or `efit-baseline-v1`, for example `samples-archive-v1` (superseded `reference_id`s and earlier bytes of reused ids, retired layouts, superseded wheel projections) and, only if a decision asks for one, an archive for the two earlier plain-Git `brzgfc.dat` generations (the earlier LFS generations are retired). Each asset gets the manifest fields of policy §7 including `first_commit` and `last_removed_commit`, which the candidate list already records (pre-rewrite SHAs).
 3. **Announce** the window on #207 and #2304 at least 48 h ahead: date, expected duration (2 h), what collaborators must do afterwards (§6).
 4. **Merge freeze.** Disable auto-merge on all open PRs, ask lanes to stop pushing, then enable a branch-protection rule (or ruleset) that blocks pushes to all branches except by the maintainer for the window. Record the list of open PRs with their head SHAs (`gh pr list --state open --json number,headRefName,headRefOid,isCrossRepository`).
 
@@ -95,7 +89,7 @@ git -C vaft-new.git push "$URL" \
     :refs/heads/backup/gh-pages-20261021 :refs/tags/archive/gh-pages-develop
 ```
 
-**Push size.** GitHub rejects a single push over 2 GiB. Scenario B (fresh clone 363 MiB) fits. Scenario A alone (2.27 GiB) does not: it would need pushing in chunks, oldest commits first (for example, one push per release tag in order, then the branches). This is one more reason not to run A on its own (§1).
+**Push size.** GitHub rejects a single push over 2 GiB. Scenario A (fresh clone 866 MiB) and scenario B (363 MiB) both fit. A rewrite with fewer removals (A without the sample decision was 2.27 GiB) would need pushing in chunks, oldest commits first (for example, one push per release tag in order, then the branches).
 
 Branch protection on `main` and `develop` must allow the maintainer's force-push for the window only, then be restored. A tag ruleset that forbids tag updates must be lifted the same way.
 
@@ -156,7 +150,7 @@ After the push, GitHub still holds the old objects through `refs/pull/*`, cached
 
 ## 8. Git LFS cleanup
 
-Only after P6 (baseline published and verified, earlier generations archived under their own tag, CI without LFS, `.gitattributes` `filter=lfs` rules removed). GitHub deletes LFS objects only through repository deletion or Support; include the 11 LFS object ids (`purge_candidates.json` → `lfs_object`) in the Support request. Verify first that each object is held in its archive Release (re-download and hash).
+Only after P6 (baseline published and verified, earlier generations retired by decision, CI without LFS, `.gitattributes` `filter=lfs` rules removed). GitHub deletes LFS objects only through repository deletion or Support; include the 11 LFS object ids (`purge_candidates.json` → `lfs_object`) in the Support request. Verify first that each of the 4 current objects is held in `efit-baseline-v1` (re-download and hash); the 7 earlier ones are retired and have no archive.
 
 ## 9. Rollback
 

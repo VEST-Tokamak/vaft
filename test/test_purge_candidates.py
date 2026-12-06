@@ -78,7 +78,7 @@ def history(tmp_path_factory, pc):
     _write(repo, "test/data/copy_of_layout.json", _payload("layout"))
     _git(repo, "add", "-A")
     _git(repo, "commit", "-qm", "two")
-    blob = lambda path: _git(repo, "rev-parse", f"HEAD:{path}").strip()  # noqa: E731
+    blob = lambda path: _git(repo, "rev-parse", f"HEAD:{path}").strip()
     lock = {
         "release_min_bytes": MIN,
         "references": [{"reference_id": "vest-39915-x-v2", "status": "published", "assets": [
@@ -159,7 +159,7 @@ def test_a_decided_question_that_is_not_a_retirement_does_not_retire(history, pc
 
 
 def test_paths_outside_the_scanned_layout_are_reported(history, pc, tmp_path):
-    repo, s, *_ = history
+    repo, *_ = history
     # The same bytes under an old top-level layout: the rewrite deletes them there too.
     clone = tmp_path / "clone"
     subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
@@ -178,3 +178,58 @@ def test_a_current_payload_retired_by_decision_is_scenario_a(history, pc):
     files = [{**registry["files"][0], "questions": ["Q5"]}]
     rows = _by_sha(pc.classify(repo, lock, {**registry, "files": files}, ["refs/heads/develop"]))
     assert (rows[s["legacy_new"]]["status"], rows[s["legacy_new"]]["scenario"]) == ("retired", "A")
+
+
+def _decision(**rule):
+    return {"decisions": [{"id": "d1", "decided": "2026-12-06", "record": "https://example/207", **rule}]}
+
+
+def test_a_reference_id_retirement_moves_its_bytes_to_scenario_a(history, pc):
+    repo, s, _, lock, registry = history
+    decisions = _decision(reference_ids=["vest-39915-x-v1"], groups=["samples.shot.representations"])
+    rows = _by_sha(pc.classify(repo, lock, registry, ["refs/heads/develop"], None, decisions))
+    row = rows[s["old"]]
+    assert (row["status"], row["scenario"], row["decision"]) == ("retired", "A", "d1")
+    # A retired layout has no reference id: the decision does not reach it.
+    assert rows[s["layout"]]["status"] == "needs_archive"
+
+
+def test_unpinned_bytes_of_a_locked_id_need_the_explicit_flag(history, pc):
+    repo, s, _, lock, registry = history
+    # The lock still carries v1 at other bytes: the old bytes are an earlier version of a reused id.
+    reused = {**lock, "references": lock["references"] + [
+        {"reference_id": "vest-39915-x-v1", "status": "published", "assets": []}]}
+    without = pc.classify(repo, reused, registry, ["refs/heads/develop"], None,
+                          _decision(reference_ids=["unrelated"]))
+    assert _by_sha(without)[s["old"]]["status"] == "needs_archive"
+    with_flag = pc.classify(repo, reused, registry, ["refs/heads/develop"], None,
+                            _decision(reference_ids=["unrelated"], include_unpinned_bytes_of_locked_ids=True))
+    assert _by_sha(with_flag)[s["old"]]["status"] == "retired"
+    assert with_flag["summary"]["decision:d1"]["blobs"] == 1
+
+
+def _pointer(oid: str, size: int) -> bytes:
+    return f"version https://git-lfs.github.com/spec/v1\noid sha256:{oid}\nsize {size}\n".encode()
+
+
+def test_efit_generations_follow_the_lock_and_the_decision(tmp_path, pc):
+    repo = tmp_path / "efit"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "develop")
+    old, older, cur = ("a" * 64), ("b" * 64), ("c" * 64)
+    for oid in (older, old, cur):
+        _write(repo, "vaft/data/efit/ec129129.ddd", _pointer(oid, 19305664))
+        _git(repo, "add", "-A")
+        _git(repo, "commit", "-qm", oid[0])
+    lock = {"release_min_bytes": MIN, "references": [], "projections": []}
+    registry: dict = {}
+    efit = lambda status: {"release_tag": "efit-baseline-v1", "baseline": {
+        "status": status, "assets": [{"asset": "x__ec129129.ddd", "sha256": cur}]}}
+    by_oid = lambda result: {r["lfs_object"]["sha256"]: r for r in result["rows"]}
+    rows = by_oid(pc.classify(repo, lock, registry, ["refs/heads/develop"], efit("published"),
+                              _decision(efit_lfs_objects=[old])))
+    assert (rows[cur]["status"], rows[cur]["scenario"]) == ("published", "A")
+    assert (rows[old]["status"], rows[old]["decision"]) == ("retired", "d1")
+    assert rows[older]["status"] == "efit_baseline"
+    pending = by_oid(pc.classify(repo, lock, registry, ["refs/heads/develop"], efit("pending"), None))
+    assert {r["status"] for r in pending.values()} == {"efit_baseline"}

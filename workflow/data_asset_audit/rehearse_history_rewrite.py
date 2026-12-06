@@ -34,7 +34,6 @@ from __future__ import annotations
 
 import argparse
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -44,7 +43,7 @@ from typing import Any
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-import purge_candidates  # noqa: E402
+import purge_candidates
 
 #: Refs scenario B drops (gh-pages backups; #2117 retention decision, not approved).
 GH_PAGES_BACKUP_REFS = ("refs/heads/backup/gh-pages-20261021", "refs/tags/archive/gh-pages-develop")
@@ -165,20 +164,22 @@ def classify_ref_changes(before: dict[str, str], after: dict[str, str]) -> dict[
 def rehearse(args: argparse.Namespace) -> dict[str, Any]:
     work = Path(args.workdir)
     work.mkdir(parents=True, exist_ok=True)
-    repo = work / f"{args.scenario}.git"
+    label = args.scenario + "".join(f"-without-{d}" for d in args.exclude_decision)
+    repo = work / f"{label}.git"
     t0 = time.time()
     copy_mirror(Path(args.mirror), repo)
     before = refs(repo)
     result: dict[str, Any] = {
         "scenario": args.scenario,
+        "excluded_decisions": args.exclude_decision,
         "mirror_refs": len(before),
         "mirror_size_pack_kib": size_pack_kib(Path(args.mirror)),
         "filter_repo_version": run(args.filter_repo, "--version").strip(),
         "git_version": run("git", "--version").strip(),
     }
     if args.scenario != "control":
-        ids = purge_candidates.list_ids(Path(args.candidates), args.scenario)
-        ids_file = work / f"{args.scenario}-blob-ids.txt"
+        ids = purge_candidates.list_ids(Path(args.candidates), args.scenario, args.exclude_decision)
+        ids_file = work / f"{label}-blob-ids.txt"
         ids_file.write_text("\n".join(ids) + "\n")
         result["stripped_blob_ids"] = len(ids)
         if args.scenario == "B":
@@ -202,8 +203,8 @@ def rehearse(args: argparse.Namespace) -> dict[str, Any]:
         if args.keep_maps:
             dst = Path(args.keep_maps)
             dst.mkdir(parents=True, exist_ok=True)
-            shutil.copy(meta / "commit-map", dst / f"commit-map-{args.scenario}.txt")
-            shutil.copy(meta / "ref-map", dst / f"ref-map-{args.scenario}.txt")
+            shutil.copy(meta / "commit-map", dst / f"commit-map-{label}.txt")
+            shutil.copy(meta / "ref-map", dst / f"ref-map-{label}.txt")
     after = refs(repo)
     result["refs"] = classify_ref_changes(before, after)
     t = time.time()
@@ -211,7 +212,7 @@ def rehearse(args: argparse.Namespace) -> dict[str, Any]:
     run("git", "-C", str(repo), *REPACK_CONFIG, "gc", "--prune=now", "--aggressive", "--quiet", capture=False)
     result["gc_seconds"] = round(time.time() - t, 1)
     result["size_pack_kib"] = size_pack_kib(repo)
-    clone = work / f"{args.scenario}-clone"
+    clone = work / f"{label}-clone"
     if clone.exists():
         shutil.rmtree(clone)
     run("git", "clone", "--quiet", "--no-local", "--no-checkout", str(repo), str(clone), capture=False)
@@ -239,6 +240,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--mirror", required=True)
     p.add_argument("--candidates", required=True)
     p.add_argument("--scenario", choices=("control", "A", "B"), required=True)
+    p.add_argument("--exclude-decision", action="append", default=[],
+                   help="leave out the rows a retirement_decisions.yaml entry retired (repeatable): "
+                        "the difference to the full scenario measures that decision on its own")
     p.add_argument("--workdir", required=True)
     p.add_argument("--output", required=True)
     p.add_argument("--keep-maps", help="directory to copy commit-map/ref-map into")
