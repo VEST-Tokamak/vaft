@@ -1,0 +1,173 @@
+"""The #207 purge candidate generator classifies history by archive status.
+
+``workflow/data_asset_audit/purge_candidates.py`` decides which blobs a history
+rewrite may strip. These checks run it on a throw-away git repository with a
+synthetic lock and registry: published bytes and decided retirements are
+scenario A, superseded bytes and open questions only scenario B, and the
+current wheel projection, small files and a kept tip's fixtures are never
+candidates.
+"""
+
+from __future__ import annotations
+
+import gzip
+import hashlib
+import importlib.util
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SCRIPT = ROOT / "workflow" / "data_asset_audit" / "purge_candidates.py"
+MIN = 1000
+
+
+@pytest.fixture(scope="module")
+def pc():
+    sys.path.insert(0, str(SCRIPT.parent))
+    spec = importlib.util.spec_from_file_location("purge_candidates", SCRIPT)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def _git(repo: Path, *args: str) -> str:
+    env = {**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t",
+           "GIT_COMMITTER_EMAIL": "t@t"}
+    return subprocess.run(["git", "-C", str(repo), *args], check=True, stdout=subprocess.PIPE,
+                          text=True, env=env).stdout
+
+
+def _payload(tag: str) -> bytes:
+    return gzip.compress((tag * 4000).encode(), mtime=0)[: MIN * 3] + tag.encode() * MIN
+
+
+def _write(repo: Path, path: str, data: bytes) -> str:
+    target = repo / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_bytes(data)
+    return hashlib.sha256(data).hexdigest()
+
+
+@pytest.fixture(scope="module")
+def history(tmp_path_factory, pc):
+    repo = tmp_path_factory.mktemp("repo")
+    _git(repo, "init", "-q", "-b", "develop")
+    s = {}
+    # 1: superseded sample version (recorded by an old manifest), a retired layout,
+    # a superseded legacy blob, a small source record.
+    s["old"] = _write(repo, "vaft/data/samples/39915/omas.json.gz", _payload("old"))
+    _write(repo, "vaft/data/samples/39915/manifest.yaml",
+           f"reference_id: vest-39915-x-v1\nrepresentations:\n  omas:\n    sha256: {s['old']}\n".encode())
+    _write(repo, "vaft/data/samples/39915/source/config.yaml", b"small: true\n")
+    s["layout"] = _write(repo, "vaft/data/omas/39915.json", _payload("layout"))
+    s["legacy_old"] = _write(repo, "vaft/data/legacy/shot_1.json.gz", _payload("legacy-old"))
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "one")
+    # 2: published version, current wheel projection, current legacy payload, a fixture
+    # that shares the retired layout's bytes.
+    (repo / "vaft/data/omas/39915.json").unlink()
+    s["new"] = _write(repo, "vaft/data/samples/39915/omas.json.gz", _payload("new"))
+    _write(repo, "vaft/data/samples/39915/manifest.yaml",
+           f"reference_id: vest-39915-x-v2\nrepresentations:\n  omas:\n    sha256: {s['new']}\n".encode())
+    s["wheel"] = _write(repo, "vaft/data/wheel_samples/39915/omas.json.gz", _payload("wheel"))
+    s["legacy_new"] = _write(repo, "vaft/data/legacy/shot_1.json.gz", _payload("legacy-new"))
+    _write(repo, "test/data/copy_of_layout.json", _payload("layout"))
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-qm", "two")
+    blob = lambda path: _git(repo, "rev-parse", f"HEAD:{path}").strip()  # noqa: E731
+    lock = {
+        "release_min_bytes": MIN,
+        "references": [{"reference_id": "vest-39915-x-v2", "status": "published", "assets": [
+            {"path": "omas.json.gz", "asset": "vest-39915-x-v2__omas.json.gz", "size": 1,
+             "sha256": s["new"]}]}],
+        "projections": [{"reference_id": "vest-39915-x-v2-wheel", "files": [
+            {"path": "omas.json.gz", "sha256": s["wheel"]}]}],
+    }
+    old_legacy_blob = _git(repo, "rev-parse", "HEAD~1:vaft/data/legacy/shot_1.json.gz").strip()
+    registry = {
+        "owner_questions": [{"id": "Q5", "status": "decided", "decision": "retire"},
+                            {"id": "Q2", "status": "open"}],
+        "files": [{"git_blob": blob("vaft/data/legacy/shot_1.json.gz"), "sha256": s["legacy_new"],
+                   "role": "raw_acquisition", "retention": "migrate_release", "questions": ["Q2"]}],
+        "history": [{"git_blob": old_legacy_blob, "sha256": s["legacy_old"], "purge_candidate": True,
+                     "questions": ["Q5"]}],
+    }
+    result = pc.classify(repo, lock, registry, ["refs/heads/develop"])
+    return repo, s, result, lock, registry
+
+
+def _by_sha(result):
+    return {r["sha256"]: r for r in result["rows"]}
+
+
+def test_published_bytes_are_scenario_a(history):
+    _, s, result, *_ = history
+    row = _by_sha(result)[s["new"]]
+    assert (row["status"], row["scenario"]) == ("published", "A")
+    assert row["reference_ids"] == ["vest-39915-x-v2"]
+
+
+def test_decided_retirement_is_scenario_a_open_question_is_b(history):
+    _, s, result, *_ = history
+    rows = _by_sha(result)
+    assert rows[s["legacy_old"]]["status"] == "retired"
+    assert rows[s["legacy_old"]]["scenario"] == "A"
+    assert rows[s["legacy_new"]]["status"] == "blocked_owner"
+    assert rows[s["legacy_new"]]["scenario"] == "B"
+
+
+def test_superseded_version_needs_archive_and_names_its_reference(history):
+    _, s, result, *_ = history
+    row = _by_sha(result)[s["old"]]
+    assert (row["status"], row["scenario"]) == ("needs_archive", "B")
+    assert row["reference_ids"] == ["vest-39915-x-v1"]
+    assert row["first_commit"] and row["last_removed_commit"]
+
+
+def test_wheel_projection_and_small_files_are_never_candidates(history):
+    _, s, result, *_ = history
+    assert s["wheel"] not in _by_sha(result)
+    assert result["excluded"]["current_wheel_projection"]["blobs"] == 1
+    assert all(r["raw_bytes"] >= MIN for r in result["rows"] if r["status"] != "efit_baseline")
+
+
+def test_blob_shared_with_a_kept_fixture_is_protected(history, pc, tmp_path):
+    _, s, result, *_ = history
+    row = _by_sha(result)[s["layout"]]
+    assert row["protected_by"] == ["refs/heads/develop:test/data/copy_of_layout.json"]
+    out = tmp_path / "c.json"
+    out.write_text(__import__("json").dumps({"candidates": result["rows"]}))
+    ids_b = pc.list_ids(out, "B")
+    assert row["blob"] not in ids_b
+    ids_a = pc.list_ids(out, "A")
+    assert set(ids_a) < set(ids_b)
+    assert {r["blob"] for r in result["rows"] if r["scenario"] == "A"} == set(ids_a)
+
+
+def test_a_decided_question_that_is_not_a_retirement_does_not_retire(history, pc):
+    repo, s, _, lock, registry = history
+    archived = {**registry, "owner_questions": [
+        {"id": "Q5", "status": "decided", "decision": "Release references, archived first"},
+        {"id": "Q2", "status": "open"}]}
+    rows = _by_sha(pc.classify(repo, lock, archived, ["refs/heads/develop"]))
+    assert rows[s["legacy_old"]]["status"] == "blocked_owner"
+    assert rows[s["legacy_old"]]["scenario"] == "B"
+
+
+def test_paths_outside_the_scanned_layout_are_reported(history, pc, tmp_path):
+    repo, s, *_ = history
+    # The same bytes under an old top-level layout: the rewrite deletes them there too.
+    clone = tmp_path / "clone"
+    subprocess.run(["git", "clone", "-q", str(repo), str(clone)], check=True)
+    _git(clone, "checkout", "-q", "-B", "develop")
+    _write(clone, "VEST/data/39915.json", _payload("old"))
+    _git(clone, "add", "-A")
+    _git(clone, "commit", "-qm", "old layout copy")
+    occ = pc.blob_occurrences(clone, pathspecs=())
+    blob = _git(clone, "rev-parse", "HEAD:VEST/data/39915.json").strip()
+    assert "VEST/data/39915.json" in occ[blob]["paths"]
+    assert "vaft/data/samples/39915/omas.json.gz" in occ[blob]["paths"]
