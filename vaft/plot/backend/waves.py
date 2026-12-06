@@ -10,6 +10,8 @@ from vaft.plot.models import LineSeries, Series, WavePowerBudget
 
 from .access import array, count, get
 
+__all__ = []  # The registered waves plots are public; the extraction is not.
+
 _WAVE = "waves.coherent_wave.{i}"
 _BEAM = f"{_WAVE}.beam_tracing.{{j}}.beam.{{k}}"
 _GLOBAL = f"{_WAVE}.global_quantities.{{j}}"

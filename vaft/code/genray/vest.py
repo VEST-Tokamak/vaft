@@ -14,6 +14,8 @@ from vaft.ods_access import path_value
 
 from .config import GENRAYConfig
 
+__all__ = ["prepare_vest_ec_scenario"]
+
 
 def prepare_vest_ec_scenario(
     ods: Any,

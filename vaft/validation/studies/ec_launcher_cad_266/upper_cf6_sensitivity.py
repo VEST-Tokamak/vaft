@@ -27,9 +27,10 @@ def _compare_rays(rays):
 
 
 def _plot_ports(directory, cases):
-    from matplotlib import pyplot as plt
+    from matplotlib.figure import Figure
 
-    fig, (rz, xy) = plt.subplots(1, 2, figsize=(11, 5), layout="constrained")
+    fig = Figure(figsize=(11, 5), layout="constrained")
+    rz, xy = fig.subplots(1, 2)
     mapped = {f"{port} ({phi_deg:g}°)": ods for port, phi_deg, ods in cases}
     reference = cases[0][2]
     outline = "equilibrium.time_slice.0.boundary.outline"
@@ -51,7 +52,6 @@ def _plot_ports(directory, cases):
     xy.legend(loc="center", fontsize=8, title="Port azimuth")
     fig.suptitle("Upper CF6 azimuth sensitivity · translated VEST #48224 at 300 ms")
     fig.savefig(directory / "upper_cf6_trajectories.png", dpi=180)
-    plt.close(fig)
 
 
 def main(directory: Path) -> None:

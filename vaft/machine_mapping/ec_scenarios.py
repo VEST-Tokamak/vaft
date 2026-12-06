@@ -10,6 +10,8 @@ from pathlib import Path
 from .registry import port_phi
 from .utils import load_yaml
 
+__all__ = ["ec_scenario_catalog", "resolve_ec_scenario"]
+
 _CATALOG = Path(__file__).with_name("ec_scenarios.yaml")
 
 

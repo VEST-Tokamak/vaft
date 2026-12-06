@@ -12,6 +12,15 @@ from ..style import finalize, resolve_axes
 from .geometry import render_geometry_3d_layers, render_geometry_layers
 from .lines import render_line_series
 
+__all__ = [
+    "waves_geometry3d",
+    "waves_geometry_poloidal",
+    "waves_geometry_topview",
+    "waves_overview_power_budget",
+    "waves_profile_electron_absorption",
+    "waves_profile_wavevector",
+]
+
 
 @renderer(domain="waves", subject="waves", view="geometry", quantity="poloidal",
           model=GeometryLayers, ids=("waves",), description="Traced ray paths in the R–Z plane.")

@@ -78,6 +78,11 @@ def _page(rows: list, limit: int) -> tuple[dict[str, Any], list[str]]:
     return {"total": len(rows), "items": rows[:limit]}, notes
 
 
+def _paged() -> Bounded:
+    """A converter that keeps a whole :func:`_page`: its ``limit`` may reach MAX_LIMIT."""
+    return Bounded(max_items=MAX_LIMIT)
+
+
 def _finish(payload: Any, *, converter: Bounded | None = None, notes=(), converted: bool = False) -> dict[str, Any]:
     """``payload`` as bounded JSON with its ``truncated`` record.
 
@@ -266,7 +271,7 @@ def search_formulas(text: str, category: str | None = None, limit: int = 50) -> 
     except (KeyError, ValueError) as error:
         raise ToolInputError(_message(error)) from None
     page, notes = _page([_catalog_row(s) for s in specs], limit)
-    return _finish({"query": text, "category": category, **page}, notes=notes)
+    return _finish({"query": text, "category": category, **page}, converter=_paged(), notes=notes)
 
 
 def describe_formula(name: str) -> dict[str, Any]:
@@ -298,7 +303,7 @@ def search_processes(text: str, category: str | None = None, limit: int = 50) ->
     except (KeyError, ValueError) as error:
         raise ToolInputError(_message(error)) from None
     page, notes = _page([_catalog_row(s) for s in specs], limit)
-    return _finish({"query": text, "category": category, **page}, notes=notes)
+    return _finish({"query": text, "category": category, **page}, converter=_paged(), notes=notes)
 
 
 def describe_process(name: str) -> dict[str, Any]:
@@ -392,7 +397,7 @@ def list_plots(
         for record in _plot_catalog(query=query, domain=domain, subject=subject, view=view, status=status)
     ]
     page, notes = _page(rows, limit)
-    return _finish({"query": query, **page}, notes=notes)
+    return _finish({"query": query, **page}, converter=_paged(), notes=notes)
 
 
 def describe_plot(name: str) -> dict[str, Any]:
