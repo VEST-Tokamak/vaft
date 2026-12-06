@@ -177,7 +177,10 @@ jobs:
           enableCrossOsArchive: true
 
       - name: Fetch the reference samples and the EFIT baseline into the cache
+        # bash: a multi-line pwsh step on Windows reports only its last command.
+        shell: bash
         run: |
+          set -e
           vaft data fetch
           python -m vaft.code.efit.tables dir
 
@@ -380,7 +383,10 @@ jobs:
           enableCrossOsArchive: true
 
       - name: Fetch the reference samples and the EFIT baseline into the cache
+        # bash: a multi-line pwsh step on Windows reports only its last command.
+        shell: bash
         run: |
+          set -e
           vaft data fetch
           python -m vaft.code.efit.tables dir
 

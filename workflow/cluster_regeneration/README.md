@@ -93,7 +93,7 @@ execution policy `VAFT_EXECUTION_POLICY` + `VAFT_EXECUTION_APPROVAL`.
 ```bash
 cp workflow/cluster_regeneration/site.example.env ~/.config/vaft/regen.env   # fill in; chmod 600
 . ~/.config/vaft/regen.env
-mkdir -p $REGEN_ROOT/{raw,efit-ddd}            # efit-ddd: optional pre-staged baseline tables (else downloaded)
+mkdir -p $REGEN_ROOT/{raw,efit-ddd}            # efit-ddd: optional, all six baseline files (else downloaded)
 cp workflow/cluster_regeneration/{*.sh,srvns,harvest.py,compare_stage.py,kdiff.py,regen-config.yaml} $REGEN_ROOT/
 cp workflow/cluster_regeneration/env.example.sh $REGEN_ROOT/env.sh   # adapt EFITHOME/CHEASEHOME/GPECHOME
 PIN=<develop sha> bash $REGEN_ROOT/setup_env.sh  # the pin must contain vaft.database.campaign

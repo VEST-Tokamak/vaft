@@ -782,6 +782,10 @@ def green_table_dir(
         raise GreenTableUnavailable(f"EFIT table directory {directory} does not exist")
     if _holds_tables(directory):
         return table_dir_text(directory) if strict else os.fspath(table_dir)
+    if not strict and any(directory.glob("ec*.ddd")):
+        # Tables of its own, if not every file its manifest lists (a user copy
+        # without brzgfc.dat/mhdout.dat): the caller's to vouch for, as before.
+        return os.fspath(table_dir)
     identity = table_calculation_identity(directory)
     if identity is None:
         if not strict:

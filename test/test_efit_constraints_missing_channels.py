@@ -373,6 +373,12 @@ def test_kfile_clamps_bpol_probe_to_the_real_machine_probe_count(full_constraint
     config = _build_kfile_config(
         nbcoil=len(ods["equilibrium.time_slice.0.constraints.pf_current"])
     )
+    # A constraints product from before #2331 stores the packaged directory,
+    # which no longer holds the tables; the k-file writer resolves it too.
+    parameters = ods["equilibrium.code.parameters"]
+    for index in range(len(times)):
+        parameters[f"time_slice.{index}.IN1.INPUT_DIR"] = efit_table_dir + "/"
+        parameters[f"time_slice.{index}.IN1.TABLE_DIR"] = efit_table_dir + "/"
     kfile_dir = tmp_path / "magpri-kfile"
     generate_kfile(ods, SHOT, save_dir=str(kfile_dir), config=config)
     kfiles = sorted((kfile_dir / "kfile").glob("*"))

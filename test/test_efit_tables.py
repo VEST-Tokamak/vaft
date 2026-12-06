@@ -10,7 +10,6 @@ import hashlib
 import http.server
 import importlib.util
 import json
-import os
 import shutil
 import struct
 import subprocess
@@ -34,9 +33,6 @@ from vaft.code.efit.efund import (
 
 REPO = Path(__file__).resolve().parents[1]
 PACKAGED = REPO / "vaft" / "data" / "efit"
-#: Read before the autouse fixture points the cache at tmp_path: the real
-#: baseline test uses the caller's (CI's prefetched) cache.
-_CALLER_ENV = {name: os.environ.get(name) for name in ("VAFT_CACHE_DIR", "VAFT_OFFLINE")}
 
 
 # -- a small synthetic table ------------------------------------------------
@@ -138,9 +134,22 @@ def server(baseline):
     httpd.server_close()
 
 
+@pytest.fixture
+def cache_root(tmp_path):
+    """The cache root: under a short temporary directory, because a view handed
+    to EFIT must fit its 100-character TABLE_DIR, which pytest's tmp_path does
+    not on macOS or the GitHub runners."""
+    import tempfile
+
+    roots = [root for root in ("/tmp", tempfile.gettempdir()) if Path(root).is_dir()]
+    directory = Path(tempfile.mkdtemp(prefix="gc", dir=min(roots, key=len)))
+    yield directory / "cache"
+    shutil.rmtree(directory, ignore_errors=True)
+
+
 @pytest.fixture(autouse=True)
-def isolated(tmp_path, monkeypatch):
-    monkeypatch.setenv("VAFT_CACHE_DIR", str(tmp_path / "cache"))
+def isolated(cache_root, monkeypatch):
+    monkeypatch.setenv("VAFT_CACHE_DIR", str(cache_root))
     monkeypatch.delenv(tables.OFFLINE_ENV, raising=False)
     for name in ("EFITHOME", "EFIT"):
         monkeypatch.delenv(name, raising=False)
@@ -280,7 +289,8 @@ def test_the_committed_lock_is_published_and_current_without_the_tables():
     # objects, verified when the lock was written from them in #2330).
     manifest = json.loads((PACKAGED / "efund_table_manifest.json").read_text(encoding="utf-8"))
     for name, asset in assets.items():
-        assert manifest["table"]["files"][name] == {"sha256": asset["sha256"], "size": asset["size"]}, name
+        pinned = manifest["table"]["files"][name]
+        assert (pinned["sha256"], pinned["size"]) == (asset["sha256"], asset["size"]), name
     assert tables.check_baseline_lock() == []
 
 
@@ -348,7 +358,7 @@ def test_baseline_resolves_to_a_verified_checkout(baseline, monkeypatch):
     assert resolved.runnable
 
 
-def test_baseline_downloads_verifies_and_then_uses_the_cache(baseline, server, tmp_path, monkeypatch):
+def test_baseline_downloads_verifies_and_then_uses_the_cache(baseline, server, tmp_path, monkeypatch, cache_root):
     checkout, lock = baseline
     _efund_must_not_run(monkeypatch)
     (checkout / "rv33.ddd").write_bytes(b"version https://git-lfs.github.com/spec/v1\n")  # an LFS pointer
@@ -357,7 +367,7 @@ def test_baseline_downloads_verifies_and_then_uses_the_cache(baseline, server, t
     for asset in lock["baseline"]["assets"]:
         assert hashlib.sha256((resolved.directory / asset["path"]).read_bytes()).hexdigest() == asset["sha256"]
     # EFIT gets a view: the verified tables plus this package's companions.
-    namespace = tmp_path / "cache" / "references" / "efit-baseline"
+    namespace = cache_root / "references" / "efit-baseline"
     key = resolved.identity[: tables.ENTRY_KEY_CHARS]
     assert resolved.directory.parent == namespace and resolved.directory.name.startswith(f"{key}-")
     assert (resolved.directory / "mhdin.dat").read_bytes() == (checkout / "mhdin.dat").read_bytes()
@@ -399,14 +409,14 @@ def test_a_damaged_baseline_cache_entry_is_reported_not_returned(baseline, serve
         tables.resolve_green_table(table_dir=checkout, lock=lock, base_url=server["url"])
 
 
-def test_baseline_download_with_wrong_bytes_leaves_nothing(baseline, server, tmp_path, monkeypatch):
+def test_baseline_download_with_wrong_bytes_leaves_nothing(baseline, server, tmp_path, monkeypatch, cache_root):
     checkout, lock = baseline
     shutil.rmtree(checkout)
     name = next(a["asset"] for a in lock["baseline"]["assets"] if a["path"] == "ec33.ddd")
     server["served"][name] = server["served"][name][:-1] + b"\x00"
     with pytest.raises(tables.GreenTableUnavailable, match="lock says"):
         tables.resolve_green_table(table_dir=checkout, lock=lock, base_url=server["url"])
-    namespace = tmp_path / "cache" / "references" / "efit-baseline"
+    namespace = cache_root / "references" / "efit-baseline"
     assert [p.name for p in namespace.iterdir() if not p.name.startswith(".")] == []
     assert not [p for p in namespace.iterdir() if p.name.endswith(".part")]
 
@@ -447,12 +457,12 @@ def test_a_directory_holding_its_tables_is_used_as_given(baseline, server):
     assert server["requests"] == []
 
 
-def test_inputs_without_tables_resolve_to_a_verified_runnable_view(baseline, server, tmp_path):
+def test_inputs_without_tables_resolve_to_a_verified_runnable_view(baseline, server, tmp_path, cache_root):
     checkout, lock = baseline
     _strip_tables(checkout, lock)
     text = tables.green_table_dir(checkout, lock=lock, base_url=server["url"])
     view = Path(text)
-    assert text.endswith("/") and view.parent == tmp_path / "cache" / "references" / "efit-baseline"
+    assert text.endswith("/") and view.parent == cache_root / "references" / "efit-baseline"
     for asset in lock["baseline"]["assets"]:
         assert hashlib.sha256((view / asset["path"]).read_bytes()).hexdigest() == asset["sha256"]
     assert (view / "mhdin.dat").read_bytes() == (checkout / "mhdin.dat").read_bytes()
@@ -480,7 +490,7 @@ def test_the_non_strict_form_never_rewrites_what_it_cannot_resolve(tmp_path):
         tables.green_table_dir(tmp_path)
 
 
-def test_the_constraint_writer_points_table_dir_at_the_resolved_view(baseline, server, monkeypatch, tmp_path):
+def test_the_constraint_writer_points_table_dir_at_the_resolved_view(baseline, server, monkeypatch, tmp_path, cache_root):
     from vaft.code.efit import kfile
 
     checkout, lock = baseline
@@ -488,8 +498,9 @@ def test_the_constraint_writer_points_table_dir_at_the_resolved_view(baseline, s
     seen = []
 
     def resolve(table_dir, **kwargs):
-        seen.append(table_dir)
-        return tables.green_table_dir(table_dir, lock=lock, base_url=server["url"], **kwargs)
+        resolved = tables.green_table_dir(table_dir, lock=lock, base_url=server["url"], **kwargs)
+        seen.append((table_dir, resolved))
+        return resolved
 
     monkeypatch.setattr(tables, "green_table_dir", resolve)
     monkeypatch.setattr(kfile, "REQUIRED_CONSTRAINT_INPUTS", {})
@@ -498,28 +509,10 @@ def test_the_constraint_writer_points_table_dir_at_the_resolved_view(baseline, s
     # test_efit_constraints_missing_channels.
     with pytest.raises(Exception) as caught:
         kfile.generate_constraints_ods({}, 39915, str(tmp_path), str(checkout) + "/", [0.3], [], [])
-    assert not isinstance(caught.value, tables.GreenTableUnavailable)
-    assert seen == [str(checkout) + "/"]
-
-
-def test_the_packaged_inputs_resolve_to_the_published_baseline(monkeypatch):
-    """The real thing: vaft/data/efit has no tables, and resolves to the locked bytes.
-
-    Downloads once when the cache is empty; CI prefetches it and runs this
-    with VAFT_OFFLINE=1.
-    """
-    for name, value in _CALLER_ENV.items():  # the caller's cache and offline switch, not the tmp ones
-        if value is None:
-            monkeypatch.delenv(name, raising=False)
-        else:
-            monkeypatch.setenv(name, value)
-    lock = tables.load_baseline_lock()
-    view = Path(tables.green_table_dir())
-    for asset in lock["baseline"]["assets"]:
-        path = view / asset["path"]
-        assert path.stat().st_size == asset["size"], asset["path"]
-    assert table_calculation_identity(view) == tables.baseline_identity(lock)
-    assert (view / "mhdin.dat").read_bytes() == (PACKAGED / "mhdin.dat").read_bytes()
+    assert not isinstance(caught.value, (tables.GreenTableUnavailable, ValueError))
+    [(given, resolved)] = seen
+    assert given == str(checkout) + "/"
+    assert Path(resolved).parent == cache_root / "references" / "efit-baseline"
 
 
 @pytest.mark.parametrize("value, expected", [("1", True), ("true", True), (" Yes ", True), ("0", False), ("", False)])
@@ -543,7 +536,7 @@ def _fake_generator(calls, nml):
     return generate
 
 
-def test_another_identity_is_generated_with_efund_and_then_cached(baseline, other_identity, monkeypatch, tmp_path):
+def test_another_identity_is_generated_with_efund_and_then_cached(baseline, other_identity, monkeypatch, tmp_path, cache_root):
     checkout, lock = baseline
     calls = []
     monkeypatch.setattr(tables, "_efund_available", lambda config: True)
@@ -551,7 +544,7 @@ def test_another_identity_is_generated_with_efund_and_then_cached(baseline, othe
     monkeypatch.setattr(efund_module, "generate_era_table", _fake_generator(calls, _namelist(in5__rleft=0.08)))
     resolved = tables.resolve_green_table(era="era-2507", table_dir=checkout, lock=lock)
     assert resolved.source == "generated" and not resolved.baseline
-    assert resolved.directory.parent == tmp_path / "cache" / "generated" / "efund"
+    assert resolved.directory.parent == cache_root / "generated" / "efund"
     assert table_calculation_identity(resolved.directory) == other_identity
     assert resolved.record["era"] == "era-2507" and len(calls) == 1
     assert not (resolved.directory / "table").exists()
