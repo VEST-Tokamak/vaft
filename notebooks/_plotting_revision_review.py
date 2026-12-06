@@ -26,7 +26,7 @@ import vaft.omas
 import vaft.plot
 from vaft.plot.environment import default_interaction_backend, detect_environment
 
-ods = vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+ods = vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
 environment = detect_environment()
 print(f"environment: {environment}  -> interactive backend {default_interaction_backend(environment)!r}")
 

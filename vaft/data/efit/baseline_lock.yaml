@@ -33,7 +33,7 @@ baseline:
       mgaus1: 8
       mgaus2: 10
     schema_version: 1
-  status: pending
+  status: published
   assets:
   - path: brzgfc.dat
     asset: vest-pre-43017-pf1906-129129-all-circuits__brzgfc.dat

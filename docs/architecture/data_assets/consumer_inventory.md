@@ -1,4 +1,4 @@
-# Reference-sample consumer inventory (#2331 part a)
+# Reference-sample consumer inventory (#2331)
 
 Who reads the large reference-sample files, how they found them before #2331,
 and how they find them now. The goal is the precondition of the history purge
@@ -6,8 +6,9 @@ and how they find them now. The goal is the precondition of the history purge
 regressions, because every consumer obtains the files through the resolver of
 #2329 instead of opening `vaft/data/samples/<shot>/...` directly.
 
-Part (a) covers `test/`, the `vaft` package, `workflow/` and CI. Notebooks,
-tutorials and docs are part (b). The EFIT Green tables (#2330, PR #2601) and
+Part (a) (sections 1-6) covers `test/`, the `vaft` package, `workflow/` and
+CI. Part (b) (section 7) covers notebooks, tutorials, `docs/` and the docs
+build. The EFIT Green tables (#2330, PR #2601) and
 the legacy raw assets (#2598, PR #2602) are separate and not touched here.
 
 ## 1. The assets in scope
@@ -174,3 +175,63 @@ why CI runs the check on the full checkout first: the committed bytes are
 hashed against the lock before they are removed.
 
 The result of the local run on this branch is recorded in the pull request.
+
+## 7. Part (b): notebooks, tutorials and docs
+
+The scan covered every code cell of every notebook under `notebooks/`
+(recursively, including `notebooks/data/`) and `tutorial/`, every page and
+generator under `docs/`, and `workflow/` again, for any of the 19 file names
+or a `samples/<shot>/` path. Text that only names a file (provenance strings,
+captions, the audit script that reads git objects) needs no change.
+
+### 7.1 Consumers migrated
+
+| Consumer | Before | Now |
+| --- | --- | --- |
+| `notebooks/magnetic_diagnostics_processing.ipynb` (cells 2, 11) | `data_path("samples/{shot}/source/vest_{shot}_daq_raw.json.gz")` | `sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz")` |
+| `notebooks/plotting_sample_using_vaft_plot_module.ipynb` (cell 69) | `data_path("samples/39915/imas.nc")` | `sample_file(39915, "imas.nc")` |
+| `notebooks/_plotting_revision_review.py` | checkout path of the 39915 OMAS | `sample_file(39915, "omas.json.gz")` |
+| `docs/_guide/Examples.md`, `Installation.md`, `Data_structures.md` | "`imas.nc` needs a repository checkout" | still checkout-only from a wheel (the projection's `imas.nc` differs from the released one and is not shipped); in a checkout without the bytes it is fetched once into the cache, SHA-256 checked, and offline with an empty cache the error names `vaft data fetch 39915` |
+| `docs/build.py` `_verify_generated_from_track` | a snapshot source missing from the track was a build error | a missing source that the track's Release lock pins for a current published reference is checked against the lock's SHA-256 instead of the file |
+| `vaft/data/reference_resolver.py` `expected_files` | an installed package's projection (`vest-39915-until-efit-v5-wheel`) exposed only the two files it ships | files the projection does not list fall back to the published assets of the reference it projects, under that reference's id and status; a file the projection lists (its own bytes) never does |
+
+Only source lines changed in the notebooks: outputs are byte-identical and
+`python notebooks/_clean_outputs.py --check --base-ref origin/develop` passes.
+The notebooks were not re-executed.
+
+The resolver change was needed for the installed-package proof: before it,
+`sample_file(39915, "source/vest_39915_daq_raw.json.gz")` in a wheel install
+raised `not a Release asset` although the lock publishes that file.
+
+### 7.2 Already resolver-clean or out of scope
+
+- Tutorials 01-06 use `sample_ods` / `vaft.data.sample` and never name a
+  released file; `test/verify_tutorial.py` (no stored outputs) still passes.
+- `notebooks/data/` (`pipeline_improvement_public_vs_main`, `tglf_nn_domain`)
+  reads no released sample.
+- Not lock-listed, left as package data: `vest_tier_a`, `vest_operational_history`,
+  the Tutorial 05 MHD-stability sample, the kinetic-EFIT reference ODS.
+- EFIT Green tables (`.ddd`, LFS) and `vaft/data/legacy`: separate issues
+  (#2330, #2598).
+
+### 7.3 Proof
+
+Built from a commit equal to this branch minus the 19 files (local only), with
+`VAFT_OFFLINE=1` and a cache filled by `vaft data fetch`:
+
+- **Docs build.** `docs/build.py` snapshots the development track with
+  `git archive` (the 19 files absent), verifies the snapshot sources against
+  the lock and regenerates every data page: `DOCS GENERATORS OK`.
+- **Installed package.** A wheel of this branch (it ships only the 39915
+  projection) installed in a clean virtual environment, run outside the
+  checkout through nbclient without writing back:
+  `notebooks/magnetic_diagnostics_processing.ipynb` (raw dumps of 39915,
+  41524 and 41672 from the cache), `tutorial/01_getting_started_with_vaft.ipynb`
+  and `tutorial/04_fluctuation_diagnostics_for_plasma_perturbations_and_transient_events.ipynb`
+  all execute. `plotting_sample_using_vaft_plot_module.ipynb` reads `imas.nc`
+  and so stays checkout-only (it resolves from the cache in a checkout without
+  the bytes, like the docs build).
+- **Regression found on the way.** Part (a) routed `vaft.omas.sample`'s
+  manifest-declared equilibria through `sample_file`, which refuses the 48224
+  manifest's `../../kineticEfit/...` paths; those (never Release assets) take
+  the checkout route again.

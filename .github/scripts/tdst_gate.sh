@@ -162,6 +162,7 @@ FAIL=0
 step footprint python workflow/data_asset_audit/footprint_guard.py --base HEAD^1 --head HEAD || FAIL=1
 step ruff python -m ruff check --select F821 --output-format concise vaft/formula/ || FAIL=1
 step lock python -m vaft.data.sample_release --check || FAIL=1   # hashes the committed bytes
+step legacy_lock python -m vaft.data.legacy_release --check || FAIL=1
 step drop python workflow/reference_samples/drop_released_bytes.py || FAIL=1
 step lock_nobytes python -m vaft.data.sample_release --check || FAIL=1
 export VAFT_CACHE_DIR=$ROOT/reference-cache

@@ -231,6 +231,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_process_docstrings.py",
     # Reference-sample release lock: a reference_id never names new bytes (#2328).
     "test_sample_release.py",
+    # The vaft/data/legacy release lock and its resolver (#2598).
+    "test_legacy_release.py",
     # EFIT Green-table baseline lock, calculation identity and resolution order,
     # with EFUND and the Release mocked (#2330).
     "test_efit_tables.py",
