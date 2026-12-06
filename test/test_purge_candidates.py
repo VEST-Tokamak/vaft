@@ -290,3 +290,18 @@ def test_list_ids_can_leave_out_one_decision(pc, tmp_path):
         {"blob": "c", "scenario": "B"}]}))
     assert pc.list_ids(out, "A", ["d1"]) == ["b"]
     assert pc.list_ids(out, "B") == ["a", "b", "c"]
+
+
+def test_legacy_bytes_a_published_reference_holds_or_restores_are_scenario_a(history, pc):
+    repo, s, _, lock, registry = history
+    decided = {**registry, "owner_questions": [
+        {"id": "Q5", "status": "decided", "decision": "retire"},
+        {"id": "Q2", "status": "decided", "decision": "cleared for public distribution"}]}
+    container = {"references": [{"reference_id": "vest-1-raw-v1", "status": "published", "assets": [
+        {"asset": "vest-1-raw-v1__shot_1.h5", "sha256": "f" * 64,
+         "restores": {"path": "shot_1.json.gz", "sha256": s["legacy_new"]}}]}]}
+    row = _by_sha(pc.classify(repo, lock, decided, [], None, None, container))[s["legacy_new"]]
+    assert (row["status"], row["scenario"]) == ("published", "A")
+    pending = {"references": [{**container["references"][0], "status": "pending"}]}
+    row = _by_sha(pc.classify(repo, lock, decided, [], None, None, pending))[s["legacy_new"]]
+    assert (row["status"], row["scenario"]) == ("needs_archive", "B")

@@ -7,16 +7,17 @@
  "policy": "docs/architecture/data_assets/storage_policy.md#42-rules",
  "inputs": {
   "vaft/data/samples/release_lock.yaml": "dc3d4bc82a3cd0132ecb16373cd56c2696dc3bcdf6b82e46553561fd07f7c82d",
-  "docs/architecture/data_assets/legacy_registry.json": "303e21cc48b185273b470c507f37a9618bd05b05905bd42a1a44b9a570462ce6",
+  "docs/architecture/data_assets/legacy_registry.json": "0bf7e9230d04203c7cad1ddb7f15fbce58938e4fda407d73419de4570c5bdf57",
+  "vaft/data/samples/legacy_release_lock.yaml": "527ceedea6485e8ecce7d51cb881cd56a664ecfe6b8a0cc08ea36c49a9dd3838",
   "vaft/data/efit/baseline_lock.yaml": "8a59e3df8496004c7ce174cec27b075bd1cc7c90da39c5e457a864abbb760bcf",
   "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml": "c2239d24a07ac602d888883b92dcba54869366f41c800a505b25d5e69fa90e86"
  },
  "efit_lock_status": "published",
  "scope": {
-  "refs": 1396,
-  "pull_refs": 1349,
+  "refs": 1391,
+  "pull_refs": 1347,
   "kept_tips": {
-   "refs/heads/develop": "180999ce959c77483f68b0324ba85e295995013a",
+   "refs/heads/develop": "106e56f24df5b32ab12cf1e6e50dd98285d95aa5",
    "refs/heads/main": "548d12d2ea15524c3eaf19b7b9348480f830bb31"
   },
   "release_min_bytes": 1048576,
@@ -33,7 +34,7 @@
  "statuses": {
   "published": {
    "scenario": "A",
-   "meaning": "Bytes are a published samples-v1 asset (SHA-256 in release_lock.yaml), or an efit-baseline-v1 asset while baseline_lock.yaml says published."
+   "meaning": "Bytes are a published samples-v1 asset (SHA-256 in release_lock.yaml, or in legacy_release_lock.yaml directly or as the bytes a container asset restores), or an efit-baseline-v1 asset while baseline_lock.yaml says published."
   },
   "retired": {
    "scenario": "A",
@@ -64,24 +65,19 @@
    "packed_bytes": 1516922232
   },
   "scenario:A": {
-   "blobs": 131,
-   "raw_bytes": 2982076684,
-   "packed_bytes": 1956497399
+   "blobs": 209,
+   "raw_bytes": 3136484100,
+   "packed_bytes": 2048314374
   },
   "scenario:B": {
-   "blobs": 124,
-   "raw_bytes": 1274989391,
-   "packed_bytes": 501500484
+   "blobs": 46,
+   "raw_bytes": 1120581975,
+   "packed_bytes": 409683509
   },
   "scenario:B_cumulative": {
    "blobs": 255,
    "raw_bytes": 4257066075,
    "packed_bytes": 2457997883
-  },
-  "status:blocked_owner": {
-   "blobs": 78,
-   "raw_bytes": 154407416,
-   "packed_bytes": 91816975
   },
   "status:efit_baseline": {
    "blobs": 2,
@@ -94,9 +90,9 @@
    "packed_bytes": 405690008
   },
   "status:published": {
-   "blobs": 24,
-   "raw_bytes": 484543146,
-   "packed_bytes": 411055697
+   "blobs": 102,
+   "raw_bytes": 638950562,
+   "packed_bytes": 502872672
   },
   "status:retired": {
    "blobs": 107,
@@ -116,6 +112,168 @@
  },
  "candidates": [
   {
+   "blob": "ade9d418d43b7969cb1a935163a7bf7ee51528bd",
+   "sha256": "539d39d681ef31bb06805640c939b9713f521e711a26d71d1416d4ac73a63440",
+   "raw_bytes": 8298,
+   "packed_bytes": 6348,
+   "groups": [
+    "data.geometry_config",
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "VEST/NeTe_Shot39915_v9_rev.mat",
+    "VEST/data/NeTe_Shot39915_v9_rev.mat",
+    "vaft/data/NeTe_Shot39915_v9_rev.mat",
+    "vaft/data/legacy/NeTe_Shot39915_v9_rev.mat",
+    "vest/NeTe_Shot39915_v9_rev.mat",
+    "vest/data/NeTe_Shot39915_v9_rev.mat"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-thomson-v9rev-v1__NeTe_Shot39915_v9_rev.mat (vest-39915-thomson-v9rev-v1)",
+   "owner_questions": [
+    "Q2"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/NeTe_Shot39915_v9_rev.mat",
+    "refs/heads/main:vaft/data/legacy/NeTe_Shot39915_v9_rev.mat"
+   ],
+   "first_commit": "3a17d1f6b7a8932a9fd04ce3ab98074d4c7c459e",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
+   "scenario": "A"
+  },
+  {
+   "blob": "cab767e41fecd936d6033f77a362e8dc83977829",
+   "sha256": "e2dda6b48b2a93b967405f8d378eb3e193150c2e7eb4d149b2251aab094b6793",
+   "raw_bytes": 1787,
+   "packed_bytes": 1741,
+   "groups": [
+    "data.geometry_config",
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/46051_NeTe.mat",
+    "vaft/data/legacy/46051_NeTe.mat"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-46051-thomson-ne-te-v1__46051_NeTe.mat (vest-46051-thomson-ne-te-v1)",
+   "owner_questions": [
+    "Q2"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/46051_NeTe.mat",
+    "refs/heads/main:vaft/data/legacy/46051_NeTe.mat"
+   ],
+   "first_commit": "7d9ae0bd743580d75d94476f1fe0c837ae0588bb",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
+   "scenario": "A"
+  },
+  {
+   "blob": "2fa6146f957379276cdd645c796772020d5ae9e9",
+   "sha256": "0085e71fd4690bd7feaa9d87a881ecb27a4a52bc7505a3d45756158507086283",
+   "raw_bytes": 960,
+   "packed_bytes": 841,
+   "groups": [
+    "data.geometry_config",
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/CES_47514.mat",
+    "vaft/data/legacy/CES_47514.mat"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-47514-ces-v1__CES_47514.mat (vest-47514-ces-v1)",
+   "owner_questions": [
+    "Q2"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/CES_47514.mat",
+    "refs/heads/main:vaft/data/legacy/CES_47514.mat"
+   ],
+   "first_commit": "4310cec8d14f585c870cc142b26f3d82650f1d68",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
+   "scenario": "A"
+  },
+  {
+   "blob": "6fc434ba2b23ce1217105a0e80e36e7e0cf7bbdb",
+   "sha256": "2a4d73841aa14f0c35f6bde7ac6c151c1a405f3510f07164b13733ee2177ba56",
+   "raw_bytes": 8363,
+   "packed_bytes": 8348,
+   "groups": [
+    "data.geometry_config",
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/IDS_47518.mat",
+    "vaft/data/legacy/IDS_47518.mat"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-47518-ids-v1__IDS_47518.mat (vest-47518-ids-v1)",
+   "owner_questions": [
+    "Q2"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/IDS_47518.mat",
+    "refs/heads/main:vaft/data/legacy/IDS_47518.mat"
+   ],
+   "first_commit": "4310cec8d14f585c870cc142b26f3d82650f1d68",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
+   "scenario": "A"
+  },
+  {
+   "blob": "bc14e8109cc471eb1964519573ca7173b4e4b809",
+   "sha256": "294e0cbab17625f616ff8d6ad6bef7536e071f36ef3b9e85a0a7e1d828601ac1",
+   "raw_bytes": 40954553,
+   "packed_bytes": 17006279,
+   "groups": [
+    "data.geometry_config",
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/digitizer_17592_45531.csv",
+    "vaft/data/legacy/digitizer_17592_45531.csv"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-45531-sxr-digitizer-v1__digitizer_17592_45531.h5 (restores digitizer_17592_45531.csv) (vest-45531-sxr-digitizer-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/digitizer_17592_45531.csv",
+    "refs/heads/main:vaft/data/legacy/digitizer_17592_45531.csv"
+   ],
+   "first_commit": "a1d63741bc686026093b51aaf433a965b53fe24d",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
+   "scenario": "A"
+  },
+  {
+   "blob": "8cc44884f7bd0cd63b7b69624649bbf78e17a6da",
+   "sha256": "71475948c4035946d535370c1b2d7db989166bc4f212123838bddb0f7221cdf7",
+   "raw_bytes": 61657607,
+   "packed_bytes": 24067989,
+   "groups": [
+    "data.geometry_config",
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/digitizer_22577_45531.csv",
+    "vaft/data/legacy/digitizer_22577_45531.csv"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-45531-sxr-digitizer-v1__digitizer_22577_45531.h5 (restores digitizer_22577_45531.csv) (vest-45531-sxr-digitizer-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/digitizer_22577_45531.csv",
+    "refs/heads/main:vaft/data/legacy/digitizer_22577_45531.csv"
+   ],
+   "first_commit": "a1d63741bc686026093b51aaf433a965b53fe24d",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
+   "scenario": "A"
+  },
+  {
    "blob": "16d57916c972d464adfd65c919ebf8621b0d20eb",
    "sha256": "8653091b6a6f350ce0d6b44809e71f5beea054d5a88216b5d2bc23d4d9f6c5a7",
    "raw_bytes": 6922672,
@@ -133,7 +291,7 @@
     "refs/heads/main:vaft/data/efit/brzgfc.dat"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "c0c3218f5f7f27d1b83067767af5f5bec0f7ca3f",
+   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
    "scenario": "A"
   },
   {
@@ -158,7 +316,7 @@
     "refs/heads/main:vaft/data/efit/ec129129.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "c0c3218f5f7f27d1b83067767af5f5bec0f7ca3f",
+   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
    "scenario": "A"
   },
   {
@@ -183,7 +341,7 @@
     "refs/heads/main:vaft/data/efit/ep129129.ddd"
    ],
    "first_commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",
-   "last_removed_commit": "c0c3218f5f7f27d1b83067767af5f5bec0f7ca3f",
+   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
    "scenario": "A"
   },
   {
@@ -208,7 +366,7 @@
     "refs/heads/main:vaft/data/efit/rfcoil.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "c0c3218f5f7f27d1b83067767af5f5bec0f7ca3f",
+   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
    "scenario": "A"
   },
   {
@@ -233,7 +391,1806 @@
     "refs/heads/main:vaft/data/efit/rv129129.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "c0c3218f5f7f27d1b83067767af5f5bec0f7ca3f",
+   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
+   "scenario": "A"
+  },
+  {
+   "blob": "95eff3bc3d0429a6099f21154b79638edf61eea2",
+   "sha256": "51c63af1f1df744832dfb7e0a6b2e65585c21067d31c454d71b95b25cb4708be",
+   "raw_bytes": 276852,
+   "packed_bytes": 248415,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_305.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_305.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_305.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_305.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "70a593058d0759020791727a3446d5a330c6234d",
+   "sha256": "5e8d88a24d3f27237a012ee43cc65e2a8f1a72e557e8e5e813ef2508209a0619",
+   "raw_bytes": 276948,
+   "packed_bytes": 248716,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_305.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_305.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_305.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_305.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "4aceb393fe87560ec6d5e741b15cc11cde500e63",
+   "sha256": "cd053e3b2a0d6d0d69f77027f6499b39aced2f1cd6c941afa09418a262197af4",
+   "raw_bytes": 282094,
+   "packed_bytes": 256223,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_306.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_306.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_306.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_306.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "f79fb366386fd756d2b87db6aeaca0bc685b9b30",
+   "sha256": "4b39402aeba1e06f83fe96e5af3ef8342c3705e7e0565fcec817a99294e65efb",
+   "raw_bytes": 290079,
+   "packed_bytes": 266364,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_306.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_306.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_306.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_306.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "b131439daf6c5b49bb958599d47b3239f9433607",
+   "sha256": "f7676f96638b8b6447be9323ae7b6043a23683ef81a424376aefe6644ad9b58d",
+   "raw_bytes": 304467,
+   "packed_bytes": 284827,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_306.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_306.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_306.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_306.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "7270d465715eeaaf68547922ad79b4310a1f016e",
+   "sha256": "f50b73253a7afd8dcdec1c66fc462df1d06de943023d9a51e85d80e31ae25c31",
+   "raw_bytes": 330188,
+   "packed_bytes": 314869,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_307.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_307.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_307.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_307.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "620f119da03099f2937675b78dc94db6c03d30e8",
+   "sha256": "70e92d345b4eaa75bf0d4771632bb887a6ed127e15669ee1e9696e1f0021939c",
+   "raw_bytes": 357856,
+   "packed_bytes": 345975,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_307.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_307.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_307.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_307.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "21cd269a70fd1f3c04bbd5f6c54d6d5dc5fc396f",
+   "sha256": "c2a281f4cf9ff84500a0c949a0a6ff2337031121c79dad85eecf20791644e4cb",
+   "raw_bytes": 366629,
+   "packed_bytes": 354625,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_308.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_308.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_308.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_308.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "4c8315f48e51cdcf3ba6a8bfb5a7b1bdba92b7d3",
+   "sha256": "85555b57e56df4e5363d0e80cd6e347506c7a429e4d6196b482175705abf9a2e",
+   "raw_bytes": 366565,
+   "packed_bytes": 355160,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_308.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_308.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_308.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_308.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "0ed65c87ca69bc48ae335f8c77af545aa7b59281",
+   "sha256": "a7ea3ec6e493e2ea851c50626e6ed9fc66d29f7fc714fdcea1a21740c8ee4715",
+   "raw_bytes": 364299,
+   "packed_bytes": 352586,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_308.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_308.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_308.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_308.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "b0d568cd34eff0868464f2c3229b45492627480e",
+   "sha256": "4aa044739ff8cdbbee7c03b1c93cb100fda58f2ad08e1b39600e4e54d29c6673",
+   "raw_bytes": 371003,
+   "packed_bytes": 358595,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_309.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_309.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_309.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_309.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "7ae3437c6f552c155f812f72f951c4e5cadcdeaa",
+   "sha256": "a89d5b1b61a152bbe0b9eee1b409fb3a799dfdb65ef717c9a34c0810550f31f1",
+   "raw_bytes": 362344,
+   "packed_bytes": 349843,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_309.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_309.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_309.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_309.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "024f0b73afdbc7728c81ca5118add56804c575ba",
+   "sha256": "34d95d57caef43f600a0cbbad09d5da91410c89c57256de0e668881a82a74ada",
+   "raw_bytes": 364910,
+   "packed_bytes": 352434,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_310.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_310.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_310.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_310.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "cd2c2375e985b0b61d7a95b0eb0c9da16dc48733",
+   "sha256": "3d9dc9a459c6f7343d59013db3c83f6e629022d81e400788f1f631afdf44685b",
+   "raw_bytes": 367646,
+   "packed_bytes": 355514,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_310.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_310.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_310.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_310.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "d967d3fa447b3263436a919143fd2556b965e5f4",
+   "sha256": "f08ad840ff9b3b97b5883f6870cd41c5c6b661e359c957cb0871b1740c60d635",
+   "raw_bytes": 366184,
+   "packed_bytes": 353398,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_310.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_310.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_310.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_310.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "f20f5e4db684252dc762aacbcab033041c2501f8",
+   "sha256": "d58744413fef652f3b32e342803c5633f265ed3ac22fefcc376786cb23db0a3c",
+   "raw_bytes": 365994,
+   "packed_bytes": 354628,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_311.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_311.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_311.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_311.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "62b4d5342560549e2a108d6e0b0ef4fe665c9cb7",
+   "sha256": "203d78aeea35bf69f053fc28b7fb8ed90605892daecfda398e1e427e7aa614df",
+   "raw_bytes": 367848,
+   "packed_bytes": 355528,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_311.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_311.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_311.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_311.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "48fdd0425b04cd05ae702667779567b6118e6a6a",
+   "sha256": "9259b343a465cdc149084e9bda80d136ea528fb8aeb070216a09fab14e431171",
+   "raw_bytes": 367885,
+   "packed_bytes": 355048,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_312.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_312.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_312.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_312.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "93c7189e8ea20fac9ea5b54bac1b03a8c6290e51",
+   "sha256": "8377a27969d92b194de88c695cbd63dc3e48682d0890f4016adf9cd91dff20a1",
+   "raw_bytes": 371919,
+   "packed_bytes": 360026,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_312.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_312.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_312.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_312.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "45092e57f7ca98267d69cde7db503bca2b06f852",
+   "sha256": "577f144c7c8b0ab62b2c838f2777395e0ab3b018bf243529583704107fbd9b60",
+   "raw_bytes": 380024,
+   "packed_bytes": 368673,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_312.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_312.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_312.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_312.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "7b355e46b7ac617c8326109d118b8afbbb40e596",
+   "sha256": "42a6d8b94d29700e213f6f39d058d76667c6a649f4e7bcc137d882298246993d",
+   "raw_bytes": 380593,
+   "packed_bytes": 368687,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_313.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_313.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_313.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_313.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "f2473f75f3a357ddd032cb5abf9a67f6d5dcd151",
+   "sha256": "d844d5c1a79d3a212633e3593731657451d12c99e35f65cafec94fb3e903d99b",
+   "raw_bytes": 376921,
+   "packed_bytes": 364622,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_313.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_313.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_313.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_313.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "f71cc789e68500ca85e282965483129ea4c5719e",
+   "sha256": "36621240875d4e066602a218a72f1e07d37e097b0a1caa03e8778b4c0572a937",
+   "raw_bytes": 385290,
+   "packed_bytes": 373453,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_314.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_314.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_314.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_314.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "58b69974aa5b0d5a8837e602eb6a98bee7e2be3a",
+   "sha256": "be63d7158c1d152b0427a63f20dd29519ed7ec8e73e43cf7547dcd3607877049",
+   "raw_bytes": 376804,
+   "packed_bytes": 364241,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_314.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_314.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_314.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_314.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "e36955ff517d0bdf3741fc5e4dd79679e4337d13",
+   "sha256": "beda14eadca8572f126f37841bc316072859cc7961240723f090690963153736",
+   "raw_bytes": 381786,
+   "packed_bytes": 370124,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_314.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_314.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_314.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_314.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "28c9e3c472bf57cac2852a09deeb92bfce426023",
+   "sha256": "94cebbc7116d43291898d0de1ca26c232596a7961646f41e833b5e697e7e9585",
+   "raw_bytes": 376943,
+   "packed_bytes": 364531,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_315.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_315.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_315.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_315.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "19385fb2d76b2dbbcc4c4c3b6d987b11e6e740c0",
+   "sha256": "6f414f64dfa78d7045ee49b5516d9d600c224c70ec38d4c3eb680909ca4579e6",
+   "raw_bytes": 366467,
+   "packed_bytes": 353762,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_315.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_315.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_315.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_315.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "5575fa6e44e03de75bffc88648f878098a708055",
+   "sha256": "42181bb4e82784d01e320a81623de10e1853d551d457568983d6f50c6eebf848",
+   "raw_bytes": 368272,
+   "packed_bytes": 355762,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_316.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_316.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_316.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_316.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "bf4e203bb7aca90b755c571866d311a56d09a046",
+   "sha256": "4649cc90b70928527f36e666df44ae11ac68e006ae23bc508868057d1fe25153",
+   "raw_bytes": 357047,
+   "packed_bytes": 343786,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_316.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_316.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_316.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_316.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "25510f1d48ff1b48b64ed9143d6ca011abb0da8b",
+   "sha256": "8838fe0d0c95f29529565ae9492c069c83524ba19acadbaeaa7e383259b28cf7",
+   "raw_bytes": 363835,
+   "packed_bytes": 350361,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_316.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_316.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_316.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_316.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "bc89e8afac48c68cf7f9d5d80ff3149ed7bc2b2c",
+   "sha256": "b7cadcc0c877cc5a7fc7ebc0661da47b43ad5685ab1f7dfd87cb6daffb0a3ad0",
+   "raw_bytes": 360089,
+   "packed_bytes": 348600,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_317.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_317.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_317.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_317.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "7f2a10ac0686dfe666190fc2b0453d1594eda8e2",
+   "sha256": "3bc94a2e8b731ee4d62d42b62bb8a4d22c5ca45c14661505821f35d7b08c6cd9",
+   "raw_bytes": 364567,
+   "packed_bytes": 351689,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_317.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_317.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_317.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_317.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "1132aec415196db119a8b2bcd71a53282bb2e1ef",
+   "sha256": "c75ae73c2d16886feac1aa049127806237c5e66b20cf950de146f89501b043e6",
+   "raw_bytes": 362066,
+   "packed_bytes": 349848,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_318.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_318.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_318.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_318.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "9546a363bc58867bba91851c364bf60fa652ff54",
+   "sha256": "0ad741a0a7878ef4986dac6b788bc9b11ed865ef198f35b3cf5778a5a09d74ff",
+   "raw_bytes": 352647,
+   "packed_bytes": 338317,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_318.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_318.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_318.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_318.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "1731590ee616e9a7ed778556cb39606c7d0b6b1a",
+   "sha256": "c0533d77bbe0fd67210094e28dca2994e8c3cba00ef21cb0ed3e650e6ec33065",
+   "raw_bytes": 352031,
+   "packed_bytes": 337955,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_318.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_318.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_318.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_318.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "515c84d2b7a93702aebce1d921a58f81e566ceb0",
+   "sha256": "28170791701cc7e8cdee298907bfa762e39f3da28d7e1e883b4a337448c92138",
+   "raw_bytes": 353644,
+   "packed_bytes": 340249,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_319.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_319.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_319.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_319.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "62ece4f9a0d74f85fdb4c36795836b38384b0729",
+   "sha256": "2d5185784ae6ef7e6674eca57b3289cad6bc1d5dafdd0cd9410389146684873c",
+   "raw_bytes": 353536,
+   "packed_bytes": 340651,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_319.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_319.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_319.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_319.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "da8f5e6bff68f12b72501f4572b2ce894d7d1165",
+   "sha256": "c206032805c9e9a62d40007f714f829498d05c3d67300794cc7e325527cc3d75",
+   "raw_bytes": 349888,
+   "packed_bytes": 336821,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_320.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_320.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_320.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_320.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "ae66dfb04be703e4e63f534a144828f8dbbf5938",
+   "sha256": "cdc95e2d1394f58cbe12a62133832c6f603ce736b20c8bcd587e288971ecb5b3",
+   "raw_bytes": 357151,
+   "packed_bytes": 343953,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_320.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_320.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_320.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_320.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "27a94794e11e94c8b1653c7bed902e2df5dc4cee",
+   "sha256": "977434d9bb7f397296906e0e86f5eafcc86ce6417459823fd0b3e56e5242f939",
+   "raw_bytes": 351855,
+   "packed_bytes": 339810,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_320.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_320.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_320.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_320.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "115123def5bdc724cf3c11e279f9d98b3370767f",
+   "sha256": "499950955404bfac160c671aa5583a64b41b4e7341a7632b520ce9ea5edc6e04",
+   "raw_bytes": 351734,
+   "packed_bytes": 338643,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_321.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_321.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_321.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_321.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "80cd4ab53a9d959ee8d7271cbd45baf02ed33003",
+   "sha256": "fdd27ba3ebe34765e50c798e8b07b15f80da086749f4e66a05290a21efeadec9",
+   "raw_bytes": 348298,
+   "packed_bytes": 334275,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_321.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_321.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_321.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_321.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "e25e8317a4961b48a1a6b517ea75597fd988587d",
+   "sha256": "20bb202a8de3f1cec8a8b5bb30949e76976fe16ffb718a0aed31d896ae055f45",
+   "raw_bytes": 351685,
+   "packed_bytes": 338803,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_322.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_322.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_322.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_322.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "7bf9297517a9ce30daf4ff55a89bd56154523a60",
+   "sha256": "23aef4c807cc57ee436dc66be71329eb18e1a87ee51a7479abfb03fcee234702",
+   "raw_bytes": 342437,
+   "packed_bytes": 327697,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_322.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_322.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_322.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_322.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "79a901b0aba0f775c98ef0d30b3dc44313ec6982",
+   "sha256": "17cea14b939073729a43c4e658ef5630a8c0e3c7f90f9b6017b6a1808b287b96",
+   "raw_bytes": 334605,
+   "packed_bytes": 320011,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_322.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_322.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_322.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_322.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "668b4e31af07b7fe3e9496a3286a0d76a4cb213f",
+   "sha256": "080685970648238a9f164176aa130e9025aede0c6865466c290310e0d4876a92",
+   "raw_bytes": 336592,
+   "packed_bytes": 321016,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_323.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_323.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_323.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_323.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "9fa3cd6ce4b97937ebf1ec73f479f192e9bb57ac",
+   "sha256": "616650b1a178149f6395c0767640101ae1299e0569361390141abec32bd4ba77",
+   "raw_bytes": 334526,
+   "packed_bytes": 319887,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_323.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_323.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_323.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_323.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "379b09cbf576c50ee003b255a7920d211a062e94",
+   "sha256": "8fcf3a842561f55a16522552a5ebc6b9c711e8c0b4aabce5ec6ea26ceb3e3afc",
+   "raw_bytes": 333512,
+   "packed_bytes": 317662,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_324.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_324.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_324.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_324.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "8728125521b35ad73f0f686f85f0c575c81d8d9d",
+   "sha256": "81b5842b2be4932bff60a8302f2828073cf49f03a9782337f47a0a1b626048ec",
+   "raw_bytes": 329912,
+   "packed_bytes": 314258,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_324.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_324.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_324.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_324.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "1ee991c8ce89455f12e102078dde321cdceff7b2",
+   "sha256": "47e8a43892d81a6232d275a19732002ce09aec60f1a08b904a23c04d40827424",
+   "raw_bytes": 331158,
+   "packed_bytes": 315339,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_324.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_324.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_324.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_324.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "3394934037f9ea0b45f428a6a14d2377ce81d395",
+   "sha256": "03f07457f688155538be7be7c751b391fe9207c5e6108e326a5a7bc3011c0b07",
+   "raw_bytes": 329586,
+   "packed_bytes": 314262,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_325.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_325.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_325.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_325.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "0ea04df2b597c2c6b28d7ee5d70a927b472c82c3",
+   "sha256": "9b07954cab4159b6b7158db07695e12a0b329f82a1a647e4ef6d646dd334f329",
+   "raw_bytes": 325038,
+   "packed_bytes": 309667,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_325.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_325.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_325.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_325.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "699a16afca9179b12a8a203507fc0b014761fbdc",
+   "sha256": "db7cca36867114ac4d631af1bf762c8aebea019102bc6b8a9202598801138ede",
+   "raw_bytes": 323768,
+   "packed_bytes": 308284,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_326.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_326.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_326.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_326.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "7228bdd93fcff9640d990b89233cf42327099d36",
+   "sha256": "3ca93ecd02b3303bff29706008572ae1cf21088a51ac644191fe78fc31d165d4",
+   "raw_bytes": 323022,
+   "packed_bytes": 307565,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_326.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_326.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_326.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_326.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "10dcb2b4925e33a8d039957ead210e0a7a8f1d85",
+   "sha256": "8bbf08566b97e22f141d0a079ff234ec4d6d6191e6c81b7189ad6e81eaffe4a8",
+   "raw_bytes": 321330,
+   "packed_bytes": 304630,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_326.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_326.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_326.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_326.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "507d7edd9dd2b5a1b2288670df3883425c29b041",
+   "sha256": "528df77ec5f1718611a3b1c7c301551e297d13160bae1846996177e28b67c25b",
+   "raw_bytes": 396819,
+   "packed_bytes": 386638,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_327.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_327.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_327.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_327.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "2a7b1ee2bbe65f0b030f9b29d13508f2364a6e1f",
+   "sha256": "9eb6be0dfb446bea17da413d3c8bbd2a449c900e9f3edc2994ff20b30a5df177",
+   "raw_bytes": 320952,
+   "packed_bytes": 303688,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_327.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_327.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_327.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_327.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "cdcc60bb7d9c38ac30a7d5b109183dab95f1673c",
+   "sha256": "e9021682bd71e485181781094d720c9284d291577383c6c4e715248cc0cc98d0",
+   "raw_bytes": 315219,
+   "packed_bytes": 298575,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_328.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_328.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_328.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_328.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "5f8d4d0f79e3b642627818dd995b262aa2b2abe8",
+   "sha256": "b53675b059089c89122f36cdd246206c90b2dee371a11e6f1e35bf03d87e330d",
+   "raw_bytes": 312369,
+   "packed_bytes": 294482,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_328.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_328.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_328.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_328.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "429ce78a46c276c231bd10e2ac0cd5f4610c8cdb",
+   "sha256": "4df7c580b75dc601e19415a8b9cb7c3cc9ab9db747b6fba81ce77b9ee26204d6",
+   "raw_bytes": 309298,
+   "packed_bytes": 289472,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_328.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_328.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_328.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_328.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "250d8cf20d5d7a2713e09eccdb3956371767201a",
+   "sha256": "70c9c0f9cb7ebfb9aca0abfc5c65927e4ae54809949dff76977a94c33b004d93",
+   "raw_bytes": 304608,
+   "packed_bytes": 283296,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_329.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_329.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_329.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_329.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "95fa635b957233a886840359b60fa16229c83b06",
+   "sha256": "1b57677becc5128513fa192acdf06b2789a3c3ed5e2b622e718feb9ac9552940",
+   "raw_bytes": 300598,
+   "packed_bytes": 278006,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_329.6_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_329.6_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_329.6_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_329.6_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "5e21a87efe4fcd315c9a6d0eb03c1742ec60ed7f",
+   "sha256": "fec869d83a32bc3123f968063696ec5018952713978a9378e49a1eedf07bdf06",
+   "raw_bytes": 295487,
+   "packed_bytes": 270794,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_330.0_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_330.0_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_330.0_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_330.0_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "f68b7fb8857d3453253d3fc814d674ad9d200e7a",
+   "sha256": "9be338edb13e2a10f774c4bcf2f1e33ec6ffb00d37e0688ec20f46661d420c0f",
+   "raw_bytes": 296522,
+   "packed_bytes": 271465,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_330.4_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_330.4_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_330.4_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_330.4_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "b882d03f235998484b26602d6efa27d4c53942f7",
+   "sha256": "7d4a7b6c88f99dd6be710f139ec65a89c775a8c823bbda91b8fcfb01b2f43db6",
+   "raw_bytes": 280174,
+   "packed_bytes": 250884,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_330.8_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_330.8_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_330.8_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_330.8_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "936ec5467f59023353e58fc4d7145a1c75135e0f",
+   "sha256": "957113297c8043e6606993a3e59d360cee03883447c5fb4022822ebe6ad70d74",
+   "raw_bytes": 279951,
+   "packed_bytes": 251317,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_331.2_ms.png"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_331.2_ms.png (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_331.2_ms.png",
+    "refs/heads/main:vaft/data/legacy/39915_331.2_ms.png"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "103f1b330a1c7b777ca0bd79c84bda244726fd3f",
+   "sha256": "12c12cc7387994fb2f21952ec41c98e98434e385f51a10e5b5692c16b93e80f3",
+   "raw_bytes": 3111,
+   "packed_bytes": 1377,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/39915_bmp.txt"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-39915-camera-visible-frames-v1__39915_bmp.txt (vest-39915-camera-visible-frames-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/39915_bmp.txt",
+    "refs/heads/main:vaft/data/legacy/39915_bmp.txt"
+   ],
+   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "f92f810adeae0bb1df6ad2e1035a65719b5eefc2",
+   "sha256": "d90a2c4970170625fbe2930d1c2266e38b0be27eef51d0759325192380149182",
+   "raw_bytes": 3878370,
+   "packed_bytes": 3874978,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/47230_056789_LID_1_100.mat"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-47230-interferometer-lid-1-100-v1__47230_056789_LID_1_100.mat (vest-47230-interferometer-lid-1-100-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/47230_056789_LID_1_100.mat",
+    "refs/heads/main:vaft/data/legacy/47230_056789_LID_1_100.mat"
+   ],
+   "first_commit": "29e6bef1119c11467c5fd312692bcaa01038ebd3",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "ffdfa673f32a43825377926dd6ceeab527601080",
+   "sha256": "9374e8b50f7718e9b959edce86bc1a454829388a0be1b3290c6b6a84b34b745a",
+   "raw_bytes": 2554339,
+   "packed_bytes": 2554728,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/47230_ALL_LID_1_100.mat"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-47230-interferometer-lid-1-100-v1__47230_ALL_LID_1_100.mat (vest-47230-interferometer-lid-1-100-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/47230_ALL_LID_1_100.mat",
+    "refs/heads/main:vaft/data/legacy/47230_ALL_LID_1_100.mat"
+   ],
+   "first_commit": "29e6bef1119c11467c5fd312692bcaa01038ebd3",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "d7914c594c3bfa377d3967eff8b826b59ce91da1",
+   "sha256": "99d78ae5fbc7f8a03c476f6c33540a7e0f58212a788ff339d248f5cae792e3b8",
+   "raw_bytes": 364524,
+   "packed_bytes": 349565,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/langmuir_probes_42699.json.gz"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-42699-langmuir-probes-ids-v1__langmuir_probes_42699.json.gz (vest-42699-langmuir-probes-ids-v1)",
+   "owner_questions": [
+    "Q2"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/langmuir_probes_42699.json.gz",
+    "refs/heads/main:vaft/data/legacy/langmuir_probes_42699.json.gz"
+   ],
+   "first_commit": "e14e7058cf584f09e16e8977a3c29206d59395a5",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "cc8a3cbb803a8081adb4d1aa1a6b1034bed1043f",
+   "sha256": "a3b49e3ae6342d6ad12ea33e2f2937020e1328cf1d8964c5f647cb8ac07b3a66",
+   "raw_bytes": 13446367,
+   "packed_bytes": 13440668,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/shot_44740.json.gz"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-44740-daq-raw-v2__shot_44740.json.gz (vest-44740-daq-raw-v2)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/shot_44740.json.gz",
+    "refs/heads/main:vaft/data/legacy/shot_44740.json.gz"
+   ],
+   "first_commit": "0ba223c0c47baf57126ca15b8f90fcfebec342e7",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "68a16f6c66bbf186ffbcb2d451b453b04d48daf1",
+   "sha256": "4f875b9fa7e97db42969c303b060fbefbd3abee1b2dfd62814206362a10ca505",
+   "raw_bytes": 8906771,
+   "packed_bytes": 8904828,
+   "groups": [
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "vaft/data/legacy/shot_45531.json.gz"
+   ],
+   "status": "published",
+   "reason": "samples-v1 legacy asset vest-45531-daq-raw-partial-v1__shot_45531.json.gz (vest-45531-daq-raw-partial-v1)",
+   "owner_questions": [
+    "Q2",
+    "Q3"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/shot_45531.json.gz",
+    "refs/heads/main:vaft/data/legacy/shot_45531.json.gz"
+   ],
+   "first_commit": "0ba223c0c47baf57126ca15b8f90fcfebec342e7",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -3067,1967 +5024,6 @@
    "first_commit": "9ca5e7922774d02a0c1684bdb934a1863131460c",
    "last_removed_commit": "2ca0c3783da109e009d867a702bfdb18ef213b22",
    "scenario": "A"
-  },
-  {
-   "blob": "ade9d418d43b7969cb1a935163a7bf7ee51528bd",
-   "sha256": "539d39d681ef31bb06805640c939b9713f521e711a26d71d1416d4ac73a63440",
-   "raw_bytes": 8298,
-   "packed_bytes": 6348,
-   "groups": [
-    "data.geometry_config",
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "VEST/NeTe_Shot39915_v9_rev.mat",
-    "VEST/data/NeTe_Shot39915_v9_rev.mat",
-    "vaft/data/NeTe_Shot39915_v9_rev.mat",
-    "vaft/data/legacy/NeTe_Shot39915_v9_rev.mat",
-    "vest/NeTe_Shot39915_v9_rev.mat",
-    "vest/data/NeTe_Shot39915_v9_rev.mat"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy scientific_reference -> release:vest-39915-thomson-v9rev-v1",
-   "owner_questions": [
-    "Q2"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/NeTe_Shot39915_v9_rev.mat",
-    "refs/heads/main:vaft/data/legacy/NeTe_Shot39915_v9_rev.mat"
-   ],
-   "first_commit": "3a17d1f6b7a8932a9fd04ce3ab98074d4c7c459e",
-   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
-   "scenario": "B"
-  },
-  {
-   "blob": "cab767e41fecd936d6033f77a362e8dc83977829",
-   "sha256": "e2dda6b48b2a93b967405f8d378eb3e193150c2e7eb4d149b2251aab094b6793",
-   "raw_bytes": 1787,
-   "packed_bytes": 1741,
-   "groups": [
-    "data.geometry_config",
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/46051_NeTe.mat",
-    "vaft/data/legacy/46051_NeTe.mat"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy scientific_reference -> release:vest-46051-thomson-ne-te-v1",
-   "owner_questions": [
-    "Q2"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/46051_NeTe.mat",
-    "refs/heads/main:vaft/data/legacy/46051_NeTe.mat"
-   ],
-   "first_commit": "7d9ae0bd743580d75d94476f1fe0c837ae0588bb",
-   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
-   "scenario": "B"
-  },
-  {
-   "blob": "2fa6146f957379276cdd645c796772020d5ae9e9",
-   "sha256": "0085e71fd4690bd7feaa9d87a881ecb27a4a52bc7505a3d45756158507086283",
-   "raw_bytes": 960,
-   "packed_bytes": 841,
-   "groups": [
-    "data.geometry_config",
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/CES_47514.mat",
-    "vaft/data/legacy/CES_47514.mat"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy scientific_reference -> release:vest-47514-ces-v1",
-   "owner_questions": [
-    "Q2"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/CES_47514.mat",
-    "refs/heads/main:vaft/data/legacy/CES_47514.mat"
-   ],
-   "first_commit": "4310cec8d14f585c870cc142b26f3d82650f1d68",
-   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
-   "scenario": "B"
-  },
-  {
-   "blob": "6fc434ba2b23ce1217105a0e80e36e7e0cf7bbdb",
-   "sha256": "2a4d73841aa14f0c35f6bde7ac6c151c1a405f3510f07164b13733ee2177ba56",
-   "raw_bytes": 8363,
-   "packed_bytes": 8348,
-   "groups": [
-    "data.geometry_config",
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/IDS_47518.mat",
-    "vaft/data/legacy/IDS_47518.mat"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy scientific_reference -> release:vest-47518-ids-v1",
-   "owner_questions": [
-    "Q2"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/IDS_47518.mat",
-    "refs/heads/main:vaft/data/legacy/IDS_47518.mat"
-   ],
-   "first_commit": "4310cec8d14f585c870cc142b26f3d82650f1d68",
-   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
-   "scenario": "B"
-  },
-  {
-   "blob": "bc14e8109cc471eb1964519573ca7173b4e4b809",
-   "sha256": "294e0cbab17625f616ff8d6ad6bef7536e071f36ef3b9e85a0a7e1d828601ac1",
-   "raw_bytes": 40954553,
-   "packed_bytes": 17006279,
-   "groups": [
-    "data.geometry_config",
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/digitizer_17592_45531.csv",
-    "vaft/data/legacy/digitizer_17592_45531.csv"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy raw_acquisition -> release:vest-45531-sxr-digitizer-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/digitizer_17592_45531.csv",
-    "refs/heads/main:vaft/data/legacy/digitizer_17592_45531.csv"
-   ],
-   "first_commit": "a1d63741bc686026093b51aaf433a965b53fe24d",
-   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
-   "scenario": "B"
-  },
-  {
-   "blob": "8cc44884f7bd0cd63b7b69624649bbf78e17a6da",
-   "sha256": "71475948c4035946d535370c1b2d7db989166bc4f212123838bddb0f7221cdf7",
-   "raw_bytes": 61657607,
-   "packed_bytes": 24067989,
-   "groups": [
-    "data.geometry_config",
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/digitizer_22577_45531.csv",
-    "vaft/data/legacy/digitizer_22577_45531.csv"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy raw_acquisition -> release:vest-45531-sxr-digitizer-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/digitizer_22577_45531.csv",
-    "refs/heads/main:vaft/data/legacy/digitizer_22577_45531.csv"
-   ],
-   "first_commit": "a1d63741bc686026093b51aaf433a965b53fe24d",
-   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
-   "scenario": "B"
-  },
-  {
-   "blob": "95eff3bc3d0429a6099f21154b79638edf61eea2",
-   "sha256": "51c63af1f1df744832dfb7e0a6b2e65585c21067d31c454d71b95b25cb4708be",
-   "raw_bytes": 276852,
-   "packed_bytes": 248415,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_305.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_305.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_305.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "70a593058d0759020791727a3446d5a330c6234d",
-   "sha256": "5e8d88a24d3f27237a012ee43cc65e2a8f1a72e557e8e5e813ef2508209a0619",
-   "raw_bytes": 276948,
-   "packed_bytes": 248716,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_305.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_305.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_305.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "4aceb393fe87560ec6d5e741b15cc11cde500e63",
-   "sha256": "cd053e3b2a0d6d0d69f77027f6499b39aced2f1cd6c941afa09418a262197af4",
-   "raw_bytes": 282094,
-   "packed_bytes": 256223,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_306.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_306.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_306.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "f79fb366386fd756d2b87db6aeaca0bc685b9b30",
-   "sha256": "4b39402aeba1e06f83fe96e5af3ef8342c3705e7e0565fcec817a99294e65efb",
-   "raw_bytes": 290079,
-   "packed_bytes": 266364,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_306.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_306.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_306.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "b131439daf6c5b49bb958599d47b3239f9433607",
-   "sha256": "f7676f96638b8b6447be9323ae7b6043a23683ef81a424376aefe6644ad9b58d",
-   "raw_bytes": 304467,
-   "packed_bytes": 284827,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_306.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_306.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_306.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "7270d465715eeaaf68547922ad79b4310a1f016e",
-   "sha256": "f50b73253a7afd8dcdec1c66fc462df1d06de943023d9a51e85d80e31ae25c31",
-   "raw_bytes": 330188,
-   "packed_bytes": 314869,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_307.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_307.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_307.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "620f119da03099f2937675b78dc94db6c03d30e8",
-   "sha256": "70e92d345b4eaa75bf0d4771632bb887a6ed127e15669ee1e9696e1f0021939c",
-   "raw_bytes": 357856,
-   "packed_bytes": 345975,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_307.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_307.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_307.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "21cd269a70fd1f3c04bbd5f6c54d6d5dc5fc396f",
-   "sha256": "c2a281f4cf9ff84500a0c949a0a6ff2337031121c79dad85eecf20791644e4cb",
-   "raw_bytes": 366629,
-   "packed_bytes": 354625,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_308.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_308.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_308.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "4c8315f48e51cdcf3ba6a8bfb5a7b1bdba92b7d3",
-   "sha256": "85555b57e56df4e5363d0e80cd6e347506c7a429e4d6196b482175705abf9a2e",
-   "raw_bytes": 366565,
-   "packed_bytes": 355160,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_308.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_308.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_308.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "0ed65c87ca69bc48ae335f8c77af545aa7b59281",
-   "sha256": "a7ea3ec6e493e2ea851c50626e6ed9fc66d29f7fc714fdcea1a21740c8ee4715",
-   "raw_bytes": 364299,
-   "packed_bytes": 352586,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_308.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_308.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_308.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "b0d568cd34eff0868464f2c3229b45492627480e",
-   "sha256": "4aa044739ff8cdbbee7c03b1c93cb100fda58f2ad08e1b39600e4e54d29c6673",
-   "raw_bytes": 371003,
-   "packed_bytes": 358595,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_309.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_309.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_309.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "7ae3437c6f552c155f812f72f951c4e5cadcdeaa",
-   "sha256": "a89d5b1b61a152bbe0b9eee1b409fb3a799dfdb65ef717c9a34c0810550f31f1",
-   "raw_bytes": 362344,
-   "packed_bytes": 349843,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_309.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_309.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_309.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "024f0b73afdbc7728c81ca5118add56804c575ba",
-   "sha256": "34d95d57caef43f600a0cbbad09d5da91410c89c57256de0e668881a82a74ada",
-   "raw_bytes": 364910,
-   "packed_bytes": 352434,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_310.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_310.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_310.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "cd2c2375e985b0b61d7a95b0eb0c9da16dc48733",
-   "sha256": "3d9dc9a459c6f7343d59013db3c83f6e629022d81e400788f1f631afdf44685b",
-   "raw_bytes": 367646,
-   "packed_bytes": 355514,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_310.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_310.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_310.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "d967d3fa447b3263436a919143fd2556b965e5f4",
-   "sha256": "f08ad840ff9b3b97b5883f6870cd41c5c6b661e359c957cb0871b1740c60d635",
-   "raw_bytes": 366184,
-   "packed_bytes": 353398,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_310.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_310.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_310.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "f20f5e4db684252dc762aacbcab033041c2501f8",
-   "sha256": "d58744413fef652f3b32e342803c5633f265ed3ac22fefcc376786cb23db0a3c",
-   "raw_bytes": 365994,
-   "packed_bytes": 354628,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_311.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_311.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_311.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "62b4d5342560549e2a108d6e0b0ef4fe665c9cb7",
-   "sha256": "203d78aeea35bf69f053fc28b7fb8ed90605892daecfda398e1e427e7aa614df",
-   "raw_bytes": 367848,
-   "packed_bytes": 355528,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_311.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_311.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_311.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "48fdd0425b04cd05ae702667779567b6118e6a6a",
-   "sha256": "9259b343a465cdc149084e9bda80d136ea528fb8aeb070216a09fab14e431171",
-   "raw_bytes": 367885,
-   "packed_bytes": 355048,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_312.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_312.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_312.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "93c7189e8ea20fac9ea5b54bac1b03a8c6290e51",
-   "sha256": "8377a27969d92b194de88c695cbd63dc3e48682d0890f4016adf9cd91dff20a1",
-   "raw_bytes": 371919,
-   "packed_bytes": 360026,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_312.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_312.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_312.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "45092e57f7ca98267d69cde7db503bca2b06f852",
-   "sha256": "577f144c7c8b0ab62b2c838f2777395e0ab3b018bf243529583704107fbd9b60",
-   "raw_bytes": 380024,
-   "packed_bytes": 368673,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_312.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_312.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_312.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "7b355e46b7ac617c8326109d118b8afbbb40e596",
-   "sha256": "42a6d8b94d29700e213f6f39d058d76667c6a649f4e7bcc137d882298246993d",
-   "raw_bytes": 380593,
-   "packed_bytes": 368687,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_313.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_313.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_313.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "f2473f75f3a357ddd032cb5abf9a67f6d5dcd151",
-   "sha256": "d844d5c1a79d3a212633e3593731657451d12c99e35f65cafec94fb3e903d99b",
-   "raw_bytes": 376921,
-   "packed_bytes": 364622,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_313.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_313.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_313.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "f71cc789e68500ca85e282965483129ea4c5719e",
-   "sha256": "36621240875d4e066602a218a72f1e07d37e097b0a1caa03e8778b4c0572a937",
-   "raw_bytes": 385290,
-   "packed_bytes": 373453,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_314.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_314.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_314.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "58b69974aa5b0d5a8837e602eb6a98bee7e2be3a",
-   "sha256": "be63d7158c1d152b0427a63f20dd29519ed7ec8e73e43cf7547dcd3607877049",
-   "raw_bytes": 376804,
-   "packed_bytes": 364241,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_314.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_314.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_314.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "e36955ff517d0bdf3741fc5e4dd79679e4337d13",
-   "sha256": "beda14eadca8572f126f37841bc316072859cc7961240723f090690963153736",
-   "raw_bytes": 381786,
-   "packed_bytes": 370124,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_314.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_314.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_314.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "28c9e3c472bf57cac2852a09deeb92bfce426023",
-   "sha256": "94cebbc7116d43291898d0de1ca26c232596a7961646f41e833b5e697e7e9585",
-   "raw_bytes": 376943,
-   "packed_bytes": 364531,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_315.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_315.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_315.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "19385fb2d76b2dbbcc4c4c3b6d987b11e6e740c0",
-   "sha256": "6f414f64dfa78d7045ee49b5516d9d600c224c70ec38d4c3eb680909ca4579e6",
-   "raw_bytes": 366467,
-   "packed_bytes": 353762,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_315.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_315.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_315.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "5575fa6e44e03de75bffc88648f878098a708055",
-   "sha256": "42181bb4e82784d01e320a81623de10e1853d551d457568983d6f50c6eebf848",
-   "raw_bytes": 368272,
-   "packed_bytes": 355762,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_316.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_316.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_316.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "bf4e203bb7aca90b755c571866d311a56d09a046",
-   "sha256": "4649cc90b70928527f36e666df44ae11ac68e006ae23bc508868057d1fe25153",
-   "raw_bytes": 357047,
-   "packed_bytes": 343786,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_316.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_316.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_316.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "25510f1d48ff1b48b64ed9143d6ca011abb0da8b",
-   "sha256": "8838fe0d0c95f29529565ae9492c069c83524ba19acadbaeaa7e383259b28cf7",
-   "raw_bytes": 363835,
-   "packed_bytes": 350361,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_316.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_316.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_316.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "bc89e8afac48c68cf7f9d5d80ff3149ed7bc2b2c",
-   "sha256": "b7cadcc0c877cc5a7fc7ebc0661da47b43ad5685ab1f7dfd87cb6daffb0a3ad0",
-   "raw_bytes": 360089,
-   "packed_bytes": 348600,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_317.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_317.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_317.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "7f2a10ac0686dfe666190fc2b0453d1594eda8e2",
-   "sha256": "3bc94a2e8b731ee4d62d42b62bb8a4d22c5ca45c14661505821f35d7b08c6cd9",
-   "raw_bytes": 364567,
-   "packed_bytes": 351689,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_317.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_317.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_317.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "1132aec415196db119a8b2bcd71a53282bb2e1ef",
-   "sha256": "c75ae73c2d16886feac1aa049127806237c5e66b20cf950de146f89501b043e6",
-   "raw_bytes": 362066,
-   "packed_bytes": 349848,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_318.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_318.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_318.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "9546a363bc58867bba91851c364bf60fa652ff54",
-   "sha256": "0ad741a0a7878ef4986dac6b788bc9b11ed865ef198f35b3cf5778a5a09d74ff",
-   "raw_bytes": 352647,
-   "packed_bytes": 338317,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_318.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_318.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_318.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "1731590ee616e9a7ed778556cb39606c7d0b6b1a",
-   "sha256": "c0533d77bbe0fd67210094e28dca2994e8c3cba00ef21cb0ed3e650e6ec33065",
-   "raw_bytes": 352031,
-   "packed_bytes": 337955,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_318.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_318.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_318.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "515c84d2b7a93702aebce1d921a58f81e566ceb0",
-   "sha256": "28170791701cc7e8cdee298907bfa762e39f3da28d7e1e883b4a337448c92138",
-   "raw_bytes": 353644,
-   "packed_bytes": 340249,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_319.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_319.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_319.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "62ece4f9a0d74f85fdb4c36795836b38384b0729",
-   "sha256": "2d5185784ae6ef7e6674eca57b3289cad6bc1d5dafdd0cd9410389146684873c",
-   "raw_bytes": 353536,
-   "packed_bytes": 340651,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_319.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_319.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_319.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "da8f5e6bff68f12b72501f4572b2ce894d7d1165",
-   "sha256": "c206032805c9e9a62d40007f714f829498d05c3d67300794cc7e325527cc3d75",
-   "raw_bytes": 349888,
-   "packed_bytes": 336821,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_320.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_320.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_320.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "ae66dfb04be703e4e63f534a144828f8dbbf5938",
-   "sha256": "cdc95e2d1394f58cbe12a62133832c6f603ce736b20c8bcd587e288971ecb5b3",
-   "raw_bytes": 357151,
-   "packed_bytes": 343953,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_320.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_320.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_320.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "27a94794e11e94c8b1653c7bed902e2df5dc4cee",
-   "sha256": "977434d9bb7f397296906e0e86f5eafcc86ce6417459823fd0b3e56e5242f939",
-   "raw_bytes": 351855,
-   "packed_bytes": 339810,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_320.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_320.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_320.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "115123def5bdc724cf3c11e279f9d98b3370767f",
-   "sha256": "499950955404bfac160c671aa5583a64b41b4e7341a7632b520ce9ea5edc6e04",
-   "raw_bytes": 351734,
-   "packed_bytes": 338643,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_321.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_321.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_321.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "80cd4ab53a9d959ee8d7271cbd45baf02ed33003",
-   "sha256": "fdd27ba3ebe34765e50c798e8b07b15f80da086749f4e66a05290a21efeadec9",
-   "raw_bytes": 348298,
-   "packed_bytes": 334275,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_321.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_321.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_321.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "e25e8317a4961b48a1a6b517ea75597fd988587d",
-   "sha256": "20bb202a8de3f1cec8a8b5bb30949e76976fe16ffb718a0aed31d896ae055f45",
-   "raw_bytes": 351685,
-   "packed_bytes": 338803,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_322.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_322.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_322.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "7bf9297517a9ce30daf4ff55a89bd56154523a60",
-   "sha256": "23aef4c807cc57ee436dc66be71329eb18e1a87ee51a7479abfb03fcee234702",
-   "raw_bytes": 342437,
-   "packed_bytes": 327697,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_322.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_322.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_322.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "79a901b0aba0f775c98ef0d30b3dc44313ec6982",
-   "sha256": "17cea14b939073729a43c4e658ef5630a8c0e3c7f90f9b6017b6a1808b287b96",
-   "raw_bytes": 334605,
-   "packed_bytes": 320011,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_322.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_322.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_322.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "668b4e31af07b7fe3e9496a3286a0d76a4cb213f",
-   "sha256": "080685970648238a9f164176aa130e9025aede0c6865466c290310e0d4876a92",
-   "raw_bytes": 336592,
-   "packed_bytes": 321016,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_323.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_323.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_323.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "9fa3cd6ce4b97937ebf1ec73f479f192e9bb57ac",
-   "sha256": "616650b1a178149f6395c0767640101ae1299e0569361390141abec32bd4ba77",
-   "raw_bytes": 334526,
-   "packed_bytes": 319887,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_323.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_323.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_323.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "379b09cbf576c50ee003b255a7920d211a062e94",
-   "sha256": "8fcf3a842561f55a16522552a5ebc6b9c711e8c0b4aabce5ec6ea26ceb3e3afc",
-   "raw_bytes": 333512,
-   "packed_bytes": 317662,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_324.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_324.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_324.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "8728125521b35ad73f0f686f85f0c575c81d8d9d",
-   "sha256": "81b5842b2be4932bff60a8302f2828073cf49f03a9782337f47a0a1b626048ec",
-   "raw_bytes": 329912,
-   "packed_bytes": 314258,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_324.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_324.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_324.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "1ee991c8ce89455f12e102078dde321cdceff7b2",
-   "sha256": "47e8a43892d81a6232d275a19732002ce09aec60f1a08b904a23c04d40827424",
-   "raw_bytes": 331158,
-   "packed_bytes": 315339,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_324.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_324.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_324.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "3394934037f9ea0b45f428a6a14d2377ce81d395",
-   "sha256": "03f07457f688155538be7be7c751b391fe9207c5e6108e326a5a7bc3011c0b07",
-   "raw_bytes": 329586,
-   "packed_bytes": 314262,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_325.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_325.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_325.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "0ea04df2b597c2c6b28d7ee5d70a927b472c82c3",
-   "sha256": "9b07954cab4159b6b7158db07695e12a0b329f82a1a647e4ef6d646dd334f329",
-   "raw_bytes": 325038,
-   "packed_bytes": 309667,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_325.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_325.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_325.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "699a16afca9179b12a8a203507fc0b014761fbdc",
-   "sha256": "db7cca36867114ac4d631af1bf762c8aebea019102bc6b8a9202598801138ede",
-   "raw_bytes": 323768,
-   "packed_bytes": 308284,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_326.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_326.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_326.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "7228bdd93fcff9640d990b89233cf42327099d36",
-   "sha256": "3ca93ecd02b3303bff29706008572ae1cf21088a51ac644191fe78fc31d165d4",
-   "raw_bytes": 323022,
-   "packed_bytes": 307565,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_326.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_326.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_326.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "10dcb2b4925e33a8d039957ead210e0a7a8f1d85",
-   "sha256": "8bbf08566b97e22f141d0a079ff234ec4d6d6191e6c81b7189ad6e81eaffe4a8",
-   "raw_bytes": 321330,
-   "packed_bytes": 304630,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_326.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_326.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_326.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "507d7edd9dd2b5a1b2288670df3883425c29b041",
-   "sha256": "528df77ec5f1718611a3b1c7c301551e297d13160bae1846996177e28b67c25b",
-   "raw_bytes": 396819,
-   "packed_bytes": 386638,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_327.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_327.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_327.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "2a7b1ee2bbe65f0b030f9b29d13508f2364a6e1f",
-   "sha256": "9eb6be0dfb446bea17da413d3c8bbd2a449c900e9f3edc2994ff20b30a5df177",
-   "raw_bytes": 320952,
-   "packed_bytes": 303688,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_327.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_327.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_327.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "cdcc60bb7d9c38ac30a7d5b109183dab95f1673c",
-   "sha256": "e9021682bd71e485181781094d720c9284d291577383c6c4e715248cc0cc98d0",
-   "raw_bytes": 315219,
-   "packed_bytes": 298575,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_328.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_328.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_328.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "5f8d4d0f79e3b642627818dd995b262aa2b2abe8",
-   "sha256": "b53675b059089c89122f36cdd246206c90b2dee371a11e6f1e35bf03d87e330d",
-   "raw_bytes": 312369,
-   "packed_bytes": 294482,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_328.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_328.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_328.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "429ce78a46c276c231bd10e2ac0cd5f4610c8cdb",
-   "sha256": "4df7c580b75dc601e19415a8b9cb7c3cc9ab9db747b6fba81ce77b9ee26204d6",
-   "raw_bytes": 309298,
-   "packed_bytes": 289472,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_328.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_328.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_328.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "250d8cf20d5d7a2713e09eccdb3956371767201a",
-   "sha256": "70c9c0f9cb7ebfb9aca0abfc5c65927e4ae54809949dff76977a94c33b004d93",
-   "raw_bytes": 304608,
-   "packed_bytes": 283296,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_329.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_329.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_329.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "95fa635b957233a886840359b60fa16229c83b06",
-   "sha256": "1b57677becc5128513fa192acdf06b2789a3c3ed5e2b622e718feb9ac9552940",
-   "raw_bytes": 300598,
-   "packed_bytes": 278006,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_329.6_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_329.6_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_329.6_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "5e21a87efe4fcd315c9a6d0eb03c1742ec60ed7f",
-   "sha256": "fec869d83a32bc3123f968063696ec5018952713978a9378e49a1eedf07bdf06",
-   "raw_bytes": 295487,
-   "packed_bytes": 270794,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_330.0_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_330.0_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_330.0_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "f68b7fb8857d3453253d3fc814d674ad9d200e7a",
-   "sha256": "9be338edb13e2a10f774c4bcf2f1e33ec6ffb00d37e0688ec20f46661d420c0f",
-   "raw_bytes": 296522,
-   "packed_bytes": 271465,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_330.4_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_330.4_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_330.4_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "b882d03f235998484b26602d6efa27d4c53942f7",
-   "sha256": "7d4a7b6c88f99dd6be710f139ec65a89c775a8c823bbda91b8fcfb01b2f43db6",
-   "raw_bytes": 280174,
-   "packed_bytes": 250884,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_330.8_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_330.8_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_330.8_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "936ec5467f59023353e58fc4d7145a1c75135e0f",
-   "sha256": "957113297c8043e6606993a3e59d360cee03883447c5fb4022822ebe6ad70d74",
-   "raw_bytes": 279951,
-   "packed_bytes": 251317,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_331.2_ms.png"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_331.2_ms.png",
-    "refs/heads/main:vaft/data/legacy/39915_331.2_ms.png"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "103f1b330a1c7b777ca0bd79c84bda244726fd3f",
-   "sha256": "12c12cc7387994fb2f21952ec41c98e98434e385f51a10e5b5692c16b93e80f3",
-   "raw_bytes": 3111,
-   "packed_bytes": 1377,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/39915_bmp.txt"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> release:vest-39915-camera-visible-frames-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/39915_bmp.txt",
-    "refs/heads/main:vaft/data/legacy/39915_bmp.txt"
-   ],
-   "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "f92f810adeae0bb1df6ad2e1035a65719b5eefc2",
-   "sha256": "d90a2c4970170625fbe2930d1c2266e38b0be27eef51d0759325192380149182",
-   "raw_bytes": 3878370,
-   "packed_bytes": 3874978,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/47230_056789_LID_1_100.mat"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy scientific_reference -> release:vest-47230-interferometer-lid-1-100-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/47230_056789_LID_1_100.mat",
-    "refs/heads/main:vaft/data/legacy/47230_056789_LID_1_100.mat"
-   ],
-   "first_commit": "29e6bef1119c11467c5fd312692bcaa01038ebd3",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "ffdfa673f32a43825377926dd6ceeab527601080",
-   "sha256": "9374e8b50f7718e9b959edce86bc1a454829388a0be1b3290c6b6a84b34b745a",
-   "raw_bytes": 2554339,
-   "packed_bytes": 2554728,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/47230_ALL_LID_1_100.mat"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy scientific_reference -> release:vest-47230-interferometer-lid-1-100-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/47230_ALL_LID_1_100.mat",
-    "refs/heads/main:vaft/data/legacy/47230_ALL_LID_1_100.mat"
-   ],
-   "first_commit": "29e6bef1119c11467c5fd312692bcaa01038ebd3",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "d7914c594c3bfa377d3967eff8b826b59ce91da1",
-   "sha256": "99d78ae5fbc7f8a03c476f6c33540a7e0f58212a788ff339d248f5cae792e3b8",
-   "raw_bytes": 364524,
-   "packed_bytes": 349565,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/langmuir_probes_42699.json.gz"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy scientific_reference -> release:vest-42699-langmuir-probes-ids-v1",
-   "owner_questions": [
-    "Q2"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/langmuir_probes_42699.json.gz",
-    "refs/heads/main:vaft/data/legacy/langmuir_probes_42699.json.gz"
-   ],
-   "first_commit": "e14e7058cf584f09e16e8977a3c29206d59395a5",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "cc8a3cbb803a8081adb4d1aa1a6b1034bed1043f",
-   "sha256": "a3b49e3ae6342d6ad12ea33e2f2937020e1328cf1d8964c5f647cb8ac07b3a66",
-   "raw_bytes": 13446367,
-   "packed_bytes": 13440668,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/shot_44740.json.gz"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy raw_acquisition -> release:vest-44740-daq-raw-v2",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/shot_44740.json.gz",
-    "refs/heads/main:vaft/data/legacy/shot_44740.json.gz"
-   ],
-   "first_commit": "0ba223c0c47baf57126ca15b8f90fcfebec342e7",
-   "last_removed_commit": null,
-   "scenario": "B"
-  },
-  {
-   "blob": "68a16f6c66bbf186ffbcb2d451b453b04d48daf1",
-   "sha256": "4f875b9fa7e97db42969c303b060fbefbd3abee1b2dfd62814206362a10ca505",
-   "raw_bytes": 8906771,
-   "packed_bytes": 8904828,
-   "groups": [
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "vaft/data/legacy/shot_45531.json.gz"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy raw_acquisition -> release:vest-45531-daq-raw-partial-v1",
-   "owner_questions": [
-    "Q2",
-    "Q3"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/shot_45531.json.gz",
-    "refs/heads/main:vaft/data/legacy/shot_45531.json.gz"
-   ],
-   "first_commit": "0ba223c0c47baf57126ca15b8f90fcfebec342e7",
-   "last_removed_commit": null,
-   "scenario": "B"
   },
   {
    "blob": "7482f3fbfeb9314a79ccf9e878afdb537a91b7a4",

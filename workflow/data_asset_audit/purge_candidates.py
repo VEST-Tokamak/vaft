@@ -8,6 +8,9 @@ purge"). The list is generated, never hand-edited, from:
 
 * ``vaft/data/samples/release_lock.yaml`` -- what ``samples-v1`` publishes
   (bytes by SHA-256), and the current wheel projection, which stays in Git;
+* ``vaft/data/samples/legacy_release_lock.yaml`` -- the #2598 ``vaft/data/legacy``
+  references and their status (an asset may be a container that ``restores`` the
+  original file's bytes, recorded by SHA-256);
 * ``vaft/data/efit/baseline_lock.yaml`` -- the #2330 EFIT baseline assets and status;
 * ``docs/architecture/data_assets/legacy_registry.json`` -- the #2598
   per-file roles, owner questions and decisions for ``vaft/data/legacy/``;
@@ -72,6 +75,7 @@ sys.path.insert(0, str(HERE))
 import audit_assets
 
 LOCK = "vaft/data/samples/release_lock.yaml"
+LEGACY_LOCK = "vaft/data/samples/legacy_release_lock.yaml"
 EFIT_LOCK = "vaft/data/efit/baseline_lock.yaml"
 LEGACY_REGISTRY = "docs/architecture/data_assets/legacy_registry.json"
 DECISIONS = "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml"
@@ -81,7 +85,8 @@ STATUSES: dict[str, dict[str, str]] = {
     "published": {
         "scenario": "A",
         "meaning": (
-            "Bytes are a published samples-v1 asset (SHA-256 in release_lock.yaml), or an "
+            "Bytes are a published samples-v1 asset (SHA-256 in release_lock.yaml, or in "
+            "legacy_release_lock.yaml directly or as the bytes a container asset restores), or an "
             "efit-baseline-v1 asset while baseline_lock.yaml says published."
         ),
     },
@@ -276,6 +281,7 @@ def classify(
     keep_tips: list[str],
     efit_lock: dict[str, Any] | None = None,
     decisions: dict[str, Any] | None = None,
+    legacy_lock: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     min_bytes = int(lock.get("release_min_bytes", 1_048_576))
     published = {
@@ -313,6 +319,16 @@ def classify(
     def decision_reason(entry: dict[str, Any]) -> str:
         return f"retired by owner decision {entry['id']} ({entry['decided']}): {entry['record']}"
 
+    # Legacy references: published bytes, or the original bytes a published container restores.
+    legacy_published: dict[str, tuple[str, str]] = {}
+    for ref in (legacy_lock or {}).get("references", []):
+        if ref.get("status") != "published":
+            continue
+        for a in ref.get("assets", []):
+            legacy_published[a["sha256"]] = (ref["reference_id"], a["asset"])
+            if isinstance(a.get("restores"), dict) and a["restores"].get("sha256"):
+                legacy_published[a["restores"]["sha256"]] = (ref["reference_id"], f"{a['asset']} (restores {a['restores']['path']})")
+
     # Legacy registry: blob -> (status, reason, questions)
     decided = {q["id"]: q for q in registry.get("owner_questions", []) if q.get("status") == "decided"}
     legacy: dict[str, tuple[str, str, list[str]]] = {}
@@ -333,6 +349,9 @@ def classify(
         if retired_by(qs):
             status = "retired"
             reason = "; ".join(decided[q]["decision"] for q in qs)
+        elif rec.get("sha256") in legacy_published:
+            rid, asset = legacy_published[rec["sha256"]]
+            status, reason = "published", f"samples-v1 legacy asset {asset} ({rid})"
         else:
             # Decided towards a Release but not uploaded yet: the archive step is pending.
             status = "blocked_owner" if open_q else "needs_archive"
@@ -501,7 +520,9 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     efit_lock = yaml.safe_load(efit_path.read_text()) if efit_path.is_file() else None
     decisions_path = REPO_ROOT / DECISIONS
     decisions = yaml.safe_load(decisions_path.read_text()) if decisions_path.is_file() else None
-    result = classify(Path(args.repo), lock, registry, args.keep_tip, efit_lock, decisions)
+    legacy_lock_path = REPO_ROOT / LEGACY_LOCK
+    legacy_lock = yaml.safe_load(legacy_lock_path.read_text()) if legacy_lock_path.is_file() else None
+    result = classify(Path(args.repo), lock, registry, args.keep_tip, efit_lock, decisions, legacy_lock)
     refs = git(Path(args.repo), "for-each-ref", "--format=%(refname)").decode().split()
     return {
         "_comment": [
@@ -513,6 +534,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
         "inputs": {
             LOCK: file_sha256(lock_path),
             LEGACY_REGISTRY: file_sha256(registry_path),
+            LEGACY_LOCK: file_sha256(legacy_lock_path) if legacy_lock else None,
             EFIT_LOCK: file_sha256(efit_path) if efit_lock else None,
             DECISIONS: file_sha256(decisions_path) if decisions else None,
         },
