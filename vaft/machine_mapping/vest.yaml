@@ -1727,7 +1727,7 @@
     # the fluctuation array below was installed.
     #
     # last_operational_shot is what bounds them. The 2023-04 magnetics log
-    # (2304_Magnetics_VEST.xlsx, History sheet) records "207 - exists until
+    # (VEST magnetics inventory, April 2023, History sheet) records "207 - exists until
     # 35520", and three archived shots above that boundary corroborate it:
     # 39915 maps all three with zero samples, and the raw dumps for 44740 and
     # 45531 contain no field 207, 209 or 241 at all. Like the fluctuation
@@ -2089,14 +2089,14 @@
         143: beam_exit_current
         144: gas_gauge
       wiring_evidence:
-        electrodes_and_gauge: "NAS 6. user/LKH/VEST_NB.m, Code1 and X(:,1:7)"
-        dump: "NAS VEST_database_code/MATLAB/7. Old Script and function/Monitoring/VEST_NB_withRun.m, X(:,9:12); the standalone script starts one column early"
+        electrodes_and_gauge: "VEST NBI legacy analysis script, Code1 and X(:,1:7)"
+        dump: "VEST NBI monitoring analysis, X(:,9:12); the standalone analysis starts one column early"
       sessions:
         - shots: [22763]
           session: "2019-05-28 NBI analysis"
           codes: &nbi_legacy_all [105, 106, 107, 108, 138, 139, 140, 141, 142, 143, 144]
-          evidence: "NAS 6. user/LKH/VEST_NB.m, default shot and original FileDB traces"
-          calibration_evidence: "VEST_NB.m lines 57–97; FileDB peak PE monitor 1.3951 V and mean PE current monitor +0.00048242 V select the 10 kV/V and +100 A/V branches"
+          evidence: "VEST NBI legacy analysis default shot and original FileDB traces"
+          calibration_evidence: "VEST NBI legacy analysis, lines 57–97; FileDB peak PE monitor 1.3951 V and mean PE current monitor +0.00048242 V select the 10 kV/V and +100 A/V branches"
           calibration: &nbi_legacy_mat_gains
             138: {gain: 10000, unit: V}
             139: {gain: 1000, unit: V}
@@ -2108,30 +2108,30 @@
         - shots: [23003]
           session: "2019-06-25 NBI analysis"
           codes: *nbi_legacy_all
-          evidence: "NAS 6. user/LKH/VEST run 수정/shot23003_NB_data.mat, Code1, time, X and saved engineering traces, matched against FileDB"
+          evidence: "VEST NBI engineering export for shot 23003, Code1, time, X and saved engineering traces, matched against FileDB"
           calibration: *nbi_legacy_mat_gains
         - shots: [24127, 24128]
           session: "2019-11-20 NBI analysis"
           codes: *nbi_legacy_all
-          evidence: "NAS 6. user/LKH/데이터 옮기기용/shot24127_NB_data.mat and shot24128_NB_data.mat, Code1, time, X and saved engineering traces, matched against FileDB"
+          evidence: "VEST NBI engineering exports for shots 24127 and 24128, Code1, time, X and saved engineering traces, matched against FileDB"
           calibration: *nbi_legacy_mat_gains
         - shots: [24335]
           session: "191220 NB conditioning and trigger noise test"
           codes: *nbi_legacy_all
-          evidence: "ShotLog_2019_12 #24079-24419.xlsx, sheet 191220; VEST_NB_withRun.m shot reference and FileDB traces"
+          evidence: "VEST operating log, December 2019, sheet 191220; NBI monitoring analysis shot reference and FileDB traces"
         - shots: [24444]
           session: "200102 ECH effect on NB shine-through"
           codes: &nbi_legacy_scope_codes [138, 139, 140, 141, 144]
-          evidence: "ShotLog_2020_01 #24420-24857.xlsx, sheet 200102; matching Tektronix and FileDB waveforms"
+          evidence: "VEST operating log, January 2020, sheet 200102; matching Tektronix and FileDB waveforms"
           scope_alignment:
             trigger_to_vest_ms: 299.92
-            evidence: "NAS 6. user/정윤호/기현이형 스코프 데이터/HNB Extraction/HNB shotlog_data/200102/24444_ch*.csv and FileDB; one shift across five pairs"
+            evidence: "Tektronix oscilloscope records for shot 24444 and FileDB; one shift across five pairs"
             channels: &nbi_legacy_scope_wiring {138: CH1, 139: CH5, 140: CH2, 141: CH3, 144: CH8}
         - shots: [24560, 24561, 24562]
           session: "200111 SEE consistency test"
           codes: *nbi_legacy_all
-          evidence: "ShotLog_2020_01 #24420-24857.xlsx, sheet 200111; VEST_NB_withRun.m exact shot loop and FileDB traces"
-          calibration_evidence: "VEST_NB_withRun.m records the electrode gains, baseline-subtracted entrance/exit current and 1 kohm dump sensing resistors"
+          evidence: "VEST operating log, January 2020, sheet 200111; NBI monitoring analysis shot loop and FileDB traces"
+          calibration_evidence: "VEST NBI monitoring analysis records the electrode gains, baseline-subtracted entrance/exit current and 1 kohm dump sensing resistors"
           calibration:
             105: {gain: 0.001, unit: A}
             106: {gain: 0.001, unit: A}
@@ -2147,12 +2147,12 @@
           scope_alignment_by_shot:
             24560:
               trigger_to_vest_ms: 299.96
-              evidence: "NAS 6. user/정윤호/기현이형 스코프 데이터/HNB Extraction/HNB shotlog_data/200111/24560_ch*.csv and FileDB; one shift across five pairs"
+              evidence: "Tektronix oscilloscope records for shot 24560 and FileDB; one shift across five pairs"
               channels: *nbi_legacy_scope_wiring
         - shots: [31934, 31935]
           session: "210331 NB heating reference and injection"
           codes: [106, 107, 108]
-          evidence: "ShotLog_2021_03 #31098-31960.xlsx, sheet 210331; IAEA FEC 2020 preprint 1259 Fig. 4; DAQ response contrast at 307 ms"
+          evidence: "VEST operating log, March 2021, sheet 210331; IAEA FEC 2020 preprint 1259 Fig. 4; DAQ response contrast at 307 ms"
     scope_archive:
       unit: B_001
       # Original-byte hashes are from the FileDB NBI archive manifest
@@ -3221,7 +3221,7 @@ plasma_features:
 port_map:
   reference:
     documents:
-      - file: 20230112_PresentPortStatus_ForUpdate_rev7.pptx
+      - source: "VEST port inventory, revision 7"
         author: 정원익
         date: 2023-01-11
         defines: port clock positions and per-port assignments
