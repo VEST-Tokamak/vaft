@@ -9,6 +9,8 @@ their own right, and pin that adding them changed no derived value.
 
 from __future__ import annotations
 
+import vaft
+
 import numpy as np
 import pytest
 from omas import ODS
@@ -30,7 +32,13 @@ from vaft.machine_mapping.utils import (
 from vaft.omas.vest_upstream import build_static_ods, machine_era_for_shot
 
 SHOT = 41672
-RAW = "vaft/data/samples/41672/source/vest_41672_daq_raw.json.gz"
+
+
+def _raw():
+    """The released 41672 raw dump, resolved through the cache (#2331)."""
+    return str(vaft.data.sample_file(41672, "source/vest_41672_daq_raw.json.gz"))
+
+
 TSTART, TEND, DT = 0.26, 0.36, 4e-5
 
 
@@ -46,7 +54,7 @@ def magnetics_ods():
         TSTART,
         TEND,
         DT,
-        raw_source=RAW,
+        raw_source=_raw(),
         target_time=np.arange(TSTART, TEND, DT),
     )
     return ods
@@ -80,7 +88,7 @@ def test_both_physical_rogowski_sensors_are_mapped(magnetics_ods):
 def test_stored_current_is_the_sensor_signal_not_the_derived_product(magnetics_ods):
     """The whole point of the mapping: a measurement, not a reconstruction."""
     ods = magnetics_ods
-    sensor_time, sensor = vest_plasma_rogowski_current(SHOT, raw_source=RAW)
+    sensor_time, sensor = vest_plasma_rogowski_current(SHOT, raw_source=_raw())
     stored = np.asarray(
         ods[f"magnetics.rogowski_coil.{_ROGOWSKI_PLASMA_CURRENT}.current.data"],
         dtype=float,
@@ -98,16 +106,16 @@ def test_stored_current_is_the_sensor_signal_not_the_derived_product(magnetics_o
 
 def test_diamagnetic_sensor_current_is_not_the_processing_intermediate():
     """`delta_i_tf` depends on the plasma interval; the sensor current does not."""
-    time, current = vest_diamagnetic_rogowski_current(SHOT, raw_source=RAW)
+    time, current = vest_diamagnetic_rogowski_current(SHOT, raw_source=_raw())
 
     # Two different plasma windows produce two different delta_i_tf, but the
     # sensor current behind them is one signal.
-    time_b, current_b = vest_diamagnetic_rogowski_current(SHOT, raw_source=RAW)
+    time_b, current_b = vest_diamagnetic_rogowski_current(SHOT, raw_source=_raw())
     np.testing.assert_array_equal(current, current_b)
     np.testing.assert_array_equal(time, time_b)
 
-    _, flux_narrow = vest_diamagnetic_flux(SHOT, 0.28, 0.32, raw_source=RAW)
-    _, flux_wide = vest_diamagnetic_flux(SHOT, 0.28, 0.34, raw_source=RAW)
+    _, flux_narrow = vest_diamagnetic_flux(SHOT, 0.28, 0.32, raw_source=_raw())
+    _, flux_wide = vest_diamagnetic_flux(SHOT, 0.28, 0.34, raw_source=_raw())
     assert not np.allclose(flux_narrow, flux_wide)
 
 
@@ -205,8 +213,8 @@ def test_diamagnetic_flux_is_stored_in_webers(magnetics_ods):
 
 def test_refactor_left_the_derived_quantities_untouched():
     """The calibration-only split must be numerically inert."""
-    time, ip = vfit_plasma_current(SHOT, raw_source=RAW)
-    sensor_time, sensor = vest_plasma_rogowski_current(SHOT, raw_source=RAW)
+    time, ip = vfit_plasma_current(SHOT, raw_source=_raw())
+    sensor_time, sensor = vest_plasma_rogowski_current(SHOT, raw_source=_raw())
     np.testing.assert_array_equal(time, sensor_time)
 
     # The sensor current is the input to the processing chain, so it shares the
@@ -243,7 +251,7 @@ def test_rogowski_node_survives_a_dd_consistency_round_trip(tmp_path):
     from vaft.machine_mapping.magnetics import _map_rogowski_coils
 
     ods = ODS(consistency_check=False)
-    _map_rogowski_coils(ods, SHOT, raw_source=RAW, tstart=TSTART, tend=TEND)
+    _map_rogowski_coils(ods, SHOT, raw_source=_raw(), tstart=TSTART, tend=TEND)
     ods["magnetics.ids_properties.homogeneous_time"] = 0
 
     path = tmp_path / "rogowski.json"
@@ -312,7 +320,7 @@ def test_sensor_travels_with_its_derived_quantity_on_every_entry_point():
         diamagnetic_flux_rogowski_coil_from_raw_database,
     ):
         ods = ODS(consistency_check=False)
-        entrypoint(ods, SHOT, tstart=TSTART, tend=TEND, dt=DT, raw_source=RAW)
+        entrypoint(ods, SHOT, tstart=TSTART, tend=TEND, dt=DT, raw_source=_raw())
         assert len(ods["magnetics.rogowski_coil"]) == 2, entrypoint.__name__
         assert (
             np.asarray(
@@ -342,9 +350,9 @@ def test_sensor_current_matches_the_flux_path_it_feeds():
 
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        time, sensor = vest_diamagnetic_rogowski_current(SHOT, raw_source=RAW)
+        time, sensor = vest_diamagnetic_rogowski_current(SHOT, raw_source=_raw())
         _, _, report = vest_diamagnetic_flux_detailed(
-            SHOT, 0.28, 0.34, raw_source=RAW, with_stages=True
+            SHOT, 0.28, 0.34, raw_source=_raw(), with_stages=True
         )
 
     stages = report["stages"]
@@ -364,7 +372,7 @@ def test_validity_does_not_claim_a_reconstructed_waveform_is_clean(magnetics_ods
     """
     from vaft.machine_mapping.magnetics import diamagnetic_saturation_report
 
-    report = diamagnetic_saturation_report(SHOT, raw_source=RAW)
+    report = diamagnetic_saturation_report(SHOT, raw_source=_raw())
     assert report["n_saturated"] > 0, "fixture shot must exercise the repair"
 
     diamag = magnetics_ods[

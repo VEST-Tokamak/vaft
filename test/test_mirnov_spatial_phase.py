@@ -223,7 +223,7 @@ def test_both_renderers_draw_it(phase_ods):
 def test_omas_and_imas_agree(sample):
     """The same answer whichever data model carries the probes: no array here."""
     imas = pytest.importorskip("imas")
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     options = dict(time=0.30, window_size=512)
     from vaft.imas.entries import normalize_entries as imas_entries
 

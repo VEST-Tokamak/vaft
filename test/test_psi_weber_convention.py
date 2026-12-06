@@ -252,10 +252,7 @@ def test_virial_quantities_are_physical_on_the_packaged_sample():
     the virial path returned B_pa 2*pi too small and beta_p = 30.5."""
     from vaft.omas.sample import sample_ods
 
-    try:
-        ods = sample_ods()
-    except Exception as exc:  # pragma: no cover - sample not packaged in this build
-        pytest.skip(f"39915 sample unavailable: {exc}")
+    ods = sample_ods()
 
     from vaft.omas.process_wrapper import compute_virial_equilibrium_quantities_ods
 

@@ -25,32 +25,251 @@ Four conversions are needed, and each is a place the obvious reading is wrong:
   ``focus`` would be a fictitious hundred-million-kilometre focal length, so
   those fields are left absent instead.
 
-Energy and launched power are deliberately *not* part of this mapping. They
-enter a NUBEAM case through its ``profiles`` file, which makes them per-case
-modelling inputs rather than machine description; :func:`nbi_run_conditions`
-writes them from an actual result, so a reader can never mistake a modelled
-beam condition for as-built machine metadata.
+For the audited 2024 shots, archived scope voltage estimates the full beam
+energy during extraction. The mapping report provides the other scope
+signals and the extraction-side electrical power. :func:`nbi_run_conditions`
+is the separate entry point for NUBEAM input conditions.
 """
 
 from __future__ import annotations
 
+import hashlib
+import io
+import json
 import math
+import os
 from typing import Any, Optional
 
+import numpy as np
 from omas import ODS
 
+from vaft.database.filedb import FileDB
+from vaft.database.raw import load_raw
 from vaft.ods_access import path_count
 
+from .nbi_shotlog import parse_nbi_shotlog
 from .registry import port_phi
 from .utils import load_yaml, package_data_path
 
 __all__ = [
+    "load_nbi_daq",
+    "load_nbi_scope",
     "nbi",
+    "nbi_daq_channels",
     "nbi_run_conditions",
+    "parse_nbi_shotlog",
 ]
 
 #: Above this, NUBEAM's focal length means "unfocused" rather than a distance.
 _UNFOCUSED_M = 1.0e9
+
+_SCOPE_MAPPER = "vaft.machine_mapping.nbi"
+_LEGACY_DAQ_MAPPER = "vaft.machine_mapping.nbi.legacy_daq"
+_SCOPE_COLUMNS = b"TIME,CH1,CH2,CH3,CH4,CH5,CH8,,TIME,MATH4"
+_SCOPE_COMMENT = " Full-energy estimate from the archived NBI extraction voltage."
+
+
+def _read_scope(shot: int, source: dict, options: dict) -> dict | None:
+    explicit_root = options.get("filedb_root")
+    configured = explicit_root is not None or FileDB.canonical_environment_variable in os.environ
+    filedb = (
+        FileDB.from_config({"filedb_root": explicit_root})
+        if configured else FileDB("/srv/vest.filedb")
+    )
+    path = filedb.legacy("nbi", shot, artifact="input") / "scope" / f"{shot}_ALL.csv"
+    try:
+        original = path.read_bytes()
+    except FileNotFoundError:
+        if configured:
+            raise
+        return None
+    digest = hashlib.sha256(original).hexdigest()
+    if digest != source["sha256"]:
+        raise ValueError(f"NBI scope archive does not match the audited SHA-256: {path}")
+
+    stream = io.BytesIO(original)
+    for line in stream:
+        if line.strip() == _SCOPE_COLUMNS:
+            break
+    else:
+        raise ValueError(f"NBI scope CSV has unexpected columns: {path}")
+    values = np.loadtxt(
+        (line.strip().replace(b"1.#INF00e+00", b"inf") for line in stream if line.strip()),
+        delimiter=",", comments=None, usecols=(0, 1, 2, 3, 4, 5, 6, 8, 9),
+    )
+    if (
+        values.shape != (50000, 9)
+        or not np.array_equal(values[:, 0], values[:, 7])
+        or not np.allclose(np.diff(values[:, 0]), 4e-7, rtol=0, atol=1e-10)
+    ):
+        raise ValueError(f"NBI scope CSV has an unexpected sample count or time grid: {path}")
+    values[~np.isfinite(values)] = np.nan
+    time, ch1, ch2, ch3, ch4, ch5, ch8, _, math4 = values.T
+
+    reference = options.get("time_reference", "nominal")
+    nominal = source["nominal_offset_ms"] * 1e-3
+    offset = nominal if reference == "nominal" else 0.0
+
+    # Restrict the CH1 energy estimate to the positive extraction pulse.
+    # The 10% level uses the shot's own pre-trigger baseline and pulse height.
+    beam_current = ch2 * 100.0
+    baseline = np.nanmedian(beam_current[time < -1e-3])
+    pulse_level = np.nanpercentile(beam_current[time >= 0], 95)
+    threshold = baseline + 0.1 * (pulse_level - baseline)
+    valid_energy = (time >= 0) & (beam_current > threshold) & (ch1 > 0)
+    if not pulse_level > baseline or not np.any(valid_energy):
+        raise ValueError(f"NBI scope CSV has no usable extraction pulse: {path}")
+
+    return {
+        "time_s": time + offset,
+        "trigger_relative_time_s": time,
+        "energy_samples": valid_energy,
+        "extraction_voltage_V": ch1 * 10000.0,
+        "beam_current_A": beam_current,
+        "suppression_current_A": ch3 * 10.0,
+        "trigger_V": ch4,
+        "ch5_scope_V": ch5,
+        "ch8_scope_V": ch8,
+        "extracted_electrical_power_W": math4 * 1000.0,
+        "provenance": {
+            "shot": shot,
+            "filedb_path": path.relative_to(filedb.root).as_posix(),
+            "sha256": digest,
+            "time_reference": "nominal_discharge" if reference == "nominal" else "scope_trigger",
+            "applied_offset_s": offset,
+            "nominal_offset_s": nominal,
+            "measured_scope_to_daq_offset_s": None,
+            "energy": "CH1 * 10000 eV on the positive CH2 extraction pulse",
+            "energy_current_threshold_A": float(threshold),
+            "current_conversion_A_per_V": {"CH2": 100.0, "CH3": 10.0},
+            "raw_channels": {
+                "CH5": "suppression voltage per NB ShotLog; scope-specific gain unverified",
+                "CH8": "neutralizer gauge per NB ShotLog; pressure conversion unverified",
+            },
+            "power": "electrical extraction proxy from MATH4, in W",
+            "nonfinite_samples": {
+                "CH3": int(np.count_nonzero(np.isnan(ch3))),
+                "MATH4": int(np.count_nonzero(np.isnan(math4))),
+            },
+        },
+    }
+
+
+def load_nbi_scope(shot: int, *, filedb_root=None, time_reference: str = "nominal") -> dict:
+    """Load the verified native-rate scope signals and provenance for one shot."""
+    if time_reference not in ("nominal", "archive"):
+        raise ValueError("NBI time_reference must be 'nominal' or 'archive'")
+    shot = int(shot)
+    config = load_yaml(package_data_path("vest.yaml"))[0]["nbi"]["scope_archive"]
+    source = config["shots"].get(shot)
+    if source is None:
+        raise ValueError(f"Shot {shot} has no audited NBI scope archive")
+    scope = _read_scope(shot, source, {"filedb_root": filedb_root, "time_reference": time_reference})
+    if scope is None:
+        raise FileNotFoundError(f"NBI scope for shot {shot} is unavailable; set VAFT_FILEDB_DIR or filedb_root")
+    return scope
+
+
+def _legacy_daq_session(shot: int, config: dict) -> dict | None:
+    return next((session for session in config["sessions"] if shot in session["shots"]), None)
+
+
+def nbi_daq_channels(shot: int) -> tuple[int, ...]:
+    """Return the audited DAQ field codes for a shot without opening FileDB."""
+    config = load_yaml(package_data_path("vest.yaml"))[0]["nbi"]["legacy_daq"]
+    session = _legacy_daq_session(int(shot), config)
+    return tuple(session["codes"]) if session is not None else ()
+
+
+def _read_legacy_daq(shot: int, config: dict, session: dict, filedb_root) -> dict:
+    filedb = (
+        FileDB.from_config({"filedb_root": filedb_root})
+        if filedb_root is not None or FileDB.canonical_environment_variable in os.environ
+        else FileDB("/srv/vest.filedb")
+    )
+    path = filedb.raw(shot) / f"vest_{shot}_daq_raw.json.gz"
+    if not path.is_file():
+        raise FileNotFoundError(f"NBI DAQ archive for shot {shot} is unavailable: {path}")
+
+    channels = {}
+    unavailable = {}
+    for code in session["codes"]:
+        loaded = load_raw(shot, code, sample_opt=str(path))
+        if loaded is None or len(loaded[0]) < 2:
+            unavailable[code] = "missing or empty archive channel"
+            continue
+        time, raw = loaded
+        # A fast trace at a reused field ID does not match the audited slow DAQ.
+        if not np.isclose(time[0], 0.0, rtol=0, atol=1e-8) or not np.allclose(
+            np.diff(time), 40e-6, rtol=1e-4, atol=0
+        ):
+            unavailable[code] = "timebase differs from the audited 40 us DAQ"
+            continue
+        finite = raw[np.isfinite(raw)]
+        if not finite.size:
+            unavailable[code] = "no finite samples"
+            continue
+        channel = {"name": config["channels"][code], "time_s": time, "raw_data": raw}
+        channels[code] = channel
+        if np.ptp(finite) == 0:
+            channel["quality"] = "constant"
+            continue
+
+        calibration = session.get("calibration", {}).get(code)
+        if calibration is None:
+            continue
+        if "exponent" in calibration:
+            slope, intercept = calibration["exponent"]
+            channel["calibrated"] = {
+                **calibration,
+                "data": np.power(10.0, slope * raw + intercept),
+            }
+            continue
+        baseline = 0.0
+        if "baseline_s" in calibration:
+            first, last = calibration["baseline_s"]
+            # MATLAB's samples 5001:7501 include both endpoints.
+            before = raw[(time >= first - 1e-9) & (time <= last + 1e-9)]
+            if before.size != 2501 or not np.isfinite(before).all():
+                channel["quality"] = "calibration baseline unavailable"
+                continue
+            baseline = float(np.mean(before))
+        channel["calibrated"] = {
+            **calibration,
+            "baseline_raw": baseline,
+            "data": (raw - baseline) * calibration["gain"],
+        }
+
+    return {
+        "channels": channels,
+        "unavailable": unavailable,
+        "provenance": {
+            "shot": shot,
+            "session": session["session"],
+            "filedb_path": path.relative_to(filedb.root).as_posix(),
+            "evidence": session["evidence"],
+            "wiring_evidence": config["wiring_evidence"],
+            "calibration_evidence": session.get("calibration_evidence", session["evidence"]),
+            "time_reference": "vest_daq",
+            "scope_alignment": session.get("scope_alignment_by_shot", {}).get(
+                shot, session.get("scope_alignment")
+            ),
+        },
+    }
+
+
+def load_nbi_daq(shot: int, *, filedb_root=None) -> dict:
+    """Read audited legacy NBI DAQ channels on the native VEST timebase.
+
+    Each result carries its raw samples. A channel has a ``calibrated`` entry
+    when its physical conversion is supported for the requested shot.
+    """
+    shot = int(shot)
+    config = load_yaml(package_data_path("vest.yaml"))[0]["nbi"]["legacy_daq"]
+    session = _legacy_daq_session(shot, config)
+    if session is None:
+        raise ValueError(f"Shot {shot} has no audited legacy NBI DAQ mapping")
+    return _read_legacy_daq(shot, config, session, filedb_root)
 
 
 def _source_position(source: dict) -> Optional[tuple[float, float]]:
@@ -88,22 +307,42 @@ def _unit_position(ods: ODS, name: str) -> int:
 
 
 def nbi(ods: ODS, shot: int = 0, options: Optional[dict] = None) -> dict[str, Any]:
-    """Populate the static ``nbi`` IDS for VEST.
+    """Populate VEST NBI geometry and the full-energy proxy for audited shots.
 
-    Returns a report naming the unit written and the fields deliberately left
-    absent, so a caller can see the shape of what is *not* known rather than
-    having to infer it from missing paths.
+    Set ``options["filedb_root"]`` or ``VAFT_FILEDB_DIR`` to the FileDB root.
+    The on-server default is ``/srv/vest.filedb``. Shot zero and shots outside
+    the audited scope set use the NUBEAM geometry. For audited historical shots
+    the report also provides legacy DAQ signals, calibration and provenance.
+
+    The default ``options["time_reference"] = "nominal"`` aligns scope time
+    using the logged campaign NBI T0. Use ``"archive"`` for trigger-relative
+    time. The scope report exposes the native-rate channels, extraction
+    power and provenance. The scope-to-DAQ hardware delay is unmeasured.
     """
     document = load_yaml(package_data_path("vest.yaml"))
-    # The beam has no shot-resolved revisions yet: one machine description, from
-    # one NUBEAM case. When as-built data arrive this is where a
-    # resolve_shot_revisions call belongs.
     config = (document.get(0) or {}).get("nbi")
     if not config:
         raise ValueError(
             f"no static NBI configuration for shot {shot} in vest.yaml; the "
             "VEST beam is described under the shot-0 defaults"
         )
+
+    options = options or {}
+    if options.get("time_reference", "nominal") not in ("nominal", "archive"):
+        raise ValueError("NBI time_reference must be 'nominal' or 'archive'")
+    archive = config.get("scope_archive", {})
+    source = archive.get("shots", {}).get(int(shot))
+    scope = _read_scope(int(shot), source, options) if source is not None else None
+    legacy = config.get("legacy_daq")
+    session = _legacy_daq_session(int(shot), legacy) if legacy else None
+    legacy_report = {}
+    if session is not None:
+        try:
+            legacy_report["legacy_daq"] = _read_legacy_daq(
+                int(shot), legacy, session, options.get("filedb_root")
+            )
+        except FileNotFoundError:
+            legacy_report["legacy_daq_status"] = "archive_unavailable"
 
     absent: list[str] = []
     written: list[str] = []
@@ -196,8 +435,41 @@ def nbi(ods: ODS, shot: int = 0, options: Optional[dict] = None) -> dict[str, An
             written.append("aperture")
 
     _write_provenance(ods, config)
-    absent.append("energy and power_launched (per-case modelling inputs)")
-    return {"written": written, "absent": absent}
+    report = {"written": written, "absent": absent, **legacy_report}
+    if scope is None:
+        if ods.get("nbi.code.name", None) == _SCOPE_MAPPER:
+            previous = json.loads(ods["nbi.code.parameters"])
+            del ods[previous["energy_path"]]
+            del ods["nbi.code.parameters"]
+            del ods["nbi.code.name"]
+        code_name = ods.get("nbi.code.name", None)
+        if session is not None and code_name in (None, _LEGACY_DAQ_MAPPER):
+            ods["nbi.code.name"] = _LEGACY_DAQ_MAPPER
+            ods["nbi.code.parameters"] = json.dumps({"shot": int(shot)})
+        elif session is None and code_name == _LEGACY_DAQ_MAPPER:
+            del ods["nbi.code.parameters"]
+            del ods["nbi.code.name"]
+        absent.append("energy and power_launched (per-case modelling inputs outside the scope mapping)")
+        if source is not None:
+            report["scope_status"] = "archive_unavailable"
+        return report
+
+    unit = _unit_position(ods, archive["unit"])
+    energy_path = f"nbi.unit.{unit}.energy"
+    selected = scope["energy_samples"]
+    # Singly charged hydrogen ions have full energy in eV equal to the
+    # acceleration potential in V, subject to this extraction-side estimate.
+    ods[f"{energy_path}.time"] = scope["time_s"][selected]
+    ods[f"{energy_path}.data"] = scope["extraction_voltage_V"][selected]
+    ods["nbi.ids_properties.homogeneous_time"] = 0
+    ods["nbi.ids_properties.comment"] += _SCOPE_COMMENT
+    ods["nbi.code.name"] = _SCOPE_MAPPER
+    scope["provenance"]["energy_path"] = energy_path
+    ods["nbi.code.parameters"] = json.dumps(scope["provenance"], sort_keys=True)
+    written.append("energy")
+    absent.append("power_launched and neutral beam fractions (neutralization and transport unverified)")
+    report["scope"] = scope
+    return report
 
 
 def nbi_run_conditions(ods: ODS, result: Any, *, unit: int = 0) -> dict[str, Any]:
@@ -218,6 +490,13 @@ def nbi_run_conditions(ods: ODS, result: Any, *, unit: int = 0) -> dict[str, Any
     base = f"nbi.unit.{unit}"
     written = []
     if "energy_keV" in conditions:
+        if ods.get("nbi.code.name", None) == _SCOPE_MAPPER:
+            provenance = json.loads(ods["nbi.code.parameters"])
+            if provenance["energy_path"] == f"{base}.energy":
+                del ods["nbi.code.parameters"]
+                del ods["nbi.code.name"]
+                comment = ods["nbi.ids_properties.comment"]
+                ods["nbi.ids_properties.comment"] = comment.removesuffix(_SCOPE_COMMENT)
         # IMAS wants eV; NUBEAM's Plasma State states keV.
         ods[f"{base}.energy.data"] = [float(conditions["energy_keV"]) * 1.0e3]
         ods[f"{base}.energy.time"] = [float(conditions.get("time", 0.0))]

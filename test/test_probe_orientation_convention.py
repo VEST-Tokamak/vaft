@@ -121,11 +121,11 @@ def test_probe_orientation_is_established_from_the_coil_forward_model():
     than 1.0 -- the residual is the vessel response. The sign is what this
     establishes, and it is unambiguous: 62 of 63 probes.
     """
-    from vaft.data.resources import data_path, require_repository_sample
+    from vaft.data.resources import sample_file
     from vaft.formula.green import green_br_bz_exact
     import vaft
 
-    sample = require_repository_sample(data_path("samples/39915/omas.json.gz"))
+    sample = sample_file(39915, "omas.json.gz")
     ods = vaft.omas.load(str(sample))
 
     coil_count = len(ods["pf_active.coil"])

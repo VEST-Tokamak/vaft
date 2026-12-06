@@ -29,7 +29,7 @@ from vaft.plot.renderers.interactive import BACKENDS, resolve_backend
 def shot():
     with contextlib.redirect_stderr(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+        return vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
 
 
 def test_a_plain_process_under_agg_gets_no_live_control():
@@ -134,7 +134,7 @@ def test_a_jupyter_kernel_gets_a_slider_that_redraws_the_figure(tmp_path):
         "ipd.display = lambda *objs, **kw: (shown.extend(type(o).__name__ for o in objs), _orig(*objs, **kw))\n"
         "import vaft, vaft.omas, vaft.data\n"
         "from vaft.plot.environment import detect_environment, default_interaction_backend\n"
-        "ods = vaft.omas.load(str(vaft.data.data_path('samples/39915/omas.json.gz')))\n"
+        "ods = vaft.omas.load(str(vaft.data.sample_file(39915, 'omas.json.gz')))\n"
         "res = vaft.omas.plot_equilibrium_interactive(ods)\n"
         "res.widget.value = 2\n"
         "import json, matplotlib.pyplot as plt\n"
@@ -189,7 +189,7 @@ def test_a_jupyter_kernel_gets_control_widgets_for_one_plot(tmp_path):
         "_orig = ipd.display\n"
         "ipd.display = lambda *objs, **kw: (shown.extend(type(o).__name__ for o in objs), _orig(*objs, **kw))\n"
         "import vaft, vaft.omas, vaft.data\n"
-        "ods = vaft.omas.load(str(vaft.data.data_path('samples/39915/omas.json.gz')))\n"
+        "ods = vaft.omas.load(str(vaft.data.sample_file(39915, 'omas.json.gz')))\n"
         "res = vaft.omas.plot_flux_loop_time_flux(ods, interactive=True)\n"
         "dropdown = next(w for w in res.widget.vaft_widgets if w.vaft_control == 'layout')\n"
         "dropdown.value = 'subplots'\n"

@@ -202,7 +202,7 @@ def test_the_flux_convention_is_resolved_rather_than_assumed():
 
 
 def test_a_slice_without_the_profiles_says_which_are_missing():
-    ods = vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+    ods = vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
     del ods["equilibrium.time_slice.0.profiles_1d.f_df_dpsi"]
     with pytest.raises(ValueError, match="f_df_dpsi"):
         vaft.omas.compute_grad_shafranov_residual(ods, time_slice=0)
@@ -215,7 +215,7 @@ def test_the_packaged_reconstruction_is_consistent_across_its_slices():
     masking artifact: the plasma shrinks, so the share of vacuum points being
     scored grows. It was measuring plasma area.
     """
-    ods = vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+    ods = vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
     for index in (0, 3, 6):
         result = vaft.omas.compute_grad_shafranov_residual(ods, time_slice=index)
         assert np.nanmedian(result.relative) < 0.05, index

@@ -2075,10 +2075,121 @@
           shape: Rectangle
           half_width: 0.094646
           half_height: 0.2317
-        # Energy and power are NOT here. They are per-case modelling inputs
-        # that enter through the `profiles` file, not machine description, and
-        # writing them as static machine metadata would conflate a modelling
-        # choice with the machine.
+    legacy_daq:
+      channels:
+        105: beam_dump_current_1
+        106: beam_dump_current_2
+        107: beam_dump_current_3
+        108: beam_dump_current_4
+        138: plasma_electrode_voltage
+        139: suppression_electrode_voltage
+        140: plasma_electrode_current
+        141: suppression_electrode_current
+        142: beam_entrance_current
+        143: beam_exit_current
+        144: gas_gauge
+      wiring_evidence:
+        electrodes_and_gauge: "NAS 6. user/LKH/VEST_NB.m, Code1 and X(:,1:7)"
+        dump: "NAS VEST_database_code/MATLAB/7. Old Script and function/Monitoring/VEST_NB_withRun.m, X(:,9:12); the standalone script starts one column early"
+      sessions:
+        - shots: [22763]
+          session: "2019-05-28 NBI analysis"
+          codes: &nbi_legacy_all [105, 106, 107, 108, 138, 139, 140, 141, 142, 143, 144]
+          evidence: "NAS 6. user/LKH/VEST_NB.m, default shot and original FileDB traces"
+          calibration_evidence: "VEST_NB.m lines 57–97; FileDB peak PE monitor 1.3951 V and mean PE current monitor +0.00048242 V select the 10 kV/V and +100 A/V branches"
+          calibration: &nbi_legacy_mat_gains
+            138: {gain: 10000, unit: V}
+            139: {gain: 1000, unit: V}
+            140: {gain: 100, unit: A}
+            141: {gain: 10, unit: A}
+            142: {gain: 500, unit: A, baseline_s: [0.2, 0.3]}
+            143: {gain: 500, unit: A, baseline_s: [0.2, 0.3]}
+            144: &nbi_legacy_gauge {exponent: [1.667, -11.46], unit: Torr}
+        - shots: [23003]
+          session: "2019-06-25 NBI analysis"
+          codes: *nbi_legacy_all
+          evidence: "NAS 6. user/LKH/VEST run 수정/shot23003_NB_data.mat, Code1, time, X and saved engineering traces, matched against FileDB"
+          calibration: *nbi_legacy_mat_gains
+        - shots: [24127, 24128]
+          session: "2019-11-20 NBI analysis"
+          codes: *nbi_legacy_all
+          evidence: "NAS 6. user/LKH/데이터 옮기기용/shot24127_NB_data.mat and shot24128_NB_data.mat, Code1, time, X and saved engineering traces, matched against FileDB"
+          calibration: *nbi_legacy_mat_gains
+        - shots: [24335]
+          session: "191220 NB conditioning and trigger noise test"
+          codes: *nbi_legacy_all
+          evidence: "ShotLog_2019_12 #24079-24419.xlsx, sheet 191220; VEST_NB_withRun.m shot reference and FileDB traces"
+        - shots: [24444]
+          session: "200102 ECH effect on NB shine-through"
+          codes: &nbi_legacy_scope_codes [138, 139, 140, 141, 144]
+          evidence: "ShotLog_2020_01 #24420-24857.xlsx, sheet 200102; matching Tektronix and FileDB waveforms"
+          scope_alignment:
+            trigger_to_vest_ms: 299.92
+            evidence: "NAS 6. user/정윤호/기현이형 스코프 데이터/HNB Extraction/HNB shotlog_data/200102/24444_ch*.csv and FileDB; one shift across five pairs"
+            channels: &nbi_legacy_scope_wiring {138: CH1, 139: CH5, 140: CH2, 141: CH3, 144: CH8}
+        - shots: [24560, 24561, 24562]
+          session: "200111 SEE consistency test"
+          codes: *nbi_legacy_all
+          evidence: "ShotLog_2020_01 #24420-24857.xlsx, sheet 200111; VEST_NB_withRun.m exact shot loop and FileDB traces"
+          calibration_evidence: "VEST_NB_withRun.m records the electrode gains, baseline-subtracted entrance/exit current and 1 kohm dump sensing resistors"
+          calibration:
+            105: {gain: 0.001, unit: A}
+            106: {gain: 0.001, unit: A}
+            107: {gain: 0.001, unit: A}
+            108: {gain: 0.001, unit: A}
+            138: {gain: 10000, unit: V}
+            139: {gain: 1000, unit: V}
+            140: {gain: 100, unit: A}
+            141: {gain: 10, unit: A}
+            142: {gain: 100, unit: A, baseline_s: [0.2, 0.3]}
+            143: {gain: 100, unit: A, baseline_s: [0.2, 0.3]}
+            144: *nbi_legacy_gauge
+          scope_alignment_by_shot:
+            24560:
+              trigger_to_vest_ms: 299.96
+              evidence: "NAS 6. user/정윤호/기현이형 스코프 데이터/HNB Extraction/HNB shotlog_data/200111/24560_ch*.csv and FileDB; one shift across five pairs"
+              channels: *nbi_legacy_scope_wiring
+        - shots: [31934, 31935]
+          session: "210331 NB heating reference and injection"
+          codes: [106, 107, 108]
+          evidence: "ShotLog_2021_03 #31098-31960.xlsx, sheet 210331; IAEA FEC 2020 preprint 1259 Fig. 4; DAQ response contrast at 307 ms"
+    scope_archive:
+      unit: B_001
+      # Original-byte hashes are from the FileDB NBI archive manifest
+      # e27771c0d4a89c9d4755c82f98a23db207acdfa8602381c43264462c251f61cc.
+      # Nominal T0 values come from the 240625, 240627, 240703(2), and 240926
+      # VEST ShotLog sheets on the time axis used in the July and September
+      # 2024 NBI reports. The common scope/DAQ hardware delay is unmeasured.
+      # The NB ShotLog channel gains agree with the HNB Ver4 .set MATH4
+      # expression, reproduced numerically across these original exports.
+      shots:
+        42858: {nominal_offset_ms: 325, sha256: 984c44bf8727846704e6e0f2091c3fe8f55b6c1ba396d744b63979648b1eb6ca}
+        42859: {nominal_offset_ms: 325, sha256: 4ed72062ef8c0ac70634776ebee96428e910ea9187b33c0d7628bda6d4a8e92e}
+        42895: {nominal_offset_ms: 325, sha256: 8a6010d539c8e4e6a97b897142be527e98e57c73475f23fa20a65e591da352f4}
+        42896: {nominal_offset_ms: 325, sha256: a4c9e99d9e2987252f2ce5a282e24f9fb42938a9f111588047f798454480d313}
+        42928: {nominal_offset_ms: 326, sha256: 4aa03bbc289b7390e73498475875bd0ea33e7215c1a226e1b008cc9001b12945}
+        42929: {nominal_offset_ms: 326, sha256: 11d7fa7ed182ff370f058efb658394344e50b01ebcb662ae793470c8d619ccf0}
+        42933: {nominal_offset_ms: 326, sha256: 03283b095ad1aeb03059784205c4da82e87ceea6bc0fd166a24725ee5cd48246}
+        42934: {nominal_offset_ms: 326, sha256: 695c302be5d0240c4c373d146c18e6899ab3356417c0607b0ed75cc22fd87102}
+        42987: {nominal_offset_ms: 322, sha256: 43d8b977bb4b958fe6179bf27b16eef6e6c8445742613dadefc5b7098e5baf32}
+        42988: {nominal_offset_ms: 322, sha256: 1cb2c17d681aa7970b7709307d0d255639ad082a4606ea624d73d8ae660786a7}
+        42991: {nominal_offset_ms: 320, sha256: 8d0742d6164654776980e2b6981380a89adf7791f5a617069f9d8ffc0ed4fe10}
+        42993: {nominal_offset_ms: 320, sha256: b8b8e2fc88ade41b35276909243007b517fb6e096b1deadeb81fa56f569d6eaa}
+        42995: {nominal_offset_ms: 320, sha256: c4dcd5e706a555e354177b70d818b23235d1c42ec54dcd3c1340a5f4109140af}
+        42996: {nominal_offset_ms: 320, sha256: c462c6dff48801d9e0d4c3ac91c927c6e0b8344d4c3aa9624b21b4a3748f5dc2}
+        42997: {nominal_offset_ms: 320, sha256: fafa4e4d706898fc6a13fe9e6c6e1b5728ec43c74c4d865ac2cfb63e786bf409}
+        43001: {nominal_offset_ms: 322, sha256: b6b6e436b3502bf11d428065ede7a1b9baa194a3b0ef32952b0239e54bfe579f}
+        43002: {nominal_offset_ms: 322, sha256: d475a0cc079c25850cd36d022fd9526d45b47de0a58b36582c9e03dcf9501fa9}
+        43857: {nominal_offset_ms: 300, sha256: f5e64cc6938a6d19b3f5873cb2af3679b767f908511928d3c7153edcab06d730}
+        43859: {nominal_offset_ms: 300, sha256: 08cc9b8badb3459196a6789aa1eaee592a630e74e51f704c9c0ad696c9fb62f5}
+        43861: {nominal_offset_ms: 300, sha256: 1f3c0ab70217277a1eca30e6e662714bbf9ef6e68b9df85b30e60bfe6019e811}
+        43864: {nominal_offset_ms: 300, sha256: 2124bd5ceb509fa2cd7a1cd2c576ebb66e82029c393e258430e3f2530d7fec14}
+        43873: {nominal_offset_ms: 300, sha256: c5afb773c3b3cbe0ad7c4cdf9ac3569284c5b2f19b7b409447c183b3e14ebd00}
+        43875: {nominal_offset_ms: 300, sha256: 61aba8ed6e8f1279af8cbfa6ce650a69911989b7db103ec741bc40e6154a8d71}
+        43877: {nominal_offset_ms: 300, sha256: 354d439ef80062c46db44e0f1107b2a953e8ec38588e918d1a696ea624df4ee6}
+        43881: {nominal_offset_ms: 300, sha256: b103ba51ff1879b7c1b9a27141e183891d3316119bf8c04957693d987957c46d}
+        43882: {nominal_offset_ms: 300, sha256: 7eb57c728de88aee7f34ebbae5aeb69783810a70d980adfbee56283b710c7501}
+        43884: {nominal_offset_ms: 300, sha256: 55818526b6be923fcdbf92ce03ca2171fe131fd02f27d9148d49c3a8bda229f3}
 
   # EC launcher geometry, consumed by
   # vaft.machine_mapping.ec_launchers. Power stays in `diagnostics:`.
@@ -3350,11 +3461,16 @@ diagnostic_registry:
     ids: nbi
     ids_path: nbi
     responsible: [{name: 정윤호}]
-    source: {type: model, note: "NUBEAM mdescr_VEST_190307.dat - not as-built, see #265"}
+    source:
+      type: file
+      formats: [csv]
+      patterns: ["legacy/nbi/{shot}/input/scope/{shot}_ALL.csv"]
+      note: "Verified 2024 MSO58 exports for 27 shots; geometry from NUBEAM mdescr_VEST_190307.dat, see #265"
     availability: If-requested
     lifecycle: in_maintenance
     mapping_status: partial
-    quantities: {static: [aperture, beam_line, source_position, species], measured: [beam_voltage, beam_current, suppression_voltage, particle_fraction, power], derived: []}
+    mapping: {module: vaft.machine_mapping.nbi, entrypoint: nbi}
+    quantities: {static: [aperture, beam_line, source_position, species], measured: [beam_voltage, beam_current, suppression_current, trigger], derived: [full_energy_proxy, extracted_electrical_power]}
   helicity_injection:
     name: Helicity injection
     family: heating_current_drive

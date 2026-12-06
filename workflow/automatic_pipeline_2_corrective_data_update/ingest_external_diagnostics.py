@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 
-"""Generate soft X-ray, camera and ShotLog IDSs from the consolidated FileDB archive.
+"""Generate external diagnostic IDSs from the consolidated FileDB archive.
 
 Once ``consolidate_external_diagnostics.py`` has laid the raw data out under
 ``{root}/legacy/{diagnostic}/{shot}/``, both machine mappings can read a whole
@@ -37,6 +37,7 @@ from __future__ import annotations
 
 import argparse
 from datetime import datetime, timezone
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -56,9 +57,14 @@ DIAGNOSTIC_TREES = {
     # Per-shot ShotLog records written by `python -m vaft.cli shotlog extract`
     # -- the stage is `shotlog`, the IDS it publishes is pulse_schedule.
     "shotlog": "pulse_schedule",
+    "lh_antennas": "lh_antennas",
 }
 
 RESERVED_TREES = ("camera_visible_fluctuation",)
+EXPLICIT_TREES = ("lh_antennas",)
+QUALIFIED_LHFW_INPUT = "qualified_power.json"
+LHFW_MONITOR_ARCHIVE = Path("legacy/lhfw_500mhz/monitor_scope")
+LHFW_MONITOR_INPUT = "monitor_scope.json"
 
 REGISTRY_NAME = "ingested_shots.json"
 #: Shots built between registry writes. Each write re-reads and merges the
@@ -111,13 +117,20 @@ def _mapper(mapping_name: str) -> Callable[..., None]:
 
 def discover_shots(root: Path, tree: str) -> list[int]:
     """Return the shots present in one consolidated tree, in order."""
-    directory = root / "legacy" / tree
-    if not directory.is_dir():
-        return []
-    shots = []
-    for child in sorted(directory.iterdir()):
-        if child.is_dir() and child.name.isdigit():
-            shots.append(int(child.name))
+    trees = [(root / "legacy" / tree, None)]
+    if tree == "lh_antennas":
+        trees = [
+            (root / "legacy" / tree, QUALIFIED_LHFW_INPUT),
+            (root / LHFW_MONITOR_ARCHIVE, LHFW_MONITOR_INPUT),
+        ]
+    shots = set()
+    for directory, input_name in trees:
+        if directory.is_dir():
+            shots.update(
+                int(child.name) for child in directory.iterdir()
+                if child.is_dir() and child.name.isdigit()
+                and (input_name is None or (child / input_name).is_file())
+            )
     return sorted(shots)
 
 
@@ -134,6 +147,8 @@ def _channel_count(ods: Any, tree: str) -> int | None:
             return len(ods["camera_visible.channel.0.detector.0.frame"])
         if tree == "shotlog":
             return len(ods["pulse_schedule.event"])
+        if tree == "lh_antennas":
+            return len(ods["lh_antennas.antenna"])
         return len(ods["soft_x_rays.channel"])
     except (KeyError, IndexError, ValueError):
         return None
@@ -164,6 +179,26 @@ def _storage(tree: str) -> dict[str, Any] | None:
     return {"width": width, "compression": CAMERA_COMPRESSION}
 
 
+def _map_qualified_lhfw(ods: Any, shot: int, root: Path, path: Path) -> dict[str, Any]:
+    from vaft.machine_mapping.lh_antennas import LHFWPowerProvenance, write_lh_antenna_power
+
+    raw = path.read_bytes()
+    payload = json.loads(raw)
+    version = payload.pop("schema_version", None)
+    if type(version) is not int or version != 1:
+        raise ValueError("Qualified LHFW power requires schema_version 1")
+    evidence = payload.pop("provenance")
+    provenance = LHFWPowerProvenance(**evidence)
+    if provenance.shot != shot:
+        raise ValueError(f"Qualified LHFW input is for shot {provenance.shot}, expected {shot}")
+    write_lh_antenna_power(ods, provenance=provenance, **payload)
+    return {
+        "qualified_input": path.relative_to(root).as_posix(),
+        "qualified_input_sha256": hashlib.sha256(raw).hexdigest(),
+        "lhfw_power": evidence,
+    }
+
+
 def build_shot(root: Path, tree: str, shot: int) -> tuple[Any, dict[str, Any]]:
     """Build one shot's ODS from the consolidated archive.
 
@@ -188,11 +223,24 @@ def build_shot(root: Path, tree: str, shot: int) -> tuple[Any, dict[str, Any]]:
         )
         plasma_window = {"t_on": t_on, "t_off": t_off}
         options["plasma_end_s"] = t_off
-    _mapper(mapping_name)(ods, shot, data_root=data_root, **options)
+    mapping = f"vaft.machine_mapping.{mapping_name}.{mapping_name}"
+    if tree == "lh_antennas":
+        qualified_path = data_root / str(shot) / QUALIFIED_LHFW_INPUT
+        if qualified_path.exists():
+            mapping = "vaft.machine_mapping.lh_antennas.write_lh_antenna_power"
+            provenance = _map_qualified_lhfw(ods, shot, root, qualified_path)
+        else:
+            from vaft.machine_mapping.lh_antennas import write_lh_antenna_monitor
 
-    provenance = {}
+            mapping = "vaft.machine_mapping.lh_antennas.write_lh_antenna_monitor"
+            scope_path = root / LHFW_MONITOR_ARCHIVE / str(shot) / LHFW_MONITOR_INPUT
+            provenance = write_lh_antenna_monitor(ods, shot, root, scope_path)
+            data_root = root / LHFW_MONITOR_ARCHIVE
+    else:
+        _mapper(mapping_name)(ods, shot, data_root=data_root, **options)
+        provenance = {}
     provenance_path = data_root / str(shot) / "provenance.json"
-    if provenance_path.exists():
+    if tree != "lh_antennas" and provenance_path.exists():
         try:
             provenance = json.loads(provenance_path.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
@@ -200,8 +248,6 @@ def build_shot(root: Path, tree: str, shot: int) -> tuple[Any, dict[str, Any]]:
     record_path = data_root / str(shot) / "metadata" / "shotlog.json"
     if tree == "shotlog" and record_path.exists():
         # The record is this product's whole input; pin its bytes and origin.
-        import hashlib
-
         payload = record_path.read_bytes()
         record = json.loads(payload)
         provenance = {
@@ -222,7 +268,7 @@ def build_shot(root: Path, tree: str, shot: int) -> tuple[Any, dict[str, Any]]:
     manifest = {
         "schema_version": 1,
         "stage": tree,
-        "mapping": f"vaft.machine_mapping.{mapping_name}.{mapping_name}",
+        "mapping": mapping,
         "shot": shot,
         "status": "success",
         "data_root": str(data_root),
@@ -230,6 +276,9 @@ def build_shot(root: Path, tree: str, shot: int) -> tuple[Any, dict[str, Any]]:
         "provenance": provenance,
         "generated_at": datetime.now(timezone.utc).isoformat(),
     }
+    if "lhfw_monitor" in provenance:
+        manifest["power_data_status"] = "unavailable"
+        manifest["measured"] = {"count": 0}
 
     storage = _storage(tree)
     if storage is not None:
@@ -276,15 +325,14 @@ def save_registry(path: Path, registry: dict[str, Any]) -> None:
 def _input_fingerprint(root: Path, tree: str, shot: int) -> str | None:
     """sha256 of what a shot's product is built from, where one file is all of it.
 
-    Only the ShotLog has that: its record is rewritten whenever the month's
-    workbook is re-extracted (the operator fills a card in later, a parser fix
-    lands), so an entry is trusted only while the record it saw is unchanged.
+    ShotLog records can change after their products have been built, so their
+    registry entries are tied to the input bytes. LHFW fingerprints are taken
+    after validation so their archived CSVs are checked even on replay.
     """
-    if tree != "shotlog":
+    if tree == "shotlog":
+        path = root / "legacy" / tree / str(shot) / "metadata" / "shotlog.json"
+    else:
         return None
-    import hashlib
-
-    path = root / "legacy" / tree / str(shot) / "metadata" / "shotlog.json"
     return hashlib.sha256(path.read_bytes()).hexdigest() if path.exists() else None
 
 
@@ -342,29 +390,44 @@ def ingest(
         pending = 0
         for shot in available:
             key = f"{tree}/{shot}"
-            fingerprint = _input_fingerprint(root, tree, shot)
-            recorded = registry.get(key, {})
-            if (
-                not force
-                and recorded.get("status") in {"success", "unavailable"}
-                and recorded.get("input_sha256") == fingerprint
-            ):
-                summary["skipped"] += 1
-                continue
-            if dry_run:
-                LOGGER.info("would ingest %s", key)
-                continue
-
             product = _product_path(root, tree, shot)
+            metadata = _filedb(root).omas_manifest(tree, shot=shot)
             output_dir = product.parent
+            fingerprint = None
             try:
-                ods, manifest = build_shot(root, tree, shot)
+                prepared = None
+                if tree == "lh_antennas" and not dry_run:
+                    prepared = build_shot(root, tree, shot)
+                    provenance = prepared[1]["provenance"]
+                    fingerprint = provenance.get("qualified_input_sha256") or provenance["scope_input_sha256"]
+                else:
+                    fingerprint = _input_fingerprint(root, tree, shot)
+                recorded = registry.get(key, {})
+                if (
+                    not force
+                    and recorded.get("status") in {"success", "unavailable"}
+                    and recorded.get("input_sha256") == fingerprint
+                    and (tree != "lh_antennas" or (product.is_file() and metadata.is_file()))
+                ):
+                    summary["skipped"] += 1
+                    continue
+                if dry_run:
+                    LOGGER.info("would ingest %s", key)
+                    continue
+                ods, manifest = prepared or build_shot(root, tree, shot)
+                if (
+                    manifest.get("power_data_status") == "unavailable"
+                    and product.is_file() and metadata.is_file()
+                ):
+                    previous = json.loads(metadata.read_text(encoding="utf-8"))
+                    if "lhfw_power" in previous.get("provenance", {}):
+                        raise ValueError("Scope-only LHFW input cannot replace a calibrated power product")
                 output_dir.mkdir(parents=True, exist_ok=True)
                 write_stage_product(
                     ods,
                     manifest,
                     output=product,
-                    metadata=_filedb(root).omas_manifest(tree, shot=shot),
+                    metadata=metadata,
                     compression=manifest.get("storage", {}).get("compression"),
                 )
             except unavailable_errors as exc:
@@ -438,7 +501,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.diagnostic:
         trees = list(args.diagnostic)
     else:
-        trees = [t for t in DIAGNOSTIC_TREES if t not in RESERVED_TREES]
+        trees = [t for t in DIAGNOSTIC_TREES if t not in RESERVED_TREES + EXPLICIT_TREES]
         if args.include_fluctuation:
             trees += list(RESERVED_TREES)
 
