@@ -450,9 +450,10 @@ def _strip_tables(checkout: Path, lock) -> None:
         (checkout / asset["path"]).unlink()
 
 
-def test_a_directory_holding_its_tables_is_used_as_given(baseline, server):
+def test_a_directory_holding_its_tables_is_used_as_given(baseline, server, cache_root):
     checkout, lock = baseline
-    assert tables.green_table_dir(checkout, lock=lock, base_url=server["url"]) == str(checkout) + "/"
+    short = shutil.copytree(checkout, cache_root.parent / "t")  # strict checks EFIT's 100 characters
+    assert tables.green_table_dir(short, lock=lock, base_url=server["url"]) == str(short) + "/"
     assert tables.green_table_dir(str(checkout), lock=lock, strict=False) == str(checkout)
     assert server["requests"] == []
 
@@ -496,9 +497,10 @@ def test_the_constraint_writer_points_table_dir_at_the_resolved_view(baseline, s
     checkout, lock = baseline
     _strip_tables(checkout, lock)
     seen = []
+    original = tables.green_table_dir
 
     def resolve(table_dir, **kwargs):
-        resolved = tables.green_table_dir(table_dir, lock=lock, base_url=server["url"], **kwargs)
+        resolved = original(table_dir, lock=lock, base_url=server["url"], **kwargs)
         seen.append((table_dir, resolved))
         return resolved
 
@@ -509,7 +511,8 @@ def test_the_constraint_writer_points_table_dir_at_the_resolved_view(baseline, s
     # test_efit_constraints_missing_channels.
     with pytest.raises(Exception) as caught:
         kfile.generate_constraints_ods({}, 39915, str(tmp_path), str(checkout) + "/", [0.3], [], [])
-    assert not isinstance(caught.value, (tables.GreenTableUnavailable, ValueError))
+    assert not isinstance(caught.value, (tables.GreenTableUnavailable, RecursionError))
+    assert "constraint errors" in str(caught.value)  # the next step, past the table
     [(given, resolved)] = seen
     assert given == str(checkout) + "/"
     assert Path(resolved).parent == cache_root / "references" / "efit-baseline"
