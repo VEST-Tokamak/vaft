@@ -424,6 +424,7 @@ def _context(efit_home: str | None) -> dict[str, Any]:
     study = calibration._module(calibration.CONVERGENCE_STUDY, "convergence_study")
     from vaft.code.efit.toolchain import resolve_toolchain
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     resolved = resolve_toolchain()
     reference = json.loads(calibration.REFERENCE_SET.read_text(encoding="utf-8"))
@@ -438,7 +439,7 @@ def _context(efit_home: str | None) -> dict[str, Any]:
                               "thomson_pressure_check"),
         resolved=resolved,
         efit=resolved.get("efit"),
-        tables=str(Path(data_path("efit")).resolve()) + "/",
+        tables=green_table_dir(),
         products={int(i["shot"]): Path(data_path(i["files"]["product"]["path"])) for i in reference["shots"]
                   if i["files"]["product"] and i["files"]["product"]["exists"]},
         diagnostics={},

@@ -162,10 +162,13 @@ jobs:
 
       # Reference samples (#2329/#2331): `vaft data fetch` verifies every
       # released file into VAFT_CACHE_DIR, downloading only on a cache miss.
-      # The key is the lock's hash, so it changes exactly when a reference
-      # does. This job is the one that saves the cache (the bytes are absent
-      # here, so a miss downloads them); test-matrix only restores it. Not
-      # Git LFS: Release downloads do not count against the LFS quota.
+      # The EFIT Green-table baseline (#2330/#2331, efit-baseline-v1) shares
+      # the cache: `python -m vaft.code.efit.tables dir` verifies it into
+      # references/efit-baseline and builds the view EFIT reads. The key is
+      # both locks' hash, so it changes exactly when a reference does. This
+      # job is the one that saves the cache (the bytes are absent here, so a
+      # miss downloads them); test-matrix only restores it. Not Git LFS:
+      # Release downloads do not count against the LFS quota.
       - name: Locate the reference-sample cache
         run: echo "VAFT_CACHE_DIR=$RUNNER_TEMP/vaft-cache" >> "$GITHUB_ENV"
 
@@ -173,11 +176,16 @@ jobs:
         id: reference-cache
         with:
           path: ${{ runner.temp }}/vaft-cache
-          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml') }}
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml', 'vaft/data/efit/baseline_lock.yaml') }}
           enableCrossOsArchive: true
 
-      - name: Fetch the reference samples into the cache
-        run: vaft data fetch
+      - name: Fetch the reference samples and the EFIT baseline into the cache
+        # bash: a multi-line pwsh step on Windows reports only its last command.
+        shell: bash
+        run: |
+          set -e
+          vaft data fetch
+          python -m vaft.code.efit.tables dir
 
       # Saved right after the fetch, not at the end of the job, so a red suite
       # does not make every following run download the references again.
@@ -185,7 +193,7 @@ jobs:
         if: steps.reference-cache.outputs.cache-hit != 'true'
         with:
           path: ${{ runner.temp }}/vaft-cache
-          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml') }}
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml', 'vaft/data/efit/baseline_lock.yaml') }}
           enableCrossOsArchive: true
 
       - name: Run the development-confidence selection
@@ -344,39 +352,11 @@ jobs:
           - os: windows-latest
             label: Windows
     steps:
+      # No Git LFS since #2331: the EFIT Green tables are the efit-baseline-v1
+      # Release assets, fetched below into the shared reference cache. (LFS
+      # bandwidth -- two legs pulling ~164 MB per run -- exhausted the
+      # organization's monthly quota in four days in 2026-09.)
       - uses: actions/checkout@v7
-        with:
-          # The packaged EFIT Green tables (`vaft/data/efit/*.ddd`, ~164 MB)
-          # are Git LFS objects. `actions/checkout` leaves LFS pointers by
-          # default, so `rfcoil.ddd` arrived as a 130-byte text file and
-          # test_efund_adapter / test_efit_tables_workflow failed with "not a
-          # sequential unformatted file with 4-byte record markers" -- a real
-          # failure with a misleading message, since the tables in the
-          # repository are fine. This is the only job that reads them: the
-          # `core` selection does not include either module.
-          #
-          # They are fetched below from a cache rather than by `lfs: true`:
-          # every LFS download counts against the organization's monthly
-          # bandwidth quota (10 GB free), and two legs pulling ~164 MB per run
-          # exhausted it in four days in 2026-09, after which LFS stopped
-          # serving the tables at all.
-          lfs: false
-
-      - name: Compute LFS cache key
-        id: lfs-key
-        # bash on both legs: Git for Windows ships sha256sum. The key is the
-        # object list, so the cache only misses when a table changes.
-        shell: bash
-        run: echo "hash=$(git lfs ls-files --long | sort | sha256sum | cut -c1-64)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v6
-        with:
-          path: .git/lfs
-          key: lfs-${{ runner.os }}-${{ steps.lfs-key.outputs.hash }}
-
-      - name: Materialize LFS files
-        # A cache hit leaves every object local, so this transfers nothing.
-        run: git lfs pull
 
       - uses: actions/setup-python@v7
         with:
@@ -386,13 +366,15 @@ jobs:
       - name: Install vaft with dev dependencies
         run: python -m pip install -e ".[dev]"
 
-      # The reference-sample cache core-test fills (#2331), restored only: this
-      # leg still has the bytes in its checkout, so a fetch here resolves them
-      # from the checkout and must not save an empty cache under the shared key.
-      # Until #207 the fetch is a verification of the checkout copies. The
-      # cache version includes the path, which differs per runner OS, so only
-      # the Linux leg can hit core-test's entry; after #207 the other legs
-      # download on every run until this saves per-OS entries.
+      # The reference cache core-test fills (#2331), restored only: this leg
+      # still has the sample bytes in its checkout, so a fetch here resolves
+      # them from the checkout and must not save an empty cache under the
+      # shared key. Until #207 the sample fetch is a verification of the
+      # checkout copies; the EFIT baseline is never in the checkout and is
+      # resolved from the cache or downloaded. The cache version includes the
+      # path, which differs per runner OS, so only the Linux leg can hit
+      # core-test's entry; the other legs download on every run until this
+      # saves per-OS entries.
       - name: Locate the reference-sample cache
         shell: bash
         run: echo "VAFT_CACHE_DIR=$RUNNER_TEMP/vaft-cache" >> "$GITHUB_ENV"
@@ -400,11 +382,16 @@ jobs:
       - uses: actions/cache/restore@v6
         with:
           path: ${{ runner.temp }}/vaft-cache
-          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml') }}
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml', 'vaft/data/efit/baseline_lock.yaml') }}
           enableCrossOsArchive: true
 
-      - name: Fetch the reference samples into the cache
-        run: vaft data fetch
+      - name: Fetch the reference samples and the EFIT baseline into the cache
+        # bash: a multi-line pwsh step on Windows reports only its last command.
+        shell: bash
+        run: |
+          set -e
+          vaft data fetch
+          python -m vaft.code.efit.tables dir
 
       - name: Check documentation assets and isolated pipeline generation
         # Surface compressor / Windows profile failures before the long suite.
@@ -445,6 +432,9 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           CURRENT_REF: ${{ github.ref }}
           RUNNER_PLATFORM: ${{ runner.os }}
+          # The EFIT regressions read the baseline fetched above, never the
+          # network (#2331).
+          VAFT_OFFLINE: "1"
         run: |
           selection=()
 

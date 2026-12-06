@@ -109,7 +109,7 @@ def main(argv: list[str] | None = None) -> int:
 
     import vaft
     from vaft.code.efit import EFITIterationHistory
-    from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     print(f"vaft from {vaft.__file__}", file=sys.stderr)
     with tempfile.TemporaryDirectory() as scratch:
@@ -119,7 +119,7 @@ def main(argv: list[str] | None = None) -> int:
     # Point the k-file writer at the packaged table, as ab_efit_table does.
     # This edits the input cache the k-files are written from; the product
     # itself is never written back.
-    table = str(Path(data_path("efit")).resolve()) + "/"
+    table = green_table_dir()
     parameters = ods["equilibrium.code.parameters"]
     for index in range(len(ods["equilibrium.time"])):
         parameters[f"time_slice.{index}.IN1.TABLE_DIR"] = table

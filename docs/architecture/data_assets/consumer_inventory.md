@@ -235,3 +235,56 @@ Built from a commit equal to this branch minus the 19 files (local only), with
   manifest-declared equilibria through `sample_file`, which refuses the 48224
   manifest's `../../kineticEfit/...` paths; those (never Release assets) take
   the checkout route again.
+
+## 8. EFIT Green tables (#2331 EFIT step)
+
+Since this step the six Green-table files of the published baseline
+(`ec129129.ddd`, `ep129129.ddd`, `rv129129.ddd`, `rfcoil.ddd`, `brzgfc.dat`,
+`mhdout.dat`, 164.1 MiB) are **not in the Git tree**. They are the
+`efit-baseline-v1` Release assets recorded in
+`vaft/data/efit/baseline_lock.yaml` (status `published`, #2330/#2636). The
+inputs EFIT reads beside them (`mhdin.dat`, `lim.dat`, `dprobe.dat`,
+`efund_table_manifest.json`) and the stored reference outputs (`a0*`, `g0*`)
+stay in `vaft/data/efit`. The `.gitattributes` LFS rules (including the stale
+`vaft/data/efit_table/**` one) are gone, and `.gitignore` keeps a materialized
+copy from being committed again. History purge stays #207.
+
+### 8.1 Resolution route
+
+| Route | Resolves through |
+| --- | --- |
+| `vaft.code.efit.tables.green_table_dir(table_dir=None)` | a directory that holds its own tables (every file its manifest lists; non-strict: any `ec*.ddd`) is used as given; otherwise the tables for its `mhdin.dat` identity: the baseline from `references/efit-baseline` (re-hashed against the lock) or the Release, another identity from `generated/efund`. Returns the `TABLE_DIR` text (trailing separator, 100-character check). EFIT gets a *view* entry: the verified tables plus this package's companions. |
+| `green_table_dir(table_dir, strict=False)` | the same, but anything it cannot resolve (an empty string, a placeholder, a directory without `mhdin.dat`) comes back unchanged. Used where a caller's directory is only passed on. |
+| `python -m vaft.code.efit.tables dir [table_dir]` | prints `green_table_dir()`; CI's prefetch |
+| `resolve_green_table(identity, era=...)` (#2330) | the full resolver, incl. EFUND generation for other eras |
+
+Offline (`VAFT_OFFLINE=1`, now read through `vaft.data.reference_resolver.offline()`)
+with an empty cache is a `GreenTableUnavailable` naming the variable, never a
+download and never a regeneration (#695).
+
+### 8.2 Consumers
+
+| Consumer | Before | Now |
+| --- | --- | --- |
+| `vaft.code.efit.kfile.generate_constraints_ods` (every k-file: pipeline 1 `generate_constraints_ods.py`, NICE, all `workflow/efit_*` studies, tests) | wrote the caller's `efit_table_dir` into `IN1.TABLE_DIR`/`INPUT_DIR` | resolves it with `green_table_dir(..., strict=False)` after the era check: `${VAFT_DATA_DIR}/efit/` (pipeline config) becomes the verified view; explicit and era tables are written as given. Snakemake params stay the configured directory, so no product reruns. |
+| `vaft.code.efit.kfile.generate_kfile` | wrote the stored `IN1.INPUT_DIR` | resolves it the same way, so a constraints product written before this step (storing `vaft/data/efit/`) still gives a runnable k-file |
+| `vaft/code/nice/validate_reference.py` `condition` | `repo/"vaft/data/efit"` | `green_table_dir(table_dir or None)` |
+| pipeline 1 `generate_efit_table.py`, `select_efit_table`, Snakefile base manifest | read `efund_table_manifest.json`, `dprobe.dat` from the base directory | unchanged: they need no table bytes |
+| `workflow/efit_numerics/{convergence_study,baseline_termination,seed_basin,termination_scan,make_iteration_history_sample}.py`, `workflow/efit_uncertainty_calibration/{sigma_calibration,weight_scan}.py`, `workflow/efit_kfile_ab/compare_kfiles.py`, `workflow/efit_profile_models/profile_model_study.py`, `workflow/efit_constraint_information/constraint_information_study.py`, `workflow/efit_diamagnetic_weight/diamagnetic_weight_scan.py`, `workflow/efit_tables/table_geometry_ab.py` | `Path(data_path("efit"))` as the table | `green_table_dir()` (explicit `--tables` still wins) |
+| `workflow/efit_temporal/run_cadence_study.py` | `--tables` defaulted to `vaft/data/efit/` at parse time | default resolved after parsing (`--help` never downloads) |
+| `workflow/efit_tables/ab_efit_table.py`, `compare_tables.py` | explicit arm directories | `green_table_dir(arm, strict=False)`: an arm pointed at `vaft/data/efit` reads the view; the stored a/g reference rows still come from the directory given |
+| `workflow/efit_tables/regenerate_legacy_table.py` | `base_table_dir=data_path("efit")` | unchanged (manifest and `dprobe.dat` only) |
+| `workflow/cluster_regeneration/setup_env.sh` | copied `$ROOT/efit-ddd/*.ddd` checked against the LFS pointer oids | materializes the six lock assets into the pinned worktree: pre-staged copies when they hash to the lock, else downloaded once into `$ROOT/vaft-cache`; `run_lane.sh` then stages a complete table as before |
+| `test/lfs_assets.py` (skip on an LFS pointer) | `test_efit_packaged_table`, `test_efund_adapter`, `test_efit_tables_workflow` skipped without LFS | deleted; those tests read `green_table_dir()` and fail, not skip, when the baseline is unavailable |
+| `test/test_efit_tables.py` (core) | lock vs LFS pointers in `HEAD` | lock `published`, current without the bytes, equal to the manifest pins; no tracked table, no LFS rule; `green_table_dir` branches against a local stand-in Release (no network) |
+| `test/test_efit_constraints_missing_channels.py` | -- | a k-file written from a product that stores `vaft/data/efit/` names the resolved view |
+| CI `core-test`, `test-matrix`, `tdst_gate.sh` | test-matrix: LFS cache + `git lfs pull` | no LFS step; `python -m vaft.code.efit.tables dir` after `vaft data fetch`, into the same `VAFT_CACHE_DIR` cache keyed on both locks' hashes; suites run with `VAFT_OFFLINE=1` |
+
+`vaft.code.efit.tables.build_baseline_lock` (and so `lock --check`) takes an
+absent file of a **published** baseline at the size and SHA-256 the manifest
+pins, which the comparison with the committed lock holds to the published
+bytes; a pending baseline still needs every file.
+
+Not migrated here: notebooks, tutorials and docs (PR #2631 is in that area),
+and `docs/architecture/data_assets/inventory.yaml`, a dated measurement of
+`audit_assets.py` whose next run records the removal.
