@@ -88,6 +88,7 @@ PAYLOAD = b"legacy payload " * 100
 
 def _repo(root: Path, payload: bytes = PAYLOAD) -> Path:
     (root / "vaft/data/legacy").mkdir(parents=True)
+    (root / "vaft/data/samples").mkdir()
     (root / "docs/architecture/data_assets").mkdir(parents=True)
     (root / "vaft/data/legacy/payload.mat").write_bytes(payload)
     registry = {
@@ -134,6 +135,49 @@ def test_published_bytes_may_be_absent_but_pending_ones_may_not(tmp_path):
     assert rebuilt["references"][0]["assets"] == lock["references"][0]["assets"]
 
 
+def _publish(root: Path) -> dict:
+    legacy_release.write_lock(root)
+    lock_file = legacy_release.lock_path(root / "vaft/data")
+    lock = legacy_release.load_lock(lock_file)
+    lock["references"][0]["status"] = "published"
+    lock_file.write_text(legacy_release.dump_lock(lock), encoding="utf-8")
+    return lock
+
+
+def test_a_purged_published_file_keeps_its_record(tmp_path):
+    """After #2331/#207 remove the file and regenerate the registry, the lock still rebuilds."""
+    root = _repo(tmp_path)
+    lock = _publish(root)
+    (root / "vaft/data/legacy/payload.mat").unlink()
+    registry_file = root / legacy_release.REGISTRY
+    registry = json.loads(registry_file.read_text())
+    registry["files"] = []
+    registry_file.write_text(json.dumps(registry))
+    assert legacy_release.check_lock(root) == []
+    assert legacy_release.build_lock(root)["references"][0]["assets"] == lock["references"][0]["assets"]
+
+
+def test_a_published_reference_cannot_gain_files(tmp_path):
+    root = _repo(tmp_path)
+    _publish(root)
+    (root / "vaft/data/legacy/extra.mat").write_bytes(b"extra")
+    registry_file = root / legacy_release.REGISTRY
+    registry = json.loads(registry_file.read_text())
+    registry["files"].append(dict(registry["files"][0], path="vaft/data/legacy/extra.mat", sha256=_sha(b"extra")))
+    registry_file.write_text(json.dumps(registry))
+    with pytest.raises(ReferenceLockError, match="new reference_id"):
+        legacy_release.build_lock(root)
+
+
+def test_a_withdrawn_current_reference_is_refused(tmp_path):
+    root = _repo(tmp_path)
+    legacy_release.write_lock(root)
+    lock = legacy_release.load_lock(legacy_release.lock_path(root / "vaft/data"))
+    lock["references"][0]["status"] = "withdrawn"
+    with pytest.raises(ReferenceLockError, match="withdrawn"):
+        legacy_release.build_lock(root, lock)
+
+
 def test_base_comparison_refuses_hand_edits(tmp_path):
     root = _repo(tmp_path)
     legacy_release.write_lock(root)
@@ -175,6 +219,7 @@ def env(tmp_path, monkeypatch):
     base = f"http://127.0.0.1:{httpd.server_address[1]}"
     data = tmp_path / "data"
     (data / "legacy").mkdir(parents=True)
+    (data / "samples").mkdir()
     monkeypatch.setattr(resources, "data_path", lambda name="": data / name)
     monkeypatch.setenv("VAFT_CACHE_DIR", str(tmp_path / "cache"))
     monkeypatch.delenv("VAFT_OFFLINE", raising=False)
@@ -194,7 +239,7 @@ def env(tmp_path, monkeypatch):
                 "assets": [{"path": "payload.mat", "asset": asset, "size": len(PAYLOAD), "sha256": _sha(PAYLOAD)}],
             }],
         }
-        (data / legacy_release.LOCK_NAME).write_text(yaml.safe_dump(lock), encoding="utf-8")
+        (data / legacy_release.LOCK_RELATIVE).write_text(yaml.safe_dump(lock), encoding="utf-8")
         if checkout:
             (data / "legacy" / "payload.mat").write_bytes(PAYLOAD)
 
@@ -244,6 +289,18 @@ def test_pending_and_offline_are_unavailable(env, monkeypatch):
         legacy_release.resolve("payload.mat")
     assert info.value.reason == "offline"
     assert env["requests"] == []
+
+
+def test_the_current_reference_wins_over_a_superseded_one(env):
+    env["write"]()
+    lock_file = env["data"] / legacy_release.LOCK_RELATIVE
+    lock = yaml.safe_load(lock_file.read_text())
+    old = copy.deepcopy(lock["references"][0])
+    old.update(reference_id="vest-11111-test-v0", current=False)
+    old["assets"][0].update(asset="vest-11111-test-v0__payload.mat", sha256="0" * 64)
+    lock["references"].insert(0, old)
+    lock_file.write_text(yaml.safe_dump(lock))
+    assert legacy_release.expected("payload.mat").reference_id == REF
 
 
 def test_unknown_and_unsafe_names(env):

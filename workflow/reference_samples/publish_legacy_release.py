@@ -2,7 +2,7 @@
 """Publish the ``vaft/data/legacy`` references the legacy release lock records (#2598).
 
 The counterpart of ``publish_release.py`` for
-``vaft/data/legacy_release_lock.yaml`` (:mod:`vaft.data.legacy_release`), on
+``vaft/data/samples/legacy_release_lock.yaml`` (:mod:`vaft.data.legacy_release`), on
 the same ``samples-v1`` Release and with the same rules. Dry run by default: it
 compares the lock with the assets already on the Release and prints the plan.
 
@@ -66,7 +66,10 @@ def upload(repository: str, tag: str, path: Path, attempts: int = 3) -> None:
     """``gh release upload`` with retries; GitHub drops single uploads now and then.
 
     A retry first checks whether the failed attempt landed anyway, since a
-    second upload of an existing name would fail.
+    second upload of an existing name would fail. That check is by size only;
+    the re-download that follows checks the SHA-256 before anything is marked
+    published, and a bad asset must then be deleted by hand (see
+    ``publish_release.py``).
     """
     for attempt in range(1, attempts + 1):
         result = samples.gh("release", "upload", tag, str(path), "-R", repository, check=False)
@@ -163,7 +166,12 @@ def main(argv: list[str] | None = None) -> int:
             upload(repository, tag, staged)
             staged.unlink()
             print(f"  uploaded {asset['asset']}")
+        uploaded = {reference_id for reference_id, _ in uploads}
         for entry in selected:
+            # An already published reference with nothing new was verified when
+            # it was published; re-downloading it would only cost bandwidth.
+            if entry.get("status") == "published" and entry["reference_id"] not in uploaded:
+                continue
             samples.verify_reference(repository, tag, entry, directory)
             entry["status"] = "published"
             print(f"  verified {entry['reference_id']}")

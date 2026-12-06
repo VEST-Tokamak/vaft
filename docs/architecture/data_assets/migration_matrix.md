@@ -35,7 +35,7 @@ These stay where they are until the decision in [policy §8](storage_policy.md#8
 
 ## `vaft/data/legacy/` by reference (#2598)
 
-The group `legacy.raw_fixtures` is classified file by file in [`legacy_registry.json`](legacy_registry.json) ([policy §10](storage_policy.md#10-repository-legacy-directory)). Four runtime text resources stay. Everything else goes to the references below. Every owner question is decided (2026-12-06; recorded on #2598): Q1 retires `41514.h5`, Q2 clears all ten references for public Release, Q3 is met by FileDB copies on vestserver, and Q4–Q6 follow the recommendations. The references are locked in `vaft/data/legacy_release_lock.yaml` and published by `workflow/reference_samples/publish_legacy_release.py`. Nothing is removed from the tree under #2598: removal waits for #2331's consumer migration and #207.
+The group `legacy.raw_fixtures` is classified file by file in [`legacy_registry.json`](legacy_registry.json) ([policy §10](storage_policy.md#10-repository-legacy-directory)). Four runtime text resources stay. Everything else goes to the references below. Every owner question is decided (2026-12-06; recorded on #2598): Q1 retires `41514.h5`, Q2 clears all ten references for public Release, Q3 is met by FileDB copies on vestserver, and Q4–Q6 follow the recommendations. The references are locked in `vaft/data/samples/legacy_release_lock.yaml` and published by `workflow/reference_samples/publish_legacy_release.py`. Nothing is removed from the tree under #2598: removal waits for #2331's consumer migration and #207.
 
 Consumers here were found by reading the loaders, not only by text search. The search covered literal, `data_path(...)`, `resolve_data_root()` and glob-built paths. "(fails)" and "(skips)" say what the consumer does today when the file is absent.
 
@@ -51,7 +51,7 @@ Consumers here were found by reading the loaders, not only by text search. The s
 | `vest-47514-ces-v1`, `vest-47518-ids-v1` | scientific reference | 2 MAT, 9 kB | `charge_exchange` through an explicit `mat_file`; `case_manifest.yaml` pins; `profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb` | Q4 decided: Release |
 | none: retired (Q1 decided) | processed, historical | `41514.h5`, 38.3 MB | none (no literal, dynamic or glob reader; `_local._native_image` rejects `h5image` files) | #207 records the reason and removes it; no archive, no publication |
 
-Lock entries follow the #2328 schema: one entry per `reference_id`, `status: pending` until `publish_legacy_release.py` verifies the upload, with assets named `<reference_id>__<file>`. These references have no shot `manifest.yaml`, so their lock is the sibling `vaft/data/legacy_release_lock.yaml`, generated from `legacy_registry.json` (role, lineage, `filedb_copy`) by `vaft.data.legacy_release`. For the digitizer containers the lock records the container's size and SHA-256 and, under `restores`, the CSV it regenerates byte for byte.
+Lock entries follow the #2328 schema: one entry per `reference_id`, `status: pending` until `publish_legacy_release.py` verifies the upload, with assets named `<reference_id>__<file>`. These references have no shot `manifest.yaml`, so their lock is the sibling `vaft/data/samples/legacy_release_lock.yaml`, generated from `legacy_registry.json` (role, lineage, `filedb_copy`) by `vaft.data.legacy_release`. For the digitizer containers the lock records the container's size and SHA-256 and, under `restores`, the CSV it regenerates byte for byte.
 
 **#207 purge candidates** (local packed sizes; a repack changes them):
 

@@ -48,7 +48,7 @@ include vaft/data/legacy/sxr_te_ratio_be_al.csv
 include vaft/data/legacy/langmuir_probe_positions.csv
 include vaft/data/samples/*/manifest.yaml
 include vaft/data/samples/release_lock.yaml
-include vaft/data/legacy_release_lock.yaml
+include vaft/data/samples/legacy_release_lock.yaml
 # EFIT baseline lock and the small inputs EFIT reads beside the tables (#2330).
 include vaft/data/efit/baseline_lock.yaml
 include vaft/data/efit/efund_table_manifest.json

@@ -28,8 +28,8 @@ excluded_audit_paths:
 - test/test_legacy_registry.py
 - docs/architecture/data_assets/**
 totals:
-  files: 3686
-  bytes: 945781329
+  files: 3690
+  bytes: 945833803
 groups:
 - id: samples.shot.manifests
   paths:
@@ -1099,9 +1099,9 @@ groups:
       .github: 1
       docs: 7
       notebooks: 6
-      test: 12
+      test: 13
       vaft: 2
-      workflow: 2
+      workflow: 3
     files:
     - .github/workflows/package-ci.yml
     - docs/_data/notebook_outputs.yml
@@ -1123,6 +1123,7 @@ groups:
     - test/test_external_diagnostic_inventory.py
     - test/test_footprint_guard.py
     - test/test_interferometer_mapping.py
+    - test/test_legacy_release.py
     - test/test_mirnov_pipeline.py
     - test/test_packaging_issue45.py
     - test/test_plot_machine_overview.py
@@ -1131,6 +1132,7 @@ groups:
     - test/verify_dist.py
     - vaft/machine_mapping/langmuir_probes.py
     - vaft/process/soft_x_rays.py
+    - workflow/reference_samples/publish_legacy_release.py
     - workflow/reference_validation/audit/server_scan_20261011.json
     - workflow/reference_validation/build_unified_diagnostics.py
   notes: '193 MB: 45531 SXR digitizer CSVs and shot_44740/45531 DAQ JSON (raw acquisition), 41514.h5 (VFIT-era
@@ -1177,8 +1179,8 @@ groups:
   decision: decided
   history_only: false
   tree:
-    files: 90
-    bytes: 4846627
+    files: 92
+    bytes: 4879305
     largest:
     - path: vaft/data/geometry/VEST_em_coupling_pf_versions.npz
       bytes: 2434568
@@ -1192,8 +1194,8 @@ groups:
       bytes: 100823
     lfs_pointers: 0
     lfs_object_bytes: 0
-    wheel_files: 73
-    wheel_bytes: 4650899
+    wheel_files: 75
+    wheel_bytes: 4683577
   consumers: not searched
   notes: Machine geometry, code inputs, small registries, vaft/data Python modules and the public-data
     source registry (bytes are fetched to the public cache).
@@ -2013,11 +2015,12 @@ samples:
   consumers:
     by_area:
       docs: 2
-      test: 3
+      test: 4
       workflow: 1
     files:
     - docs/_guide/Magnetics.md
     - docs/_guide/Processing.md
+    - test/test_legacy_release.py
     - test/test_load_sample.py
     - test/test_packaging_issue45.py
     - test/verify_dist.py

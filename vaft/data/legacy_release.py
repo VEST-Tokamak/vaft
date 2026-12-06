@@ -5,7 +5,7 @@ The payloads under ``vaft/data/legacy/`` that leave Git (see
 section 10) are published as assets of the same ``samples-v1`` Release as the
 registered reference samples (:mod:`vaft.data.sample_release`, #2328). They
 have no sample manifest, so their lock is a sibling file,
-``vaft/data/legacy_release_lock.yaml``, with the same schema, asset names
+``vaft/data/samples/legacy_release_lock.yaml``, with the same schema, asset names
 (``<reference_id>__<file>``), status values and immutability rules:
 
 * ``pending`` -> ``published`` (or ``withdrawn``) is the only status move, and
@@ -51,6 +51,7 @@ from vaft.data.sample_release import ReferenceLockError
 
 __all__ = [
     "LOCK_NAME",
+    "LOCK_RELATIVE",
     "REGISTRY",
     "build_lock",
     "check_lock",
@@ -65,6 +66,8 @@ __all__ = [
 ]
 
 LOCK_NAME = "legacy_release_lock.yaml"
+#: Beside the sample lock, under ``vaft/data`` (top-level data files do not ship).
+LOCK_RELATIVE = f"samples/{LOCK_NAME}"
 #: The classification this lock is generated from (repository checkout only).
 REGISTRY = "docs/architecture/data_assets/legacy_registry.json"
 _DATA_ROOT = Path(__file__).resolve().parent
@@ -81,7 +84,7 @@ _LOCK_HEADER = (
 
 
 def lock_path(data_root: Path | None = None) -> Path:
-    return (data_root or _DATA_ROOT) / LOCK_NAME
+    return (data_root or _DATA_ROOT) / LOCK_RELATIVE
 
 
 def load_lock(path: Path | None = None) -> dict[str, Any]:
@@ -134,6 +137,8 @@ def build_lock(
         reference_id = proposal["reference_id"]
         old = before.get(reference_id, {})
         status = old.get("status", "pending")
+        if status == "withdrawn":
+            raise ReferenceLockError(f"{reference_id} was withdrawn; register the files under a new id")
         published = status == "published"
         recorded = {a["path"]: a for a in old.get("assets", [])}
         assets = []
@@ -152,20 +157,33 @@ def build_lock(
                     },
                 })
         else:
-            for entry in sorted(by_reference.get(reference_id, []), key=lambda e: e["path"]):
-                name = PurePosixPath(entry["path"]).name
-                path = root / entry["path"]
+            registered = {
+                PurePosixPath(e["path"]).name: e for e in by_reference.get(reference_id, [])
+            }
+            # A published reference keeps its recorded file set: after #2331/#207
+            # remove a file, the regenerated registry no longer lists it, and its
+            # bytes live on the Release.
+            names = sorted(recorded) if published else sorted(registered)
+            added = sorted(set(registered) - set(recorded)) if published else []
+            if added:
+                raise ReferenceLockError(
+                    f"{reference_id} is published with {sorted(recorded)}; registering "
+                    f"{added} for it needs a new reference_id"
+                )
+            for name in names:
+                entry = registered.get(name)
+                path = root / _LEGACY / name
                 if path.is_file():
                     size, digest = _sha256(path)
-                    if entry.get("sha256_policy") == "pinned" and digest != entry["sha256"]:
+                    if entry and entry.get("sha256_policy") == "pinned" and digest != entry["sha256"]:
                         raise ReferenceLockError(
                             f"{entry['path']} hashes to {digest[:12]} but the registry pins "
                             f"{entry['sha256'][:12]}"
                         )
-                elif published and name in recorded:
+                elif published:
                     size, digest = recorded[name]["size"], recorded[name]["sha256"]
                 else:
-                    raise ReferenceLockError(f"{entry['path']} is registered for {reference_id} but absent")
+                    raise ReferenceLockError(f"{_LEGACY}/{name} is registered for {reference_id} but absent")
                 assets.append({
                     "path": name,
                     "asset": sample_release.asset_name(reference_id, name),
@@ -191,6 +209,10 @@ def build_lock(
             status = "published" if entry.get("status") == "published" else "withdrawn"
             references.append({**entry, "current": False, "status": status})
 
+    files = [a["path"] for e in references if e["current"] for a in e["assets"]]
+    shared = sorted({n for n in files if files.count(n) > 1})
+    if shared:
+        raise ReferenceLockError(f"two current references release the same file name: {', '.join(shared)}")
     names = [a["asset"] for e in references for a in e["assets"]]
     duplicates = sorted({n for n in names if names.count(n) > 1})
     if duplicates:
@@ -266,12 +288,14 @@ def expected(name: str):
     """The :class:`vaft.data.reference_resolver.Expected` record of one legacy asset."""
     from vaft.data import reference_resolver, resources
 
-    lock_file = resources.data_path(LOCK_NAME)
+    lock_file = resources.data_path(LOCK_RELATIVE)
     lock = load_lock(lock_file)
     clean = PurePosixPath(str(name))
     if len(clean.parts) != 1 or clean.name in {"", ".", ".."}:
         raise ValueError(f"Legacy asset names are plain file names, got {name!r}")
-    for entry in lock["references"]:
+    # The current reference wins; a superseded one is never served by name.
+    ordered = sorted(lock["references"], key=lambda e: not e.get("current", True))
+    for entry in ordered:
         for asset in entry["assets"]:
             if asset["path"] == clean.name:
                 return reference_resolver.Expected(
@@ -335,7 +359,15 @@ def resolve(
 
     local = resources.data_path(f"legacy/{item.path}")
     if local.is_file():
-        rr._check(local, item, "checkout")
+        try:
+            rr._check(local, item, "checkout")
+        except rr.ReferenceIntegrityError as error:
+            raise rr.ReferenceIntegrityError(
+                f"vaft/data/legacy/{item.path} differs from {item.reference_id} "
+                f"(SHA-256 {item.sha256}): restore it with "
+                f"`git checkout -- vaft/data/legacy/{item.path}`, or register changed bytes "
+                "under a new reference_id."
+            ) from error
         return done(local, "checkout")
     found = rr._cache(item, cache)
     if found is not None:
@@ -347,7 +379,10 @@ def resolve(
         )
     if rr.offline() or not download:
         why = f"{rr.OFFLINE_ENV} is set" if rr.offline() else "downloading was disabled"
-        raise rr._unavailable(item, f"it is not in the cache and {why}.", "offline")
+        raise rr._unavailable(
+            item, f"it is not in the cache and {why}. Call vaft.data.legacy_release.resolve"
+            f"({item.path!r}) once with network access to cache it.", "offline",
+        )
     return done(rr._download(item, cache, timeout), "download")
 
 
