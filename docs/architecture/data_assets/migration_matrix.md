@@ -35,7 +35,7 @@ These stay where they are until the decision in [policy §8](storage_policy.md#8
 
 ## `vaft/data/legacy/` by reference (#2598)
 
-The group `legacy.raw_fixtures` is classified file by file in [`legacy_registry.json`](legacy_registry.json) ([policy §10](storage_policy.md#10-repository-legacy-directory)). Four runtime text resources stay. Everything else goes to the references below. These are **proposals**: nothing is uploaded or removed under #2598. The owner decided Q4–Q6 on 2026-12-06, accepting the recommendations; that decision is recorded on #2602 and #2598. Q1–Q3 remain open, and every row still waits on Q2 and Q3.
+The group `legacy.raw_fixtures` is classified file by file in [`legacy_registry.json`](legacy_registry.json) ([policy §10](storage_policy.md#10-repository-legacy-directory)). Four runtime text resources stay. Everything else goes to the references below. These are **proposals**: nothing is uploaded or removed under #2598. The owner decided Q4–Q6 on 2026-12-06, accepting the recommendations, and decided Q1 the same day: `41514.h5` is retired without an archive. These decisions are recorded on #2602 and #2598. Q2 and Q3 remain open, and every Release row still waits on them.
 
 Consumers here were found by reading the loaders, not only by text search. The search covered literal, `data_path(...)`, `resolve_data_root()` and glob-built paths. "(fails)" and "(skips)" say what the consumer does today when the file is absent.
 
@@ -49,7 +49,7 @@ Consumers here were found by reading the loaders, not only by text search. The s
 | `vest-42699-langmuir-probes-ids-v1` | scientific reference | 1 JSON.gz, 0.36 MB | `build_unified_diagnostics.py` only; `unified/vest_diagnostics/manifest.yaml` source pin | Q2 |
 | `vest-39915-thomson-v9rev-v1`, `vest-46051-thomson-ne-te-v1` | scientific reference | 2 MAT, 10 kB | `thomson_scattering` default discovery (searches `legacy/`); `test_thomson_mat_resolve.py` (fails); `consolidation/case_manifest.yaml` + `efit_reference_set.json` (exist + sha256); `build_reference_set.py`, `thomson_pressure_check.py`; `verify_exist_shot_and_load.ipynb` | Q2. Release references, not `test/data` fixtures (Q4 decided) |
 | `vest-47514-ces-v1`, `vest-47518-ids-v1` | scientific reference | 2 MAT, 9 kB | `charge_exchange` through an explicit `mat_file`; `case_manifest.yaml` pins; `profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb` | Q2 (Q4 decided: Release) |
-| `archive:vest-41514-vfit-ods-run16-v1` (only if archived) | processed, historical | `41514.h5`, 38.3 MB | none (no literal, dynamic or glob reader; `_local._native_image` rejects `h5image` files) | Q1: archive or retire |
+| none: retired (Q1 decided) | processed, historical | `41514.h5`, 38.3 MB | none (no literal, dynamic or glob reader; `_local._native_image` rejects `h5image` files) | #207 records the reason and removes it; no archive, no publication |
 
 Lock entries follow the #2328 schema: one entry per `reference_id`, `status: pending` until `publish_release.py` verifies the upload, with assets named `<reference_id>__<file>`. These references have no shot `manifest.yaml` under `samples/`, so `sample_release.py` must learn a second manifest location before it can lock them. That extension belongs to #2328/#2329, not to a new registry. Each manifest records role, source and lineage, original path, size and SHA-256, and for the digitizer containers the source CSV SHA-256 and the restoration command.
 
@@ -57,7 +57,7 @@ Lock entries follow the #2328 schema: one entry per `reference_id`, `status: pen
 
 | Item | Packed | Prerequisite |
 | --- | ---: | --- |
-| The 79 current payloads above | 98.7 MB | Published and verified, consumers migrated, Q1–Q3 answered |
+| The 79 current payloads above | 98.7 MB | Published and verified, consumers migrated, Q2–Q3 answered (`41514.h5`: retirement reason recorded on #207 only) |
 | Superseded `shot_44740.json.gz` (be3be688b) and `shot_45531.json.gz` (819ad0686): two-rate schema, stretched fast timebase | 21.6 MB | **Retire, no archive** (Q5 decided 2026-12-06). #207 records the reason: defective fast timebase, superseded by re-dumps of the same SQL records. No archive prerequisite. |
 | Earlier `sql_table.txt` and trigger-table generations | < 0.1 MB | Not candidates: small text that deltas well |
 
