@@ -333,6 +333,7 @@ from .renderers.lines import (
     nbi_time_daq,
     nbi_time_energy,
     nbi_time_scope,
+    nbi_time_seed,
     rogowski_coil_time_current,
     vacuum_field_midplane,
     impa_time_field,

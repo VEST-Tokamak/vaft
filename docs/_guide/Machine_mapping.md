@@ -596,6 +596,10 @@ cells for the recorded bias, scope wiring and other available settings. The
 NBI mapper also includes the record in its report and ODS code metadata.
 Bias is a logged setpoint in volts. The scope source, alignment to VEST and
 detector calibration still require independent evidence before waveform use.
+`vaft.plot.nbi_time_seed` and `vaft.omas.plot_nbi_time_seed` draw the SEE
+detector beam-dump channels, DAQ 105–108, for shots with an audited legacy DAQ
+session. The 2021 beam-reference shots 31937 and 31938 can be overlaid with
+injection shot 31935. Traces stay raw unless the session records a calibration.
 The Pulse Schedule retains the original T0 and the scope or DAQ evidence for
 its shot-specific timing conversions. The 2024 scope-derived trigger estimates
 for 42858 and 43873 retain their nominal timing and unverified DAQ synchronization.

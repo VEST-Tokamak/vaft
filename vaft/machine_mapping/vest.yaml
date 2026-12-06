@@ -2153,6 +2153,10 @@
           session: "210331 NB heating reference and injection"
           codes: [106, 107, 108]
           evidence: "VEST operating log, March 2021, sheet 210331; IAEA FEC 2020 preprint 1259 Fig. 4; DAQ response contrast at 307 ms"
+        - shots: [31937, 31938]
+          session: "210331 SEE beam reference without plasma"
+          codes: [106, 107, 108]
+          evidence: "VEST operating log, March 2021 (ShotLog_2021_03 #31098-31960.xlsx, SHA-256 d0703bb271f475157d58bc9a0820ae07a8a39bc42e9037908c28003e9ca93402), sheet 210331, Beam ref cards X276 and X283 at the logged 12 kV and 10 ms of injection shot 31935; FileDB DAQ 106-108 pulse from 307 to 317 ms on the 40 us timebase with peak plasma current below 2.5 kA"
     scope_archive:
       unit: B_001
       # Original-byte hashes are from the FileDB NBI archive manifest

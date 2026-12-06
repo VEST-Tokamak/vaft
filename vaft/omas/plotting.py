@@ -1501,6 +1501,20 @@ def plot_nbi_time_scope(
     return render("nbi_time_scope", source, ax=ax, show=show, label=label, **options)
 
 
+def plot_nbi_time_seed(
+    source: Any, *, ax: Any = None, show: bool = False,
+    label: str | Sequence[str] = "shot", **options: Any,
+) -> Any:
+    """Draw the audited SEE detector DAQ channels (105-108) for the VEST shot.
+
+    Every available detector channel is drawn unless ``channel=`` selects one
+    by field code or mapped name. An ODC or list overlays shots, such as the
+    2021 beam references #31937 and #31938 against injection shot #31935.
+    The time window is in seconds. Display time defaults to ms.
+    """
+    return render("nbi_time_seed", source, ax=ax, show=show, label=label, **options)
+
+
 def plot_nbi_geometry_topview(
     source: Any, *, ax: Any = None, show: bool = False,
     label: str | Sequence[str] = "shot", **options: Any,
@@ -1636,6 +1650,7 @@ __all__ = [
     "plot_nbi_time_energy",
     "plot_nbi_time_daq",
     "plot_nbi_time_scope",
+    "plot_nbi_time_seed",
     "plot_nbi_geometry_topview",
     "plot_mhd_linear_time_energy_perturbed",
     "plot_ntms_overview_delta_prime",
