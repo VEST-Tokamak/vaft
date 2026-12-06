@@ -41,6 +41,7 @@ from vaft.code.efit import generate_constraints_ods, parse_iteration_history
 from vaft.code.efit.iteration_history import printed_ms
 from vaft.code.efit.config import EFITScientificConfig, routine_scientific_config
 from vaft.code.efit.efund import table_identity
+from vaft.code.efit.tables import green_table_dir
 from vaft.code.efit.slice_name import decode_time_suffix, split_slice_file_name
 from vaft.code.efit.magnetic import EFITConfig, prepare_efit_inputs, resolved_efit_configuration, run_efit
 from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
@@ -65,6 +66,9 @@ def _table_dir(path: Path) -> str:
     # absolute(), not resolve(): a symlink is the documented way to give EFIT
     # a path under its 100-character limit, and resolving it would undo that.
     text = str(path.expanduser().absolute())
+    # The packaged vaft/data/efit carries the inputs but not the tables (#2331):
+    # an arm pointed at it reads the resolved baseline view instead.
+    text = green_table_dir(text, strict=False)
     return text if text.endswith("/") else text + "/"
 
 
@@ -419,7 +423,9 @@ def main(argv: list[str] | None = None) -> int:
         "constraints_seconds": constraints_seconds,
         "kfile_diff": diff,
         "arms": arms,
-        "reference": reference_rows(Path(table_a), args.shot),
+        # The stored a/g reference files sit in the directory given, not in a
+        # resolved table view.
+        "reference": reference_rows(Path(args.table_a).expanduser(), args.shot),
     }
     payload["decision"] = decision_lines(payload)
     (output / "ab_report.json").write_text(json.dumps(payload, indent=2, sort_keys=True, default=str) + "\n", encoding="utf-8")

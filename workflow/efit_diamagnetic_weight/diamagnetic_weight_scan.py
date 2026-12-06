@@ -670,6 +670,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     constraint_study = _module(CONSTRAINT_STUDY, "dia_constraint_support")
     profile_study = _module(PROFILE_STUDY, "dia_profile_support")
@@ -698,7 +699,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     source_tables = (
         Path(args.tables).expanduser()
         if args.tables
-        else Path(data_path("efit")).resolve()
+        else Path(green_table_dir())
     )
     tables, table_record = profile_study.prepare_vest_tables(
         source_tables, output / "tables"

@@ -68,17 +68,15 @@ def test_the_packaged_table_records_its_own_provenance(manifest):
 def test_the_manifest_describes_the_files_that_are_there(manifest):
     """A manifest that does not match the bytes beside it is worse than none.
 
-    The packaged `.ddd` files are Git LFS objects. In a checkout without them
-    this reads pointer files and the hashes will not match, which is why the
-    LFS guard runs first: a missing asset must skip, never fail as a
-    provenance defect.
+    Since #2331 the tables are not in vaft/data/efit: the bytes are the
+    verified baseline view `green_table_dir()` resolves (the efit-baseline-v1
+    Release, cached), and they must still be the files this manifest pins.
     """
-    from lfs_assets import skip_unless_materialized
+    from vaft.code.efit.tables import green_table_dir
 
-    skip_unless_materialized(*sorted(TABLE_DIRECTORY.glob("*.ddd")))
-
+    view = Path(green_table_dir())
     for name, record in manifest["table"]["files"].items():
-        path = TABLE_DIRECTORY / name
+        path = view / name
         assert path.is_file(), name
         assert path.stat().st_size == record["size"], name
         assert hashlib.sha256(path.read_bytes()).hexdigest() == record["sha256"], name

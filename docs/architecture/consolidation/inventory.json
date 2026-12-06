@@ -5320,7 +5320,7 @@
    "primitives": [
     "vaft.machine_mapping.magnetics.equilibrium_probe_count"
    ],
-   "production_reachability": "pipeline1",
+   "production_reachability": "pipeline1,pipeline2",
    "production_reachability_note": "",
    "recommended_action": "none: the adapter it calls reads the vest.yaml sensor registry since #2181 (old vs new outputs identical over 47 shots; Phase D #2191: 50 shots, 0 mismatches).",
    "related_issue": "",
@@ -5654,7 +5654,7 @@
    "primitives": [
     "vaft.machine_mapping.magnetics.vest_equilibrium_magnetics_channel_definitions"
    ],
-   "production_reachability": "pipeline1",
+   "production_reachability": "pipeline1,pipeline2",
    "production_reachability_note": "",
    "recommended_action": "none: the adapter it calls reads the vest.yaml sensor registry since #2181 (old vs new outputs identical over 47 shots; Phase D #2191: 50 shots, 0 mismatches).",
    "related_issue": "",
@@ -5745,7 +5745,7 @@
    "primitives": [
     "vaft.machine_mapping.magnetics._equilibrium_probe_field_codes"
    ],
-   "production_reachability": "pipeline1",
+   "production_reachability": "pipeline1,pipeline2",
    "production_reachability_note": "",
    "recommended_action": "none: the adapter it calls reads the vest.yaml sensor registry since #2181 (old vs new outputs identical over 47 shots; Phase D #2191: 50 shots, 0 mismatches).",
    "related_issue": "",

@@ -92,8 +92,10 @@ CLONE=$ROOT/repo
 mkdir -p "$ROOT/runs"
 
 # One clone owned by this gate, never the shared ~/git/vaft. No git-lfs on the
-# cluster, so LFS files are pointers -- exactly what Actions' checkout gives
-# core-test and package. flock: several sessions may gate PRs at once.
+# cluster; since #2331 nothing in the tree is LFS (the EFIT Green tables are
+# Release assets fetched into the reference cache below), so the clone is what
+# Actions' checkout gives core-test and package. flock: several sessions may
+# gate PRs at once.
 exec 9>"$ROOT/repo.lock"
 flock 9
 if ! git -C "$CLONE" rev-parse --git-dir >/dev/null 2>&1; then
@@ -155,7 +157,8 @@ step onnx $UV pip install onnx skl2onnx || finish 3
 step import python -c "import vaft; assert vaft.__file__.startswith('\$SRC/'), vaft.__file__; print(vaft.__file__)" || finish 3
 
 # core-test, as Actions runs it (#2331): without the released reference-sample
-# bytes, resolved offline from a cache filled by \`vaft data fetch\`. The cache
+# bytes and without the EFIT Green tables, resolved offline from a cache filled
+# by \`vaft data fetch\` and \`python -m vaft.code.efit.tables dir\`. The cache
 # persists beside the clone, so a run downloads only what a new lock adds.
 FAIL=0
 # footprint guard (#207): \$SRC is the merge commit, its first parent the base tip.
@@ -167,6 +170,7 @@ step drop python workflow/reference_samples/drop_released_bytes.py || FAIL=1
 step lock_nobytes python -m vaft.data.sample_release --check || FAIL=1
 export VAFT_CACHE_DIR=$ROOT/reference-cache
 step fetch vaft data fetch || FAIL=1
+step fetch_efit python -m vaft.code.efit.tables dir || FAIL=1   # the EFIT baseline, same cache (#2331)
 step core env VAFT_OFFLINE=1 python -m pytest -q -m "core and not perf" --durations=25 -p no:cacheprovider --basetemp=\$TMPDIR/pytest || FAIL=1
 unset VAFT_CACHE_DIR
 # The package job builds from a full checkout.

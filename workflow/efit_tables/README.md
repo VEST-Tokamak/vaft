@@ -356,3 +356,10 @@ in `$VAFT_CACHE_DIR/references/efit-baseline/`, then a download of the
 the baseline). For any other identity: a local table with exactly that
 identity, then `$VAFT_CACHE_DIR/generated/efund/`, then EFUND. Otherwise it
 fails naming both identities.
+
+Since #2331 the baseline's six files are not in the Git tree: `vaft/data/efit`
+keeps `mhdin.dat`, `lim.dat`, `dprobe.dat`, the manifest and the lock.
+`vaft.code.efit.tables.green_table_dir()` gives the `TABLE_DIR` for it (a
+verified cache view); the k-file writer and the scripts here call it, so
+`vaft/data/efit` given as a table directory in the examples above still works.
+`python -m vaft.code.efit.tables dir` prefetches the baseline.
