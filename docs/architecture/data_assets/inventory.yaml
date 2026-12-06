@@ -29,7 +29,7 @@ excluded_audit_paths:
 - docs/architecture/data_assets/**
 totals:
   files: 3690
-  bytes: 945833803
+  bytes: 945838746
 groups:
 - id: samples.shot.manifests
   paths:
@@ -1180,7 +1180,7 @@ groups:
   history_only: false
   tree:
     files: 92
-    bytes: 4879305
+    bytes: 4881212
     largest:
     - path: vaft/data/geometry/VEST_em_coupling_pf_versions.npz
       bytes: 2434568
@@ -1195,7 +1195,7 @@ groups:
     lfs_pointers: 0
     lfs_object_bytes: 0
     wheel_files: 75
-    wheel_bytes: 4683577
+    wheel_bytes: 4685484
   consumers: not searched
   notes: Machine geometry, code inputs, small registries, vaft/data Python modules and the public-data
     source registry (bytes are fetched to the public cache).
