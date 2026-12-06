@@ -182,7 +182,7 @@ None of these may be treated as disposable before it is decided.
 
 | Item | Size | Question | Proposed owner |
 | --- | --- | --- | --- |
-| `legacy.raw_fixtures` | 193.5 MB tree, 120 MB history | Classified by #2598 (§10). Open: owner questions Q1–Q3 in [`legacy_registry.json`](legacy_registry.json): whether to archive or retire 41514.h5, publication rights, and independent archive copies. Decided 2026-12-06: the four small MAT products become Release references (Q4); the superseded two-rate raw blobs are retired without an archive (Q5); the 45531 digitizer records are distributed as containers only (Q6). | #2598 |
+| `legacy.raw_fixtures` | 193.5 MB tree, 120 MB history | Classified by #2598 (§10). Open: owner questions Q2–Q3 in [`legacy_registry.json`](legacy_registry.json): publication rights and independent archive copies. Decided 2026-12-06: `41514.h5` is retired without an archive (Q1); the four small MAT products become Release references (Q4); the superseded two-rate raw blobs are retired without an archive (Q5); the 45531 digitizer records are distributed as containers only (Q6). | #2598 |
 | `notebooks.outputs` | 53.5 MB tree, 279 MB history | Notebooks keep normalized outputs on purpose. Each re-run stores a full new version (`conference_operational_space_atlas.ipynb`: 10 MB per version). Neither #2117 nor #2304 owns this. | new issue, or #2117 |
 | `workflow.results` | 20.4 MB | Dated study outputs (`.xlsx`, `.csv`) next to workflows: results to publish, or fixtures? Some are provenance records. | unowned (new issue) |
 | Release asset format | – | Decided for now in #2328: assets are published byte for byte as committed (gzip / netCDF), so their SHA-256 equals the manifest's. #1718's benchmark (xz OMAS JSON 2.2–2.9× smaller for 39915/45531, 1.5× for 41672) would need a loader change (`vaft/database/_local.py` reads only `.json.gz`) and new `reference_id`s. Revisit with #2329. | #2329 |
@@ -226,6 +226,8 @@ A file's role decides where it lives. Its format and size do not: a full raw rec
   2. its reference is published and verified (`publish_release.py`);
   3. #2331 has moved its consumers to the resolver. A required regression must fail, not skip, when the reference is missing;
   4. #207 removes it.
+
+  A retired entry skips steps 2 and 3. `41514.h5` is the only one (Q1, decided 2026-12-06): #207 records the reason in the registry and removes it, with no archive and no publication.
 
   No history rewrite happens under #2598.
 
