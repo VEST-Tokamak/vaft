@@ -6,31 +6,31 @@ permalink: /architecture/data_assets/history_rewrite/rehearsal/
 
 # #207 history rewrite rehearsal, 2026-12-06
 
-**Rehearsal only.** A disposable `git clone --mirror` of `VEST-Tokamak/vaft` was rewritten locally and then deleted. Nothing was pushed, no remote ref, tag, LFS object or Release was touched, and GitHub Support was not contacted. The procedure is in [`../history_rewrite_runbook.md`](../history_rewrite_runbook.md).
+**Rehearsal only.** A disposable `git clone --mirror` of `VEST-Tokamak/vaft` was rewritten locally and then deleted. The numbers below are from the final run on develop `180999ce9`. Nothing was pushed, no remote ref, tag, LFS object or Release was touched, and GitHub Support was not contacted. The procedure is in [`../history_rewrite_runbook.md`](../history_rewrite_runbook.md).
 
 ## Result
 
-| | Before (GitHub pack, as cloned) | Scenario A | Scenario B |
+| | Before (cloned pack) | Scenario A | Scenario B |
 | --- | ---: | ---: | ---: |
-| What is removed | – | 21 blobs: the 19 `samples-v1` assets + the 2 retired two-rate raw archives | 255 blobs: A + every `needs_archive`, `blocked_owner`, `efit_baseline` item; `backup/gh-pages-20261021` and tag `archive/gh-pages-develop` deleted |
-| Packed, all refs incl. 1,343 `refs/pull/*` (`size-pack`) | **3.00 GiB** (3,142,088 KiB) | **2.29 GiB** (2,403,903 KiB), −23.5 % | **382 MiB** (391,049 KiB), −87.6 % |
-| Fresh `git clone --no-local` (branches + tags only) | ≈ 3.0 GiB | **2.27 GiB** (2,384,668 KiB) | **363 MiB** (371,717 KiB) |
-| `develop` tree | 945 MB | 945 MB − 19 released files | 269 MB |
-| Commits rewritten | – | 6,615 of 6,615 | 6,222 of 6,222 (gh-pages backup history dropped) |
-| Refs changed | – | 31/31 branches, 11/11 tags, 1,343/1,343 pull refs (1,317 PRs) | 30 branches + 1 deleted, 10 tags + 1 deleted, 1,343 pull refs (1,317 PRs) |
+| What is removed | – | 22 blobs: the 19 `samples-v1` assets + 3 legacy blobs retired by owner decision (the two superseded two-rate raw archives, Q5; `41514.h5`, Q1, decided 2026-12-06) | 255 blobs: A + every `needs_archive`, `blocked_owner`, `efit_baseline` item; `backup/gh-pages-20261021` and tag `archive/gh-pages-develop` deleted |
+| Packed, all refs incl. 1,349 `refs/pull/*` (`size-pack`) | **3.00 GiB** (3,146,834 KiB) | **2.29 GiB** (2,397,237 KiB), −23.8 % | **382 MiB** (391,061 KiB), −87.6 % |
+| Fresh `git clone --no-local` (branches + tags only) | ≈ 3.0 GiB | **2.27 GiB** (2,378,014 KiB) | **363 MiB** (371,752 KiB) |
+| `develop` tree | 945 MB | 945 MB − 20 files | 269 MB |
+| Commits rewritten | – | 6,630 of 6,630 | 6,237 of 6,237 (gh-pages backup history dropped) |
+| Refs changed | – | 35/35 branches, 12/12 tags, 1,349/1,349 pull refs (1,320 PRs) | 34 branches + 1 deleted, 11 tags + 1 deleted, 1,349 pull refs (1,320 PRs) |
 | Stripped ids still present after gc | – | 0 | 0 |
-| `develop` / `main` tree change | – | 19 / 19 deletions; 0 modified, 0 added | 103 / 103 deletions; 0 modified, 0 added |
-| `filter-repo` / `gc --aggressive` time | – | 30 s / 345 s | 10 s / 79 s |
+| `develop` / `main` tree change | – | 20 / 20 deletions; 0 modified, 0 added | 103 / 103 deletions; 0 modified, 0 added |
+| `filter-repo` / `gc --aggressive` time | – | 31 s / 229 s | 7 s / 53 s |
 
 Scenario B lands at 363 MiB for a fresh clone, below the ≈ 470 MB the #2304 supervisor estimated on 2026-12-05.
 
-**How much of this is the repack?** The aggressive repack also shrinks unchanged history. An unfiltered control repack was not run: it needs about 6 GB of scratch space, and the shared disk had under 4 GB free. The estimate instead subtracts the candidates' packed size in the cloned pack from that pack: 3,142,088 − 416,082 (A) = 2,725,975 KiB expected before repacking, against 2,403,903 KiB measured. So about 315 MiB of A's 721 MiB gain, and about 110 MiB of B's, would also come from repacking alone. GitHub repacks on its own schedule, so the purge's lasting effect is the candidate size (A 406 MiB, B 2.29 GiB packed + 245 MB gh-pages backups).
+**How much of this is the repack?** The aggressive repack also shrinks unchanged history. An unfiltered control repack was not run: it needs about 6 GB of scratch space, and the shared disk had under 4 GB free at the time. The estimate instead subtracts the candidates' packed size in the cloned pack from that pack: 3,146,834 − 422,852 (A) = 2,723,982 KiB expected before repacking, against 2,397,237 KiB measured. So about 320 MiB of A's 732 MiB gain, and about 113 MiB of B's, would also come from repacking alone. GitHub repacks on its own schedule, so the purge's lasting effect is the candidate size: A 413 MiB; B 2.29 GiB packed, plus the 245 MB gh-pages backups.
 
-**Pull refs.** Both scenario packs above still contain the 1,343 rewritten `refs/pull/*`, because the mirror copy rewrites them. On GitHub they are read-only and keep the **old** objects until GitHub Support garbage-collects the repository (runbook §7). The fresh-clone row is what a collaborator downloads once the branches and tags are pushed.
+**Pull refs.** Both scenario packs above still contain the 1,349 rewritten `refs/pull/*`, because the mirror copy rewrites them. On GitHub they are read-only and keep the **old** objects until GitHub Support garbage-collects the repository (runbook §7). The fresh-clone row is what a collaborator downloads once the branches and tags are pushed.
 
 ## Method
 
-- Mirror: `git clone --mirror https://github.com/VEST-Tokamak/vaft.git` at develop `1c1fdc006`, main `548d12d2e`. Refs: 31 branches, 11 tags, 1,343 pull refs. `git filter-repo` 2.47.0 (`a40bce548d2c`) in a scratch venv, git 2.55.0.
+- Mirror: `git clone --mirror https://github.com/VEST-Tokamak/vaft.git`, updated to develop `180999ce9` (after #2635 recorded the Q1 decision), main `548d12d2e`. Refs: 35 branches, 12 tags, 1,349 pull refs. `git filter-repo` 2.47.0 (`a40bce548d2c`) in a scratch venv, git 2.55.0.
 - Candidates: [`purge_candidates.json`](purge_candidates.json), generated by `workflow/data_asset_audit/purge_candidates.py` from `release_lock.yaml`, `baseline_lock.yaml`, `legacy_registry.json`, every historical sample manifest, and the audit's asset groups. Scenario A = statuses `published` + `retired`; B = A + `needs_archive` + `blocked_owner` + `efit_baseline`.
 - Rewrite: `workflow/data_asset_audit/rehearse_history_rewrite.py` copies the mirror (APFS clone), deletes every path whose new content is a candidate blob (`--commit-callback`), runs `reflog expire --expire=now --all` and `gc --prune=now --aggressive` (`pack.windowMemory=256m`, `pack.threads=4`), measures, then clones the result with `--no-local --no-checkout`. Raw results: [`rehearsal_A.json`](rehearsal_A.json), [`rehearsal_B.json`](rehearsal_B.json). The new SHAs in them are rehearsal-only: history keeps moving, so the real rewrite produces different ones.
 
@@ -38,14 +38,14 @@ Scenario B lands at 363 MiB for a fresh clone, below the ≈ 470 MB the #2304 su
 
 1. **`--strip-blobs-with-ids` silently restores old versions.** The first pass used it. On the rewritten `develop`, `vaft/data/samples/39915/imas.nc` was still there: a *different, earlier* blob, of the same size, that does not match the manifest. `filter-repo` drops the change that writes a stripped blob, so the path keeps whatever its parent had. Both scenarios were rerun with a callback that turns such a change into a deletion. A tree comparison of `develop` and `main` before and after now guards against this: deletions of candidate paths only, nothing modified or added. The runbook forbids `--strip-blobs-with-ids`.
 2. **Every commit SHA changes**, not only those after the first purged blob. `filter-repo` drops commit signatures (GitHub signs its web merges, and nearly all history descends from one). It also rewrites hashes quoted in commit messages; the gh-pages commits quote `develop`/`main` SHAs. Signed commits lose GitHub's "Verified" mark. The commit-map is therefore the only link from any old SHA to its new one (§Provenance).
-3. **`main` blocks scenario A as it stands.** `main` (0.9.0, `548d12d2e`) holds the same 19 published sample files at its tip as `develop`, but has no resolver and no `vaft data fetch`. A rewrite removes them from `main`'s tree too. Either `main` first gets a release carrying #2329/#2331, or the rewrite waits. Protecting `main`'s tip would protect all 19 blobs, because blob ids are global, and scenario A would remove only the 21.6 MB of retired raw archives.
-4. **The EFIT baseline Release now exists** (`efit-baseline-v1`, 6 assets, published 2026-12-06 00:05 UTC). `vaft/data/efit/baseline_lock.yaml` on `develop` still says `pending`, and EFIT consumers have not moved. The generator reads the lock, so these rows stay in B until both change.
+3. **`main` blocks scenario A as it stands.** `main` (0.9.0, `548d12d2e`) holds the same 19 published sample files at its tip as `develop`, but has no resolver and no `vaft data fetch`. A rewrite removes them from `main`'s tree too. Either `main` first gets a release carrying #2329/#2331, or the rewrite waits. Protecting `main`'s tip would protect all 19 blobs, because blob ids are global, and scenario A would remove only the three retired legacy blobs (28.5 MB packed).
+4. **The EFIT baseline Release now exists** (`efit-baseline-v1`, 6 assets, published 2026-12-06 00:05 UTC, during this rehearsal). `vaft/data/efit/baseline_lock.yaml` on `develop` still says `pending`, and EFIT consumers have not moved. The generator reads the lock, so these rows stay in B until both change.
 5. **A is not worth a separate rewrite.** A frees 0.40 GiB of candidate bytes, but every collaborator must still re-clone and every SHA still changes. B frees 2.29 GiB plus the 245 MB gh-pages backups for the same cost. A alone also exceeds GitHub's 2 GiB single-push limit (2.27 GiB), so it would need chunked pushes. One rewrite after all archives are done is cheaper overall (runbook §1, §3).
 6. **Remaining after B** (largest blobs): notebook outputs (decision backlog, 276 MB of history), the kept wheel projection (`wheel_samples/39915`, 19 MiB), `docs/assets` media, `workflow/**/*.xlsx` results. There is also one unassigned retired file: `vaft/data/omas_sample-checkpoint.json` (28 MB raw, 4.6 MB packed, 2025-02), which no asset group or registry covers. It is not a candidate until it is classified.
 
 ## Verification on the rewritten `develop` (scenario B)
 
-Run on a worktree of the rewritten `develop` (`PYTHONPATH` set to it, so the main checkout's editable install is not imported):
+Run on a worktree of the rewritten `develop` from the first B run (develop `1c1fdc006`; the final run at `180999ce9` deletes the same 103 paths). `PYTHONPATH` was set to the worktree, so the main checkout's editable install was not imported:
 
 | Check | Result |
 | --- | --- |
@@ -57,10 +57,10 @@ Run on a worktree of the rewritten `develop` (`PYTHONPATH` set to it, so the mai
 
 Both failures are blockers for the real rewrite, and the second hits scenario A too:
 
-- **Legacy consumers** (B only): the #2331 legacy step has to move these tests to the resolver and regenerate the registry before the payloads leave. Q1–Q3 also have to be answered first.
+- **Legacy consumers** (B only): the #2331 legacy step has to move these tests to the resolver and regenerate the registry before the payloads leave. Q2 and Q3 also have to be answered first (Q1 was decided on 2026-12-06).
 - **sdist requirement** (A and B): `test/verify_dist.py` lists `samples/39915/omas.json.gz` in `REQUIRED_FILES`, which the sdist must contain. The wheel gets it from `setup.py`'s `wheel_samples/39915` swap, but the sdist takes it from the checkout. CI passes today only because `core-test`/`tdst_gate.sh` restore the bytes before `python -m build`. After the rewrite, `package`, `release-pypi.yml` and the merge gate fail unless the sdist requirement changes (ship `wheel_samples/39915` only, which the build hook reads anyway) or the build restores the file first. This belongs to #2331, before any rewrite.
 
-Scenario A's `develop` differs from today's only by the 19 released files (tree comparison above). That is exactly the tree `core-test` already runs on every pull request after `drop_released_bytes.py` (#2331), so A was not re-run separately.
+Scenario A's `develop` differs from today's only by the 19 released files and `41514.h5` (tree comparison above). No code reads `41514.h5` (#2598). The rest is exactly the tree `core-test` already runs on every pull request after `drop_released_bytes.py` (#2331), so A's tree was not tested separately. A's sdist fails the same way as B's.
 
 ## Provenance
 
@@ -76,4 +76,4 @@ Scenario A's `develop` differs from today's only by the 19 released files (tree 
 
 Another 119 SHA-like tokens name no commit of this repository: blob ids in manifests, commits of other repositories (external codes), ambiguous prefixes. They are not affected by the rewrite.
 
-All 11 tags (`v0.5.0`–`v0.9.0`, `samples-v1`, `docs-media`, `archive/gh-pages-develop`) point at rewritten commits. Records outside the repository also cite old SHAs: HSDS/FileDB products (`code.commit`, `_summary_provenance` revisions), PyPI sdists, and issue and PR text. They resolve through the published commit-map, and through the pre-rewrite bundle for the objects themselves (runbook §5). Abbreviated SHAs in prose that sit next to no key are not scanned. They resolve the same way, by prefix lookup in the commit-map.
+All 12 tags (`v0.5.0`–`v0.9.0`, `samples-v1`, `efit-baseline-v1`, `docs-media`, `archive/gh-pages-develop`) point at rewritten commits. Records outside the repository also cite old SHAs: HSDS/FileDB products (`code.commit`, `_summary_provenance` revisions), PyPI sdists, and issue and PR text. They resolve through the published commit-map, and through the pre-rewrite bundle for the objects themselves (runbook §5). Abbreviated SHAs in prose that sit next to no key are not scanned. They resolve the same way, by prefix lookup in the commit-map.

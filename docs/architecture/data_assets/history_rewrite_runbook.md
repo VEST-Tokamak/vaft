@@ -13,7 +13,7 @@ The measured rehearsal behind this runbook is in [`history_rewrite/rehearsal.md`
 ## 0. What a rewrite does, and what it cannot do
 
 - The rewrite deletes, in every commit, each path whose content is one of the listed blobs. It uses `git filter-repo --commit-callback` to turn each such change into a deletion (the callback is in `workflow/data_asset_audit/rehearse_history_rewrite.py`). **Do not use `--strip-blobs-with-ids`**: it drops the *change*, so the path keeps its parent's version. The rehearsal caught this: with it, `develop`'s `samples/39915/imas.nc` silently became an earlier, superseded version instead of disappearing.
-- **Every commit gets a new SHA** (6,615 of 6,615 in the rehearsal), not only those after the first purged blob. `filter-repo` always drops commit signatures, and most history descends from GitHub-signed merge commits. It also rewrites commit hashes quoted in commit messages to the new ones; the gh-pages commits quote `develop`/`main` SHAs. Signed commits lose their "Verified" badge.
+- **Every commit gets a new SHA** (6,630 of 6,630 in the rehearsal), not only those after the first purged blob. `filter-repo` always drops commit signatures, and most history descends from GitHub-signed merge commits. It also rewrites commit hashes quoted in commit messages to the new ones; the gh-pages commits quote `develop`/`main` SHAs. Signed commits lose their "Verified" badge.
 - Every branch and tag that reaches a rewritten commit moves to the new SHA. That includes the release tags `v0.5.0`–`v0.9.0` and the Release tags `samples-v1`, `efit-baseline-v1` and `docs-media`. A GitHub Release follows its tag *name*, so its assets stay attached, but its target commit changes.
 - **`refs/pull/*` cannot be rewritten.** GitHub owns them and rejects pushes to them. Every pull request, open or closed, keeps its old head (and merge) commit, and with it the old blobs. GitHub's own storage only shrinks after **GitHub Support** removes the cached views and runs a garbage collection (§7). A fresh `git clone` never fetches `refs/pull/*`, so the clone size drops at once; the "repository size" GitHub reports does not.
 - Forks keep the old history. They are separate repositories (§6).
@@ -23,11 +23,11 @@ The measured rehearsal behind this runbook is in [`history_rewrite/rehearsal.md`
 
 | # | Gate | Check | State 2026-12-06 |
 | --- | --- | --- | --- |
-| P1 | Every scenario-A item is archived or retired | `purge_candidates.json` status `published` / `retired` only; each retirement recorded **on #207** (policy §4.2) | published part holds; the Q5 retirement (two-rate raw archives) is recorded on #2598/#2602 and still has to be recorded on #207 |
+| P1 | Every scenario-A item is archived or retired | `purge_candidates.json` status `published` / `retired` only; each retirement recorded **on #207** (policy §4.2) | published part holds; the Q5 (two-rate raw archives) and Q1 (`41514.h5`) retirements are recorded on #2598/#2602/#2635 and still have to be recorded on #207 |
 | P2 | Consumers resolve released files through the resolver, and packaging builds without them | `core-test` runs with the bytes dropped (`drop_released_bytes.py`); `python -m build` + `verify_dist.py` on a checkout without them | tests hold for samples (#2331a); **not** for legacy payloads (83 core failures in the rehearsal) or EFIT tables. **Packaging fails**: `verify_dist.py` requires `samples/39915/omas.json.gz` in the sdist (rehearsal.md) |
 | P3 | `main` can live without the purged bytes in its tree | `main` carries `vaft data fetch` and the resolver | **does not hold**: `main` is 0.9.0 (548d12d2e), no resolver, and holds the 19 published sample files. Release 0.10 first (§2) |
 | P4 | Every `needs_archive` item archived (scenario B) | archive Release(s) under a distinct tag, lock/manifest per policy §7, re-download + hash match | not started |
-| P5 | Legacy owner questions Q1–Q3 answered, legacy references published | `legacy_registry.json` owner_questions | open |
+| P5 | Legacy owner questions answered, legacy references published | `legacy_registry.json` owner_questions | Q1 decided 2026-12-06 (retire `41514.h5`); Q2, Q3 open; no legacy reference published |
 | P6 | EFIT baseline published, lock `published`, consumers moved, earlier generations archived | `vaft/data/efit/baseline_lock.yaml`, #2331 EFIT step | Release assets exist (2026-12-06 00:05 UTC); lock still `pending`; consumers not moved |
 | P7 | gh-pages backup ref/tag retention decided (#2117) | owner decision | open |
 | P8 | Footprint guard in `merge-gate` | #2600 | merged |
@@ -104,7 +104,7 @@ Branch protection on `main` and `develop` must allow the maintainer's force-push
 On a worktree of the rewritten `develop` (rehearsed, see `rehearsal.md`):
 
 - `python -m vaft.data.sample_release --check`: the lock still matches every manifest, without the bytes.
-- `python workflow/data_asset_audit/footprint_guard.py --base <old develop> --head <new develop>`: deletions only.
+- Footprint guard, deletions only. Old and new `develop` share no commit after the rewrite, so the guard (which diffs from the merge base) needs a stand-in: in a **throw-away copy** of `vaft-old.git`, fetch the new `develop`, then `git commit-tree <new develop>^{tree} -p <old develop>` and pass that commit as `--head`, with the old `develop` as `--base`. Never fetch rewritten refs into `vaft-old.git` itself. In the rehearsal that pulled 370 MB of rewritten history into the "before" repository, and a later measurement counted it until the refs and pack were removed.
 - `VAFT_CACHE_DIR=<fresh> vaft data fetch`, then `VAFT_OFFLINE=1 python -m pytest -q -m "core and not perf" -n 2`.
 - `python -m build` and `python test/verify_dist.py dist/*`.
 - `git -C vaft-new.git fsck --connectivity-only`, and none of the stripped ids is still present (`git cat-file --batch-check` reports each one missing).

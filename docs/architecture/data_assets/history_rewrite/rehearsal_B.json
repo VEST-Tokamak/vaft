@@ -1,7 +1,7 @@
 {
  "scenario": "B",
- "mirror_refs": 1385,
- "mirror_size_pack_kib": 3142088,
+ "mirror_refs": 1396,
+ "mirror_size_pack_kib": 3146834,
  "filter_repo_version": "a40bce548d2c",
  "git_version": "git version 2.55.0",
  "stripped_blob_ids": 255,
@@ -9,10 +9,10 @@
   "refs/heads/backup/gh-pages-20261021",
   "refs/tags/archive/gh-pages-develop"
  ],
- "filter_repo_seconds": 10.4,
+ "filter_repo_seconds": 6.6,
  "commit_map": {
-  "commits": 6222,
-  "rewritten": 6222,
+  "commits": 6237,
+  "rewritten": 6237,
   "unchanged": 0,
   "pruned_to_null": 0
  },
@@ -20,14 +20,14 @@
   "summary": {
    "branch": {
     "deleted": 1,
-    "rewritten": 30
+    "rewritten": 34
    },
    "pull": {
-    "rewritten": 1343
+    "rewritten": 1349
    },
    "tag": {
     "deleted": 1,
-    "rewritten": 10
+    "rewritten": 11
    }
   },
   "branches_and_tags": {
@@ -42,10 +42,14 @@
      "refs/heads/claude/943-part-b",
      "refs/heads/claude/cad-machine-mesh-1100",
      "refs/heads/claude/camera-port-cad-recalibration",
+     "refs/heads/claude/efit-baseline-publish",
      "refs/heads/claude/issue-2325-migration-2dceb4",
+     "refs/heads/claude/issue-2331-efit-step",
      "refs/heads/claude/issue-2331-part-b",
      "refs/heads/claude/issue-2516-rogowski-integrator",
      "refs/heads/claude/issue-2533-camera-colour-defaults-f0e03e",
+     "refs/heads/claude/issue-2598-legacy-release",
+     "refs/heads/claude/issue-2619-lhfw-geometry",
      "refs/heads/claude/s7-2117-part2",
      "refs/heads/claude/s7-2117-part3",
      "refs/heads/claude/tglf-nn-native-comparison",
@@ -74,6 +78,7 @@
     ],
     "rewritten": [
      "refs/tags/docs-media",
+     "refs/tags/efit-baseline-v1",
      "refs/tags/samples-v1",
      "refs/tags/v0.5.0",
      "refs/tags/v0.6.0",
@@ -1403,13 +1408,16 @@
    "2633",
    "2634",
    "2635",
-   "2636"
+   "2636",
+   "2637",
+   "2638",
+   "2639"
   ]
  },
- "gc_seconds": 78.7,
- "size_pack_kib": 391049,
- "fresh_clone_size_pack_kib": 371717,
- "fresh_clone_refs": 42,
+ "gc_seconds": 53.2,
+ "size_pack_kib": 391061,
+ "fresh_clone_size_pack_kib": 371752,
+ "fresh_clone_refs": 47,
  "largest_blobs": [
   {
    "path": "notebooks/fast_camera_video_analysis.ipynb",
@@ -1503,8 +1511,8 @@
   }
  ],
  "develop": {
-  "old": "1c1fdc006537b15c7f1f8568af1ca6e62cee7f5c",
-  "new": "60ae445a718143c56e93d5f8f19afb2a0fad54f5",
+  "old": "180999ce959c77483f68b0324ba85e295995013a",
+  "new": "6a73a9b8f83397db297717efcc4e0bce9c28de17",
   "tree": {
    "deleted": 103,
    "deleted_not_purged": [],
@@ -1733,7 +1741,7 @@
   }
  },
  "stripped_ids_still_present": 0,
- "seconds": 96.3,
+ "seconds": 64.9,
  "measured_on": "2026-12-06",
  "note": "Rehearsal on a disposable mirror; new SHAs are rehearsal-only (history keeps moving). Nothing was pushed."
 }

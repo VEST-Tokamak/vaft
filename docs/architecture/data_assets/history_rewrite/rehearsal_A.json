@@ -1,27 +1,27 @@
 {
  "scenario": "A",
- "mirror_refs": 1385,
- "mirror_size_pack_kib": 3142088,
+ "mirror_refs": 1396,
+ "mirror_size_pack_kib": 3146834,
  "filter_repo_version": "a40bce548d2c",
  "git_version": "git version 2.55.0",
- "stripped_blob_ids": 21,
- "filter_repo_seconds": 29.5,
+ "stripped_blob_ids": 22,
+ "filter_repo_seconds": 31.3,
  "commit_map": {
-  "commits": 6615,
-  "rewritten": 6615,
+  "commits": 6630,
+  "rewritten": 6630,
   "unchanged": 0,
   "pruned_to_null": 0
  },
  "refs": {
   "summary": {
    "branch": {
-    "rewritten": 31
+    "rewritten": 35
    },
    "pull": {
-    "rewritten": 1343
+    "rewritten": 1349
    },
    "tag": {
-    "rewritten": 11
+    "rewritten": 12
    }
   },
   "branches_and_tags": {
@@ -34,10 +34,14 @@
      "refs/heads/claude/943-part-b",
      "refs/heads/claude/cad-machine-mesh-1100",
      "refs/heads/claude/camera-port-cad-recalibration",
+     "refs/heads/claude/efit-baseline-publish",
      "refs/heads/claude/issue-2325-migration-2dceb4",
+     "refs/heads/claude/issue-2331-efit-step",
      "refs/heads/claude/issue-2331-part-b",
      "refs/heads/claude/issue-2516-rogowski-integrator",
      "refs/heads/claude/issue-2533-camera-colour-defaults-f0e03e",
+     "refs/heads/claude/issue-2598-legacy-release",
+     "refs/heads/claude/issue-2619-lhfw-geometry",
      "refs/heads/claude/s7-2117-part2",
      "refs/heads/claude/s7-2117-part3",
      "refs/heads/claude/tglf-nn-native-comparison",
@@ -64,6 +68,7 @@
     "rewritten": [
      "refs/tags/archive/gh-pages-develop",
      "refs/tags/docs-media",
+     "refs/tags/efit-baseline-v1",
      "refs/tags/samples-v1",
      "refs/tags/v0.5.0",
      "refs/tags/v0.6.0",
@@ -1393,13 +1398,16 @@
    "2633",
    "2634",
    "2635",
-   "2636"
+   "2636",
+   "2637",
+   "2638",
+   "2639"
   ]
  },
- "gc_seconds": 345.3,
- "size_pack_kib": 2403903,
- "fresh_clone_size_pack_kib": 2384668,
- "fresh_clone_refs": 44,
+ "gc_seconds": 228.7,
+ "size_pack_kib": 2397237,
+ "fresh_clone_size_pack_kib": 2378014,
+ "fresh_clone_refs": 49,
  "largest_blobs": [
   {
    "path": "vaft/data/samples/45531/omas.json.gz",
@@ -1493,14 +1501,15 @@
   }
  ],
  "develop": {
-  "old": "1c1fdc006537b15c7f1f8568af1ca6e62cee7f5c",
-  "new": "d8f27c42892df25b4c64099da24355ecde008aa0",
+  "old": "180999ce959c77483f68b0324ba85e295995013a",
+  "new": "defa34af8b8195632d52988a2805fa8959e89355",
   "tree": {
-   "deleted": 19,
+   "deleted": 20,
    "deleted_not_purged": [],
    "modified": [],
    "added": [],
    "deleted_paths": [
+    "vaft/data/legacy/41514.h5",
     "vaft/data/samples/39915/imas.nc",
     "vaft/data/samples/39915/omas.json.gz",
     "vaft/data/samples/39915/source/pipeline-until-efit.json.gz",
@@ -1525,13 +1534,14 @@
  },
  "main": {
   "old": "548d12d2ea15524c3eaf19b7b9348480f830bb31",
-  "new": "a4494b419a5cf529fa637aa45d92f25c59a6dccf",
+  "new": "e6edd4b8436f49867ee36b9dab8340d40ece7f21",
   "tree": {
-   "deleted": 19,
+   "deleted": 20,
    "deleted_not_purged": [],
    "modified": [],
    "added": [],
    "deleted_paths": [
+    "vaft/data/legacy/41514.h5",
     "vaft/data/samples/39915/imas.nc",
     "vaft/data/samples/39915/omas.json.gz",
     "vaft/data/samples/39915/source/pipeline-until-efit.json.gz",
@@ -1555,7 +1565,7 @@
   }
  },
  "stripped_ids_still_present": 0,
- "seconds": 466.0,
+ "seconds": 289.6,
  "measured_on": "2026-12-06",
  "note": "Rehearsal on a disposable mirror; new SHAs are rehearsal-only (history keeps moving). Nothing was pushed."
 }

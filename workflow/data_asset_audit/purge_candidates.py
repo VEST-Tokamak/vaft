@@ -90,7 +90,7 @@ STATUSES: dict[str, dict[str, str]] = {
     },
     "blocked_owner": {
         "scenario": "B",
-        "meaning": "vaft/data/legacy payload; its Release reference waits on open owner questions (Q1-Q3).",
+        "meaning": "vaft/data/legacy payload; its Release reference waits on open owner questions.",
     },
     "efit_baseline": {
         "scenario": "B",
@@ -282,26 +282,32 @@ def classify(
     legacy: dict[str, tuple[str, str, list[str]]] = {}
     keep_paths = {rec["path"] for rec in registry.get("files", []) if rec.get("retention") == "keep_in_git"}
     keep_in_git = {rec["git_blob"] for rec in registry.get("files", []) if rec.get("retention") == "keep_in_git"}
+    def retired_by(qs: list[str]) -> bool:
+        # Retired only when every cited question is decided AND its decision is a retirement
+        # (policy 4.2: "retired by a recorded decision"); an "archive"/"Release" decision is not.
+        return bool(qs) and all(
+            q in decided and str(decided[q].get("decision", "")).lower().startswith("retire") for q in qs
+        )
+
     for rec in registry.get("files", []):
         if rec.get("retention") == "keep_in_git":
             continue
-        open_q = [q for q in rec.get("questions", []) if q not in decided]
-        legacy[rec["git_blob"]] = (
-            "blocked_owner" if open_q else "needs_archive",
-            f"legacy {rec['role']} -> {rec.get('destination', 'Release reference')}",
-            rec.get("questions", []),
-        )
+        qs = rec.get("questions", [])
+        open_q = [q for q in qs if q not in decided]
+        if retired_by(qs):
+            status = "retired"
+            reason = "; ".join(decided[q]["decision"] for q in qs)
+        else:
+            # Decided towards a Release but not uploaded yet: the archive step is pending.
+            status = "blocked_owner" if open_q else "needs_archive"
+            reason = f"legacy {rec['role']} -> {rec.get('destination', 'Release reference')}"
+        legacy[rec["git_blob"]] = (status, reason, qs)
     for rec in registry.get("history", []):
         if not rec.get("purge_candidate"):
             continue
         qs = rec.get("questions", [])
-        # Retired only when every cited question is decided AND its decision is a retirement
-        # (policy 4.2: "retired by a recorded decision"); an "archive"/"Release" decision is not.
-        retired = bool(qs) and all(
-            q in decided and str(decided[q].get("decision", "")).lower().startswith("retire") for q in qs
-        )
         legacy[rec["git_blob"]] = (
-            "retired" if retired else "blocked_owner",
+            "retired" if retired_by(qs) else "blocked_owner",
             ("; ".join(decided[q]["decision"] for q in qs if q in decided) or rec.get("proposal", "")),
             qs,
         )

@@ -171,3 +171,10 @@ def test_paths_outside_the_scanned_layout_are_reported(history, pc, tmp_path):
     blob = _git(clone, "rev-parse", "HEAD:VEST/data/39915.json").strip()
     assert "VEST/data/39915.json" in occ[blob]["paths"]
     assert "vaft/data/samples/39915/omas.json.gz" in occ[blob]["paths"]
+
+
+def test_a_current_payload_retired_by_decision_is_scenario_a(history, pc):
+    repo, s, _, lock, registry = history
+    files = [{**registry["files"][0], "questions": ["Q5"]}]
+    rows = _by_sha(pc.classify(repo, lock, {**registry, "files": files}, ["refs/heads/develop"]))
+    assert (rows[s["legacy_new"]]["status"], rows[s["legacy_new"]]["scenario"]) == ("retired", "A")

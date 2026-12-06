@@ -7,14 +7,14 @@
  "policy": "docs/architecture/data_assets/storage_policy.md#42-rules",
  "inputs": {
   "vaft/data/samples/release_lock.yaml": "dc3d4bc82a3cd0132ecb16373cd56c2696dc3bcdf6b82e46553561fd07f7c82d",
-  "docs/architecture/data_assets/legacy_registry.json": "9d72fa1b3498feae4519e3d2ba31d2c5510a33797ec07034f51b08b074431a67",
+  "docs/architecture/data_assets/legacy_registry.json": "303e21cc48b185273b470c507f37a9618bd05b05905bd42a1a44b9a570462ce6",
   "vaft/data/efit/baseline_lock.yaml": "e44d378a2422b5a7defea8c818b67bbbd49d94ac2ab2bc2d7a78bf7252633ea6"
  },
  "scope": {
-  "refs": 1387,
-  "pull_refs": 1343,
+  "refs": 1396,
+  "pull_refs": 1349,
   "kept_tips": {
-   "refs/heads/develop": "1c1fdc006537b15c7f1f8568af1ca6e62cee7f5c",
+   "refs/heads/develop": "180999ce959c77483f68b0324ba85e295995013a",
    "refs/heads/main": "548d12d2ea15524c3eaf19b7b9348480f830bb31"
   },
   "release_min_bytes": 1048576,
@@ -43,7 +43,7 @@
   },
   "blocked_owner": {
    "scenario": "B",
-   "meaning": "vaft/data/legacy payload; its Release reference waits on open owner questions (Q1-Q3)."
+   "meaning": "vaft/data/legacy payload; its Release reference waits on open owner questions."
   },
   "efit_baseline": {
    "scenario": "B",
@@ -52,14 +52,14 @@
  },
  "summary": {
   "scenario:A": {
-   "blobs": 21,
-   "raw_bytes": 499240533,
-   "packed_bytes": 426067959
+   "blobs": 22,
+   "raw_bytes": 537528157,
+   "packed_bytes": 432972018
   },
   "scenario:B": {
-   "blobs": 234,
-   "raw_bytes": 3757825542,
-   "packed_bytes": 2031929924
+   "blobs": 233,
+   "raw_bytes": 3719537918,
+   "packed_bytes": 2025025865
   },
   "scenario:B_cumulative": {
    "blobs": 255,
@@ -67,9 +67,9 @@
    "packed_bytes": 2457997883
   },
   "status:blocked_owner": {
-   "blobs": 79,
-   "raw_bytes": 192695040,
-   "packed_bytes": 98721034
+   "blobs": 78,
+   "raw_bytes": 154407416,
+   "packed_bytes": 91816975
   },
   "status:efit_baseline": {
    "blobs": 14,
@@ -87,9 +87,9 @@
    "packed_bytes": 404453395
   },
   "status:retired": {
-   "blobs": 2,
-   "raw_bytes": 21620588,
-   "packed_bytes": 21614564
+   "blobs": 3,
+   "raw_bytes": 59908212,
+   "packed_bytes": 28518623
   }
  },
  "excluded": {
@@ -124,7 +124,7 @@
     "refs/heads/main:vaft/data/samples/39915/imas.nc"
    ],
    "first_commit": "3a5462934d4aacba1ede88a070fb411de3d60f38",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -148,7 +148,7 @@
     "refs/heads/main:vaft/data/samples/39915/omas.json.gz"
    ],
    "first_commit": "3a5462934d4aacba1ede88a070fb411de3d60f38",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -172,7 +172,7 @@
     "refs/heads/main:vaft/data/samples/39915/source/pipeline-until-efit.json.gz"
    ],
    "first_commit": "635e44c8549dfe6b947b2bfa4991cbcc34d526b3",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -196,7 +196,7 @@
     "refs/heads/main:vaft/data/samples/39915/source/vest_39915_daq_raw.json.gz"
    ],
    "first_commit": "99e1eee055d5e3f0c2eb4c8703753a472b3e8b4d",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -220,7 +220,7 @@
     "refs/heads/main:vaft/data/samples/40600/omas.json.gz"
    ],
    "first_commit": "635e44c8549dfe6b947b2bfa4991cbcc34d526b3",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -244,7 +244,7 @@
     "refs/heads/main:vaft/data/samples/41524/imas.nc"
    ],
    "first_commit": "9f8228e440262ccac2bf7d00e62c2bbb958c695e",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -268,7 +268,7 @@
     "refs/heads/main:vaft/data/samples/41524/omas.json.gz"
    ],
    "first_commit": "9f8228e440262ccac2bf7d00e62c2bbb958c695e",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -292,7 +292,7 @@
     "refs/heads/main:vaft/data/samples/41524/source/pipeline-until-efit.json.gz"
    ],
    "first_commit": "635e44c8549dfe6b947b2bfa4991cbcc34d526b3",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -316,7 +316,7 @@
     "refs/heads/main:vaft/data/samples/41524/source/vest_41524_daq_raw.json.gz"
    ],
    "first_commit": "99e1eee055d5e3f0c2eb4c8703753a472b3e8b4d",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -340,7 +340,7 @@
     "refs/heads/main:vaft/data/samples/41672/imas.nc"
    ],
    "first_commit": "9f8228e440262ccac2bf7d00e62c2bbb958c695e",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -364,7 +364,7 @@
     "refs/heads/main:vaft/data/samples/41672/omas.json.gz"
    ],
    "first_commit": "9f8228e440262ccac2bf7d00e62c2bbb958c695e",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -388,7 +388,7 @@
     "refs/heads/main:vaft/data/samples/41672/source/pipeline-until-efit.json.gz"
    ],
    "first_commit": "635e44c8549dfe6b947b2bfa4991cbcc34d526b3",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -412,7 +412,7 @@
     "refs/heads/main:vaft/data/samples/41672/source/vest_41672_daq_raw.json.gz"
    ],
    "first_commit": "ee769cb4d7ceafcc095233b905e6cdfe84890dc3",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -436,7 +436,7 @@
     "refs/heads/main:vaft/data/samples/42962/imas.nc"
    ],
    "first_commit": "4463b666092bac56cb56013348510ba7fa1c3f33",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -460,7 +460,7 @@
     "refs/heads/main:vaft/data/samples/42962/omas.json.gz"
    ],
    "first_commit": "4463b666092bac56cb56013348510ba7fa1c3f33",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -484,7 +484,7 @@
     "refs/heads/main:vaft/data/samples/42962/source/pipeline-until-efit.json.gz"
    ],
    "first_commit": "4463b666092bac56cb56013348510ba7fa1c3f33",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -508,7 +508,7 @@
     "refs/heads/main:vaft/data/samples/42962/source/vest_42962_daq_raw.json.gz"
    ],
    "first_commit": "4463b666092bac56cb56013348510ba7fa1c3f33",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -532,7 +532,7 @@
     "refs/heads/main:vaft/data/samples/45531/omas.json.gz"
    ],
    "first_commit": "635e44c8549dfe6b947b2bfa4991cbcc34d526b3",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "A"
   },
   {
@@ -556,7 +556,40 @@
     "refs/heads/main:vaft/data/samples/48224/omas.json.gz"
    ],
    "first_commit": "9f8228e440262ccac2bf7d00e62c2bbb958c695e",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
+   "scenario": "A"
+  },
+  {
+   "blob": "d9033c9511850698fadf2b6f75bc83a51b41dbc2",
+   "sha256": "ddcd9e9ec642e7c3418b0a719ef94e482528951f6613e127bce4c64cc7d0c060",
+   "raw_bytes": 38287624,
+   "packed_bytes": 6904059,
+   "groups": [
+    "data.geometry_config",
+    "legacy.raw_fixtures"
+   ],
+   "paths": [
+    "41514.h5",
+    "VEST/41514.h5",
+    "VEST/data/41514.h5",
+    "VEST/database/ods/41514.h5",
+    "vaft/data/41514.h5",
+    "vaft/data/legacy/41514.h5",
+    "vest/41514.h5",
+    "vest/data/41514.h5",
+    "vest/database/ods/41514.h5"
+   ],
+   "status": "retired",
+   "reason": "retire without an archive; reason: no reader, no loader opens h5image files, and the VFIT-era run is superseded by the registered 41514-era products. #207 removes it and records this reason (2026-12-06, owner in the #2598 session)",
+   "owner_questions": [
+    "Q1"
+   ],
+   "at_tips": [
+    "refs/heads/develop:vaft/data/legacy/41514.h5",
+    "refs/heads/main:vaft/data/legacy/41514.h5"
+   ],
+   "first_commit": "73a04b1a823b14959ef8a2427903f8fba1c73851",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
    "scenario": "A"
   },
   {
@@ -604,40 +637,6 @@
    "scenario": "A"
   },
   {
-   "blob": "d9033c9511850698fadf2b6f75bc83a51b41dbc2",
-   "sha256": "ddcd9e9ec642e7c3418b0a719ef94e482528951f6613e127bce4c64cc7d0c060",
-   "raw_bytes": 38287624,
-   "packed_bytes": 6904059,
-   "groups": [
-    "data.geometry_config",
-    "legacy.raw_fixtures"
-   ],
-   "paths": [
-    "41514.h5",
-    "VEST/41514.h5",
-    "VEST/data/41514.h5",
-    "VEST/database/ods/41514.h5",
-    "vaft/data/41514.h5",
-    "vaft/data/legacy/41514.h5",
-    "vest/41514.h5",
-    "vest/data/41514.h5",
-    "vest/database/ods/41514.h5"
-   ],
-   "status": "blocked_owner",
-   "reason": "legacy processed_product -> archive:vest-41514-vfit-ods-run16-v1",
-   "owner_questions": [
-    "Q1",
-    "Q2"
-   ],
-   "at_tips": [
-    "refs/heads/develop:vaft/data/legacy/41514.h5",
-    "refs/heads/main:vaft/data/legacy/41514.h5"
-   ],
-   "first_commit": "73a04b1a823b14959ef8a2427903f8fba1c73851",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
-   "scenario": "B"
-  },
-  {
    "blob": "ade9d418d43b7969cb1a935163a7bf7ee51528bd",
    "sha256": "539d39d681ef31bb06805640c939b9713f521e711a26d71d1416d4ac73a63440",
    "raw_bytes": 8298,
@@ -664,7 +663,7 @@
     "refs/heads/main:vaft/data/legacy/NeTe_Shot39915_v9_rev.mat"
    ],
    "first_commit": "3a17d1f6b7a8932a9fd04ce3ab98074d4c7c459e",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
    "scenario": "B"
   },
   {
@@ -690,7 +689,7 @@
     "refs/heads/main:vaft/data/legacy/46051_NeTe.mat"
    ],
    "first_commit": "7d9ae0bd743580d75d94476f1fe0c837ae0588bb",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
    "scenario": "B"
   },
   {
@@ -716,7 +715,7 @@
     "refs/heads/main:vaft/data/legacy/CES_47514.mat"
    ],
    "first_commit": "4310cec8d14f585c870cc142b26f3d82650f1d68",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
    "scenario": "B"
   },
   {
@@ -742,7 +741,7 @@
     "refs/heads/main:vaft/data/legacy/IDS_47518.mat"
    ],
    "first_commit": "4310cec8d14f585c870cc142b26f3d82650f1d68",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
    "scenario": "B"
   },
   {
@@ -769,7 +768,7 @@
     "refs/heads/main:vaft/data/legacy/digitizer_17592_45531.csv"
    ],
    "first_commit": "a1d63741bc686026093b51aaf433a965b53fe24d",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
    "scenario": "B"
   },
   {
@@ -796,7 +795,7 @@
     "refs/heads/main:vaft/data/legacy/digitizer_22577_45531.csv"
    ],
    "first_commit": "a1d63741bc686026093b51aaf433a965b53fe24d",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
    "scenario": "B"
   },
   {
@@ -821,7 +820,7 @@
     "refs/heads/main:vaft/data/legacy/39915_305.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -846,7 +845,7 @@
     "refs/heads/main:vaft/data/legacy/39915_305.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -871,7 +870,7 @@
     "refs/heads/main:vaft/data/legacy/39915_306.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -896,7 +895,7 @@
     "refs/heads/main:vaft/data/legacy/39915_306.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -921,7 +920,7 @@
     "refs/heads/main:vaft/data/legacy/39915_306.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -946,7 +945,7 @@
     "refs/heads/main:vaft/data/legacy/39915_307.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -971,7 +970,7 @@
     "refs/heads/main:vaft/data/legacy/39915_307.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -996,7 +995,7 @@
     "refs/heads/main:vaft/data/legacy/39915_308.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1021,7 +1020,7 @@
     "refs/heads/main:vaft/data/legacy/39915_308.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1046,7 +1045,7 @@
     "refs/heads/main:vaft/data/legacy/39915_308.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1071,7 +1070,7 @@
     "refs/heads/main:vaft/data/legacy/39915_309.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1096,7 +1095,7 @@
     "refs/heads/main:vaft/data/legacy/39915_309.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1121,7 +1120,7 @@
     "refs/heads/main:vaft/data/legacy/39915_310.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1146,7 +1145,7 @@
     "refs/heads/main:vaft/data/legacy/39915_310.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1171,7 +1170,7 @@
     "refs/heads/main:vaft/data/legacy/39915_310.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1196,7 +1195,7 @@
     "refs/heads/main:vaft/data/legacy/39915_311.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1221,7 +1220,7 @@
     "refs/heads/main:vaft/data/legacy/39915_311.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1246,7 +1245,7 @@
     "refs/heads/main:vaft/data/legacy/39915_312.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1271,7 +1270,7 @@
     "refs/heads/main:vaft/data/legacy/39915_312.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1296,7 +1295,7 @@
     "refs/heads/main:vaft/data/legacy/39915_312.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1321,7 +1320,7 @@
     "refs/heads/main:vaft/data/legacy/39915_313.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1346,7 +1345,7 @@
     "refs/heads/main:vaft/data/legacy/39915_313.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1371,7 +1370,7 @@
     "refs/heads/main:vaft/data/legacy/39915_314.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1396,7 +1395,7 @@
     "refs/heads/main:vaft/data/legacy/39915_314.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1421,7 +1420,7 @@
     "refs/heads/main:vaft/data/legacy/39915_314.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1446,7 +1445,7 @@
     "refs/heads/main:vaft/data/legacy/39915_315.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1471,7 +1470,7 @@
     "refs/heads/main:vaft/data/legacy/39915_315.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1496,7 +1495,7 @@
     "refs/heads/main:vaft/data/legacy/39915_316.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1521,7 +1520,7 @@
     "refs/heads/main:vaft/data/legacy/39915_316.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1546,7 +1545,7 @@
     "refs/heads/main:vaft/data/legacy/39915_316.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1571,7 +1570,7 @@
     "refs/heads/main:vaft/data/legacy/39915_317.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1596,7 +1595,7 @@
     "refs/heads/main:vaft/data/legacy/39915_317.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1621,7 +1620,7 @@
     "refs/heads/main:vaft/data/legacy/39915_318.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1646,7 +1645,7 @@
     "refs/heads/main:vaft/data/legacy/39915_318.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1671,7 +1670,7 @@
     "refs/heads/main:vaft/data/legacy/39915_318.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1696,7 +1695,7 @@
     "refs/heads/main:vaft/data/legacy/39915_319.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1721,7 +1720,7 @@
     "refs/heads/main:vaft/data/legacy/39915_319.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1746,7 +1745,7 @@
     "refs/heads/main:vaft/data/legacy/39915_320.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1771,7 +1770,7 @@
     "refs/heads/main:vaft/data/legacy/39915_320.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1796,7 +1795,7 @@
     "refs/heads/main:vaft/data/legacy/39915_320.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1821,7 +1820,7 @@
     "refs/heads/main:vaft/data/legacy/39915_321.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1846,7 +1845,7 @@
     "refs/heads/main:vaft/data/legacy/39915_321.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1871,7 +1870,7 @@
     "refs/heads/main:vaft/data/legacy/39915_322.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1896,7 +1895,7 @@
     "refs/heads/main:vaft/data/legacy/39915_322.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1921,7 +1920,7 @@
     "refs/heads/main:vaft/data/legacy/39915_322.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1946,7 +1945,7 @@
     "refs/heads/main:vaft/data/legacy/39915_323.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1971,7 +1970,7 @@
     "refs/heads/main:vaft/data/legacy/39915_323.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -1996,7 +1995,7 @@
     "refs/heads/main:vaft/data/legacy/39915_324.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2021,7 +2020,7 @@
     "refs/heads/main:vaft/data/legacy/39915_324.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2046,7 +2045,7 @@
     "refs/heads/main:vaft/data/legacy/39915_324.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2071,7 +2070,7 @@
     "refs/heads/main:vaft/data/legacy/39915_325.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2096,7 +2095,7 @@
     "refs/heads/main:vaft/data/legacy/39915_325.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2121,7 +2120,7 @@
     "refs/heads/main:vaft/data/legacy/39915_326.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2146,7 +2145,7 @@
     "refs/heads/main:vaft/data/legacy/39915_326.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2171,7 +2170,7 @@
     "refs/heads/main:vaft/data/legacy/39915_326.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2196,7 +2195,7 @@
     "refs/heads/main:vaft/data/legacy/39915_327.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2221,7 +2220,7 @@
     "refs/heads/main:vaft/data/legacy/39915_327.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2246,7 +2245,7 @@
     "refs/heads/main:vaft/data/legacy/39915_328.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2271,7 +2270,7 @@
     "refs/heads/main:vaft/data/legacy/39915_328.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2296,7 +2295,7 @@
     "refs/heads/main:vaft/data/legacy/39915_328.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2321,7 +2320,7 @@
     "refs/heads/main:vaft/data/legacy/39915_329.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2346,7 +2345,7 @@
     "refs/heads/main:vaft/data/legacy/39915_329.6_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2371,7 +2370,7 @@
     "refs/heads/main:vaft/data/legacy/39915_330.0_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2396,7 +2395,7 @@
     "refs/heads/main:vaft/data/legacy/39915_330.4_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2421,7 +2420,7 @@
     "refs/heads/main:vaft/data/legacy/39915_330.8_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2446,7 +2445,7 @@
     "refs/heads/main:vaft/data/legacy/39915_331.2_ms.png"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2471,7 +2470,7 @@
     "refs/heads/main:vaft/data/legacy/39915_bmp.txt"
    ],
    "first_commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2496,7 +2495,7 @@
     "refs/heads/main:vaft/data/legacy/47230_056789_LID_1_100.mat"
    ],
    "first_commit": "29e6bef1119c11467c5fd312692bcaa01038ebd3",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2521,7 +2520,7 @@
     "refs/heads/main:vaft/data/legacy/47230_ALL_LID_1_100.mat"
    ],
    "first_commit": "29e6bef1119c11467c5fd312692bcaa01038ebd3",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2545,7 +2544,7 @@
     "refs/heads/main:vaft/data/legacy/langmuir_probes_42699.json.gz"
    ],
    "first_commit": "e14e7058cf584f09e16e8977a3c29206d59395a5",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2570,7 +2569,7 @@
     "refs/heads/main:vaft/data/legacy/shot_44740.json.gz"
    ],
    "first_commit": "0ba223c0c47baf57126ca15b8f90fcfebec342e7",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2595,7 +2594,7 @@
     "refs/heads/main:vaft/data/legacy/shot_45531.json.gz"
    ],
    "first_commit": "0ba223c0c47baf57126ca15b8f90fcfebec342e7",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": null,
    "scenario": "B"
   },
   {
@@ -2616,7 +2615,7 @@
     "refs/heads/main:vaft/data/efit/brzgfc.dat"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "0689996f5f4976e2d2f2bc7857c94e792033f0aa",
    "scenario": "B"
   },
   {
@@ -2679,7 +2678,7 @@
     "refs/heads/main:vaft/data/efit/ec129129.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "0689996f5f4976e2d2f2bc7857c94e792033f0aa",
    "scenario": "B"
   },
   {
@@ -2772,7 +2771,7 @@
     "refs/heads/main:vaft/data/efit/ep129129.ddd"
    ],
    "first_commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "0689996f5f4976e2d2f2bc7857c94e792033f0aa",
    "scenario": "B"
   },
   {
@@ -2819,7 +2818,7 @@
     "refs/heads/main:vaft/data/efit/rfcoil.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "0689996f5f4976e2d2f2bc7857c94e792033f0aa",
    "scenario": "B"
   },
   {
@@ -2890,7 +2889,7 @@
     "refs/heads/main:vaft/data/efit/rv129129.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "74008508adacba039e151937517f9f7c095dfd89",
+   "last_removed_commit": "0689996f5f4976e2d2f2bc7857c94e792033f0aa",
    "scenario": "B"
   },
   {

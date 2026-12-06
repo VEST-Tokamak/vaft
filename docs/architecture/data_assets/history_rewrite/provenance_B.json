@@ -1,6 +1,6 @@
 {
  "ref": "refs/heads/develop",
- "ref_commit": "1c1fdc006537b15c7f1f8568af1ca6e62cee7f5c",
+ "ref_commit": "180999ce959c77483f68b0324ba85e295995013a",
  "commit_map": "/Users/yun/scratch/vaft207/maps/commit-map-B.txt",
  "summary": {
   "distinct_commits_cited": 49,
@@ -62,6 +62,11 @@
    "tag": "docs-media",
    "commit": "f216a8df69b41d40b619bb5d2396514c9246d346",
    "rewritten_to": "cbd709ed4a447143bf6b830d6e9169a3678be976"
+  },
+  {
+   "tag": "efit-baseline-v1",
+   "commit": "1c1fdc006537b15c7f1f8568af1ca6e62cee7f5c",
+   "rewritten_to": "60ae445a718143c56e93d5f8f19afb2a0fad54f5"
   },
   {
    "tag": "samples-v1",
