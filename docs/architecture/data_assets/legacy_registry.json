@@ -87,14 +87,16 @@
    "subject": "publication rights",
    "question": "Are the VEST raw DAQ records (44740, the 45531 subset), the 45531 SXR digitizer records, the 39915 camera frames and the fitted Thomson/CES/IDS/interferometer/Langmuir products cleared for public GitHub Release distribution, under the same authorization as samples-v1 (which already lists vest_39915_daq_raw.json.gz)? Anything restricted stays in authorized storage with an explicit access contract.",
    "recommendation": "decide per reference_id before any upload",
-   "status": "open"
+   "status": "decided",
+   "decision": "all ten proposed references are cleared for public distribution on the samples-v1 Release (2026-12-06, owner via the #2304 supervisor; #2598 comment 7448501757)"
   },
   {
    "id": "Q3",
    "subject": "independent archive",
    "question": "Confirm an authoritative copy outside Git for each: FileDB legacy/sxr for 45531 (or its #1186 container), FileDB raw/44740 and raw/45531, the 39915 camera MCF (scene 14524), the 47230 interferometer source, and the originals of the MAT products. A Release asset is a distribution snapshot, not the sole copy.",
    "recommendation": "check on vestserver before #207 purges anything",
-   "status": "open"
+   "status": "decided",
+   "decision": "resolved by copies on vestserver /srv/vest.filedb, each directory with a VAFT_REFERENCE_COPY.json; every leaving file names its copy in filedb_copy (2026-12-06, owner via the #2304 supervisor; #2598 comments 7448437591 and 7448501757)"
   },
   {
    "id": "Q4",
@@ -136,6 +138,26 @@
    "replaces": [
     "digitizer_17592_45531.csv",
     "digitizer_22577_45531.csv"
+   ],
+   "containers": [
+    {
+     "asset": "digitizer_17592_45531.h5",
+     "size": 12399959,
+     "sha256": "2c12b1d0c3ee3778d9b0d55aa2124b62de7bf536a177e52b4a52f60fe9140c16",
+     "source": "vestserver:/srv/vest.filedb/legacy/soft_x_rays/45531/digitizer_17592_45531.h5",
+     "restores": "digitizer_17592_45531.csv",
+     "restores_size": 40954553,
+     "restores_sha256": "294e0cbab17625f616ff8d6ad6bef7536e071f36ef3b9e85a0a7e1d828601ac1"
+    },
+    {
+     "asset": "digitizer_22577_45531.h5",
+     "size": 17235418,
+     "sha256": "a4b83010390294b3eeac82b95a8d19fb3493451b8cade8f07f8fcd5961e7ac47",
+     "source": "vestserver:/srv/vest.filedb/legacy/soft_x_rays/45531/digitizer_22577_45531.h5",
+     "restores": "digitizer_22577_45531.csv",
+     "restores_size": 61657607,
+     "restores_sha256": "71475948c4035946d535370c1b2d7db989166bc4f212123838bddb0f7221cdf7"
+    }
    ]
   },
   {
@@ -298,7 +320,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -306,7 +328,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_305.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_305.6_ms.png",
@@ -327,7 +353,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -335,7 +361,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_305.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_306.0_ms.png",
@@ -356,7 +386,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -364,7 +394,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_306.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_306.4_ms.png",
@@ -385,7 +419,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -393,7 +427,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_306.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_306.8_ms.png",
@@ -414,7 +452,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -422,7 +460,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_306.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_307.2_ms.png",
@@ -443,7 +485,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -451,7 +493,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_307.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_307.6_ms.png",
@@ -472,7 +518,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -480,7 +526,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_307.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_308.0_ms.png",
@@ -501,7 +551,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -509,7 +559,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_308.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_308.4_ms.png",
@@ -530,7 +584,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -538,7 +592,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_308.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_308.8_ms.png",
@@ -559,7 +617,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -567,7 +625,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_308.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_309.2_ms.png",
@@ -588,7 +650,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -596,7 +658,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_309.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_309.6_ms.png",
@@ -617,7 +683,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -625,7 +691,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_309.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_310.0_ms.png",
@@ -646,7 +716,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -654,7 +724,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_310.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_310.4_ms.png",
@@ -675,7 +749,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -683,7 +757,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_310.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_310.8_ms.png",
@@ -704,7 +782,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -712,7 +790,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_310.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_311.2_ms.png",
@@ -733,7 +815,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -741,7 +823,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_311.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_311.6_ms.png",
@@ -762,7 +848,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -770,7 +856,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_311.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_312.0_ms.png",
@@ -791,7 +881,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -799,7 +889,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_312.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_312.4_ms.png",
@@ -820,7 +914,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -828,7 +922,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_312.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_312.8_ms.png",
@@ -849,7 +947,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -857,7 +955,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_312.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_313.2_ms.png",
@@ -878,7 +980,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -886,7 +988,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_313.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_313.6_ms.png",
@@ -907,7 +1013,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -915,7 +1021,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_313.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_314.0_ms.png",
@@ -936,7 +1046,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -944,7 +1054,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_314.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_314.4_ms.png",
@@ -965,7 +1079,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -973,7 +1087,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_314.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_314.8_ms.png",
@@ -994,7 +1112,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1002,7 +1120,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_314.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_315.2_ms.png",
@@ -1023,7 +1145,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1031,7 +1153,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_315.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_315.6_ms.png",
@@ -1052,7 +1178,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1060,7 +1186,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_315.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_316.0_ms.png",
@@ -1081,7 +1211,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1089,7 +1219,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_316.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_316.4_ms.png",
@@ -1110,7 +1244,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1118,7 +1252,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_316.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_316.8_ms.png",
@@ -1139,7 +1277,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1147,7 +1285,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_316.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_317.2_ms.png",
@@ -1168,7 +1310,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1176,7 +1318,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_317.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_317.6_ms.png",
@@ -1197,7 +1343,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1205,7 +1351,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_317.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_318.0_ms.png",
@@ -1226,7 +1376,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1234,7 +1384,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_318.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_318.4_ms.png",
@@ -1255,7 +1409,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1263,7 +1417,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_318.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_318.8_ms.png",
@@ -1284,7 +1442,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1292,7 +1450,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_318.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_319.2_ms.png",
@@ -1313,7 +1475,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1321,7 +1483,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_319.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_319.6_ms.png",
@@ -1342,7 +1508,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1350,7 +1516,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_319.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_320.0_ms.png",
@@ -1371,7 +1541,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1379,7 +1549,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_320.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_320.4_ms.png",
@@ -1400,7 +1574,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1408,7 +1582,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_320.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_320.8_ms.png",
@@ -1429,7 +1607,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1437,7 +1615,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_320.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_321.2_ms.png",
@@ -1458,7 +1640,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1466,7 +1648,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_321.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_321.6_ms.png",
@@ -1487,7 +1673,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1495,7 +1681,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_321.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_322.0_ms.png",
@@ -1516,7 +1706,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1524,7 +1714,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_322.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_322.4_ms.png",
@@ -1545,7 +1739,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1553,7 +1747,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_322.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_322.8_ms.png",
@@ -1574,7 +1772,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1582,7 +1780,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_322.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_323.2_ms.png",
@@ -1603,7 +1805,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1611,7 +1813,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_323.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_323.6_ms.png",
@@ -1632,7 +1838,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1640,7 +1846,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_323.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_324.0_ms.png",
@@ -1661,7 +1871,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1669,7 +1879,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_324.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_324.4_ms.png",
@@ -1690,7 +1904,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1698,7 +1912,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_324.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_324.8_ms.png",
@@ -1719,7 +1937,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1727,7 +1945,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_324.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_325.2_ms.png",
@@ -1748,7 +1970,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1756,7 +1978,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_325.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_325.6_ms.png",
@@ -1777,7 +2003,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1785,7 +2011,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_325.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_326.0_ms.png",
@@ -1806,7 +2036,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1814,7 +2044,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_326.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_326.4_ms.png",
@@ -1835,7 +2069,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1843,7 +2077,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_326.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_326.8_ms.png",
@@ -1864,7 +2102,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1872,7 +2110,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_326.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_327.2_ms.png",
@@ -1893,7 +2135,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1901,7 +2143,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_327.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_327.6_ms.png",
@@ -1922,7 +2168,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1930,7 +2176,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_327.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_328.0_ms.png",
@@ -1951,7 +2201,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1959,7 +2209,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_328.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_328.4_ms.png",
@@ -1980,7 +2234,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -1988,7 +2242,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_328.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_328.8_ms.png",
@@ -2009,7 +2267,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2017,7 +2275,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_328.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_329.2_ms.png",
@@ -2038,7 +2300,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2046,7 +2308,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_329.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_329.6_ms.png",
@@ -2067,7 +2333,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2075,7 +2341,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_329.6_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_330.0_ms.png",
@@ -2096,7 +2366,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2104,7 +2374,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_330.0_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_330.4_ms.png",
@@ -2125,7 +2399,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2133,7 +2407,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_330.4_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_330.8_ms.png",
@@ -2154,7 +2432,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2162,7 +2440,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_330.8_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_331.2_ms.png",
@@ -2183,7 +2465,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2191,7 +2473,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_331.2_ms.png",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/39915_bmp.txt",
@@ -2212,7 +2498,7 @@
     "notebook"
    ],
    "packaged": "wheel_and_sdist (unintended: the legacy/*.txt package-data glob)",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-camera-visible-frames-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2221,7 +2507,11 @@
     "Q3"
    ],
    "sha256_policy": "pinned",
-   "notes": "Metadata of the frame set; moves with it. Ships in the wheel only because pyproject/MANIFEST include legacy/*.txt; narrowing that glob to sql_table.txt is part of the move."
+   "notes": "Metadata of the frame set; moves with it. Ships in the wheel only because pyproject/MANIFEST include legacy/*.txt; narrowing that glob to sql_table.txt is part of the move.",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/camera_visible/39915/39915_bmp.txt",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/41514.h5",
@@ -2275,14 +2565,18 @@
     "workflow"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-46051-thomson-ne-te-v1",
    "retention": "migrate_release",
    "status": "proposed",
    "questions": [
     "Q2"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/thomson/46051/46051_NeTe.mat",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/47230_056789_LID_1_100.mat",
@@ -2308,7 +2602,7 @@
     "workflow"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-47230-interferometer-lid-1-100-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2316,7 +2610,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/interferometer/47230/47230_056789_LID_1_100.mat",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/47230_ALL_LID_1_100.mat",
@@ -2341,7 +2639,7 @@
     "workflow"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-47230-interferometer-lid-1-100-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2349,7 +2647,11 @@
     "Q2",
     "Q3"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/interferometer/47230/47230_ALL_LID_1_100.mat",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/CES_47514.mat",
@@ -2375,14 +2677,18 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-47514-ces-v1",
    "retention": "migrate_release",
    "status": "proposed",
    "questions": [
     "Q2"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/ces/47514/CES_47514.mat",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/IDS_47518.mat",
@@ -2407,14 +2713,18 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-47518-ids-v1",
    "retention": "migrate_release",
    "status": "proposed",
    "questions": [
     "Q2"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/ces/47518/IDS_47518.mat",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/NeTe_Shot39915_v9_rev.mat",
@@ -2443,14 +2753,18 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-39915-thomson-v9rev-v1",
    "retention": "migrate_release",
    "status": "proposed",
    "questions": [
     "Q2"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/thomson/39915/NeTe_Shot39915_v9_rev.mat",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/diagnostic-trigger-settings.yaml",
@@ -2509,7 +2823,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-45531-sxr-digitizer-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2518,7 +2832,11 @@
     "Q3"
    ],
    "sha256_policy": "pinned",
-   "notes": "The #1186 lossless container qualifies: vaft.database.digitizer_hdf5.pack_digitizer_csv on this file gives 12,399,959 bytes (ratio 0.303) and verify_container(expected_sha256=<this sha256>) regenerates the CSV byte for byte (checked 2026-12-05). The container embeds created_at/vaft_version, so its own SHA-256 is fixed at packing time and must be pinned separately from the source CSV SHA-256."
+   "notes": "The #1186 lossless container qualifies: vaft.database.digitizer_hdf5.pack_digitizer_csv on this file gives 12,399,959 bytes (ratio 0.303) and verify_container(expected_sha256=<this sha256>) regenerates the CSV byte for byte (checked 2026-12-05). The container embeds created_at/vaft_version, so its own SHA-256 is fixed at packing time and must be pinned separately from the source CSV SHA-256.",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/soft_x_rays/45531/digitizer_17592_45531.h5",
+    "form": "lossless_container (verify_container restores this CSV byte for byte)"
+   }
   },
   {
    "path": "vaft/data/legacy/digitizer_22577_45531.csv",
@@ -2539,7 +2857,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-45531-sxr-digitizer-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2548,7 +2866,11 @@
     "Q3"
    ],
    "sha256_policy": "pinned",
-   "notes": "Container: 17,235,418 bytes (ratio 0.280), byte-exact restoration verified 2026-12-05 as for DAQ 17592."
+   "notes": "Container: 17,235,418 bytes (ratio 0.280), byte-exact restoration verified 2026-12-05 as for DAQ 17592.",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/soft_x_rays/45531/digitizer_22577_45531.h5",
+    "form": "lossless_container (verify_container restores this CSV byte for byte)"
+   }
   },
   {
    "path": "vaft/data/legacy/langmuir_probe_positions.csv",
@@ -2599,14 +2921,18 @@
     "workflow"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-42699-langmuir-probes-ids-v1",
    "retention": "migrate_release",
    "status": "proposed",
    "questions": [
     "Q2"
    ],
-   "sha256_policy": "pinned"
+   "sha256_policy": "pinned",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/legacy/_reference_copies/langmuir_probes/42699/langmuir_probes_42699.json.gz",
+    "form": "byte_identical"
+   }
   },
   {
    "path": "vaft/data/legacy/shot_44740.json.gz",
@@ -2633,7 +2959,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-44740-daq-raw-v2",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2642,7 +2968,11 @@
     "Q3"
    ],
    "sha256_policy": "pinned",
-   "notes": "A core-gate test reads it by a cwd-relative path, so #2331 must move that test to the resolver before #207 may remove it. v2 because the two-rate dump is v1 (history entry)."
+   "notes": "A core-gate test reads it by a cwd-relative path, so #2331 must move that test to the resolver before #207 may remove it. v2 because the two-rate dump is v1 (history entry).",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/raw/44740/vest_44740_daq_raw.json.gz",
+    "form": "content_identical (same decompressed SHA-256; the gzip header differs)"
+   }
   },
   {
    "path": "vaft/data/legacy/shot_45531.json.gz",
@@ -2667,7 +2997,7 @@
     "notebook"
    ],
    "packaged": "repository_only",
-   "publication": "owner_question",
+   "publication": "public_release (Q2)",
    "destination": "release:vest-45531-daq-raw-partial-v1",
    "retention": "migrate_release",
    "status": "proposed",
@@ -2676,7 +3006,11 @@
     "Q3"
    ],
    "sha256_policy": "pinned",
-   "notes": "Not interchangeable with the complete FileDB dump or with a fresh SQL dump; publish these exact bytes under their own reference_id."
+   "notes": "Not interchangeable with the complete FileDB dump or with a fresh SQL dump; publish these exact bytes under their own reference_id.",
+   "filedb_copy": {
+    "path": "vestserver:/srv/vest.filedb/raw/45531/vest_45531_daq_raw.json.gz",
+    "form": "superset (the complete dump; this file is a byte-identical field subset)"
+   }
   },
   {
    "path": "vaft/data/legacy/sql_table.txt",

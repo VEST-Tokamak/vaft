@@ -36,6 +36,8 @@ from typing import Any
 import json
 
 ROOT = Path(__file__).resolve().parents[2]
+#: The production FileDB on vestserver, which holds the independent copies (Q3).
+FILEDB = "vestserver:/srv/vest.filedb"
 LEGACY = "vaft/data/legacy"
 OUTPUT = ROOT / "docs" / "architecture" / "data_assets" / "legacy_registry.json"
 
@@ -109,7 +111,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["runtime_offline", "test", "notebook"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-45531-sxr-digitizer-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -126,7 +128,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "consumers": "same_as:digitizer_17592_45531.csv",
         "access": ["runtime_offline", "test", "notebook"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-45531-sxr-digitizer-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -148,7 +150,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["test", "notebook"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-45531-daq-raw-partial-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -172,7 +174,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["test", "notebook"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-44740-daq-raw-v2",
         "retention": "migrate_release",
         "status": "proposed",
@@ -208,7 +210,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["notebook"],
         "packaged": "wheel_and_sdist (unintended: the legacy/*.txt package-data glob)",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-39915-camera-visible-frames-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -231,7 +233,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["runtime_offline", "test", "workflow"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-46051-thomson-ne-te-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -254,7 +256,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["runtime_offline", "test", "workflow", "notebook"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-39915-thomson-v9rev-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -275,7 +277,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["runtime_explicit", "test", "notebook"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-47514-ces-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -295,7 +297,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["runtime_explicit", "test", "notebook"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-47518-ids-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -316,7 +318,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["runtime_explicit", "test", "workflow"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-47230-interferometer-lid-1-100-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -336,7 +338,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["runtime_explicit", "test", "workflow"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-47230-interferometer-lid-1-100-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -355,7 +357,7 @@ CURATED: dict[str, dict[str, Any]] = {
         ],
         "access": ["workflow"],
         "packaged": "repository_only",
-        "publication": "owner_question",
+        "publication": "public_release (Q2)",
         "destination": "release:vest-42699-langmuir-probes-ids-v1",
         "retention": "migrate_release",
         "status": "proposed",
@@ -459,7 +461,7 @@ PNG_TEMPLATE: dict[str, Any] = {
     "consumers": "same_as:39915_305.2_ms.png",
     "access": ["runtime_offline", "test", "notebook"],
     "packaged": "repository_only",
-    "publication": "owner_question",
+    "publication": "public_release (Q2)",
     "destination": "release:vest-39915-camera-visible-frames-v1",
     "retention": "migrate_release",
     "status": "proposed",
@@ -504,6 +506,28 @@ PROPOSED_REFERENCES: list[dict[str, Any]] = [
         "restoration": "verify_container(asset, expected_sha256=<original CSV sha256 below>) regenerates the CSV byte for byte; restore_csv() writes it",
         "pins": "lock: container size + SHA-256 (fixed at packing time); manifest: original CSV size + SHA-256 (unchanged from samples/45531 sxr_sources)",
         "replaces": ["digitizer_17592_45531.csv", "digitizer_22577_45531.csv"],
+        # The containers are not in the tree: their bytes are the FileDB copies,
+        # packed 2026-10-30; the release lock records exactly these.
+        "containers": [
+            {
+                "asset": "digitizer_17592_45531.h5",
+                "size": 12399959,
+                "sha256": "2c12b1d0c3ee3778d9b0d55aa2124b62de7bf536a177e52b4a52f60fe9140c16",
+                "source": f"{FILEDB}/legacy/soft_x_rays/45531/digitizer_17592_45531.h5",
+                "restores": "digitizer_17592_45531.csv",
+                "restores_size": 40954553,
+                "restores_sha256": "294e0cbab17625f616ff8d6ad6bef7536e071f36ef3b9e85a0a7e1d828601ac1",
+            },
+            {
+                "asset": "digitizer_22577_45531.h5",
+                "size": 17235418,
+                "sha256": "a4b83010390294b3eeac82b95a8d19fb3493451b8cade8f07f8fcd5961e7ac47",
+                "source": f"{FILEDB}/legacy/soft_x_rays/45531/digitizer_22577_45531.h5",
+                "restores": "digitizer_22577_45531.csv",
+                "restores_size": 61657607,
+                "restores_sha256": "71475948c4035946d535370c1b2d7db989166bc4f212123838bddb0f7221cdf7",
+            },
+        ],
     },
     {
         "reference_id": "vest-45531-daq-raw-partial-v1",
@@ -611,14 +635,16 @@ OWNER_QUESTIONS: list[dict[str, str]] = [
         "subject": "publication rights",
         "question": "Are the VEST raw DAQ records (44740, the 45531 subset), the 45531 SXR digitizer records, the 39915 camera frames and the fitted Thomson/CES/IDS/interferometer/Langmuir products cleared for public GitHub Release distribution, under the same authorization as samples-v1 (which already lists vest_39915_daq_raw.json.gz)? Anything restricted stays in authorized storage with an explicit access contract.",
         "recommendation": "decide per reference_id before any upload",
-        "status": "open",
+        "status": "decided",
+        "decision": "all ten proposed references are cleared for public distribution on the samples-v1 Release (2026-12-06, owner via the #2304 supervisor; #2598 comment 7448501757)",
     },
     {
         "id": "Q3",
         "subject": "independent archive",
         "question": "Confirm an authoritative copy outside Git for each: FileDB legacy/sxr for 45531 (or its #1186 container), FileDB raw/44740 and raw/45531, the 39915 camera MCF (scene 14524), the 47230 interferometer source, and the originals of the MAT products. A Release asset is a distribution snapshot, not the sole copy.",
         "recommendation": "check on vestserver before #207 purges anything",
-        "status": "open",
+        "status": "decided",
+        "decision": "resolved by copies on vestserver /srv/vest.filedb, each directory with a VAFT_REFERENCE_COPY.json; every leaving file names its copy in filedb_copy (2026-12-06, owner via the #2304 supervisor; #2598 comments 7448437591 and 7448501757)",
     },
     {
         "id": "Q4",
@@ -714,6 +740,41 @@ def curated(name: str) -> dict[str, Any]:
     return entry
 
 
+def filedb_copy(name: str) -> dict[str, str] | None:
+    """Where the independent copy of a leaving file is, and how it relates (Q3)."""
+    copies = f"{FILEDB}/legacy/_reference_copies"
+    same = "byte_identical"
+    if name.startswith("39915_") and (name.endswith("_ms.png") or name == "39915_bmp.txt"):
+        return {"path": f"{copies}/camera_visible/39915/{name}", "form": same}
+    fixed = {
+        "47230_056789_LID_1_100.mat": f"{FILEDB}/legacy/interferometer/47230/",
+        "47230_ALL_LID_1_100.mat": f"{FILEDB}/legacy/interferometer/47230/",
+        "NeTe_Shot39915_v9_rev.mat": f"{FILEDB}/legacy/thomson/39915/",
+        "46051_NeTe.mat": f"{FILEDB}/legacy/thomson/46051/",
+        "CES_47514.mat": f"{FILEDB}/legacy/ces/47514/",
+        "IDS_47518.mat": f"{FILEDB}/legacy/ces/47518/",
+        "langmuir_probes_42699.json.gz": f"{copies}/langmuir_probes/42699/",
+    }
+    if name in fixed:
+        return {"path": fixed[name] + name, "form": same}
+    if name.startswith("digitizer_") and name.endswith("_45531.csv"):
+        return {
+            "path": f"{FILEDB}/legacy/soft_x_rays/45531/{name[:-4]}.h5",
+            "form": "lossless_container (verify_container restores this CSV byte for byte)",
+        }
+    if name == "shot_44740.json.gz":
+        return {
+            "path": f"{FILEDB}/raw/44740/vest_44740_daq_raw.json.gz",
+            "form": "content_identical (same decompressed SHA-256; the gzip header differs)",
+        }
+    if name == "shot_45531.json.gz":
+        return {
+            "path": f"{FILEDB}/raw/45531/vest_45531_daq_raw.json.gz",
+            "form": "superset (the complete dump; this file is a byte-identical field subset)",
+        }
+    return None
+
+
 def build() -> dict[str, Any]:
     tracked = sorted(git("ls-files", "--", LEGACY).split())
     head = {}
@@ -739,6 +800,11 @@ def build() -> dict[str, Any]:
             "first_commit": firsts.get(oid, ""),
         }
         entry.update(curated(name))
+        if entry["retention"] == "migrate_release":
+            copy = filedb_copy(name)
+            if copy is None:
+                raise SystemExit(f"{rel} leaves Git but names no FileDB copy (Q3)")
+            entry["filedb_copy"] = copy
         files.append(entry)
 
     current = {e["git_blob"] for e in files}

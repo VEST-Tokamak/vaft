@@ -38,6 +38,8 @@ _ALLOWED_DATA_FILES = {
     "samples/48224/manifest.yaml",
     # Which Release asset holds each reference sample (#2328); read by the resolver.
     "samples/release_lock.yaml",
+    # Which Release asset holds each vaft/data/legacy reference (#2598).
+    "samples/legacy_release_lock.yaml",
     # The EFIT baseline lock and the small inputs EFIT reads beside the Green
     # tables, so an installed package can download the baseline and run EFIT
     # against it (#2330); the tables themselves are Release assets.

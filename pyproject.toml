@@ -255,6 +255,8 @@ vaft = [
   # Which Release asset holds each reference sample's bytes (#2328); the
   # resolver reads it from an installed package.
   "data/samples/release_lock.yaml",
+  # The same for the vaft/data/legacy references on that Release (#2598).
+  "data/samples/legacy_release_lock.yaml",
   # The EFIT Green-table baseline lock (#2330) and the small inputs EFIT reads
   # beside the tables; the tables are Release assets, resolved on demand.
   "data/efit/baseline_lock.yaml",
