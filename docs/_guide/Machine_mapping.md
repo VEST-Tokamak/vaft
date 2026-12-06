@@ -589,6 +589,13 @@ are also available as NBI plots in both namespaces.
 
 `parse_nbi_shotlog` reads Arc, NBI, and VEST cards with source cell and unit
 metadata. It links NBI tests to VEST shots only through explicit references.
+
+`vaft.machine_mapping.seed_settings(shot)` reads reviewed SEED settings from
+the general VEST ShotLog. It returns the workbook SHA-256, sheet and evidence
+cells for the recorded bias, scope wiring and other available settings. The
+NBI mapper also includes the record in its report and ODS code metadata.
+Bias is a logged setpoint in volts. The scope source, alignment to VEST and
+detector calibration still require independent evidence before waveform use.
 The Pulse Schedule retains the original T0 and the scope or DAQ evidence for
 its shot-specific timing conversions. The 2024 scope-derived trigger estimates
 for 42858 and 43873 retain their nominal timing and unverified DAQ synchronization.
