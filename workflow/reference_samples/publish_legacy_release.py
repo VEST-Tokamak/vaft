@@ -31,6 +31,7 @@ from __future__ import annotations
 import argparse
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -59,6 +60,24 @@ def source_of(asset: dict, source_dir: Path | None) -> Path:
                 )
             return path
     raise FileNotFoundError(f"{asset['path']} is neither in {LEGACY_DIR} nor in --source-dir")
+
+
+def upload(repository: str, tag: str, path: Path, attempts: int = 3) -> None:
+    """``gh release upload`` with retries; GitHub drops single uploads now and then.
+
+    A retry first checks whether the failed attempt landed anyway, since a
+    second upload of an existing name would fail.
+    """
+    for attempt in range(1, attempts + 1):
+        result = samples.gh("release", "upload", tag, str(path), "-R", repository, check=False)
+        if result.returncode == 0:
+            return
+        present = (samples.existing_assets(repository, tag) or {}).get(path.name)
+        if present == path.stat().st_size:
+            return
+        print(f"  retry {attempt}/{attempts} {path.name}: {result.stderr.strip()}", file=sys.stderr)
+        time.sleep(5 * attempt)
+    raise RuntimeError(f"upload of {path.name} failed {attempts} times")
 
 
 def verify_published(base: str | None) -> int:
@@ -141,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
             # gh names the asset after the file: link it under the asset name.
             staged = directory / asset["asset"]
             staged.symlink_to(sources[asset["asset"]].resolve())
-            samples.gh("release", "upload", tag, str(staged), "-R", repository)
+            upload(repository, tag, staged)
             staged.unlink()
             print(f"  uploaded {asset['asset']}")
         for entry in selected:
