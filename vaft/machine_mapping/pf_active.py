@@ -215,11 +215,15 @@ def connected_pf_coil_indices(shot: int) -> frozenset[int] | None:
         if first <= shot <= last:
             connected = set(run["connected"])
             break
+    corrections = [c for c in config.get("wiring_corrections") or () if int(c["shot"]) == shot]
     if connected is None:
+        if corrections:
+            raise ValueError(
+                f"vest.yaml pf_active.wiring_corrections names shot {shot}, which no wiring range covers"
+            )
         return None
-    for correction in config.get("wiring_corrections") or ():
-        if int(correction["shot"]) == shot:
-            connected.update(correction.get("connect") or ())
+    for correction in corrections:
+        connected.update(correction.get("connect") or ())
     indices = set()
     for coil in connected:
         number = int(str(coil).upper().removeprefix("PF"))

@@ -800,6 +800,11 @@ def test_wiring_runs_compress_records_into_shot_ranges():
     ]
     assert connected_pf_coils(records[2]) == frozenset({"PF1", "PF2", "PF6", "PF9", "PF10"})
     assert connected_pf_coils(records[4]) is None
+    # An unreadable coil cell, or supplies naming no coil, say nothing.
+    unreadable = _wired(48390, "1", "5/7", "6")
+    unreadable["planned_configuration"]["magnetic"]["power_supplies"][1]["coil"] = parse_pf_coils("5/7")
+    assert connected_pf_coils(unreadable) is None
+    assert connected_pf_coils(_wired(48391, None, None)) is None
     # Records are sorted by shot; a record that logs no supply ends the run.
     assert wiring_runs(records) == [
         {"shots": [48353, 48354], "connected": ["PF1", "PF2", "PF5", "PF6", "PF9", "PF10"]},
