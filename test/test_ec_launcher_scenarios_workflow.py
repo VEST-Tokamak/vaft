@@ -7,7 +7,7 @@ import pytest
 import vaft.data
 import vaft.omas
 from vaft.code.genray import GENRAYConfig, prepare_genray_inputs
-from vaft.validation.studies.ec_launcher_cad_266.scenarios import (
+from workflow.ec_launcher_scenarios.scenarios import (
     ec_scenario_catalog,
     prepare_vest_ec_scenario,
     resolve_ec_scenario,

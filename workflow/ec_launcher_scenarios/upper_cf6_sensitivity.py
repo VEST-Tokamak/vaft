@@ -10,7 +10,7 @@ import numpy as np
 from vaft.code.genray import GENRAYConfig, run
 from vaft.data import sample
 from vaft.omas import load, plot_waves_geometry_poloidal, plot_waves_geometry_topview
-from vaft.validation.studies.ec_launcher_cad_266.scenarios import ec_scenario_catalog, prepare_vest_ec_scenario
+from workflow.ec_launcher_scenarios.scenarios import ec_scenario_catalog, prepare_vest_ec_scenario
 
 
 def _compare_rays(rays):

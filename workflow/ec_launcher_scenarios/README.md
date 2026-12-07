@@ -3,7 +3,9 @@
 These cases let a study select an installation hypothesis explicitly. The
 production VEST mapping continues to use its shot-resolved launcher data.
 The cases live in `scenarios.yaml` beside this note and are read by
-`scenarios.py` in this study; nothing in the installed library reads them.
+`scenarios.py` in this workflow; nothing in the installed library reads them.
+The fixed 6 kW geometry they extend comes from the CAD study in
+`vaft/validation/studies/ec_launcher_cad_266`.
 `ec_scenario_catalog()` exposes each value's evidence status and source.
 `documented` describes a value stated in a source, `derived` denotes a
 conversion of a documented value, and `assumed` denotes a study choice.
@@ -34,7 +36,7 @@ the run result, and `waves.code.parameters`.
 from pathlib import Path
 
 from vaft.code.genray import GENRAYConfig, run
-from vaft.validation.studies.ec_launcher_cad_266.scenarios import prepare_vest_ec_scenario
+from workflow.ec_launcher_scenarios.scenarios import prepare_vest_ec_scenario
 from vaft.data import sample
 from vaft.omas import load
 
@@ -71,7 +73,7 @@ O/X hypotheses remain unverified for the historical shot.
 
 ## Upper 10 kW CF6 port comparison
 
-Run `python -m vaft.validation.studies.ec_launcher_cad_266.upper_cf6_sensitivity OUTPUT_DIR`
+Run `python -m workflow.ec_launcher_scenarios.upper_cf6_sensitivity OUTPUT_DIR` from the checkout root
 with GENRAY installed. The study requests the #44261 launcher scenario
 for each of the seven operational-register CF6 candidates and uses one
 common axisymmetric plasma. No same-shot equilibrium and profiles were

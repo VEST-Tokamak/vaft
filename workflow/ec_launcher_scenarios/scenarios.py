@@ -7,8 +7,8 @@ its value, an evidence ``status`` (``documented`` when a source states it,
 ``derived`` when it converts a documented value, ``assumed`` when it is a
 study choice) and the ``source`` it rests on.
 
-Run ``python -m vaft.validation.studies.ec_launcher_cad_266.scenarios`` to
-list the cases.
+Run ``python -m workflow.ec_launcher_scenarios.scenarios`` from the checkout
+root to list the cases.
 """
 
 from __future__ import annotations

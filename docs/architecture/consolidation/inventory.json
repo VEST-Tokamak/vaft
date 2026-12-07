@@ -2522,7 +2522,7 @@
     "vaft.plot.docs_thumbnails._sample_sha256",
     "vaft.plot.docs_thumbnails.rehash",
     "vaft.plot.docs_thumbnails.sample_candidates",
-    "vaft.validation.studies.ec_launcher_cad_266.upper_cf6_sensitivity.main",
+    "workflow.ec_launcher_scenarios.upper_cf6_sensitivity.main",
     "workflow.efit_channel_selection.backtest_flux_loops._packaged"
    ],
    "classification": "unverified",
