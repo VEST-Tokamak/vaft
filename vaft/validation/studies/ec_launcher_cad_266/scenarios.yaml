@@ -1,11 +1,12 @@
 # Named hypotheses for sensitivity studies. Every physical or applicability value
-# has an evidence status and a source. These entries are opt-in.
+# has an evidence status and a source. These entries are opt-in study
+# assumptions read only by scenarios.py; the production launcher is in vest.yaml.
 klystron_4mu10:
   name: 7.875 GHz 4MU10
   fields:
-    shots: {value: [25297, 33162], status: assumed, source: "ShotLog and dated port assignments in #2618; selection bounds, not uninterrupted operation."}
-    port: {value: 4MU10, status: documented, source: "2019-12-06 port assignment and 2021-11-05 work record (#2618)."}
-    frequency_hz: {value: 7875000000, status: documented, source: "September 2020 ShotLog, including shot 28942 (#2618)."}
+    shots: {value: [25297, 33162], status: assumed, source: "Shot 25297 is the first 7.875 GHz ShotLog record after the 2019-12-06 4MU10 port assignment; the 2021-07-14 ShotLog at shot 33162 records switching to 7.9 GHz. Selection bounds, not uninterrupted operation."}
+    port: {value: 4MU10, status: documented, source: "VEST port inventory slide 1 (2019-12-06) names 4MU10 as 3.0 kW / 7.9 GHz; the 2021-11-05 vacuum-work tables list the same flange as 7.9 GHz."}
+    frequency_hz: {value: 7875000000, status: documented, source: "September 2020 ShotLog frequency settings, including shot 28942."}
     r_m: {value: 0.800, status: assumed, source: "2019 ALL_ASSY STEP CF10 ASSY:20 inner bore cut used as a proxy for the guide mouth."}
     z_m: {value: 0.360, status: assumed, source: "2019 ALL_ASSY STEP CF10 ASSY:20 bore height used as the launch height."}
     direction_r_phi_z: &radial {value: [-1, 0, 0], status: assumed, source: "Radially inward horizontal bore axis used as the antenna direction."}
@@ -14,20 +15,20 @@ klystron_4mu10:
 upper_10kw_2024:
   name: Upper 10 kW ECH
   fields:
-    shots: {value: [44261, 44304], status: documented, source: "November 2–3 2024 ShotLog campaign bounds (#2615); includes RF-off controls."}
-    port: {value: [1U6, 4U6, 5U6, 7U6, 8U6, 11U6, 12U6], status: assumed, source: "Upper CF6 port candidates in the operational register; installation and upper CAD registration remain unresolved (#2615)."}
+    shots: {value: [44261, 44304], status: documented, source: "November 2–3 2024 ShotLog campaign bounds; includes RF-off controls."}
+    port: {value: [1U6, 4U6, 5U6, 7U6, 8U6, 11U6, 12U6], status: assumed, source: "Upper CF6 port candidates in the operational register; no record names the installed port, and the upper CAD has no numbered landmark that fixes its rotation."}
     frequency_hz: {value: 2450000000, status: documented, source: "Byun et al. (2025), DOI 10.5757/ASCT.2025.34.1.31."}
     r_m: {value: 0.600, status: assumed, source: "2019 TOP SHIELD STEP inside wall used as a proxy for the guide mouth."}
-    z_m: {value: 0.980, status: documented, source: "Byun et al. (2025) and the May/June 2024 operating decks (#2615)."}
+    z_m: {value: 0.980, status: documented, source: "Byun et al. (2025) and the May 31 and June 7 2024 operations decks."}
     direction_r_phi_z: *radial
     mode: {value: [X], status: documented, source: "Nominal X-mode in Byun et al. (2025); shot-resolved mode fraction is unavailable."}
 
 mid_6kw_relocation:
   name: 6 kW 5ML10 relocation-era hypothesis
   fields:
-    shots: {value: [23107, 29499], status: assumed, source: "From the earliest documented 2019 relocation-session test to the last shot before the #29500 provisional mapper boundary (#2618)."}
-    port: {value: 5ML10, status: assumed, source: "December 2019 port assignment, extrapolated to the full relocation-study interval (#2618)."}
-    frequency_hz: {value: 2450000000, status: documented, source: "December 2019 port assignment and 6 kW operator records (#2618)."}
+    shots: {value: [23107, 29499], status: assumed, source: "From shot 23107, the earliest ShotLog test of the 2019 relocation session, to shot 29499, the last before the provisional vest.yaml ech_6kw revision at shot 29500."}
+    port: {value: 5ML10, status: assumed, source: "December 2019 VEST port inventory assignment of the 6 kW line to 5ML10, extrapolated to the full relocation-study interval."}
+    frequency_hz: {value: 2450000000, status: documented, source: "December 2019 VEST port inventory and the 6 kW magnetron operator records."}
     r_m: {value: 0.8021, status: assumed, source: "Plasma-side CF10 exit of the later MidECH STEP, extrapolated to the relocation era."}
     z_m: {value: -0.360, status: assumed, source: "Later MidECH STEP plasma-side CF10 exit, extrapolated to the relocation era."}
     direction_r_phi_z: *radial
@@ -48,9 +49,9 @@ klystron_7mm12_2014:
 pulsed_3kw_early_upper:
   name: Early upper 3 kW
   fields: &early_upper
-    shots: {value: [2867, 2946], status: assumed, source: "Bracket of documented examples in #2618; installation boundaries and intervening RF activity are unknown."}
+    shots: {value: [2867, 2946], status: assumed, source: "Shots 2867 and 2946 bracket the ShotLog examples of the early pulsed magnetrons; installation boundaries and intervening RF activity are unknown."}
     port: {value: [5U6, 7U6], status: assumed, source: "October 2014 upper 2.45 GHz port options extrapolated to the earlier pulses; identity link is missing."}
-    frequency_hz: {value: 2450000000, status: documented, source: "Early ECH source inventory (#2618)."}
+    frequency_hz: {value: 2450000000, status: documented, source: "Nominal 2.45 GHz magnetron frequency of the early VEST ECH sources."}
     r_m: {value: 0.600, status: assumed, source: "Generic upper vessel inner wall used as the exit."}
     z_m: {value: 0.980, status: assumed, source: "Generic upper CF6 row used as a candidate launch height."}
     direction_r_phi_z: *radial

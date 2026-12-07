@@ -7,8 +7,11 @@ import pytest
 import vaft.data
 import vaft.omas
 from vaft.code.genray import GENRAYConfig, prepare_genray_inputs
-from vaft.code.genray.vest import prepare_vest_ec_scenario
-from vaft.machine_mapping.ec_scenarios import ec_scenario_catalog, resolve_ec_scenario
+from vaft.validation.studies.ec_launcher_cad_266.scenarios import (
+    ec_scenario_catalog,
+    prepare_vest_ec_scenario,
+    resolve_ec_scenario,
+)
 
 
 @pytest.fixture(scope="module")

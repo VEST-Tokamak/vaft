@@ -2,6 +2,8 @@
 
 These cases let a study select an installation hypothesis explicitly. The
 production VEST mapping continues to use its shot-resolved launcher data.
+The cases live in `scenarios.yaml` beside this note and are read by
+`scenarios.py` in this study; nothing in the installed library reads them.
 `ec_scenario_catalog()` exposes each value's evidence status and source.
 `documented` describes a value stated in a source, `derived` denotes a
 conversion of a documented value, and `assumed` denotes a study choice.
@@ -32,7 +34,7 @@ the run result, and `waves.code.parameters`.
 from pathlib import Path
 
 from vaft.code.genray import GENRAYConfig, run
-from vaft.code.genray.vest import prepare_vest_ec_scenario
+from vaft.validation.studies.ec_launcher_cad_266.scenarios import prepare_vest_ec_scenario
 from vaft.data import sample
 from vaft.omas import load
 
