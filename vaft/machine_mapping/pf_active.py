@@ -198,6 +198,37 @@ def _optional_coils(shot: int) -> frozenset[int]:
     return frozenset(int(index) for index in (processing.get("optional_coils") or ()))
 
 
+def connected_pf_coil_indices(shot: int) -> frozenset[int] | None:
+    """The 0-based PF coils a supply was connected to on this shot, or ``None``.
+
+    Read from ``vest.yaml`` ``pf_active.wiring``: the ShotLog card's wiring
+    compressed into shot ranges (``vaft.machine_mapping.pulse_schedule.
+    wiring.wiring_runs``), with ``wiring_corrections`` adding coils a card
+    left off although its channel carried current (a card copied from the
+    previous day). ``None`` -- no range covers the shot -- means the wiring
+    is not known and every channel in the map is read as before (#2644).
+    """
+    config = resolve_vest_diagnostic(shot, "pf_active")
+    connected: set[str] | None = None
+    for run in config.get("wiring") or ():
+        first, last = (int(bound) for bound in run["shots"])
+        if first <= shot <= last:
+            connected = set(run["connected"])
+            break
+    if connected is None:
+        return None
+    for correction in config.get("wiring_corrections") or ():
+        if int(correction["shot"]) == shot:
+            connected.update(correction.get("connect") or ())
+    indices = set()
+    for coil in connected:
+        number = int(str(coil).upper().removeprefix("PF"))
+        if not 1 <= number <= PF_COIL_COUNT:
+            raise ValueError(f"vest.yaml pf_active.wiring names {coil!r}, not a VEST PF coil")
+        indices.add(number - 1)
+    return frozenset(indices)
+
+
 def _pf_filter(values: np.ndarray, processing: dict) -> np.ndarray:
     """:func:`~vaft.process.signal_processing.pf_current_filter` with this
     shot's vest.yaml ``filter`` values."""
@@ -271,11 +302,31 @@ def _read_pf_circuits(
     optional_codes = {
         coil_codes[index] for index in _optional_coils(shot) if index in coil_codes
     }
+    # The day's wiring (#2644). A coil no supply was connected to carries no
+    # current: its channel is not read at all, because what it holds is
+    # pickup -- 60 Hz mains on field 5 for 48355-48371, where vaft used to
+    # publish a +-9 kA PF5. A connected coil with no calibrated channel
+    # (PF3, PF4, PF7, PF8) carries a current nobody measured, so it is NaN,
+    # never the zero that would claim it was idle.
+    connected = connected_pf_coil_indices(shot)
+    unconnected = (
+        frozenset(index for index in coil_codes if index not in connected)
+        if connected is not None
+        else frozenset()
+    )
+    unmeasured = (
+        frozenset(index for index in connected if index not in coil_codes)
+        if connected is not None
+        else frozenset()
+    )
+    if unmeasured and strict:
+        raise _unmeasured_error(shot, min(unmeasured))
+    read_codes = {code for index, code in coil_codes.items() if index not in unconnected}
     required_signals: dict[int, tuple[np.ndarray, np.ndarray]] = {}
     unacquired: set[int] = set()
     # Required channels that came back empty: kept, as NaN, never as zero.
     missing_required: dict[int, raw_db.RawSignalUnavailableError] = {}
-    for field_code in sorted(set(coil_codes.values())):
+    for field_code in sorted(read_codes):
         try:
             required_signals[field_code] = raw_db.require_signal(
                 _safe_vest_load(shot, field_code, raw_source),
@@ -298,6 +349,11 @@ def _read_pf_circuits(
     # The time base is the first *coil's* channel, not the lowest field code:
     # PF2's code (4) sorts below PF1's (59), and the reference must not move
     # depending on which circuits a discharge happened to energise.
+    if not required_signals:
+        raise raw_db.RawSignalUnavailableError(
+            shot, "pf_active", "no connected PF circuit has a channel to read",
+            signal_name="PF active coil current",
+        )
     reference_code = next(
         coil_codes[index]
         for index in sorted(coil_codes)
@@ -314,6 +370,13 @@ def _read_pf_circuits(
     missing_coils: dict[int, raw_db.RawSignalUnavailableError] = {}
     for coil_index in range(PF_COIL_COUNT):
         field_code = coil_codes.get(coil_index)
+        if coil_index in unconnected:
+            pf_data.append(np.zeros(reference_time.size, dtype=float))
+            continue
+        if coil_index in unmeasured:
+            pf_data.append(np.full(reference_time.size, np.nan))
+            missing_coils[coil_index] = _unmeasured_error(shot, coil_index)
+            continue
         if field_code in missing_required:
             # Acquired-but-unrecorded: the coil may well have been driven.
             pf_data.append(np.full(reference_time.size, np.nan))
@@ -344,6 +407,28 @@ def _read_pf_circuits(
         pf_data.append(current)
 
     return reference_time, pf_data, missing_coils
+
+
+class UnmeasuredPFCircuitError(raw_db.RawSignalUnavailableError):
+    """A PF coil was connected to a supply but has no calibrated channel.
+
+    Not an acquisition failure -- nothing will make the raw archive hold it --
+    so the message says what is missing instead of pointing at the archive.
+    """
+
+    def __init__(self, shot: int, coil_index: int) -> None:
+        reason = (
+            f"PF{coil_index + 1} was connected to a supply (ShotLog wiring, vest.yaml "
+            "pf_active.wiring) but has no calibrated acquisition channel, so its "
+            "current was not measured"
+        )
+        super().__init__(shot, "pf_active", reason, signal_name="PF active coil current")
+        self.coil_index = int(coil_index)
+        self.args = (f"shot {int(shot)}: {reason}",)
+
+
+def _unmeasured_error(shot: int, coil_index: int) -> UnmeasuredPFCircuitError:
+    return UnmeasuredPFCircuitError(shot, coil_index)
 
 
 def vfit_pf_active_static(
@@ -536,6 +621,8 @@ def pf_active_from_raw_database(
 __all__ = [
     "PF_GEOMETRY_2507_FIRST_SHOT",  # noqa: F822 - served by module __getattr__
     "coil_field_code_by_index",
+    "connected_pf_coil_indices",
+    "UnmeasuredPFCircuitError",
     "pf_active",
     "pf_active_from_raw_database",
     "pf_geometry_version_for_shot",
