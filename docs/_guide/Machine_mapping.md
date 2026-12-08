@@ -571,6 +571,41 @@ Doppler spectroscopy exports, and `read_doppler_single` / `read_doppler_profile`
 load Doppler data directly. These two IDSs are the kinetic input to profile fitting —
 [`profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/main/notebooks/profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb).
 
+### IDS and CES raw spectra
+
+Install Andor SIF support with `pip install 'vaft[spectroscopy]'`.
+Use `read_doppler_raw` for both instruments.
+
+<!-- docs-snippet: skip needs-raw-source (reads original VEST records from FileDB) -->
+```python
+from vaft.machine_mapping.charge_exchange import read_doppler_raw
+
+ids = read_doppler_raw(36492, diagnostic="ids")
+ces = read_doppler_raw(47514, diagnostic="ces")
+```
+
+For a shot lookup, the reader uses `VAFT_FILEDB_DIR` or an explicit `FileDB`.
+The defaults are the single IDS acquisition and the shot-named CES SIF.
+Use `source=` to select an IDS acquisition by digest, or to select a
+specific CES file such as `47514_ec.sif` for the saved electron export.
+For files already on disk, pass `files=` with one SIF path or a list of
+ASC paths in frame order.
+
+The same result exposes `samples[frame, detector_row, pixel]`, the saved
+signal unit, and `camera_time_s` when present. ASC exports carry neither
+a camera clock nor a unit declaration. For ASC, supply `signal_unit` and
+`exposure_s` only when documented independently.
+
+`map_doppler_spectrum` writes `charge_exchange.channel[:].spectrum[:]`. Pass a
+`DopplerCalibration` containing the wavelength axis in metres, discharge-referenced
+frame times, bias, and the effective conversion from the saved detector unit to
+photoelectrons. Supply both reference identifiers and the zero-based ODS channel
+index for each detector row. The mapped signal is in photoelectrons/s with
+`(wavelength, time)` axes. For a source verified as photoelectrons per exposure,
+use a conversion factor of one and zero bias if the source already includes the
+required corrections. Native counts, camera-relative times, and stored electron
+exports are available for inspection even when some mapping inputs are unknown.
+
 ## nbi
 
 `vaft.machine_mapping.nbi.nbi` fills the VEST beam geometry from the NUBEAM
