@@ -49,6 +49,7 @@ __all__ = [
     "load_impa_inputs",
     "process_impa_shot",
     "resolve_impa_config",
+    "resolve_upper_impa_geometry",
 ]
 
 #: ``magnetics/magnetics_probe_type_identifier``: 2 = mirnov, 3 = hall.
@@ -66,10 +67,9 @@ IMPA_PROBE_NODES = ("magnetics.b_field_tor_probe", "magnetics.b_field_pol_probe"
 #: ``(R, Z)`` -- their nominal poloidal angle is ``3*pi/2``, matching the
 #: equilibrium probes (:data:`vaft.machine_mapping.magnetics.POLOIDAL_ANGLE`).
 #:
-#: A measured crosstalk misalignment is applied as an offset from this nominal,
-#: and it is **subtracted**: the misalignment is measured counter-clockwise
-#: positive, and an axis written ``pi/2 + delta`` under the counter-clockwise
-#: reading is the same axis as ``3*pi/2 - delta`` under the DD's clockwise one.
+#: A signed Bphi leakage tilt uses the horizontal azimuth +pi/2. Its
+#: poloidal angle is 3*pi/2 + delta, so cos(poloidal_angle)=sin(delta)
+#: along +phi; the horizontal projection has zero radial component.
 IMPA_POLOIDAL_ANGLE = 3 * math.pi / 2
 #: A Hall channel wired for the toroidal field has no sensitive component in
 #: the poloidal plane at all: its normal lies in the horizontal plane, which
@@ -89,6 +89,23 @@ IMPA_TOROIDAL_PROBE_TOROIDAL_ANGLE = math.pi / 2
 #: could recognise: 0.0 is 12 o'clock, a real and different place on the
 #: machine.
 IMPA_PORT = "11M12"
+
+
+def resolve_upper_impa_geometry(shot: int, *, info_file: str | None = None) -> dict | None:
+    """Return documented Upper IMPA settings without assigning individual sensor positions."""
+    config = _vest_config(info_file).get("impa", {}).get("upper_geometry", {})
+    placement = config.get("placements", {}).get(shot)
+    if placement is None:
+        return None
+    alignment = config["alignment"]
+    installation = None
+    if shot in alignment["shots"]:
+        installation = {key: value for key, value in alignment.items() if key != "shots"}
+    return {
+        "reported_r_m": placement["reported_r_m"],
+        "placement_source": config["placement_sources"][placement["source_key"]],
+        "installation_alignment": installation,
+    }
 
 
 def _safe_vest_load(shot: int, field: int, raw_source: raw_db.RawSource | None = None):
@@ -700,15 +717,14 @@ def impa(
                 f"{prefix}.type.description",
                 "VEST internal magnetic probe array (Hall probe, vertical field)",
             )
-            if result.crosstalk is not None and np.isfinite(result.crosstalk.angle_deg[offset]):
-                # The measured misalignment is the sensor's real orientation.
-                set_path(
-                    ods,
-                    f"{prefix}.poloidal_angle",
-                    IMPA_POLOIDAL_ANGLE - math.radians(float(result.crosstalk.angle_deg[offset])),
-                )
-            else:
-                set_path(ods, f"{prefix}.poloidal_angle", IMPA_POLOIDAL_ANGLE)
+            tilt = 0.0
+            if bz_validity >= 0 and result.crosstalk is not None:
+                angle = float(result.crosstalk.angle_deg[offset])
+                if np.isfinite(angle):
+                    tilt = math.radians(angle)
+            set_path(ods, f"{prefix}.poloidal_angle", (IMPA_POLOIDAL_ANGLE + tilt) % (2 * math.pi))
+            if abs(tilt) > 1e-12:
+                set_path(ods, f"{prefix}.toroidal_angle", math.pi / 2)
 
             if wired and inputs["bz_raw"] is not None:
                 set_path(ods, f"{prefix}.voltage.time", np.asarray(result.time, dtype=float))
@@ -735,6 +751,8 @@ def impa(
                 "validity": int(bz_validity),
                 "reason": bz_reason,
                 "r": bz_r,
+                "sensitive_axis_r_phi_z": [0.0, math.sin(tilt), math.cos(tilt)],
+                "sensitive_axis_basis": "fitted TF leakage" if abs(tilt) > 1e-12 else "nominal vertical",
             }
             if result.crosstalk is not None:
                 bz_status[name].update(
@@ -764,6 +782,9 @@ def impa(
         status["r0"] = float(result.geometry.r0)
     if result.geometry.nrmse is not None:
         status["geometry_nrmse"] = float(result.geometry.nrmse)
+    upper_geometry = resolve_upper_impa_geometry(int(shot))
+    if upper_geometry is not None:
+        status["upper_geometry"] = upper_geometry
     return status
 
 

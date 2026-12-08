@@ -285,7 +285,9 @@ from .renderers.geometry import (
     passive_structure_geometry_wall_mode,
     pf_coil_geometry_poloidal,
     pf_plasma_geometry_poloidal,
+    soft_x_rays_geometry_3d,
     soft_x_rays_geometry_lines_of_sight,
+    soft_x_rays_geometry_topview,
     thomson_scattering_geometry_poloidal,
     wall_geometry_poloidal,
 )
@@ -545,6 +547,8 @@ _SUPPORT_EXPORTS = (
     "dd",
     "documentation",
     "extract",
+    "extract_machine_geometry",
+    "plot_machine_geometry",
     "get_spec",
     "migration_table",
     "render_field_2d",
@@ -632,6 +636,39 @@ def extract(name: str, source: Any, *, label: Any = "shot", **options: Any) -> A
     """
     namespace = _extract_namespace(source)
     return getattr(import_module(namespace), f"extract_{name}")(source, label=label, **options)
+
+
+_MACHINE_GEOMETRY_VIEWS = {
+    "2d": "machine_geometry_poloidal",
+    "topview": "machine_geometry_topview",
+    "3d": "machine_geometry3d",
+}
+
+
+def _machine_geometry_request(view: str, options: dict) -> str:
+    from .machine_geometry import MACHINE_GEOMETRY_FAMILIES
+
+    if view not in _MACHINE_GEOMETRY_VIEWS:
+        raise ValueError(f"unknown machine geometry view {view!r}; use '2d', 'topview', or '3d'")
+    if options.get("geometry_families") is None and options.get("overlay") is None:
+        options["geometry_families"] = MACHINE_GEOMETRY_FAMILIES
+    return _MACHINE_GEOMETRY_VIEWS[view]
+
+
+def extract_machine_geometry(source: Any, *, view: str = "2d", **options: Any) -> GeometryLayers | Geometry3DLayers:
+    """Extract the composed machine geometry in R–Z, X–Y or Cartesian 3D."""
+    return extract(_machine_geometry_request(view, options), source, **options)
+
+
+def plot_machine_geometry(source: Any, *, view: str = "2d", **options: Any) -> Any:
+    """Plot mapped machine geometry and diagnostics in any of the three views.
+
+    Use ``geometry_families=`` to select diagnostic families and
+    ``geometry_manifest=`` to supply provenance for a cross-shot composite.
+    Each view requires the coordinates its projection uses.
+    """
+    name = _machine_geometry_request(view, options)
+    return getattr(import_module(_extract_namespace(source)), f"plot_{name}")(source, **options)
 
 
 def _extract_namespace(source: Any) -> str:

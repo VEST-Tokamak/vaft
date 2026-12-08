@@ -40,6 +40,345 @@
 
   # Canonical raw-field-first diagnostic definitions.
   diagnostics:
+    helicity_injection_geometry:
+      records:
+        - label: HI lower gun
+          shots: [13768]
+          rz_m: [0.25, -0.804]
+          source:
+            artifact: 2015ISTW_VEST_HI_JYP.pptx
+            locator: slide 9 and HI campaign shot association
+            sha256: 58ddc1c871431c21f87b9121a891a6f47a91141b9023b82630ab0f76948d1f33
+        - label: HI lower gun
+          shots: [25216, 25217, 25218, 25219]
+          rz_m: [0.30, -0.80]
+          source:
+            artifact: "Z:/6. user/JYP/HI_Exp_200312-17_JYP.pptx"
+            locator: slide 2 and scope experiment association in HI recovery
+            sha256: 7c650a6737a8c72491190be86c66596d580f3c86000d97c1a666737b36b2f5ec
+        - label: HI gun tips, April 2024 installation
+          reference_date: "2024-04-05"
+          rz_m: [0.27, -0.964]
+          ports:
+            - {mount: 5L6, tip_clock: 4.5}
+            - {mount: 11L6, tip_clock: 10.5}
+          source:
+            artifact: "Z:/6. user/TK/240405_HI_GUN_진공작업결과.pptx"
+            locator: slide 2, lower chamber 6-inch ports and 15-degree displacements toward preceding clock positions
+            sha256: 39b4843db7c17cb77d9abcadfa96881a394388e445827ab2a5bee1e2989f36f2
+        - label: HI reported gun setting
+          shots: [44352]
+          rz_m: [0.27, -0.84]
+          source: &hi_november_2024
+            artifact: 241111 운영미팅 자료 ohmic HI exp result TK.pptx
+            locator: slide 5, 2024-11-05 experiment
+            sha256: 3d6df1ff1e52b8e7950bc1ef6478122de80bf06e884d8f814803b20536dee3db
+        - label: HI reported gun setting
+          shots: [44353]
+          rz_m: [0.27, -0.89]
+          source: *hi_november_2024
+    mach_probe_geometry:
+      # Only the mounting-port CAD origin is an absolute position.
+      records:
+        - label: Mach probe mount, 2014
+          reference_date: "2014-10-20"
+          value_kind: documented port assignment with nominal CAD origin
+          ports: [{mount: 4MU10}]
+          rz_m: [0.8364, 0.360]
+          source:
+            port_table:
+              artifact: 20141024_PortAssignment.pptx
+              locator: slide 1, Present Status dated 2014-10-20. The 8MM10 assignment on slide 7 is a proposal.
+              sha256: 63b9467647df0ebcda2bbad697602dbae9e9c1b0ab989c1e8c587255dbf35f98
+            vessel_cad:
+              artifact: ALL_ASSY.stp
+              locator: 2019 MIDDLE ASSY / CF10 ASSY:20, ITEM_DEFINED_TRANSFORMATION #102, local X/Y/Z=(-418.2, 227, -724.344) mm
+              sha256: 39e6d3d272dbd534179258f3ab04b11b33ed45a6e8b7af6e7e9a30f99780176f
+      instrument:
+        source:
+          artifact: Development of Mach probe for the ion flow measurement in VEST, KNS 2014
+          url: https://www.kns.org/files/pre_paper/32/14A-211%EC%96%91%EC%84%B1%EB%AC%B4.pdf
+          locator: figure 1 and sections 2.1 and 3.3
+          sha256: 2e99b887d81c307da7bc43201205a9cb7e866c6e75852fced07c998875917ce8
+        tip_material: tungsten
+        tip_diameter_m: 0.001
+        tip_directions_xyz: null
+      daq:
+        source: vaft/data/legacy/sql_table.txt
+        source_sha256: 62baeacf18db34b7c95d7efdd3e69aa0fae355c8217550f8b370fa3d00ddab42
+        channels: {upstream: 221, downstream: 222}
+      insertion_settings:
+        source:
+          artifact: "ShotLog_2014_10 #10221-10434.xlsx"
+          locator: "20141022 and 20141024, column R"
+          sha256: ba2db1d7f4d9f41d70279df17f805ccf189b3480a55981e66494e65434b98ed2
+        # As reported by the operators. The mechanical zero and positive
+        # rotation convention do not appear in the recovered sources.
+        distance_datum: null
+        rotation_frame: null
+        shots:
+          10373: {insertion_m: 0.07, cell: "20141022!R130"}
+          10374: {insertion_m: 0.08, cell: "20141022!R136"}
+          10375: {insertion_m: 0.09, cell: "20141022!R142"}
+          10376: {insertion_m: 0.10, cell: "20141022!R148"}
+          10377: {insertion_m: 0.10, cell: "20141022!R154"}
+          10378: {insertion_m: 0.10, cell: "20141022!R160"}
+          10379: {insertion_m: 0.11, cell: "20141022!R166"}
+          10380: {insertion_m: 0.12, cell: "20141022!R172"}
+          10381: {insertion_m: 0.13, cell: "20141022!R178"}
+          10382: {insertion_m: 0.23, cell: "20141022!R184"}
+          10383: {insertion_m: 0.25, cell: "20141022!R190"}
+          10384: {insertion_m: 0.25, cell: "20141022!R196"}
+          10385: {insertion_m: 0.35, cell: "20141022!R202"}
+          10386: {insertion_m: 0.35, cell: "20141022!R208"}
+          10387: {insertion_m: 0.10, reported_rotation_deg: 30, cell: "20141022!R214", note: Voltage follower failed}
+          10388: {insertion_m: 0.10, reported_rotation_deg: 30, cell: "20141022!R220", note: Voltage follower replaced}
+          10391: {insertion_m: 0.10, reported_rotation_deg: 60, cell: "20141022!R238"}
+          10392: {insertion_m: 0.10, reported_rotation_deg: 90, cell: "20141022!R244"}
+          10394: {insertion_m: 0.10, cell: "20141024!R8"}
+          10395: {insertion_m: 0.10, cell: "20141024!R14", note: DAQ signal problem}
+          10396: {insertion_m: 0.10, cell: "20141024!R20", note: Oscilloscope measurement}
+          10397: {insertion_m: 0.10, cell: "20141024!R26", note: Oscilloscope measurement}
+          10398: {insertion_m: 0.10, cell: "20141024!R32"}
+          10399: {insertion_m: 0.11, cell: "20141024!R38"}
+          10400: {insertion_m: 0.11, cell: "20141024!R44"}
+          10401: {insertion_m: 0.12, cell: "20141024!R50"}
+          10402: {insertion_m: 0.12, cell: "20141024!R56"}
+          10403: {insertion_m: 0.20, cell: "20141024!R62"}
+          10404: {insertion_m: 0.20, cell: "20141024!R68"}
+          10405: {insertion_m: 0.25, cell: "20141024!R74"}
+          10406: {insertion_m: 0.30, cell: "20141024!R80", note: Voltage follower failed}
+          10407: {insertion_m: 0.30, cell: "20141024!R86"}
+          10408: {insertion_m: 0.30, cell: "20141024!R92"}
+          10409: {insertion_m: 0.30, cell: "20141024!R98"}
+          10410: {insertion_m: 0.10, reported_pitch_deg: 30, cell: "20141024!R104"}
+    nbi_see_geometry:
+      # Dated geometry reference only. The published detector position is a
+      # digitized schematic, and the feed-through origin comes from vessel CAD.
+      reference_date: "2021 publication and 2021–2023 port inventories"
+      instrument:
+        aperture_diameter_m: 0.003
+        aperture_to_emitter_m: 0.040
+      aperture:
+        source:
+          artifact: Commissioning and initial heating results of the neutral beam injection system in Versatile Experiment Spherical Torus
+          url: https://doi.org/10.1016/j.fusengdes.2021.112735
+          locator: section 2.1 and figures 1–2, page 2
+          sha256: 3154d4493bac95af4e6c6149e8cb6d930e6a8f83511eeb4c123e0e686eb87317
+        # Figure 2 rendered at 4 pixels per PDF point from page box
+        # [299, 521, 548, 709]. Pixel y increases downwards.
+        center_px: [303, 408]
+        radius_reference_px: [72, 408]
+        radius_reference_m: 0.8
+        aperture_px: [190, 610]
+        nbi_opening_midpoint_px: [496.5, 293]
+        nbi_port: 2MR
+        plane_z_m: 0.0
+        reported_nbi_port_distance_m: 1.50
+      feedthrough:
+        port: 5MU10
+        rz_m: [0.8364, 0.360]
+        sources:
+          port_status_2021:
+            artifact: 20210719_PresentPortStatus_ForUpdate_sckim수정_ecJung .pptx
+            locator: slide 2, Limiter and SEE detector feed-through
+            sha256: 51e5b8e8603ecd86625e4adec84f12c30844c78e377ebe2fe3379398e649f5f6
+          port_status_2023:
+            artifact: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+            locator: slide 4, Limiter and SEE detector feed-through
+            sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+          vessel_cad:
+            artifact: ALL_ASSY.stp
+            locator: 2019 assembly, MIDDLE ASSY / CF10 ASSY:18, ITEM_DEFINED_TRANSFORMATION #100
+            sha256: 39e6d3d272dbd534179258f3ab04b11b33ed45a6e8b7af6e7e9a30f99780176f
+            basis: Component origin at local (-724.344, 227, -418.200) mm. Midplane is local Y=587 mm and upper tier is toward negative Y. Local X and Z register to IMAS phi using the neighboring 4MU10 and 7M12 references.
+      internal_cable_route: null
+    movable_limiter_geometry:
+      records:
+        - label: Movable graphite limiter, boronization installation
+          reference_date: "2025 publication"
+          rz_m: [0.74, 0.0]
+          ports: [{mount: 5MM10}]
+          feedthrough_port: 5MU10
+          movement_axis: nominal radial axis from the 2022 actuator drawing
+          stroke_m: null
+          tile_geometry:
+            tile_length_toroidal_m: 0.160
+            tile_height_m: 0.120
+            tile_thickness_m: 0.017
+            face_included_angle_deg: 170
+            datum: The front seam is placed at the published R-Z reference. The two flat tile envelopes meet at the seam and open outward toward the backing plate.
+            value_kind: approximate graphite tile envelopes based on published dimensions and design fold
+            design_projected_width_m: 0.306
+          source:
+            artifact: Jeong et al. Nuclear Fusion 65 (2025) 076021
+            url: https://doi.org/10.1088/1741-4326/addedc
+            locator: section 2 and figure 2(b), graphite tile installation at the 5 o'clock outboard midplane
+            sha256: 37b47cca2f625e19a59208c84d48bebcc1f0cccdf58cca3c1fd1fe6bd7dfc830
+            design:
+              artifact: 220325 Carbon limiter.pptx
+              locator: slides 3–5, two tile faces, 170 degree fold and actuator assembly
+              sha256: 9f2af927024beb7e1dcebf4dd6643793d15abc6f0febf56db0417da151d74f5c
+            port_status:
+              artifact: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+              locator: port inventory, 5MM10 carbon limiter and 5MU10 feed-through
+              sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+    filterscope_geometry:
+      # Reference centerlines are schematic R-Z coordinates [m]. Phi is
+      # resolved from the named port; a blank port never defaults to 6MR.
+      sources:
+        port_status_2022:
+          artifact: 20221226_PresentPortStatus_ForUpdate_JWI_rev3.pptx
+          locator: slide 4
+          sha256: 0c1c5031aba84d024efc3b7472e50c219162e539c314a3760a0db84d442d5a8e
+        port_status_2023:
+          artifact: 20231124_PresentPortStatus_ForUpdate_rev8.pptx
+          locator: slides 2, 3, 4, 16 and 17
+          sha256: 2d265d3ccf8e151b5bd68c4709f1566e4c28c3c0714f23fac3a7f28a0a47544d
+        helium_survey:
+          artifact: 230817 He plasma operation meeting
+          locator: slides 6–9 and ShotLog 230810
+          sha256: 0b9ac8e1465f035a67895eed43bdd290e642807fd84563e638675c25a83d12a4
+        hr4000_reader_40531:
+          artifact: SpectrumSurvey_He_40528.m
+          locator: lines 1–8, active shot 40531 and input pattern 40531_00250.txt
+          sha256: 8164e12d04c1be072eaec1ee264d77ac8089b3b9332b38485cd1ed6dc09a429a
+        midplane_design:
+          artifact: Dissertation_SNU_sckim_Final.pdf
+          locator: section 2.3.2 and Figure 2.13
+          sha256: 6aa3e61ba073f69b71c1add437719a59d7029ca8a168f3810a84cb54d05be631
+        lower_ces:
+          artifact: Effect of view port degradation on OES system in VEST
+          locator: KNS 23S-311, VEST CES system setup and 1ch LOS
+          sha256: 550f54da48ddab83c2428a0afd6d6470e5ff7c2e932af299146e06841ff559c7
+        lower_ces_experiment:
+          artifact: 231110 operation meeting
+          locator: slides 2–8, 9 o'clock background spectra
+          sha256: 9942781895dd32a0646ec9dbcce4809a1b44496c0b23c4927f2fb608e38ae1c1
+        midplane_experiment:
+          artifact: Merging251031TIISFNT_v3.pptx
+          locator: slide 2, shot 46642 H-alpha filterscope
+          sha256: 1b66850c652f9caac936fe2bff7087cc28bcc119c5b13fc893f09beb8f606544
+        los_scan:
+          artifact: "ShotLog_2025_10 #46749-47002.xlsx"
+          locator: 251021–251024
+          sha256: 085d1f7ff0d119879825c11925582d8e82ba1d41461c1a1f674c48475063173b
+      survey_fov:
+        source_key: helium_survey
+        # Pixels refer to the slide crops aligned on the common chamber drawing.
+        pixel_transform: {r0_px: 548, r_pixels_per_m: 195, z0_px: 616, z_pixels_per_m: 164}
+        toroidal_estimate:
+          status: illustrative_assumption
+          half_angle_deg: 5.0
+          basis: Arbitrary half-angle for illustration. Installed clear aperture, lens prescription, and angular response are undocumented in the reviewed sources.
+          construction: At distance s along the R-Z centerline from the viewport, offset the schematic section by +/- s*tan(half_angle) along the local toroidal tangent. Use the named port or a separately identified port hypothesis for the section plane.
+          reviewed_sources:
+            - artifact: Kim (2023) VEST thesis, section 2.3.2 and figure 2.13
+              url: https://oak.go.kr/detail/detail.do?metadataSeq=46147879
+              scope: Routine midplane collection and detector layout
+            - artifact: Ocean Optics HR4000 manual, appendix B
+              url: https://www.oceanoptics.com/wp-content/uploads/2024/12/HR4000.pdf#page=24
+              scope: Spectrometer input slit and internal optics
+            - artifact: Z:/6. user/ws/code/IDS_first/Eom/IrradianceCalibration_THE.m
+              sha256: c0ad15c80a1ea66b45ed9f3446574c1791b43b6df68e8089d8a54b86b059f275
+              scope: Integrating-sphere intensity calibration
+            - artifact: Z:/6. user/ws/code/IDS_first/Eom/WavelengthCalibration_THE.m
+              sha256: 13f2e8f31ffe26c2c4b3c71b07cab8bc96d020291e994453b5b9e994ec8d0c15
+              scope: HR4000 wavelength calibration
+      paths:
+        midplane:
+          label: Filterscope 6MR midplane
+          port: 6MR
+          source_keys: [port_status_2022, midplane_design, helium_survey, midplane_experiment]
+          rz_m: [[0.80, 0.0], [0.10, 0.0]]
+          basis: Schematic radial centerline from the main chamber at Z=0 toward the inboard wall
+          routine_channels: [0, 1, 2]
+          # The design is a port reference; individual shots can use other alignments.
+        top_survey:
+          label: HR4000 5T6 top
+          port: 5T6
+          port_basis: Helium survey names the top Filterscope viewport; the rev8 port diagram labels 5T6 F.S. View-port
+          source_keys: [port_status_2023, helium_survey]
+          rz_m: [[0.43, 1.18], [0.43, 0.11]]
+          basis: Approximate centerline of downward HR4000 fan on helium survey slide 9
+          fov_rz:
+            shot: 40530
+            slide: 9
+            polygon_pixels: [[626, 424], [634, 424], [688, 597], [572, 597]]
+            polygon_m: [[0.400, 1.171], [0.441, 1.171], [0.718, 0.116], [0.123, 0.116]]
+        middle_survey:
+          label: HR4000 middle survey
+          candidate_ports: [6MR]
+          source_keys: [port_status_2022, helium_survey]
+          rz_m: [[0.76, 0.0], [0.10, 0.0]]
+          basis: Mid rectangular port on slide 7; no clock position was recorded for the HR4000
+          display_reference: false  # same R-Z direction as the 6MR reference
+          fov_rz:
+            shot: 40529
+            slide: 7
+            polygon_pixels: [[695, 606], [695, 627], [570, 644], [570, 589]]
+            polygon_m: [[0.754, 0.061], [0.754, -0.067], [0.113, -0.171], [0.113, 0.165]]
+        bottom_survey:
+          label: HR4000 bottom survey (port unknown)
+          candidate_ports: [3B6, 9B6]
+          source_keys: [port_status_2023, helium_survey, lower_ces]
+          rz_m: [[0.39, -1.18], [0.39, 1.18]]
+          basis: Approximate upward path on slide 8; the documented lower OES/CES ports are candidates only
+          fov_rz:
+            shot: 40531
+            slide: 8
+            polygon_pixels: [[618, 810], [629, 810], [629, 424], [618, 424]]
+            polygon_m: [[0.359, -1.183], [0.415, -1.183], [0.415, 1.171], [0.359, 1.171]]
+        bottom_ces_3:
+          label: CES 3B6 bottom
+          port: 3B6
+          source_keys: [port_status_2023, lower_ces, lower_ces_experiment]
+          rz_m: [[0.40, -1.20], [0.40, 1.20]]
+          basis: Nominal upward poloidal centerline from the single-channel CES diagram
+        bottom_ces_9:
+          label: CES 9B6 bottom background
+          port: 9B6
+          source_keys: [port_status_2023, lower_ces, lower_ces_experiment]
+          rz_m: [[0.40, -1.20], [0.40, 1.20]]
+          basis: Nominal upward poloidal centerline at the documented background viewport
+      observations:
+        39320: [middle_survey]
+        40525: [middle_survey]
+        40526: [top_survey]
+        40527: [bottom_survey]
+        40528: [middle_survey]
+        40529: [middle_survey]
+        40530: [top_survey]
+        40531: [bottom_survey]
+        41646: [bottom_ces_3, bottom_ces_9]
+        41649: [bottom_ces_3, bottom_ces_9]
+        46642: [midplane]
+      observation_sources:
+        40531: [hr4000_reader_40531]
+      estimate_models:
+        # Preserve both bottom candidates; their clock positions are opposite.
+        40531: {path: bottom_survey, use_candidate_ports: true}
+        # A schematic scenario for every explicitly logged adjustment only.
+        october_2025:
+          path: midplane
+          basis: Assume the 6MR reference plane and aperture as the pivot. Interpret positive angle toward +Z and reported height as the inboard endpoint Z. For a target or return-to-original note without a number, use the nominal midplane endpoints as a reference only.
+      # These records do not identify the movable head, pivot, angular sense
+      # or port. Logged heights are settings, not endpoint coordinates.
+      adjustments:
+        46930: {sheet: "251021", cell: V280, target: carbon tile}
+        46931: {sheet: "251021", cell: V290, reported_z_m: 0.0}
+        46933: {sheet: "251022", cell: V6, target: carbon tile}
+        46940: {sheet: "251023", cell: V6, target: carbon tile}
+        46957: {sheet: "251023", cell: V171, returned_to_original: true, comparison_shot: 46687}
+        46960: {sheet: "251024", cell: V21, angle_deg: -14, target: carbon tile}
+        46961: {sheet: "251024", cell: V31, angle_deg: -14, target: carbon tile}
+        46962: {sheet: "251024", cell: V41, angle_deg: -14, target: carbon tile}
+        46963: {sheet: "251024", cell: V51, angle_deg: -14, target: carbon tile}
+        46964: {sheet: "251024", cell: V61, angle_deg: -14, target: carbon tile}
+        46965: {sheet: "251024", cell: V71, angle_deg: -14, target: carbon tile}
+        46966: {sheet: "251024", cell: V81, angle_deg: 0}
+        46967: {sheet: "251024", cell: V91, angle_deg: 14}
+        46969: {sheet: "251024", cell: V111, reported_z_m: 0.10}
     camera_visible:
       # Model documented by Jung et al., Nuclear Fusion 62 (2022) 126029.
       # Manufacturer dimensions are horizontal/vertical, not BMP row/column.
@@ -1635,11 +1974,8 @@
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
 
-    # Upper triple probe. The 259/260 assembly modeled here was
-    # installed starting shot 42675 (user-confirmed); machine_mapping treats
-    # the assembly as structurally absent before that shot regardless of what
-    # this era table says, so eras below only matter from 42675 onward. The
-    # table is still transcribed in full from the issue for provenance.
+    # Upper triple probe. Use the first corroborated operation in
+    # langmuir_probes.upper.first_shot for field availability.
     langmuir_probe_upper:
       source:
         voltage_field: 259
@@ -1668,20 +2004,23 @@
           vd3: 64.0
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
-        # The underlying MATLAB conditions overlap at the 43666-44065
-        # boundary; the value below is the cleaned, single-valued reading of
-        # that range transcribed with the era table (record: #152), trusted in
-        # the absence of the original MATLAB source.
+        # Effective branch order in the archived vest_comparision.m.
         - from_shot: 43666
           to_shot: 44065
           vd3: 73.4
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
-        # A MATLAB comment claims shots 44066/44067/44068 used
-        # 83.1/92.8/92.8 V, but the executable MATLAB branch assigned 102.5 V
-        # to all three; 102.5 V is used here as the value that actually
-        # produced the historical processed data.
         - from_shot: 44066
+          to_shot: 44066
+          vd3: 83.1
+          tip_length_mm: 2.0
+          tip_radius_mm: 0.15
+        - from_shot: 44067
+          to_shot: 44068
+          vd3: 92.8
+          tip_length_mm: 2.0
+          tip_radius_mm: 0.15
+        - from_shot: 44069
           to_shot: 44280
           vd3: 102.5
           tip_length_mm: 2.0
@@ -2313,13 +2652,19 @@
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
 
-    # Upper assembly (raw fields 259/260). Installed starting shot 42675
-    # (user-confirmed against the VEST shot log) -- machine_mapping treats it
-    # as structurally absent before that shot regardless of what this era
-    # table says; the table is still transcribed in full from the issue for
-    # provenance.
+    # First corroborated operation: ShotLog_2024_05 #42213-42471, 240514!M22
+    # lists both TP radii and FileDB #42344 has both fields 259/260 with
+    # discharge response. Earlier field presence alone does not establish use.
     upper:
-      first_shot: 42675
+      first_shot: 42344
+      operation_evidence:
+        shotlog: "ShotLog_2024_05 #42213-42471.xlsx, 240514!M22"
+        sha256: 4c8ac1c67f009c65925fd9d7710278ae80f8ee65489aee9ac4738f6b5082ca95
+        previous_shot: 42343
+      bias_reference:
+        artifact: vest_comparision.m
+        sha256: 7fa38c39baff47536c7b77dd941b7dff5ddff1969481570b0a7ffb15e24e1feb
+        locator: Upper TLP bias selection, lines 569–633
       source:
         voltage_field: 259
         current_field: 260
@@ -2349,20 +2694,24 @@
           vd3: 64.0
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
-        # The underlying MATLAB conditions overlap at the 43666-44065
-        # boundary; the value below is the cleaned, single-valued reading of
-        # that range transcribed with the era table (record: #152), trusted in
-        # the absence of the original MATLAB source.
+        # Archived vest_comparision.m (7fa38c39... and three other versions)
+        # agrees on the effective branch order for the upper probe.
         - min_shot: 43666
           max_shot: 44065
           vd3: 73.4
           tip_length_mm: 2.0
           tip_radius_mm: 0.15
-        # A MATLAB comment claims shots 44066/44067/44068 used
-        # 83.1/92.8/92.8 V, but the executable MATLAB branch assigned 102.5 V
-        # to all three; 102.5 V is used here as the value that actually
-        # produced the historical processed data.
         - min_shot: 44066
+          max_shot: 44066
+          vd3: 83.1
+          tip_length_mm: 2.0
+          tip_radius_mm: 0.15
+        - min_shot: 44067
+          max_shot: 44068
+          vd3: 92.8
+          tip_length_mm: 2.0
+          tip_radius_mm: 0.15
+        - min_shot: 44069
           max_shot: 44280
           vd3: 102.5
           tip_length_mm: 2.0
@@ -2462,6 +2811,35 @@
 # hardware configuration.  daq_channel is that datasheet's DAQ device/line
 # (Dev8 for Hall, Dev15 for Bz), recorded for provenance only.
 impa:
+  upper_geometry:
+    placement_sources:
+      scan_2025:
+        artifact: "ShotLog_2025_05 #45698-45817.xlsx"
+        locator: "250527!V5"
+        sha256: 1f68a97ef63fb253a5971717636f8987c3d5fc1ec1070d7d07865704ffc1f9b8
+      scan_2026:
+        artifact: "ShotLog_2026_06 #48448-48576.xlsx"
+        locator: "260605, shots 48449–48452"
+        sha256: 8cac2fe05a521954ddf7356a0d9e147e99ad3ef4908325108fb8c143555d7123
+    placements:
+      45803: {reported_r_m: 0.32, source_key: scan_2025}
+      48449: {reported_r_m: 0.50, source_key: scan_2026}
+      48450: {reported_r_m: 0.50, source_key: scan_2026}
+      48451: {reported_r_m: 0.50, source_key: scan_2026}
+      48452: {reported_r_m: 0.50, source_key: scan_2026}
+    alignment:
+      shots: [48449, 48450, 48451, 48452]
+      source:
+        artifact: Probe260601UpperIMPAsupport_V1.pdf
+        locator: pages 1–5, 2026-06-01 installation
+        sha256: e9b6038f5b64863f4b0af61b904303d0b84c0bb73294b7f523115d9de861d7c4
+      alumina_end_radial_range_m: [0.23, 0.60]
+      yaw_magnitude_deg: [2, 5]
+      yaw_reference: center-stack axis
+      maximum_pitch_magnitude_deg: 0.15
+      pitch_reference: vacuum port face, at R=0.23 m
+      roll_deg: null
+      signed_angles: false
   label: "Internal Magnetic Probe Array"
   channels:
     0:
@@ -2700,6 +3078,96 @@ machine_history:
     # start, because paired SXR/HXR records in the later campaign share the
     # same 285 ms trigger start (`vaft.machine_mapping.soft_x_rays`).
     hxr_trigger_fallback: {from_shot: 45531, to_shot: 45540}
+    mapping_history:
+      wiring:
+        evidence: Legacy VEST SXR profiles. This is the archive compatibility mapping when no shot-specific record exists.
+        # Keys are digitizer labels. Empty lists mean the wiring is unidentified.
+        # Each block defines array, start (zero-based ADC column), count and
+        # optional reverse_spatial_order. Unlisted digitizers retain the legacy map.
+        blocks: {}
+        revisions:
+          - from_shot: 35781
+            to_shot: 35783
+            evidence: "Jang et al., RSI 93 093506 (2022), Sec. II–III. VX2740 and arrays are identified; the digitizer ID and ADC wiring are unverified."
+            blocks: {"17592": [], "22577": []}
+      filters:
+        evidence: Legacy VEST SXR profiles for the 22577 two-filter blocks. Other legacy channels have no assigned filter.
+        # by_input is keyed by digitizer label then zero-based ADC column.
+        # An explicit null clears the filter for that input or array.
+        by_input: {}
+        by_array: {}
+        revisions:
+          - from_shot: 35781
+            to_shot: 35781
+            evidence: "Jang et al., RSI 93 093506 (2022), Sec. III B and Fig. 5."
+            by_array:
+              horizontal: {material: Al, thickness_m: 1.0e-7}
+              vertical: {material: Al, thickness_m: 1.0e-7}
+          - from_shot: 35782
+            to_shot: 35782
+            evidence: "Jang et al., RSI 93 093506 (2022), Sec. III B and Fig. 5."
+            by_array:
+              horizontal: {material: Al, thickness_m: 1.0e-6}
+              vertical: {material: Al, thickness_m: 1.0e-6}
+          - from_shot: 35783
+            to_shot: 35783
+            evidence: "Jang et al., RSI 93 093506 (2022), Sec. III B and Fig. 5."
+            by_array:
+              horizontal: {material: Be, thickness_m: 1.0e-5}
+              vertical: {material: Be, thickness_m: 1.0e-5}
+      los:
+        evidence: Legacy SXR LOS endpoint table. Rev8 and the 2026-07-27 operation meeting support the SXR 4 port angle; the exact bottom flange and survey remain unverified.
+        enabled: true
+        # A revision may select a different endpoint CSV relative to vaft/data.
+        table: null
+        revisions:
+          - from_shot: 35781
+            to_shot: 35783
+            evidence: "Jang et al., RSI 93 093506 (2022), Fig. 3. The paper shows design chords; the installed shot-specific endpoint table is unverified."
+            enabled: false
+
+    axuv:
+      # Dated evidence and shot observations. An inventory snapshot does not
+      # establish the dates of installation or removal of a port assignment.
+      installation_observations:
+        - document_date: "2014-01-07"
+          setup: two_absorber_foil
+          installed_view: midplane
+          detector_model: AXUV16ELG
+          detector_elements: 16
+          detector_element_filters:
+            5: {material: Al, thickness_m: 8.0e-7}
+            12: {material: Al, thickness_m: 1.5e-6}
+          evidence:
+            file: 140107pm_07_Jo.pptx
+            sha256: eca29fc16358db5d72b40816254aa45b8e1cb6c9a2840c7ce81e73732b8e1bc1
+            locator: "Slides 8, 12 and 13: assembly design, detector model, installation photographs and foil-to-element labels."
+        - document_date: "2014-02-17"
+          port: 1MM10
+          assignment: Soft X-ray
+          evidence:
+            file: 20140217_PresentPortStatus.pptx
+            sha256: eb6c78a58644319d3b617199623edc53f0cbb3482c05d1c2a6831e865c05b587
+            locator: "Port Assignment slide and Port Naming slide: 1 o'clock, main chamber, middle tier, 10 inch."
+      shot_observations:
+        7029:
+          pulse_date: "2013-12-26"
+          setup: two_absorber_foil
+          # Figure matches identify the DAQ sources of the plotted traces.
+          # Detector-element wiring and machine-coordinate LOS are unverified.
+          published_sxr_traces:
+            black: {field_code: 210, logical_channel: 1}
+            blue: {field_code: 211, logical_channel: 2}
+          evidence:
+            - file: 140107pm_07_Jo.pdf
+              sha256: 138682670ea58ab57ffd113de47f7a0b9a9bf1a346363a8f8ca6d408a0baa7bb
+              locator: "Page 15, shot 7029. Both trace sequences match the backup CSV on the shared vertical scale."
+            - file: 'VEST Database/7029/210.csv'
+              sha256: 9d812c898822b46586b3b3322dcee41331e24a2659e4b327b6bbd73a16c30293
+            - file: 'VEST Database/7029/211.csv'
+              sha256: bd6ae11a2a191326b148061b404e54b26c40f87678bbb201cb88c034f47cff89
+            - file: 'VEST Database/VEST_shotDataFieldCode.csv'
+              sha256: b2122468b1dca918479866915a030f2a57913d27e729011b55044c6064910330
 
 
 # Recorded faults of diagnostics that have no IMAS validity node,
@@ -3245,13 +3713,14 @@ port_map:
     - {name: 3MM12,  clock: 3,  chamber: main, tier: middle, size_inch: 12, use: LHW antenna port 2}
     - {name: 3MR,    clock: 3,  chamber: main, size: rectangular, use: No port}
     - {name: 4MU10,  clock: 4,  chamber: main, tier: upper,  size_inch: 10, use: ECH 3.0 kW 7.9 GHz}
-    - {name: 4MM10,  clock: 4,  chamber: main, tier: middle, size_inch: 10, use: LHW antenna port 1}
+    - {name: 4MM10,  clock: 4,  chamber: main, tier: middle, size_inch: 10, use: LHW antenna port 1,
+       note: Assigned to CES and visible bremsstrahlung in the 20231124 port map slides 2 and 4}
     - {name: 4ML10,  clock: 4,  chamber: main, tier: lower,  size_inch: 10, use: Magnetic probe 1}
     - {name: 5MU10,  clock: 5,  chamber: main, tier: upper,  size_inch: 10, use: Limiter and SEE detector feed-through}
     - {name: 5MM10,  clock: 5,  chamber: main, tier: middle, size_inch: 10, use: Carbon limiter}
     - {name: 5ML10,  clock: 5,  chamber: main, tier: lower,  size_inch: 10, use: ECH 6 kW 2.45 GHz}
     - {name: 6MR,    clock: 6,  chamber: main, size: rectangular, use: Entrance,
-       note: fast camera, H-alpha / O I filterscope and hard X-ray detector view through this port}
+       note: Fast camera, Filterscopes 1 and 2, and HXR share this port; 20221226 port assignment slide 4}
     - {name: 7M12,   clock: 7,  chamber: main, size_inch: 12, use: Turbo pump port}
     - {name: 8MU10,  clock: 8,  chamber: main, tier: upper,  size_inch: 10, use: RGA}
     - {name: 8MM10,  clock: 8,  chamber: main, tier: middle, size_inch: 10, use: Thomson scattering laser port}
@@ -3260,7 +3729,8 @@ port_map:
     - {name: 9MU10,  clock: 9,  chamber: main, tier: upper,  size_inch: 10, use: MD feed-through}
     - {name: 9MM10,  clock: 9,  chamber: main, tier: middle, size_inch: 10, use: Thomson scattering viewing port}
     - {name: 9ML10,  clock: 9,  chamber: main, tier: lower,  size_inch: 10, use: Thomson scattering shutter port}
-    - {name: 10MR,   clock: 10, chamber: main, size: rectangular, use: Interferometry / ion Doppler spectroscopy}
+    - {name: 10MR,   clock: 10, chamber: main, size: rectangular, use: Interferometry / ion Doppler spectroscopy,
+       note: 10 o'clock IDS view; 20231124 port map slides 2 and 6}
     - {name: 11M12,  clock: 11, chamber: main, size_inch: 12, use: Triple probe and internal magnetic probe array}
     - {name: 12MU10, clock: 12, chamber: main, tier: upper,  size_inch: 10, use: MD feed-through}
     - {name: 12MM10, clock: 12, chamber: main, tier: middle, size_inch: 10, use: Soft X-ray}
@@ -3270,7 +3740,8 @@ port_map:
     - {name: 2T,     clock: 2,  chamber: top, use: NBI duct and halogen lamp}
     - {name: 3T6,    clock: 3,  chamber: top, size_inch: 6, use: Gas feed (LFS)}
     - {name: 4T6,    clock: 4,  chamber: top, size_inch: 6, use: Gas feed (HFS)}
-    - {name: 5T6,    clock: 5,  chamber: top, size_inch: 6, use: View port}
+    - {name: 5T6,    clock: 5,  chamber: top, size_inch: 6, use: Filterscope viewport,
+       note: F.S. View-port in the 20231124 port assignment slide 16}
     - {name: 6T,     clock: 6,  chamber: top, use: No port}
     - {name: 7T6,    clock: 7,  chamber: top, size_inch: 6, use: 280 GHz interferometer}
     - {name: 8T6,    clock: 8,  chamber: top, size_inch: 6, use: Boron oven}
@@ -3283,7 +3754,8 @@ port_map:
     - {name: 1U4,    clock: 1,  chamber: upper, size_inch: 4, use: Available}
     - {name: 2U,     clock: 2,  chamber: upper, use: NBI duct and halogen lamp}
     - {name: 3UR,    clock: 3,  chamber: upper, size: rectangular, use: Window}
-    - {name: 4U6,    clock: 4,  chamber: upper, size_inch: 6, use: Available}
+    - {name: 4U6,    clock: 4,  chamber: upper, size_inch: 6, use: Triple probe,
+       note: 20231124_PresentPortStatus_ForUpdate_rev8.pptx slides 3 and 8}
     - {name: 4U4,    clock: 4,  chamber: upper, size_inch: 4, use: Available}
     - {name: 5U6,    clock: 5,  chamber: upper, size_inch: 6, use: Available}
     - {name: 5U4,    clock: 5,  chamber: upper, size_inch: 4, use: Available}

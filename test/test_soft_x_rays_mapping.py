@@ -159,6 +159,29 @@ def test_soft_x_rays_maps_digitizer_csv_to_omas_brightness(tmp_path):
     assert ods["soft_x_rays.channel.0.name"] == "LM Ch 1"
     assert np.isfinite(ods["soft_x_rays.channel.0.line_of_sight.first_point.r"])
     assert "line_of_sight" not in ods["soft_x_rays.channel.1"]
+    assert ods["soft_x_rays.channel.0.energy_band.0.upper_bound"] == 20_000.0
+    assert "energy_band" not in ods["soft_x_rays.channel.1"]
+
+
+def test_unverified_sxr_wiring_keeps_digitizer_waveform_without_default_band(tmp_path):
+    source = tmp_path / "digitizer_17592_39107.csv"
+    values = np.arange(123, dtype=float).reshape(41, 3)
+    np.savetxt(source, values, delimiter=",")
+
+    ods = soft_x_rays_from_digitizer_csv(39107, digitizer_file=source, time_reference="archive")
+    assert ods["soft_x_rays.channel.39.energy_band.0.upper_bound"] == 20_000.0
+    channel = ods["soft_x_rays.channel.40"]
+    assert channel["identifier"] == "17592:digitizer:41"
+    assert "wiring unverified" in channel["name"]
+    assert "energy_band" not in channel
+    np.testing.assert_array_equal(channel["brightness.data"], [values[40]])
+    np.testing.assert_array_equal(channel["brightness.time"], ods["soft_x_rays.time"])
+
+    explicit = soft_x_rays_from_digitizer_csv(
+        39107, digitizer_file=source, time_reference="archive", energy_band=(500.0, 8000.0),
+    )
+    assert explicit["soft_x_rays.channel.40.energy_band.0.lower_bound"] == 500.0
+    assert explicit["soft_x_rays.channel.40.energy_band.0.upper_bound"] == 8000.0
 
 
 def test_soft_x_rays_populates_existing_ods(tmp_path):
@@ -373,3 +396,162 @@ def test_sxr_mapper_does_not_use_raw_database_trigger_correction():
     source = inspect.getsource(sxr_mapping)
     assert "from vaft.database import raw" not in source
     assert "_daq_trigger_time_correction" not in source
+
+
+def test_shot_revisions_apply_wiring_filter_and_los_independently(tmp_path):
+    import yaml
+
+    from vaft.machine_mapping.soft_x_rays import sxr_sightlines
+
+    table = tmp_path / "los.csv"
+    table.write_text(
+        "array,channel,daq_label,first_r,first_z,second_r,second_z,phi\n"
+        "vertical,3,17592,1.1,0.1,0.2,0.3,0\n",
+        encoding="utf-8",
+    )
+    configuration = tmp_path / "vest.yaml"
+    configuration.write_text(yaml.safe_dump({"machine_history": {"soft_x_rays": {"mapping_history": {
+        "wiring": {"evidence": "base wiring", "blocks": {}, "revisions": [{
+            "from_shot": 100, "to_shot": 102, "evidence": "wiring log",
+            "blocks": {"17592": [{"array": "vertical", "start": 0, "count": 1, "first_channel": 3}]},
+        }]},
+        "filters": {"evidence": "base filters", "by_array": {}, "by_input": {}, "revisions": [{
+            "from_shot": 101, "to_shot": 101, "evidence": "filter log",
+            "by_input": {"17592": {0: {"material": "Al", "thickness_m": 1e-6}}},
+        }]},
+        "los": {"evidence": "base LOS", "enabled": True, "table": None, "revisions": [{
+            "from_shot": 102, "to_shot": 102, "evidence": "survey",
+            "table": str(table),
+        }]},
+    }}}}), encoding="utf-8")
+    expected = {99: (1, None), 100: (3, None), 101: (3, "Al"), 102: (3, None), 103: (1, None)}
+    for shot, (physical_channel, material) in expected.items():
+        [channel] = default_channel_map("17592", 1, shot=shot, info_file=configuration)
+        assert channel["array_channel"] == physical_channel
+        assert channel.get("filter_material") == material
+    assert sxr_sightlines(shot=102, info_file=configuration).labels == ("vertical:3",)
+    np.savetxt(tmp_path / "digitizer_17592_102.csv", [[1.0, 2.0]], delimiter=",")
+    ods = soft_x_rays_from_digitizer_csv(
+        102, data_root=tmp_path, info_file=configuration, time_reference="archive",
+    )
+    assert ods["soft_x_rays.channel.0.identifier"] == "17592:vertical:none:3"
+    assert ods["soft_x_rays.channel.0.line_of_sight.first_point.r"] == pytest.approx(1.1)
+    assert "survey" in ods["soft_x_rays.ids_properties.comment"]
+
+
+def test_paper_shots_do_not_inherit_later_sxr_wiring_or_los():
+    from vaft.machine_mapping.machine_history import sxr_mapping_history
+    from vaft.machine_mapping.soft_x_rays import sxr_sightlines
+
+    history = sxr_mapping_history(35783)
+    assert history["filters"]["by_array"]["horizontal"] == {"material": "Be", "thickness_m": 1e-5}
+    assert default_channel_map(17592, 1, shot=35783)[0]["array"] is None
+    with pytest.raises(FileNotFoundError, match="verified SXR LOS"):
+        sxr_sightlines(shot=35783)
+
+
+def test_verified_axuv_preserves_csv_axis_and_checks_identity(tmp_path, monkeypatch):
+    import hashlib
+    import json
+
+    from vaft.machine_mapping import axuv_from_filedb
+    from vaft.omas.vest_upstream import write_stage_product
+
+    root = tmp_path / "filedb"
+    directory = root / "legacy" / "axuv" / "8477"
+    directory.mkdir(parents=True)
+    time = np.array([0.00, 0.04, 0.10])
+    channels = []
+    for logical_channel, code in enumerate(range(210, 214), start=1):
+        filename = f"{code}.csv"
+        source = directory / filename
+        np.savetxt(source, np.column_stack((time, [0.1, -0.2, logical_channel])), delimiter=",")
+        channels.append({
+            "file": filename, "field_code": code, "array": "AXUV 1", "logical_channel": logical_channel,
+            "unit": "V", "time_unit": "s", "samples": 3,
+            "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
+        })
+    (directory / "provenance.json").write_text(json.dumps({
+        "diagnostic": "axuv", "shot": 8477, "trigger": {"timebase_policy": "trigger"}, "channels": channels,
+    }), encoding="utf-8")
+    monkeypatch.setenv("VAFT_FILEDB_DIR", str(root))
+    for ods in (axuv_from_filedb(8477, filedb_root=root),
+                soft_x_rays_from_digitizer_csv(8477, data_root=root / "legacy" / "soft_x_rays"),
+                soft_x_rays_from_digitizer_csv(8477)):
+        assert ods["soft_x_rays.channel.3.identifier"] == "axuv:1:213"
+        np.testing.assert_array_equal(ods["soft_x_rays.time"], time)
+        np.testing.assert_array_equal(ods["soft_x_rays.channel.3.brightness.data"], [[0.1, -0.2, 4]])
+        assert "line_of_sight" not in ods["soft_x_rays.channel.3"]
+        assert "filter_window" not in ods["soft_x_rays.channel.3"]
+    product = tmp_path / "axuv.h5"
+    write_stage_product(ods, {}, output=product, metadata=tmp_path / "manifest.json")
+    restored = ODS()
+    restored.load(str(product))
+    np.testing.assert_array_equal(restored["soft_x_rays.channel.3.brightness.time"], time)
+    np.testing.assert_array_equal(restored["soft_x_rays.channel.3.brightness.data"], [[0.1, -0.2, 4]])
+
+    sr = 1000.0
+    digitizer = root / "legacy" / "soft_x_rays" / "8477" / "digitizer_17592_8477.csv"
+    digitizer.parent.mkdir(parents=True)
+    np.savetxt(digitizer, [[7.0, 8.0]], delimiter=",")
+    mixed = soft_x_rays_from_digitizer_csv(8477, sample_rate=sr, time_reference="archive")
+    soft_x_rays(mixed, 8477, sample_rate=sr, time_reference="archive")
+    assert len(mixed["soft_x_rays.channel"]) == 5
+    assert mixed["soft_x_rays.ids_properties.homogeneous_time"] == 0
+    assert "time" not in mixed["soft_x_rays"]
+    assert mixed["soft_x_rays.channel.0.identifier"].startswith("17592:")
+    assert mixed["soft_x_rays.channel.4.identifier"] == "axuv:1:213"
+    np.testing.assert_array_equal(mixed["soft_x_rays.channel.0.brightness.time"], [0.0, 1 / sr])
+    np.testing.assert_array_equal(mixed["soft_x_rays.channel.4.brightness.time"], time)
+    np.testing.assert_array_equal(mixed["soft_x_rays.channel.4.brightness.data"], [[0.1, -0.2, 4]])
+    assert str(digitizer) in mixed["soft_x_rays.ids_properties.source"]
+    assert str(directory / "provenance.json") in mixed["soft_x_rays.ids_properties.source"]
+    assert "timebase policy: trigger" in mixed["soft_x_rays.ids_properties.comment"]
+    assert "line_of_sight" not in mixed["soft_x_rays.channel.4"]
+
+    specific = soft_x_rays_from_digitizer_csv(8477, "17592", data_root=root, time_reference="archive")
+    assert len(specific["soft_x_rays.channel"]) == 1
+    (directory / "213.csv").write_text("0,90\n", encoding="utf-8")
+    with pytest.raises(ValueError, match="SHA-256"):
+        axuv_from_filedb(8477, filedb_root=root)
+    empty = ODS()
+    with pytest.raises(ValueError, match="SHA-256"):
+        soft_x_rays(empty, 8477)
+    assert "soft_x_rays" not in empty
+
+
+def test_axuv_prefers_consolidated_archive_and_supports_legacy(tmp_path, monkeypatch):
+    import hashlib
+    import json
+    import shutil
+
+    from vaft.machine_mapping import axuv_from_filedb
+
+    canonical = tmp_path / "legacy" / "soft_x_rays" / "8477" / "axuv"
+    legacy = tmp_path / "legacy" / "axuv" / "8477"
+    canonical.mkdir(parents=True)
+    raw = b"0,1\n1,-2\n"
+    channels = []
+    for channel, field in enumerate(range(210, 214), start=1):
+        source = canonical / f"{field}.csv"
+        source.write_bytes(raw)
+        channels.append({
+            "file": source.name, "field_code": field, "array": "AXUV 1", "logical_channel": channel,
+            "unit": "V", "time_unit": "s", "samples": 2, "source_sha256": hashlib.sha256(raw).hexdigest(),
+        })
+    (canonical / "provenance.json").write_text(
+        json.dumps({"diagnostic": "axuv", "shot": 8477, "channels": channels}), encoding="utf-8",
+    )
+    shutil.copytree(canonical, legacy)
+    monkeypatch.setenv("VAFT_FILEDB_DIR", str(tmp_path))
+    for read in (soft_x_rays_from_digitizer_csv, axuv_from_filedb):
+        ods = read(8477)
+        assert str(canonical / "provenance.json") in ods["soft_x_rays.ids_properties.source"]
+        np.testing.assert_array_equal(ods["soft_x_rays.channel.0.brightness.data"], [[1, -2]])
+    (canonical / "210.csv").write_bytes(b"0,3\n")
+    for read in (soft_x_rays_from_digitizer_csv, axuv_from_filedb):
+        with pytest.raises(ValueError, match="SHA-256"):
+            read(8477)
+    canonical.rename(tmp_path / "moved")
+    for read in (soft_x_rays_from_digitizer_csv, axuv_from_filedb):
+        assert str(legacy / "provenance.json") in read(8477)["soft_x_rays.ids_properties.source"]

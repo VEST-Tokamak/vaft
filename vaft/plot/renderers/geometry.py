@@ -41,7 +41,9 @@ __all__ = [
     "pf_coil_geometry_poloidal",
     "render_geometry_3d_layers",
     "render_geometry_layers",
+    "soft_x_rays_geometry_3d",
     "soft_x_rays_geometry_lines_of_sight",
+    "soft_x_rays_geometry_topview",
     "thomson_scattering_geometry_poloidal",
     "wall_geometry_poloidal",
     "mhd_linear_geometry_island",
@@ -414,7 +416,9 @@ def charge_exchange_geometry_poloidal(
     description="Composed poloidal machine view: wall, coils, passive structure "
                 "and diagnostic positions and sight lines in one axes.",
     ids=("wall", "pf_active", "pf_passive", "magnetics", "thomson_scattering",
-         "charge_exchange", "soft_x_rays", "interferometer", "langmuir_probes"),
+         "charge_exchange", "soft_x_rays", "interferometer", "langmuir_probes",
+         "coils_non_axisymmetric", "ec_launchers", "nbi", "barometry",
+         "bolometer", "spectrometer_uv"),
     required_paths=(),
     optional_paths=("wall.description_2d.{i}.limiter.unit.{j}.outline.r",
                     "pf_active.coil.{i}.element.{j}.geometry.geometry_type",
@@ -473,9 +477,10 @@ def equilibrium_geometry_topview(
     description="Composed machine top view: machine-boundary and plasma extent, "
                 "launcher, antenna and pellet-injector geometry, and the toroidal "
                 "position of every diagnostic channel that stores one.",
-    ids=("wall", "equilibrium", "lh_antennas", "ec_launchers", "pellets",
+    ids=("wall", "equilibrium", "pf_active", "lh_antennas", "ec_launchers", "pellets",
          "magnetics", "thomson_scattering", "charge_exchange", "langmuir_probes",
-         "barometry", "interferometer", "soft_x_rays", "bolometer", "spectrometer_uv"),
+         "barometry", "interferometer", "soft_x_rays", "bolometer", "spectrometer_uv",
+         "nbi", "coils_non_axisymmetric"),
     required_paths=(),
     optional_paths=("wall.description_2d.{i}.limiter.unit.{j}.outline.r",
                     "equilibrium.time_slice.{i}.boundary.outline.r",
@@ -616,6 +621,68 @@ def coil_3d_geometry3d(
     return render_geometry_3d_layers(model, ax=ax, show=show, **style)
 
 
+_SXR_TOROIDAL_PATHS = tuple(
+    f"soft_x_rays.channel.{{i}}.line_of_sight.{point}.{axis}"
+    for point in ("first_point", "second_point") for axis in ("r", "phi", "z")
+)
+
+
+@renderer(
+    domain="soft_x_rays", view="geometry", quantity="3d", model=Geometry3DLayers,
+    subject="soft_x_rays",
+    description="Soft X-ray detector lines of sight in machine Cartesian coordinates.",
+    ids=("soft_x_rays",), required_paths=_SXR_TOROIDAL_PATHS,
+)
+def soft_x_rays_geometry_3d(
+    model: Geometry3DLayers, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw the Soft X-ray lines of sight in three dimensions.
+
+    Interpretation
+    --------------
+    Each segment joins the measured or assigned detector endpoints in machine
+    Cartesian space. Sight lines in separate toroidal planes can be compared
+    without projecting them onto the same poloidal section.
+
+    Limitations
+    -----------
+    Only channels with R, Z and toroidal angle at both endpoints are shown.
+    Positions carry the survey or installation uncertainty of the input IDS.
+
+    See Also
+    --------
+    soft_x_rays_geometry_topview : projection onto the machine X–Y plane.
+    """
+    return render_geometry_3d_layers(model, ax=ax, show=show, **style)
+
+
+@_geometry_renderer(
+    domain="soft_x_rays", subject="soft_x_rays", quantity="topview",
+    description="Soft X-ray detector lines of sight projected onto the machine X–Y plane.",
+    ids=("soft_x_rays",), required_paths=_SXR_TOROIDAL_PATHS,
+)
+def soft_x_rays_geometry_topview(
+    model: GeometryLayers, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw the Soft X-ray lines of sight as seen from above.
+
+    Interpretation
+    --------------
+    The machine X–Y plane shows the azimuth of each chord around the vessel.
+    Chords in the same toroidal plane can lie on top of one another.
+
+    Limitations
+    -----------
+    The projection removes height. Only channels with complete Cartesian
+    geometry at both endpoints enter the view.
+
+    See Also
+    --------
+    soft_x_rays_geometry_3d : the same chords with height retained.
+    """
+    return render_geometry_layers(model, ax=ax, show=show, **style)
+
+
 @renderer(
     domain="machine", view="geometry3d", model=Geometry3DLayers,
     subject="machine",
@@ -624,7 +691,7 @@ def coil_3d_geometry3d(
                 "diagnostic channel that stores r, phi and z.",
     ids=("wall", "pf_active", "coils_non_axisymmetric", "equilibrium", "magnetics",
          "thomson_scattering", "charge_exchange", "langmuir_probes", "barometry",
-         "interferometer", "soft_x_rays", "bolometer", "spectrometer_uv"),
+         "interferometer", "soft_x_rays", "bolometer", "spectrometer_uv", "ec_launchers", "nbi"),
     required_paths=(),
     optional_paths=("wall.description_2d.{i}.limiter.unit.{j}.outline.r",
                     "pf_active.coil.{i}.element.{j}.geometry.geometry_type",

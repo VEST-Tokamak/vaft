@@ -149,7 +149,8 @@ def test_the_filterscope_shares_the_cameras_port():
     assert CHANNEL_NAMES[1].startswith("O-I")
 
 
-def test_the_filterscope_writes_only_the_coordinate_it_knows():
+@pytest.mark.parametrize("shot", [12345, 46967])
+def test_the_filterscope_writes_only_the_coordinate_it_knows(shot):
     """phi, and deliberately not an invented R and Z beside it."""
     from unittest.mock import patch
 
@@ -168,8 +169,11 @@ def test_the_filterscope_writes_only_the_coordinate_it_knows():
         side_effect=lambda shot, field, raw_source=None: (time, _np.zeros_like(time)),
     ):
         ods = {}
-        vfit_filterscope(ods, 12345, 0.0, 0.1, 1e-3, target_time=time)
+        vfit_filterscope(ods, shot, 0.0, 0.1, 1e-3, target_time=time)
 
+    if shot == 46967:
+        comment = ods["spectrometer_uv"]["ids_properties"]["comment"]
+        assert '"angle_deg": 14' in comment and '"cell": "V91"' in comment
     expected = port_phi(FILTERSCOPE_PORT)
     for channel in CHANNEL_NAMES:
         base = ods["spectrometer_uv"]["channel"][channel]["line_of_sight"]["first_point"]

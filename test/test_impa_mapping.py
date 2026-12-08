@@ -255,6 +255,54 @@ def test_mapped_impa_probes_carry_hall_metadata_and_geometry():
     assert status["provenance"]["reference_shot_used"] is False
 
 
+def test_midplane_bz_leakage_tilts_toward_phi_in_the_3d_sensitive_axis(monkeypatch):
+    import dataclasses
+    from importlib import import_module
+
+    from vaft.plot.machine_geometry import machine_geometry_registry
+
+    mapper = import_module("vaft.machine_mapping.impa")
+    result, inputs = mapper.process_impa_shot(REFERENCE_SHOT, raw_source=IMPA_SAMPLE)
+    angles = np.zeros_like(result.crosstalk.angle_deg)
+    angles[:2] = [10.0, -10.0]
+    fit = dataclasses.replace(result.crosstalk, angle_deg=angles, sin_angle=np.sin(np.deg2rad(angles)))
+    monkeypatch.setattr(mapper, "process_impa_shot", lambda *args, **kwargs: (
+        dataclasses.replace(result, crosstalk=fit), inputs,
+    ))
+    monkeypatch.setattr(mapper, "_bz_channel_status", lambda *args: (0, "accepted test fit"))
+    ods = ODS()
+    status = mapper.impa(ods, REFERENCE_SHOT, raw_source=IMPA_SAMPLE)
+    axes = [record for record in machine_geometry_registry(ods, families=("b_field_pol_probe",))
+            if record.semantic == "directed_axis"]
+    assert len(axes) == REFERENCE_CHANNELS
+    for index, angle in enumerate(angles[:2]):
+        axis = axes[index]
+        phi = axis.phi[0]
+        radial = np.array([np.cos(phi), np.sin(phi), 0])
+        toroidal = np.array([-np.sin(phi), np.cos(phi), 0])
+        assert axis.direction_xyz @ radial == pytest.approx(0.0, abs=1e-12)
+        assert axis.direction_xyz @ toroidal == pytest.approx(np.sin(np.deg2rad(angle)))
+        assert ods[f"magnetics.b_field_pol_probe.{index}.toroidal_angle"] == pytest.approx(np.pi / 2)
+    np.testing.assert_allclose(
+        list(status["bz_channels"].values())[0]["sensitive_axis_r_phi_z"],
+        [0, np.sin(np.deg2rad(10)), np.cos(np.deg2rad(10))],
+    )
+
+
+def test_upper_impa_reference_limits_are_only_assigned_to_documented_shots():
+    from vaft.machine_mapping.impa import resolve_upper_impa_geometry
+
+    old = resolve_upper_impa_geometry(45803)
+    assert old["reported_r_m"] == .32 and old["installation_alignment"] is None
+    settings = resolve_upper_impa_geometry(48449)
+    alignment = settings["installation_alignment"]
+    assert settings["reported_r_m"] == .50
+    assert alignment["yaw_magnitude_deg"] == [2, 5]
+    assert alignment["maximum_pitch_magnitude_deg"] == .15
+    assert alignment["roll_deg"] is None and alignment["signed_angles"] is False
+    assert resolve_upper_impa_geometry(48453) is None
+
+
 def test_a_valid_shot_gets_a_field_waveform_and_a_rejected_one_does_not():
     good = ODS(consistency_check=False)
     good_status = impa(good, REFERENCE_SHOT, 0.10, 0.60, 4.0e-5, raw_source=IMPA_SAMPLE)

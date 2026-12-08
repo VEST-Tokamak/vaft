@@ -21,10 +21,12 @@ import numpy as np
 import pandas as pd
 import yaml
 
+from vaft.database.filedb import FileDB
 from vaft.process.soft_x_rays import sxr_offset_baseline
 
+from .axuv import _append_axuv, _axuv_shot_dir, _read_axuv
 from .conventions import clock_angle_to_toroidal_angle
-from .machine_history import sxr_hxr_trigger_fallback_shots
+from .machine_history import sxr_hxr_trigger_fallback_shots, sxr_mapping_history
 from .utils import path_exists, resolve_data_root, set_path
 
 # ``sample_v3.py`` records a waveform relative to its digitizer trigger and
@@ -41,6 +43,8 @@ DEFAULT_SAMPLE_RATES: dict[str, float] = {
 }
 # Kept as a compatibility alias for callers that explicitly build a 22577 axis.
 DEFAULT_SAMPLE_RATE = DEFAULT_SAMPLE_RATES["22577"]
+# The two VEST VX2740 digitizers each have 64 physical ADC inputs.
+_DIGITIZER_INPUT_COUNTS = {"17592": 64, "22577": 64}
 
 # The `phi` column of vaft/data/geometry/line_of_sight_endpoints.csv holds a
 # VEST *clock* angle, not IMAS phi, and is converted on read.
@@ -49,19 +53,12 @@ DEFAULT_SAMPLE_RATE = DEFAULT_SAMPLE_RATES["22577"]
 # coordinates -- 0 is its own reflection -- and agrees with the port-status
 # document's `12MM10 : Soft X-ray`. That one is right however it was meant.
 #
-# DAQ 22577 (bottom, lowermid) carries 120, and this is the PROVISIONAL part
-# (Open: #746, no installation record). Reading it as a clock angle makes it
-# 4 o'clock, hence phi = 240, and that is the reading taken here because every
-# other legacy angle checked against the port table was a clock angle written into an IMAS field -- the interferometer's
-# 5.240 rad and all three Mirnov arrays. But the port document lists soft X-ray
-# only at 12MM10, 1T6 and 12T6, so 4 o'clock is not corroborated; if the column
-# was in fact already IMAS phi, the right answer is 120 and this conversion is
-# wrong for these two arrays. Either way the document does not record an SXR
-# array where this one sits, so it is likely out of date for this system.
+# DAQ 22577 (bottom, lowermid) carries 120. Rev8 assigns 4ML10 to SXR,
+# and the 2026-07-27 operation meeting (slide 4) lists lowermid and bottom
+# under SXR 4. This supports reading 120 as a clock angle, yielding phi = 240.
+# The exact bottom flange and array survey coordinates remain unverified.
 SXR_GEOMETRY_PHI_IS_VEST_CLOCK_ANGLE = True
-"""PROVISIONAL (see the note above): the geometry table's ``phi`` column is read as a
-VEST clock angle and negated into IMAS phi. Set ``False`` if the SXR
-installation record shows the column was already IMAS phi."""
+"""The geometry table's ``phi`` column is read as a VEST clock angle."""
 DEFAULT_TIME_OFFSET = 0.0
 DEFAULT_ENERGY_BAND = (0.0, 20_000.0)
 PACKAGED_GEOMETRY_TABLE = "geometry/line_of_sight_endpoints.csv"
@@ -98,6 +95,7 @@ class SXRDigitizerBlock:
     filter_material: str | None = None
     filter_thickness_m: float | None = None
     reverse_spatial_order: bool = False
+    first_channel: int = 1
 
 
 @dataclass(frozen=True)
@@ -215,6 +213,7 @@ def _digitizer_file_candidates(
         root / "soft_x_rays",
         root / "raw",
         root / str(int(shot)),
+        root / "legacy" / "soft_x_rays" / str(int(shot)),
     ]
     return [directory / f"{stem}{suffix}" for directory in directories for suffix in (".h5", ".csv")]
 
@@ -260,10 +259,49 @@ def _discover_digitizer_files(shot: int, data_root: str | Path | None = None) ->
     return found
 
 
-def _daq_label_from_filename(path: str | Path, shot: int) -> str | None:
-    """Infer a DAQ label from the standard digitizer filename, if present."""
-    match = re.fullmatch(rf"digitizer_(.+)_{int(shot)}\.(?:csv|h5)", Path(path).name)
-    return match.group(1) if match else None
+def _digitizer_filename_identity(path: str | Path) -> tuple[int, str] | None:
+    match = re.fullmatch(r"digitizer_(.+)_([0-9]+)\.(?:csv|h5)", Path(path).name, re.IGNORECASE)
+    return (int(match.group(2)), match.group(1)) if match else None
+
+
+def _digitizer_channel_rows(
+    path: Path, shot: int, label: str, *, channels_as_rows: bool,
+) -> int | None:
+    """Check source identity before mapping and read packed-file dimensions."""
+    requested = (int(shot), label)
+    filename_identity = _digitizer_filename_identity(path)
+    if filename_identity is not None and filename_identity != requested:
+        raise ValueError(
+            f"SXR digitizer identity mismatch in filename {path}: "
+            f"requested shot {shot}, DAQ {label}; found shot {filename_identity[0]}, DAQ {filename_identity[1]}."
+        )
+    if path.suffix.lower() != ".h5":
+        return None
+
+    from vaft.database.digitizer_hdf5 import inspect_digitizer_hdf5
+
+    attrs, shape = inspect_digitizer_hdf5(path)
+    if (attrs.get("shot"), attrs.get("daq_label")) != requested:
+        raise ValueError(
+            f"SXR digitizer identity mismatch in HDF5 metadata for {path}: "
+            f"requested shot {shot}, DAQ {label}; found shot {attrs.get('shot')!r}, DAQ {attrs.get('daq_label')!r}."
+        )
+    if len(shape) != 2 or not all(shape):
+        raise ValueError(f"Malformed SXR digitizer file {path}: expected a non-empty 2D array.")
+    return shape[0 if channels_as_rows else 1]
+
+
+def _repeated_acquisition_note(label: str, rows: int, path: Path) -> str:
+    limit = _DIGITIZER_INPUT_COUNTS.get(label)
+    if limit is None or rows <= limit:
+        return ""
+    note = (
+        f"Possible repeated acquisition: {rows} archived channel rows exceed "
+        f"the {limit} physical inputs on DAQ {label}. "
+        "Acquisition boundaries are unverified; archived rows are kept in order."
+    )
+    warnings.warn(f"{path}: {note}", RuntimeWarning, stacklevel=3)
+    return note
 
 
 def _packaged_geometry_table_path() -> Path:
@@ -429,6 +467,18 @@ def resolve_sxr_geometry_root(geometry_root: str | Path | None = None) -> Path |
     return None
 
 
+def _geometry_for_revision(
+    geometry_root: str | Path | None, revision: Mapping[str, Any]
+) -> str | Path | None:
+    """Select the endpoint table unless the caller provided a geometry source."""
+    if geometry_root is not None or revision["table"] is None:
+        return geometry_root
+    from vaft.data.resources import data_path
+
+    table = Path(revision["table"])
+    return table if table.is_absolute() else data_path(table.as_posix())
+
+
 
 def _geometry_phi_to_imas(stored_rad: float) -> float:
     """Convert the geometry table's stored angle to an IMAS toroidal angle.
@@ -474,6 +524,9 @@ def load_sxr_geometry_table(geometry_table: str | Path | None = None) -> dict[tu
 def sxr_sightlines(
     arrays: Sequence[str] | None = None,
     geometry_table: str | Path | None = None,
+    *,
+    shot: int | None = None,
+    info_file: str | Path | None = None,
 ):
     """The VEST SXR chords as :class:`vaft.process.line_of_sight.Sightlines`.
 
@@ -488,6 +541,11 @@ def sxr_sightlines(
     """
     from vaft.process.line_of_sight import Sightlines
 
+    if shot is not None and geometry_table is None:
+        revision = sxr_mapping_history(shot, info_file=info_file)["los"]
+        if not revision["enabled"]:
+            raise FileNotFoundError(f"Shot {shot} has no verified SXR LOS table")
+        geometry_table = _geometry_for_revision(None, revision)
     table = load_sxr_geometry_table(geometry_table)
     if not table:
         raise FileNotFoundError("no SXR geometry table could be resolved")
@@ -544,31 +602,74 @@ def build_time_axis(
     return np.arange(samples, dtype=float) / float(sample_rate) + float(time_offset)
 
 
-def default_channel_map(daq_label: str | int, n_channels: int) -> list[dict[str, Any]]:
-    """Return default VEST SXR digitizer-to-array channel metadata."""
-    label = str(daq_label)
+def default_channel_map(
+    daq_label: str | int,
+    n_channels: int,
+    *,
+    shot: int | None = None,
+    info_file: str | Path | None = None,
+) -> list[dict[str, Any]]:
+    """Return the shot's digitizer mapping, or the legacy defaults without a shot."""
+    history = sxr_mapping_history(shot, info_file=info_file) if shot is not None else None
+    return _channel_map_for_history(str(daq_label), n_channels, history)
+
+
+def _filter_for_input(
+    filters: Mapping[str, Any],
+    label: str,
+    source_column: int,
+    array: str | None,
+    default: Mapping[str, Any] | None = None,
+) -> Mapping[str, Any] | None:
+    by_input = filters.get("by_input", {}).get(label, {})
+    array_window = filters.get("by_array", {}).get(array, default)
+    return by_input.get(source_column, by_input.get(str(source_column), array_window))
+
+
+def _channel_map_for_history(
+    label: str, n_channels: int, history: Mapping[str, Any] | None,
+) -> list[dict[str, Any]]:
+    blocks = DEFAULT_DIGITIZER_ARRAYS.get(label, ())
+    if history is not None and label in history["wiring"]["blocks"]:
+        blocks = tuple(SXRDigitizerBlock(**block) for block in history["wiring"]["blocks"][label])
+    filters = history["filters"] if history is not None else {}
     mapping: list[dict[str, Any]] = []
     used: set[int] = set()
 
-    for block in DEFAULT_DIGITIZER_ARRAYS.get(label, ()):  # known DAQs
+    physical_channels: set[tuple[str, int, str | None]] = set()
+    for block in blocks:
         spec = DEFAULT_ARRAY_SPECS[block.array]
+        if (block.start < 0 or block.count < 1 or block.first_channel < 1
+                or block.first_channel + block.count - 1 > spec.channels):
+            raise ValueError(f"Invalid SXR wiring block for digitizer {label}: {block}")
         for offset in range(block.count):
             source_column = block.start + offset
             if source_column >= n_channels:
                 continue
-            array_channel = block.count - offset if block.reverse_spatial_order else offset + 1
-            filter_label = f" {block.filter_material}" if block.filter_material else ""
+            if source_column in used:
+                raise ValueError(f"Overlapping SXR wiring on digitizer {label}, input {source_column}")
+            array_offset = block.count - 1 - offset if block.reverse_spatial_order else offset
+            array_channel = block.first_channel + array_offset
+            default_window = {"material": block.filter_material, "thickness_m": block.filter_thickness_m}
+            window = _filter_for_input(filters, label, source_column, block.array, default_window)
+            material = window["material"] if window is not None else None
+            thickness = window["thickness_m"] if window is not None else None
+            filter_label = f" {material}" if material else ""
+            channel_key = (block.array, array_channel, material)
+            if channel_key in physical_channels:
+                raise ValueError(f"Duplicate SXR physical channel on digitizer {label}: {channel_key}")
+            physical_channels.add(channel_key)
             entry: dict[str, Any] = {
                 "source_column": source_column,
                 "daq_label": label,
                 "array": block.array,
                 "array_channel": array_channel,
                 "name": f"{spec.label}{filter_label} Ch {array_channel}",
-                "identifier": f"{label}:{block.array}:{block.filter_material or 'none'}:{array_channel}",
+                "identifier": f"{label}:{block.array}:{material or 'none'}:{array_channel}",
             }
-            if block.filter_material is not None:
-                entry["filter_material"] = block.filter_material
-                entry["filter_thickness_m"] = block.filter_thickness_m
+            if material is not None:
+                entry["filter_material"] = material
+                entry["filter_thickness_m"] = thickness
             mapping.append(entry)
             used.add(source_column)
 
@@ -582,7 +683,7 @@ def default_channel_map(daq_label: str | int, n_channels: int) -> list[dict[str,
                 "daq_label": label,
                 "array": None,
                 "array_channel": None,
-                "name": f"Digitizer {label} Ch {channel_number}",
+                "name": f"Digitizer {label} Ch {channel_number} (wiring unverified)",
                 "identifier": f"{label}:digitizer:{channel_number}",
             }
         )
@@ -716,15 +817,18 @@ def vfit_soft_x_rays_static(
     channel_offset: int = 0,
     homogeneous_time: bool = True,
     geometry_root: str | Path | None = None,
-    energy_band: tuple[float, float] = DEFAULT_ENERGY_BAND,
+    geometry_enabled: bool = True,
+    energy_band: tuple[float, float] | None = None,
     phi: float = 0.0,
     brightness_scale: float = 1.0,
 ) -> None:
     """Fill static ``soft_x_rays`` IDS metadata and LOS geometry."""
     del brightness_scale  # documented in dynamic data; kept here for call symmetry
-    geometry_table_path = resolve_sxr_geometry_table(geometry_root)
+    geometry_table_path = resolve_sxr_geometry_table(geometry_root) if geometry_enabled else None
     geometry_table = load_sxr_geometry_table(geometry_table_path) if geometry_table_path else {}
-    resolved_geometry = None if geometry_table else resolve_sxr_geometry_root(geometry_root)
+    resolved_geometry = (
+        resolve_sxr_geometry_root(geometry_root) if geometry_enabled and not geometry_table else None
+    )
     set_path(ods, "soft_x_rays.ids_properties.homogeneous_time", int(homogeneous_time))
     set_path(ods, "soft_x_rays.ids_properties.name", "VEST soft X-ray arrays")
     set_path(
@@ -734,15 +838,19 @@ def vfit_soft_x_rays_static(
     )
     set_path(ods, "soft_x_rays.ids_properties.creation_date", datetime.now(timezone.utc).isoformat())
 
-    lower, upper = energy_band
     for idx, item in enumerate(_normalise_channel_map(channel_map), start=channel_offset):
         name = str(item.get("name") or f"SXR Ch {idx + 1}")
         identifier = str(item.get("identifier") or name)
         prefix = f"soft_x_rays.channel.{idx}"
         set_path(ods, f"{prefix}.name", name)
         set_path(ods, f"{prefix}.identifier", identifier)
-        set_path(ods, f"{prefix}.energy_band.0.lower_bound", float(lower))
-        set_path(ods, f"{prefix}.energy_band.0.upper_bound", float(upper))
+        band = energy_band
+        if band is None and item.get("array") and item.get("array_channel"):
+            band = DEFAULT_ENERGY_BAND
+        if band is not None:
+            lower, upper = band
+            set_path(ods, f"{prefix}.energy_band.0.lower_bound", float(lower))
+            set_path(ods, f"{prefix}.energy_band.0.upper_bound", float(upper))
         if item.get("etendue") is not None:
             set_path(ods, f"{prefix}.etendue", float(item["etendue"]))
         _set_filter_metadata(ods, prefix, item)
@@ -867,9 +975,13 @@ def _normalise_source_map(
     daq_label: str,
     data: np.ndarray,
     channel_map: Sequence[Mapping[str, Any]] | None,
+    history: Mapping[str, Any],
 ) -> list[dict[str, Any]]:
     """Fill source metadata and reject ambiguous channels before writing an IDS."""
-    mapping = list(channel_map) if channel_map is not None else default_channel_map(daq_label, data.shape[1])
+    mapping = (
+        list(channel_map) if channel_map is not None
+        else _channel_map_for_history(daq_label, data.shape[1], history)
+    )
     prepared: list[dict[str, Any]] = []
     identifiers: set[str] = set()
     source_columns: set[int] = set()
@@ -882,6 +994,11 @@ def _normalise_source_map(
         entry.setdefault("identifier", str(entry["name"]))
         identifier = str(entry["identifier"])
         source_column = int(entry["source_column"])
+        if channel_map is not None and "filter_material" not in entry and "filter_thickness_m" not in entry:
+            window = _filter_for_input(history["filters"], daq_label, source_column, entry.get("array"))
+            if window is not None:
+                entry["filter_material"] = window["material"]
+                entry["filter_thickness_m"] = window["thickness_m"]
         if identifier in identifiers:
             raise ValueError(
                 f"Duplicate SXR channel identifier {identifier!r} for digitizer {daq_label}."
@@ -902,19 +1019,20 @@ def soft_x_rays(
     data_root: str | Path | None = None,
     digitizer_file: str | Path | None = None,
     geometry_root: str | Path | None = None,
+    info_file: str | Path | None = None,
     channel_map: Sequence[Mapping[str, Any]] | None = None,
     channel_maps: Mapping[str | int, Sequence[Mapping[str, Any]]] | None = None,
     sample_rate: float | None = None,
     time_offset: float | None = None,
     time_reference: str = "auto",
     trigger_settings_path: str | Path | None = None,
-    energy_band: tuple[float, float] = DEFAULT_ENERGY_BAND,
+    energy_band: tuple[float, float] | None = None,
     brightness_scale: float = 1.0,
     baseline_range: tuple[int | None, int | None] | None = None,
     polarity: float = 1.0,
     channels_as_rows: bool = True,
 ) -> None:
-    """Populate one shot-level SXR IDS from all available digitizer files.
+    """Populate one shot-level SXR IDS from digitizer and verified AXUV archives.
 
     With no ``daq_label`` this is the canonical API: all supported SXR files
     found for ``shot`` are appended in DAQ-label/source-column order.  Pass a
@@ -928,39 +1046,85 @@ def soft_x_rays(
     packaged diagnostic trigger settings.  Use ``time_reference='archive'``
     for a zero-origin archive axis, or provide ``time_offset`` to override
     either convention explicitly.
+
+    Wiring, filters and LOS are resolved independently from VEST machine
+    history. Explicit wiring, filter and geometry values override their
+    respective revisions. The default energy band applies to channels with
+    a physical array and channel assignment; digitizer-only traces retain
+    their waveforms and have no default energy band.
+    Standard filenames and HDF5 metadata must match the requested shot and
+    digitizer. Sources exceeding the digitizer input count are flagged as
+    possible repeated acquisitions and mapped in their archived row order.
+    With a FileDB root (explicit or configured), the automatic lookup also
+    includes verified legacy AXUV channels. Each retains the archived time
+    and voltage. Digitizer-specific options apply to digitizer files only.
     """
+    if time_reference not in {"auto", "archive"}:
+        raise ValueError("time_reference must be 'auto' or 'archive'.")
+    axuv_record = None
     if digitizer_file is not None:
-        inferred_label = _daq_label_from_filename(digitizer_file, shot)
         if daq_label is None:
-            if inferred_label is None:
+            identity = _digitizer_filename_identity(digitizer_file)
+            if identity is None:
                 raise ValueError(
                     "daq_label is required when digitizer_file does not use "
                     "digitizer_{daq}_{shot}.csv/.h5 naming."
                 )
-            daq_label = inferred_label
+            daq_label = identity[1]
         sources = [
             (str(daq_label), _resolve_digitizer_file(shot, daq_label, data_root, digitizer_file))
         ]
     elif daq_label is not None:
         sources = [(str(daq_label), _resolve_digitizer_file(shot, daq_label, data_root))]
     else:
-        sources = _discover_digitizer_files(shot, data_root)
-        if not sources:
+        root = None
+        if data_root is not None:
+            root = Path(data_root).expanduser()
+            if root.name == "soft_x_rays" and root.parent.name == "legacy":
+                root = root.parent.parent
+        elif os.environ.get(FileDB.canonical_environment_variable):
+            root = FileDB.from_config().root
+        sources = _discover_digitizer_files(shot, root)
+        if root is not None:
+            shot_dir = _axuv_shot_dir(FileDB(root), shot)
+            if shot_dir.exists() or shot_dir.is_symlink():
+                axuv_record = _read_axuv(shot_dir, shot)
+            if not sources and data_root is not None and root != Path(data_root).expanduser():
+                sources = _discover_digitizer_files(shot, data_root)
+            if not sources and axuv_record is None and data_root is None:
+                sources = _discover_digitizer_files(shot)
+        if not sources and axuv_record is None:
             raise FileNotFoundError(
-                f"No supported SXR digitizer files found for shot {int(shot)}. "
+                f"No supported SXR digitizer files or verified AXUV archive found for shot {int(shot)}. "
                 "Provide data_root, digitizer_file, or daq_label for an explicit source."
             )
+        if not sources:
+            if any(arg is not None for arg in (
+                channel_map, channel_maps, sample_rate, time_offset, baseline_range, geometry_root,
+            )) or brightness_scale != 1.0 or polarity != 1.0:
+                raise ValueError("AXUV-only shots use archived time and voltage without digitizer overrides")
+            _append_axuv(ods, axuv_record)
+            return
 
     if channel_map is not None and len(sources) > 1:
         raise ValueError(
             "channel_map applies to one DAQ; use channel_maps when mapping multiple digitizers."
         )
-    if time_reference not in {"auto", "archive"}:
-        raise ValueError("time_reference must be 'auto' or 'archive'.")
-
+    source_rows = {
+        label: _digitizer_channel_rows(path, shot, label, channels_as_rows=channels_as_rows)
+        for label, path in sources
+    }
+    source_notes = {
+        label: _repeated_acquisition_note(label, source_rows[label], path)
+        for label, path in sources if source_rows[label] is not None
+    }
     normalised_channel_maps = {
         str(label): mapping for label, mapping in (channel_maps or {}).items()
     }
+    history = sxr_mapping_history(shot, info_file=info_file)
+    los = history["los"]
+    geometry_enabled = geometry_root is not None or los["enabled"]
+    selected_geometry = _geometry_for_revision(geometry_root, los)
     existing_identifiers = _existing_sxr_channel_identifiers(ods)
     channel_offset = _existing_sxr_channel_count(ods)
     homogeneous_time = len(sources) == 1 and channel_offset == 0
@@ -973,8 +1137,6 @@ def soft_x_rays(
             if not isinstance(ods, dict)
             else ods["soft_x_rays"]["ids_properties"]["comment"]
         )
-    if not homogeneous_time:
-        _clear_sxr_global_time(ods)
     source_details: list[str] = []
 
     for label, source_file in sources:
@@ -987,11 +1149,13 @@ def soft_x_rays(
                 f"Malformed SXR digitizer file {source_file}: "
                 "expected a finite, non-empty 2D array."
             )
+        if label not in source_notes:
+            source_notes[label] = _repeated_acquisition_note(label, data.shape[1], source_file)
 
         mapping_for_source = channel_map if channel_map is not None else (
             normalised_channel_maps.get(label) if channel_maps is not None else None
         )
-        mapping = _normalise_source_map(label, data, mapping_for_source)
+        mapping = _normalise_source_map(label, data, mapping_for_source, history)
         mapping = [item for item in mapping if str(item["identifier"]) not in existing_identifiers]
         if not mapping:
             continue
@@ -1005,12 +1169,15 @@ def soft_x_rays(
             alignment = SXRTimeAlignment(0.0, "trigger_relative", "Archive trigger-relative time requested.")
         time = build_time_axis(data.shape[0], sample_rate=resolved_rate, time_offset=alignment.offset_seconds)
 
+        if not homogeneous_time:
+            _clear_sxr_global_time(ods)
         vfit_soft_x_rays_static(
             ods,
             channel_map=mapping,
             channel_offset=channel_offset,
             homogeneous_time=homogeneous_time,
-            geometry_root=geometry_root,
+            geometry_root=selected_geometry,
+            geometry_enabled=geometry_enabled,
             energy_band=energy_band,
             brightness_scale=brightness_scale,
         )
@@ -1027,12 +1194,17 @@ def soft_x_rays(
         )
         channel_offset += len(mapping)
         existing_identifiers.update(str(item["identifier"]) for item in mapping)
-        source_details.append(
+        detail = (
             f"{label}:{source_file} sample_rate_hz={resolved_rate:g}; "
             f"time_alignment={alignment.source}"
         )
+        if source_notes[label]:
+            detail += f". {source_notes[label]}"
+        source_details.append(detail)
 
-    if sources and not source_details:
+    if not source_details:
+        if axuv_record is not None:
+            _append_axuv(ods, axuv_record)
         return
     all_sources = list(dict.fromkeys([*existing_sources, *(str(path) for _, path in sources)]))
     set_path(ods, "soft_x_rays.ids_properties.source", "; ".join(all_sources))
@@ -1040,6 +1212,11 @@ def soft_x_rays(
         "VEST SXR digitizer data; relative calibrated signal proxy, not absolute brightness. "
         f"Sources: {'; '.join(source_details)}."
     )
+    for name, revision in history.items():
+        bounds = revision["selection"]["revision_bounds"]
+        if bounds is not None:
+            evidence = revision["evidence"].encode("ascii", "backslashreplace").decode("ascii")
+            new_comment += f" {name} revision {bounds}: {evidence}"
     set_path(
         ods,
         "soft_x_rays.ids_properties.comment",
@@ -1047,6 +1224,8 @@ def soft_x_rays(
         if existing_comment
         else new_comment,
     )
+    if axuv_record is not None:
+        _append_axuv(ods, axuv_record)
 
 
 def soft_x_rays_from_digitizer_csv(

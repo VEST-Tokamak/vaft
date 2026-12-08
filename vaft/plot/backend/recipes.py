@@ -858,7 +858,9 @@ MACHINE_DIAGNOSTICS = (
     "interferometer", "langmuir_probes",
 )
 MACHINE_OVERLAYS = ("coils", "passive", "wall", "diagnostics", *MACHINE_DIAGNOSTICS,
-                    "coils_non_axisymmetric", "ec_launchers", "nbi", "equilibrium_section")
+                    "coils_non_axisymmetric", "ec_launchers", "nbi", "equilibrium_section",
+                    "helicity_injection", "movable_limiter", "gas_injection", "ec_launcher_hypotheses",
+                    "nbi_see", "mach_probe")
 DEFAULT_MACHINE_OVERLAYS = ("coils", "passive", "wall", "diagnostics")
 
 
@@ -1439,15 +1441,19 @@ def _topview_reads() -> tuple[str, ...]:
     # Each family is declared in its DD shape: charge exchange stores time
     # traces, the others static coordinates; only interferometer reflects.
     for container, leaf in (("thomson_scattering.channel", ""), ("charge_exchange.channel", ".data"),
-                            ("langmuir_probes.embedded", "")):
+                            ("langmuir_probes.embedded", ""), ("barometry.gauge", ""),
+                            ("magnetics.b_field_pol_probe", ""), ("magnetics.b_field_tor_probe", "")):
         reads += [f"{container}.{{i}}.position.{coordinate}{leaf}" for coordinate in ("r", "z", "phi")]
         reads.append(f"{container}.{{i}}.name")
     for container, endpoints in (("interferometer.channel", ("first_point", "second_point", "third_point")),
-                                 ("soft_x_rays.channel", ("first_point", "second_point"))):
+                                 ("soft_x_rays.channel", ("first_point", "second_point")),
+                                 ("bolometer.channel", ("first_point", "second_point")),
+                                 ("spectrometer_uv.channel", ("first_point", "second_point"))):
         for endpoint in endpoints:
             for coordinate in ("r", "z", "phi"):
                 reads.append(f"{container}.{{i}}.line_of_sight.{endpoint}.{coordinate}")
         reads += [f"{container}.{{i}}.name", f"{container}.{{i}}.identifier"]
+    reads += ["magnetics.flux_loop.{i}.name"]
     for coordinate in ("r", "z", "phi"):
         reads += [f"ec_launchers.beam.{{i}}.launching_position.{coordinate}",
                   f"nbi.unit.{{i}}.beamlets_group.{{j}}.position.{coordinate}"]
@@ -3726,7 +3732,8 @@ def _build_machine_poloidal(ods: Any, **options: Any) -> GeometryLayers:
         layers.extend(_build_passive_structure_geometry(ods).layers)
     if "coils" in names and entry_supports(ods, "pf_coil_geometry_poloidal"):
         layers.extend(_build_pf_coil_geometry(ods, collective=True).layers)
-    if "magnetics" in names and entry_supports(ods, "magnetics_geometry_poloidal"):
+    if ("magnetics" in names and options.get("geometry_families") is None
+            and entry_supports(ods, "magnetics_geometry_poloidal")):
         layers.extend(_build_geometry(
             ods, RECIPES["magnetics_geometry_poloidal"],
             **{k: v for k, v in options.items() if k != "overlay"},
@@ -4014,6 +4021,13 @@ def _build_machine_topview(
                     style={"color": "feature:wall", "lw": 1.0},
                 )
             )
+    if options.get("geometry_families") is not None:
+        rings_by_radius = {}
+        for ring in _pf_coil_rings(ods):
+            rings_by_radius.setdefault(round(float(np.hypot(ring.x[0], ring.y[0])), 9), ring)
+        layers.extend(GeometryLayer(
+            r=ring.x, z=ring.y, label="PF coils" if index == 0 else "", style=ring.style,
+        ) for index, ring in enumerate(rings_by_radius.values()))
     if _has(ods, "equilibrium") and not _exclude_crossshot_equilibrium(ods, options):
         try:
             layers.extend(_build_equilibrium_topview(ods, time_slice=time_slice).layers)
@@ -5223,6 +5237,27 @@ def _toroidal_ring_3d(radius: float, height: float) -> tuple[np.ndarray, np.ndar
     return cylindrical_to_cartesian(radius, _MACHINE_3D_RING, height)
 
 
+def _pf_coil_rings(ods: Any) -> list[Geometry3DLayer]:
+    """Represent each axisymmetric PF coil group by a ring at its centre."""
+    layers = []
+    labelled_pf = False
+    for index in range(_count(ods, "pf_active.coil")):
+        outlines = _element_outlines(ods, f"pf_active.coil.{index}")
+        if not outlines:
+            continue
+        name = _channel_label(ods, "pf_active.coil.{i}.name", index, f"PF{index + 1}")
+        # One ring per spatially separate group: an up/down pair is two rings.
+        for part, (r_group, z_group) in enumerate(_element_groups(outlines)):
+            x, y, height = _toroidal_ring_3d(float(r_group.mean()), float(z_group.mean()))
+            layers.append(Geometry3DLayer(
+                x=x, y=y, z=height, label="" if labelled_pf else "PF coils",
+                style={"color": "feature:coil", "lw": 1.2},
+                group=f"machine/pf_active/{str(name).replace('/', '-')}/{part}",
+            ))
+            labelled_pf = True
+    return layers
+
+
 def _outline_cuts_3d(
     r: np.ndarray, z: np.ndarray, *, label: str, group: str, style: Mapping[str, Any]
 ) -> list[Geometry3DLayer]:
@@ -5334,21 +5369,7 @@ def _build_machine_3d(ods: Any, *, time_slice: int = 0, **options: Any) -> Geome
             x, y, height = _toroidal_ring_3d(r[position], z[position])
             layers.append(Geometry3DLayer(x=x, y=y, z=height, style=wall_style,
                                           group=f"{group}/{where} ring"))
-    labelled_pf = False
-    for index in range(_count(ods, "pf_active.coil")):
-        outlines = _element_outlines(ods, f"pf_active.coil.{index}")
-        if not outlines:
-            continue
-        name = _channel_label(ods, "pf_active.coil.{i}.name", index, f"PF{index + 1}")
-        # One ring per spatially separate group: an up/down pair is two rings.
-        for part, (r_group, z_group) in enumerate(_element_groups(outlines)):
-            x, y, height = _toroidal_ring_3d(float(r_group.mean()), float(z_group.mean()))
-            layers.append(Geometry3DLayer(
-                x=x, y=y, z=height, label="" if labelled_pf else "PF coils",
-                style={"color": "feature:coil", "lw": 1.2},
-                group=f"machine/pf_active/{str(name).replace('/', '-')}/{part}",
-            ))
-            labelled_pf = True
+    layers.extend(_pf_coil_rings(ods))
     configured = any(options.get(key) is not None for key in
                      ("geometry_data", "geometry_manifest", "geometry_families"))
     if not configured and _count(ods, "coils_non_axisymmetric.coil"):
@@ -5723,12 +5744,82 @@ RECIPES["coil_3d_spectrum_current"] = CallableRecipe(
 )
 
 
+_SXR_LOS_POSITION = "soft_x_rays.channel.{i}.line_of_sight"
+_SXR_CARTESIAN_LOS_READS = (
+    *(f"{_SXR_LOS_POSITION}.{point}.{axis}"
+      for point in ("first_point", "second_point") for axis in ("r", "phi", "z")),
+    "soft_x_rays.channel.{i}.identifier", "soft_x_rays.channel.{i}.name",
+    "soft_x_rays.ids_properties.comment", "soft_x_rays.code.parameters",
+)
+
+
+def _sxr_cartesian_los(ods: Any) -> dict:
+    from vaft.plot.machine_geometry import machine_geometry_registry
+
+    return {
+        record.source_path: record
+        for record in machine_geometry_registry(ods, families=("soft_x_rays",))
+        if record.phi is not None and np.isfinite(record.z).all()
+    }
+
+
+def _sxr_toroidal_view_unavailable(ods: Any) -> str | None:
+    if not _sxr_cartesian_los(ods):
+        return "Soft X-ray LOS needs R, Z and toroidal phi at both endpoints."
+    return None
+
+
+def _build_sxr_los_view(ods: Any, *, view: str, **options: Any) -> GeometryLayers | Geometry3DLayers:
+    from vaft.plot.machine_geometry import project_machine_geometry
+
+    selection = _selection_option(options)
+    indices = _resolve_selection(ods, f"{_SXR_LOS_POSITION}.first_point.r", selection)
+    records = _sxr_cartesian_los(ods)
+    label_channels = selection is not None and not (isinstance(selection, str) and selection == "all")
+    colors: dict[tuple[float, ...], str] = {}
+    layers = []
+    for index in indices:
+        record = records.get(_SXR_LOS_POSITION.format(i=index))
+        if record is None:
+            continue
+        # The default legend identifies planes; an explicit selection identifies channels.
+        angles = tuple(np.round(np.mod(np.rad2deg(record.phi), 360.0), 8))
+        first = angles not in colors
+        color = colors.setdefault(angles, palette(len(colors)))
+        angle_label = " → ".join(f"{angle:g}°" for angle in dict.fromkeys(angles))
+        label = f"φ = {angle_label}" if first else ""
+        if label_channels:
+            label = record.label
+        layer = project_machine_geometry(record, view, samples_per_segment=2)
+        if isinstance(layer, Geometry3DLayer):
+            layer = replace(layer, group=f"soft_x_rays/line_of_sight/{index}")
+        layers.append(replace(layer, label=label, style={"color": color}))
+
+    if not layers:
+        raise ValueError("Selected Soft X-ray channels have no LOS with complete R, Z and phi endpoints.")
+    if view == "3d":
+        return Geometry3DLayers(tuple(layers), title="Soft X-ray Lines of Sight (3D)")
+    return GeometryLayers(tuple(layers), x_label="X [m]", y_label="Y [m]",
+                          title="Soft X-ray Lines of Sight (top view)")
+
+
 RECIPES["soft_x_rays_geometry_lines_of_sight"] = CallableRecipe(
     builder=_build_lines_of_sight,
     description="One polyline per detector line of sight, over the wall outline.",
     reads=("soft_x_rays.channel.{i}.line_of_sight.first_point.r", "soft_x_rays.channel.{i}.line_of_sight.first_point.z", "soft_x_rays.channel.{i}.line_of_sight.second_point.r", "soft_x_rays.channel.{i}.line_of_sight.second_point.z", "soft_x_rays.channel.{i}.name", *_WALL_LIMITER_READS),
     backend=NEUTRAL,
 )
+RECIPES["soft_x_rays_geometry_3d"] = CallableRecipe(
+    builder=lambda ods, **options: _build_sxr_los_view(ods, view="3d", **options),
+    description="Soft X-ray detector lines of sight in machine Cartesian coordinates.",
+    reads=_SXR_CARTESIAN_LOS_READS, available=_sxr_toroidal_view_unavailable, backend=NEUTRAL,
+)
+RECIPES["soft_x_rays_geometry_topview"] = CallableRecipe(
+    builder=lambda ods, **options: _build_sxr_los_view(ods, view="top", **options),
+    description="Soft X-ray detector lines of sight projected onto the machine X–Y plane.",
+    reads=_SXR_CARTESIAN_LOS_READS, available=_sxr_toroidal_view_unavailable, backend=NEUTRAL,
+)
+
 RECIPES["coil_3d_geometry3d"] = CallableRecipe(
     builder=_build_coils_non_axisymmetric_3d,
     description="Every non-axisymmetric coil filament as a 3D machine-coordinate polyline.",
@@ -6813,7 +6904,7 @@ RECIPES["equilibrium_geometry_topview"] = CallableRecipe(
 RECIPES["machine_geometry_topview"] = CallableRecipe(
     builder=_build_machine_topview,
     description="Plasma extent plus launcher and antenna positions in the top view.",
-    reads=(*_WALL_LIMITER_READS, *_WALL_VESSEL_READS, *_COIL_3D_READS, "equilibrium.time_slice.{i}.boundary.outline.r", "lh_antennas.antenna.{i}.position.r.data", "lh_antennas.antenna.{i}.position.phi.data", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.r", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.phi", *_topview_reads()),
+    reads=(*_WALL_LIMITER_READS, *_WALL_VESSEL_READS, *_COIL_3D_READS, *_PF_COIL_READS, "equilibrium.time_slice.{i}.boundary.outline.r", "lh_antennas.antenna.{i}.position.r.data", "lh_antennas.antenna.{i}.position.phi.data", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.r", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.phi", *_topview_reads()),
     backend=NEUTRAL,
 )
 RECIPES["nbi_geometry_topview"] = CallableRecipe(
@@ -12449,6 +12540,22 @@ def _build_panels(
         elif merged.get("time_range") is not None:
             windowed.append(name)
         members.append(build_model(name, entries, _panel_member=True, **merged))
+    if (len(entries) == 1 and len(members) == 2
+            and recipe.members == ("soft_x_rays_time_power", "soft_x_rays_geometry_lines_of_sight")):
+        signals, geometry = members
+        # Skipping a missing chord must not shift the colours of the later chords.
+        colors = {trace.label: trace.style.get("color", palette(index))
+                  for index, trace in enumerate(signals.series)}
+        if len(colors) == len(signals.series):
+            members[0] = replace(signals, series=tuple(
+                replace(trace, style={**trace.style, "color": colors[trace.label]})
+                for trace in signals.series
+            ))
+            members[1] = replace(geometry, layers=tuple(
+                replace(layer, style={**layer.style, "color": colors[layer.label]})
+                if layer.label and layer.label in colors else layer
+                for layer in geometry.layers
+            ))
     if members and options.get("time") is not None and not timed:
         # The member that would have taken it has no data here, so what is
         # left is time histories: say so rather than draw them unchanged.

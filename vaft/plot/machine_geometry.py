@@ -24,13 +24,15 @@ __all__ = ["MachineGeometry", "MACHINE_GEOMETRY_FAMILIES", "CROSS_SHOT_NOTICE",
 
 @dataclass(frozen=True)
 class MachineGeometry:
-    """One source point, trajectory, LOS, coil path, directed launch axis or toroidal ring.
+    """One machine geometry record in source coordinates.
 
     ``r``, ``z`` are metres; ``phi`` is radians or absent, never implicitly zero.
     A ``toroidal_ring`` is one (R, Z) standing for the full axisymmetric loop at
     that radius and height (a flux loop); it has no toroidal angle by
     construction, so ``phi`` must be absent, and no view may turn it into a
     point at an arbitrary angle.
+    A ``poloidal_field_of_view`` is a polygon defined only in the R-Z plane.
+    A ``surface_outline`` contains the wireframe edges of a component in 3D.
     ``direction_xyz`` is an explicit unit vector in machine Cartesian space for
     an axis. Provenance is serialized JSON so it cannot be mutated after the
     geometry is built. A source shot, era, and origin are supplied by the data
@@ -47,7 +49,8 @@ class MachineGeometry:
     direction_xyz: np.ndarray | None = None
 
     def __post_init__(self) -> None:
-        if self.semantic not in {"point", "trajectory", "line_of_sight", "coil_path", "directed_axis", "toroidal_ring"}:
+        if self.semantic not in {"point", "trajectory", "line_of_sight", "coil_path", "directed_axis",
+                                 "toroidal_ring", "poloidal_field_of_view", "surface_outline"}:
             raise ValueError(f"unknown geometry semantic: {self.semantic}")
         for name in ("r", "z", "phi", "direction_xyz"):
             value = getattr(self, name)
@@ -68,6 +71,9 @@ class MachineGeometry:
                 raise ValueError("a toroidal ring needs a finite positive radius and a finite height")
         if self.semantic not in {"point", "directed_axis", "toroidal_ring"} and self.r.size < 2:
             raise ValueError("a path needs at least two positions")
+        if self.semantic == "poloidal_field_of_view":
+            if self.phi is not None or self.r.size < 3 or not np.isfinite(np.r_[self.r, self.z]).all():
+                raise ValueError("a poloidal field of view needs at least three finite R-Z vertices and no phi")
         if self.semantic == "directed_axis":
             if self.phi is None or self.direction_xyz is None or not np.isfinite(np.r_[self.r, self.z, self.phi]).all():
                 raise ValueError("an axis requires phi and an explicit Cartesian direction")
@@ -105,11 +111,13 @@ _POINTS = {
     "thomson_scattering": "thomson_scattering.channel",
     "charge_exchange": "charge_exchange.channel",
     "langmuir_probes": "langmuir_probes.embedded",
+    "barometry": "barometry.gauge",
 }
 # Charge exchange stores each coordinate as a time trace (``position.r.data``);
 # the other point families store a static ``position.r``.
 _DYNAMIC_POSITIONS = {"charge_exchange"}
-_LOS = {"interferometer": "interferometer.channel", "soft_x_rays": "soft_x_rays.channel"}
+_LOS = {"interferometer": "interferometer.channel", "soft_x_rays": "soft_x_rays.channel",
+        "bolometer": "bolometer.channel", "spectrometer_uv": "spectrometer_uv.channel"}
 # Magnetics.  A flux loop is a toroidal loop: the DD stores its
 # ``position`` as a list whose first entry is the loop's (R, Z); VEST stores no
 # phi there because the loop has none.  B-pol and B-tor (IMPA) probes are
@@ -123,13 +131,15 @@ _LOS = {"interferometer": "interferometer.channel", "soft_x_rays": "soft_x_rays.
 _MAGNETIC_RINGS = {"flux_loop": "magnetics.flux_loop"}
 _MAGNETIC_POINTS = {"b_field_pol_probe": "magnetics.b_field_pol_probe",
                     "b_field_tor_probe": "magnetics.b_field_tor_probe"}
-_MAGNETIC_MARKERS = {"b_field_pol_probe": "x", "b_field_tor_probe": "+"}
+_POINT_MARKERS = {"b_field_pol_probe": "x", "b_field_tor_probe": "+", "barometry": "p"}
 # The IDS a family lives in, where it is not the family name itself.
 _FAMILY_IDS = {family: "magnetics" for family in (*_MAGNETIC_RINGS, *_MAGNETIC_POINTS)}
 # Only the interferometer line of sight has a reflection point in the DD.
 _REFLECTED_LOS = {"interferometer"}
 MACHINE_GEOMETRY_FAMILIES = (*_POINTS, *_LOS, "coils_non_axisymmetric", "ec_launchers", "nbi",
-                             *_MAGNETIC_RINGS, *_MAGNETIC_POINTS)
+                             *_MAGNETIC_RINGS, *_MAGNETIC_POINTS, "camera_visible",
+                             "helicity_injection", "movable_limiter", "ec_launcher_hypotheses",
+                             "gas_injection", "nbi_see", "mach_probe")
 _FAMILY_LABELS = {
     "thomson_scattering": "Thomson channel sites",
     "charge_exchange": "CX measurement sites",
@@ -142,6 +152,16 @@ _FAMILY_LABELS = {
     "flux_loop": "Flux loops (toroidal)",
     "b_field_pol_probe": "B-pol probes",
     "b_field_tor_probe": "B-tor probes",
+    "barometry": "Pressure gauges",
+    "bolometer": "Bolometer LOS",
+    "spectrometer_uv": "UV spectrometer LOS",
+    "camera_visible": "FAST camera principal optical axis",
+    "helicity_injection": "HI gun tips",
+    "movable_limiter": "Movable limiter",
+    "ec_launcher_hypotheses": "EC launcher hypotheses",
+    "gas_injection": "Gas injection pipe exits",
+    "nbi_see": "NBI SEE detector",
+    "mach_probe": "Mach probe",
 }
 
 
@@ -192,9 +212,11 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
     ``manifest`` carries fixture provenance and explicit mapper-derived
     geometry for paths that DD 3.41 cannot represent.
     Unknown families raise; mapped families with absent coordinates yield no
-    record. Gas injection and CES LOS are intentionally not registered.
+    record. The FAST camera axis uses a packaged calibration for the data shot
+    or the explicit cross-shot geometry reference.
     """
-    selected = MACHINE_GEOMETRY_FAMILIES if families is None else families
+    selected = (tuple(family for family in MACHINE_GEOMETRY_FAMILIES if family != "ec_launcher_hypotheses")
+                if families is None else families)
     unknown = set(selected) - set(MACHINE_GEOMETRY_FAMILIES)
     if unknown:
         raise ValueError(f"unsupported geometry families: {sorted(unknown)}")
@@ -255,10 +277,33 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                 position = _position(data, f"{base}.position")
                 if position is None:
                     continue  # a missing z stays NaN, as for the other point families
+                identifier = str(get(data, f"{base}.identifier", ""))
+                name = str(get(data, f"{base}.name", f"{family} {index}"))
                 add(family, f"{base}.position", "point", [position],
-                    str(get(data, f"{base}.name", f"{family} {index}")),
+                    name, identifier,
                     extra={"phi_source": "stored position.phi" if position[2] is not None
                            else "unknown (position.phi absent)"})
+                r, z, phi = position
+                if not identifier.startswith("impa:") or phi is None or not np.isfinite(z):
+                    continue
+                pol = _static_scalar(data, f"{base}.poloidal_angle")
+                tor = _static_scalar(data, f"{base}.toroidal_angle")
+                if pol is None:
+                    continue
+                if tor is None:
+                    # Retain a genuinely vertical normal. Older tilted Bz
+                    # products omitted the azimuth, so their tilt is ambiguous.
+                    if not np.isclose(np.cos(pol), 0, atol=1e-10):
+                        continue
+                    direction = [0.0, 0.0, -float(np.sin(pol))]
+                else:
+                    direction = [np.cos(pol) * np.cos(phi + tor),
+                                 np.cos(pol) * np.sin(phi + tor), -np.sin(pol)]
+                records.append(MachineGeometry(
+                    family, "directed_axis", [r], [z], [phi],
+                    f"{name} sensitive axis", f"{base}.poloidal_angle/toroidal_angle",
+                    provenance(family, identifier), direction_xyz=direction,
+                ))
         elif family in _POINTS:
             container = _POINTS[family]
             for index in range(count(data, container)):
@@ -310,6 +355,14 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                     f"{label} launch axis", f"{beam}.steering_angle_pol/tor",
                     provenance(family, ""), direction,
                 ))
+        elif family == "gas_injection":
+            for index in range(count(data, "gas_injection.pipe")):
+                pipe = f"gas_injection.pipe.{index}"
+                position = _position(data, f"{pipe}.exit_position")
+                if position is not None:
+                    add(family, f"{pipe}.exit_position", "point", [position],
+                        str(get(data, f"{pipe}.name", f"Gas pipe {index}")),
+                        str(get(data, f"{pipe}.identifier", "")))
         elif family == "nbi":
             for unit in range(count(data, "nbi.unit")):
                 for group in range(count(data, f"nbi.unit.{unit}.beamlets_group")):
@@ -417,6 +470,197 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
             provenance_json=json.dumps(source, sort_keys=True),
             direction_xyz=entry.get("direction_xyz"),
         ))
+    composite = (manifest or {}).get("kind") == "cross-shot-diagnostic-fixture"
+    machine = get(data, "dataset_description.data_entry.machine")
+    shot = get(data, "dataset_description.data_entry.pulse")
+    vest_shot = str(machine).upper() == "VEST" and isinstance(shot, (int, np.integer)) and shot > 0
+    if composite and "nbi_see" in selected:
+        from vaft.machine_mapping.engineering_geometry import resolve_see_detector_geometry
+
+        see = resolve_see_detector_geometry()
+        aperture = see["aperture"]
+        position = (aperture["r_m"], aperture["plane_z_m"], aperture["phi_rad"])
+        path = "vest.yaml:diagnostics.nbi_see_geometry"
+        details = {
+            "sources": {"paper": aperture["source"]},
+            "value_kind": "registered publication schematic",
+            "reference_date": see["reference_date"],
+            "nbi_port": aperture["nbi_port"],
+            "schematic_nbi_port_distance_m": aperture["schematic_nbi_port_distance_m"],
+            "reported_nbi_port_distance_m": aperture["reported_nbi_port_distance_m"],
+            "internal_cable_route": see["internal_cable_route"],
+            **see["instrument"],
+        }
+        add("nbi_see", f"{path}.aperture", "point", [position],
+            "SEE aperture (2021 schematic)", extra=details)
+        records.append(MachineGeometry(
+            "nbi_see", "directed_axis", [position[0]], [position[1]], [position[2]],
+            "SEE collection axis toward 2MR (2021 schematic)", f"{path}.aperture.direction_xyz",
+            records[-1].provenance_json, direction_xyz=aperture["direction_xyz"],
+        ))
+        feedthrough = see["feedthrough"]
+        r, z = feedthrough["rz_m"]
+        add("nbi_see", f"{path}.feedthrough", "point", [(r, z, feedthrough["phi_rad"])],
+            "SEE feed-through 5MU10 (vessel CAD origin)", extra={
+                "sources": feedthrough["sources"], "port": feedthrough["port"],
+                "value_kind": "nominal CAD origin", "reference_date": see["reference_date"],
+                "internal_cable_route": see["internal_cable_route"],
+            })
+    if composite or vest_shot:
+        from vaft.machine_mapping.engineering_geometry import (
+            movable_limiter_tile_vertices, resolve_engineering_positions,
+        )
+
+        for family in ("helicity_injection", "movable_limiter", "mach_probe"):
+            if family not in selected:
+                continue
+            for position in resolve_engineering_positions(family, None if composite else int(shot)):
+                r, z = position["rz_m"]
+                phi = position["phi_rad"]
+                port = position["mount"]
+                reference = position.get("reference_date")
+                label = position["label"] + (f" ({port})" if port else "")
+                extra = {key: position[key] for key in
+                         ("tip_clock", "feedthrough_port", "movement_axis", "stroke_m") if key in position}
+                path = f"vest.yaml:diagnostics.{family}_geometry.records.{position['index']}"
+                details = {
+                    **extra, "sources": {"installation": position["source"]},
+                    "mount_port": port, "reference_date": reference,
+                    "value_kind": position.get(
+                        "value_kind", "installation reference" if reference else "shot-reported position",
+                    ),
+                    "source_shot": None if composite else int(shot),
+                }
+                if family == "movable_limiter" and "tile_geometry" in position:
+                    tile = position["tile_geometry"]
+                    details.update(tile_geometry=tile, value_kind=tile["value_kind"])
+                    edges = ((0, 1, 2, 3, 0), (4, 5, 6, 7, 4), (0, 4), (1, 5), (2, 6), (3, 7))
+                    for index, vertices in enumerate(movable_limiter_tile_vertices(position), start=1):
+                        xyz = np.vstack([np.vstack((vertices[list(edge)], np.full(3, np.nan)))
+                                         for edge in edges])
+                        positions = list(zip(np.hypot(xyz[:, 0], xyz[:, 1]), xyz[:, 2],
+                                             np.arctan2(xyz[:, 1], xyz[:, 0]) % (2 * np.pi)))
+                        add(family, f"{path}.tile_geometry", "surface_outline", positions,
+                            f"Graphite limiter tile {index} ({port})", extra=details)
+                else:
+                    add(family, path, "point", [(r, z, phi)], label, extra=details)
+        if "ec_launcher_hypotheses" in selected:
+            from vaft.machine_mapping.ec_scenarios import ec_scenario_catalog, resolve_ec_scenario
+
+            for scenario, entry in ec_scenario_catalog().items():
+                fields = entry["fields"]
+                first, last = fields["shots"]["value"]
+                study_shot = first if composite else int(shot)
+                if not first <= study_shot <= last:
+                    continue
+                ports = fields["port"]["value"]
+                if isinstance(ports, str):
+                    ports = [ports]
+                for port in ports:
+                    resolved = resolve_ec_scenario(scenario, study_shot, fields["mode"]["value"][0], port=port)
+                    phi = np.deg2rad(resolved["fields"]["phi_deg"]["value"])
+                    kr, kphi, kz = fields["direction_r_phi_z"]["value"]
+                    direction = [kr * np.cos(phi) - kphi * np.sin(phi),
+                                 kr * np.sin(phi) + kphi * np.cos(phi), kz]
+                    records.append(MachineGeometry(
+                        "ec_launcher_hypotheses", "directed_axis",
+                        [fields["r_m"]["value"]], [fields["z_m"]["value"]], [phi],
+                        f"{entry['name']} · {port} (hypothesis)",
+                        f"ec_scenarios.yaml:{scenario}",
+                        json.dumps({
+                            **json.loads(provenance("ec_launcher_hypotheses", "")),
+                            "sources": {"scenario": "vaft/machine_mapping/ec_scenarios.yaml"},
+                            "port": port, "value_kind": "launch hypothesis",
+                            "scenario": scenario, "study_shot": None if composite else study_shot,
+                            "fields": {**fields, "phi_deg": resolved["fields"]["phi_deg"]},
+                        }, sort_keys=True),
+                        direction_xyz=direction,
+                    ))
+    if "spectrometer_uv" in selected and not any(record.family == "spectrometer_uv" for record in records):
+        from vaft.machine_mapping.spectrometer_uv import resolve_filterscope_geometry
+
+        if composite or vest_shot:
+            reference_shot = (manifest or {})["geometry_reference"]["source_shot"] if composite else int(shot)
+            geometry = resolve_filterscope_geometry(reference_shot)
+            paths = geometry["paths"]
+            if composite:
+                keys = tuple(key for key, path in paths.items() if path.get("display_reference", True))
+            else:
+                keys = geometry["observed_path_keys"]
+            display_paths = {f"paths.{key}": paths[key] for key in keys}
+            if not composite:
+                display_paths.update({
+                    f"estimate_models.{key}": estimate
+                    for key, estimate in geometry["estimated_paths"].items()
+                })
+            for key, path in display_paths.items():
+                r, z = zip(*path["rz_m"])
+                phi = path["phi_rad"]
+                is_estimate = "assumed_port" in path
+                qualifier = "estimate" if is_estimate else "schematic"
+                records.append(MachineGeometry(
+                    "spectrometer_uv", "trajectory", r, z, [phi, phi] if phi is not None else None,
+                    f"{path['label']} ({qualifier})",
+                    f"vest.yaml:diagnostics.filterscope_geometry.{key}",
+                    json.dumps({
+                        "sources": {**path["sources"], **geometry["observation_sources"]},
+                        "port": path.get("port"),
+                        "assumed_port": path.get("assumed_port"),
+                        "candidate_ports": path.get("candidate_ports", []),
+                        "value_kind": path.get("value_kind", "schematic R–Z centerline"),
+                        "derivation": path["basis"],
+                        **({"physical_discharge": False, "geometry_reference": (manifest or {})["geometry_reference"]}
+                           if composite else {"source_shot": reference_shot}),
+                    }, sort_keys=True),
+                ))
+            for key, fov in geometry["survey_fields_of_view"].items():
+                if not composite and reference_shot != fov["shot"]:
+                    continue
+                path = paths[key]
+                r, z = zip(*fov["polygon_m"])
+                records.append(MachineGeometry(
+                    "spectrometer_uv", "poloidal_field_of_view", r, z,
+                    label=f"{path['label']} #{fov['shot']} (schematic FOV)",
+                    source_path=f"vest.yaml:diagnostics.filterscope_geometry.paths.{key}.fov_rz",
+                    provenance_json=json.dumps({
+                        "source_shot": fov["shot"],
+                        "sources": fov["sources"],
+                        "slide": fov["slide"],
+                        "pixel_transform": fov["pixel_transform"],
+                        "port": path.get("port"),
+                        "candidate_ports": path.get("candidate_ports", []),
+                        "value_kind": fov["value_kind"],
+                        "toroidal_estimate": fov["toroidal_estimate"],
+                        **({"physical_discharge": False, "geometry_reference": (manifest or {})["geometry_reference"]}
+                           if composite else {}),
+                    }, sort_keys=True),
+                ))
+    if "camera_visible" in selected and not any(record.family == "camera_visible" for record in records):
+        from vaft.machine_mapping.camera_visible import (
+            CAMERA_OPTICAL_AXIS_SHOTS, CAMERA_PORT, calibrated_optical_axis,
+        )
+        from vaft.machine_mapping.pf_active import resolve_geometry_asset
+
+        machine = get(data, "dataset_description.data_entry.machine")
+        shot = get(data, "dataset_description.data_entry.pulse")
+        if str(machine).upper() == "VEST" and shot in CAMERA_OPTICAL_AXIS_SHOTS:
+            import hashlib
+
+            shot = int(shot)
+            center, direction = calibrated_optical_axis(shot)
+            x, y, z = center
+            asset = f"camera_visible/pose_{shot}.json"
+            digest = hashlib.sha256(resolve_geometry_asset(asset).read_bytes()).hexdigest()
+            records.append(MachineGeometry(
+                "camera_visible", "directed_axis", [np.hypot(x, y)], [z],
+                [np.arctan2(y, x) % (2 * np.pi)], f"FAST camera {CAMERA_PORT} principal optical axis",
+                "vaft.machine_mapping.camera_visible.calibrated_optical_axis",
+                json.dumps({"source_shot": shot, "port": CAMERA_PORT,
+                            "source_artifact": f"geometry/{asset}", "source_sha256": digest,
+                            "value_kind": "calibration-derived effective pinhole and principal ray"},
+                           sort_keys=True),
+                direction_xyz=direction,
+            ))
     return tuple(records)
 
 
@@ -434,6 +678,8 @@ def project_machine_geometry(record: MachineGeometry, view: str, *, projection: 
         raise ValueError("samples_per_segment must be at least two")
     label = f"{record.label or record.family} [{record.semantic}]"
     kind = "points" if record.semantic == "point" else "polyline"
+    if record.semantic == "poloidal_field_of_view":
+        return GeometryLayer(record.r, record.z, kind="polygon", label=label) if view == "rz" else None
     if record.semantic == "toroidal_ring":
         # R-Z: the loop's cross-section is its one (R, Z); every other view
         # draws the whole loop, never a point at an invented angle.
@@ -452,6 +698,10 @@ def project_machine_geometry(record: MachineGeometry, view: str, *, projection: 
         return GeometryLayer(uv[:, 0], uv[:, 1], kind="polyline", label=label)
     xyz = record.xyz
     if xyz is None:
+        if (view == "rz" and record.family == "spectrometer_uv"
+                and record.source_path.startswith("vest.yaml:")):
+            # The survey already documents an R-Z projection.
+            return GeometryLayer(record.r, record.z, kind="polyline", label=label)
         # Without phi, only the stored R-Z vertices are known. A line between
         # them would assert a physical chord whose cylindrical projection is
         # unknown, so mark vertices as points even when their source is a LOS.
@@ -503,6 +753,9 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
     layers = []
     labelled: set[tuple[str, str, bool]] = set()
     for index, record in enumerate(records):
+        if view == "camera" and record.family == "camera_visible":
+            # The principal ray collapses to its own camera's principal pixel.
+            continue
         layer = project_machine_geometry(
             record, view, projection=projection, axis_length=axis_length,
             samples_per_segment=samples_per_segment,
@@ -511,9 +764,14 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
             continue
         position = MACHINE_GEOMETRY_FAMILIES.index(record.family)
         style = {"color": f"C{position}"}
-        if record.family in _MAGNETIC_MARKERS:
+        if record.family == "camera_visible":
+            style.update(color="#7040a0", lw=2.0)
+        if record.family == "soft_x_rays":
+            style.update(lw=0.8, alpha=0.45)
+        if record.family in _POINT_MARKERS:
             # the colour cycle wraps past ten families; the marker keeps them apart
-            style["marker"] = _MAGNETIC_MARKERS[record.family]
+            if record.semantic == "point":
+                style["marker"] = _POINT_MARKERS[record.family]
         elif record.semantic == "point":
             style["marker"] = "x" if "derived" in record.label.lower() else "o"
         elif record.semantic in {"trajectory", "directed_axis"}:
@@ -531,8 +789,32 @@ def machine_geometry_view(data: Any, view: str, *, families: tuple[str, ...] | N
             name = ("EC launch axis (provisional CAD)" if record.semantic == "directed_axis"
                     else "EC launch position (provisional CAD)")
         elif record.family == "nbi":
-            name = ("NBI model beam axis" if record.semantic == "directed_axis"
+            name = ("NBI model beam axis" if record.semantic in {"trajectory", "directed_axis"}
                     else "NBI model source")
+        elif record.family in _MAGNETIC_POINTS and record.semantic == "directed_axis":
+            name = "IMPA toroidal sensitive axes" if record.family == "b_field_tor_probe" else "IMPA poloidal sensitive axes"
+            style.update(lw=2, linestyle="-")
+        elif record.family in {"helicity_injection", "movable_limiter", "gas_injection", "nbi_see", "mach_probe",
+                              "ec_launcher_hypotheses"}:
+            key = (record.family, record.label, False)
+            name = record.label
+            if record.family == "ec_launcher_hypotheses":
+                style.update(linestyle=":", alpha=0.75)
+            if record.family == "nbi_see":
+                style.update(color="#a8365c")
+                if record.label.startswith("SEE feed-through"):
+                    style["marker"] = "D"
+        elif record.family == "spectrometer_uv" and record.source_path.startswith("vest.yaml:"):
+            key = (record.family, record.label, False)
+            name = record.label
+            if record.semantic == "poloidal_field_of_view":
+                style.update(linestyle="-.", lw=1.3)
+            if ".estimate_models." in record.source_path:
+                style.update(linestyle=":", alpha=0.65)
+            if view == "top" and np.allclose(record.r, record.r[0]) and np.allclose(record.phi, record.phi[0]):
+                # Vertical paths project to the viewport position on the top view.
+                layer = replace(layer, r=layer.r[:1], z=layer.z[:1], kind="points")
+                style["marker"] = "v" if record.z[-1] < record.z[0] else "^"
         elif record.family == "coils_non_axisymmetric" and view == "rz":
             name = "3-D coil filament (R-Z projection)"
         else:
