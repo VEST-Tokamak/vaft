@@ -317,7 +317,7 @@ def genray_namelists(launcher: Mapping[str, Any], profiles: Mapping[str, Any], c
     groups: dict[str, dict[str, Any]] = {
         "genr": {"mnemonic": "genray", "rayop": "netcdf", "dielectric_op": "disabled",
                  "r0x": 1.0, "b0": 1.0, "outdat": "zrn.dat", "stat": "new"},
-        "tokamak": {"eqdskin": EQDSK_NAME, "indexrho": 4, "ipsi": 1, "ionetwo": 1,
+        "tokamak": {"eqdskin": EQDSK_NAME, "indexrho": 4, "ipsi": 1, "ionetwo": int(not config.ray_only),
                     "ieffic": 3, "psifactr": 0.999, "deltripl": 0.0, "nloop": 24, "i_ripple": 1},
         "wave": {"frqncy": launcher["frequency_hz"] / 1.0e9, "ioxm": config.ioxm,
                  "ireflm": int(config.max_reflections), "jwave": int(config.harmonic),
@@ -374,6 +374,7 @@ def prepare_genray_inputs(ods: Any, config: GENRAYConfig, workdir: str | Path | 
     equilibrium_time = _get(ods, "equilibrium.time")
     provenance = {
         "adapter": "vaft.code.genray",
+        "ray_only": config.ray_only,
         "requested_time_s": float(config.time),
         "time_tolerance_s": float(config.time_tolerance),
         "equilibrium_index": equilibrium_index,
@@ -393,6 +394,8 @@ def prepare_genray_inputs(ods: Any, config: GENRAYConfig, workdir: str | Path | 
         "harmonic": int(config.harmonic),
         "namelist_overrides": {str(g): dict(e) for g, e in config.namelist_overrides.items()},
     }
+    if config.case_provenance:
+        provenance["case"] = dict(config.case_provenance)
     record = directory / PROVENANCE_NAME
     record.write_text(json.dumps(provenance, indent=2, default=float) + "\n", encoding="utf-8")
     return GENRAYInputs(

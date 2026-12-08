@@ -81,6 +81,9 @@ NEUTRAL = frozenset({
     "current_overview_reconstruction",
 })
 OMAS_BOUND = frozenset({
+    # The wave tracing recipes take mapped OMAS data.
+    "waves_geometry_poloidal", "waves_geometry_topview", "waves_geometry3d",
+    "waves_profile_electron_absorption", "waves_profile_wavevector", "waves_overview_power_budget",
     # Tutorial 05 (#2278): surfaces and Delta-prime via extract_rdcon_stability.
     "ntms_overview_delta_prime",
     "kinetic_overview_profiles",
