@@ -10,6 +10,7 @@ import unicodedata
 import pytest
 
 from _shotlog_fixtures import legacy_workbook, modern_workbook
+from vaft.machine_mapping.pulse_schedule.card import parse_pf_coils
 from vaft.machine_mapping.pulse_schedule.converter import validate_dataset
 from vaft.machine_mapping.pulse_schedule.records import effective_timing_by_session
 from vaft.database.filedb import FileDB, FileDBPathError
@@ -144,6 +145,98 @@ def test_plasma_current_belongs_to_the_card_whose_header_row_holds_it(modern):
     assert "peak" not in shots[46592]["observed_outcome"]["plasma_current"]
     assert shots[46590]["observed_outcome"]["remarks"] == ["good"]
     assert shots[46592]["status"]["normalized"] == "failure"
+
+
+# 2026-07-08 (48617): PF3+4 on D1, PF5+7 on E1, the OH bank's switch and
+# voltage one row under its name; 2026-04-30 (48366): D1 drives PF2 and E1
+# is logged with no coil at all.
+_WIRING_57S = (
+    (0, 1, "A (OH)", None, None, 30),
+    (1, None, None, 477.2, 6.2, 34),
+    (3, 2, "F1(B)", 475, 1, "12*1/2"),
+    (4, 6, "C1", 490, 0.64, "16*5/2*2"),
+    (5, "34S", "D1", 485, 0.11, "12*4"),
+    (6, "57S", "E1", 475, 1, None),
+    (7, "910P", "F2", 488, 1.28, "12*4/2"),
+)
+_WIRING_D1_PF2 = (
+    (0, 1, "A (OH)", None, None, 30),
+    (2, None, "NBI", None, None, None),  # a stray label, not a supply
+    (3, None, "F1", None, None, "12*1/2"),
+    (4, 6, "C1", None, None, "16*5/2*2"),
+    (5, 2, "D1", 490, 1.5, "12*2/2"),
+    (6, None, "E1", None, None, None),
+    (7, "910P", "F2", None, None, "12*4/2"),
+)
+
+
+@pytest.mark.parametrize(("raw", "coils", "connection", "reversed_coils", "flags"), [
+    ("5", ["PF5"], "single", [], []),
+    (5, ["PF5"], "single", [], []),
+    ("34S", ["PF3", "PF4"], "series", [], []),
+    ("57S", ["PF5", "PF7"], "series", [], []),
+    ("910P", ["PF9", "PF10"], "parallel", [], []),
+    ("9-10P", ["PF9", "PF10"], "parallel", [], []),
+    ("10", ["PF10"], "single", [], []),
+    ("5&7", ["PF5", "PF7"], None, [], ["connection_not_stated"]),
+    ("2, -34S", ["PF2", "PF3", "PF4"], None, ["PF3", "PF4"], ["connection_not_stated"]),
+    ("2,-34S", ["PF2", "PF3", "PF4"], None, ["PF3", "PF4"], ["connection_not_stated"]),
+    ("34", ["PF3", "PF4"], None, [], ["connection_not_stated"]),
+    ("PF Coil", [], None, [], ["unparsed_coil"]),
+    ("CA", [], None, [], ["unparsed_coil"]),
+    ("11-12P", [], None, [], ["unparsed_coil"]),
+    ("55S", [], None, [], ["unparsed_coil"]),
+    (None, [], None, [], []),
+])
+def test_a_pf_coil_cell_names_coils_and_their_connection(raw, coils, connection, reversed_coils, flags):
+    parsed = parse_pf_coils(raw)
+    assert (parsed["coils"], parsed["connection"], parsed["reversed_coils"], parsed["validation_flags"]) == (
+        coils, connection, reversed_coils, flags)
+
+
+def test_the_card_logs_which_supply_drives_which_coil(tmp_path):
+    """The magnetic block is the day's wiring, one supply per row (#2644).
+
+    Before, only TF was read and ``power_supplies`` stayed empty, so nothing
+    downstream could tell that field 5 (the PF5 Rogowski) was reading an
+    unwired coil.
+    """
+    source = modern_workbook(tmp_path / "ShotLog_2026_07 #48617-48618.xlsx", {"260708": [
+        {"shot": 48617, "tf": 160, "supplies": _WIRING_57S},
+        {"shot": 48618, "supplies": _WIRING_D1_PF2},
+    ]})
+    shots = _shots(convert_sheet(source, "260708", REGISTRY))
+    supplies = {item["identifier"]: item for item in
+                shots[48617]["planned_configuration"]["magnetic"]["power_supplies"]}
+    assert list(supplies) == ["A", "F1", "C1", "D1", "E1", "F2"]
+    assert (supplies["D1"]["coils"], supplies["D1"]["connection"]) == (["PF3", "PF4"], "series")
+    assert (supplies["E1"]["coils"], supplies["E1"]["connection"]) == (["PF5", "PF7"], "series")
+    assert (supplies["F2"]["coils"], supplies["F2"]["connection"]) == (["PF9", "PF10"], "parallel")
+    assert supplies["F1"]["label"] == "F1(B)"
+    # Settings logged on the rows under a supply's name are that supply's.
+    oh = supplies["A"]
+    assert (oh["label"], oh["coils"], oh["switch"]["derived_value"]) == ("A (OH)", ["PF1"], 477.2)
+    assert oh["charging_voltage"]["derived_value"] == 6.2
+    assert oh["capacitance"]["derived_value"] == 30
+    assert supplies["D1"]["capacitance"]["derived_value"] == 48
+    assert supplies["D1"]["switch"]["source"] == {"cells": ["E8"]}
+    # Units are never inferred: the header's "kV" is not attached.
+    assert supplies["D1"]["charging_voltage"]["unit"] is None
+
+    other = {item["identifier"]: item for item in
+             shots[48618]["planned_configuration"]["magnetic"]["power_supplies"]}
+    assert list(other) == ["A", "F1", "C1", "D1", "E1", "F2"]
+    assert other["D1"]["coils"] == ["PF2"]
+    # A supply logged without a coil drives nothing that day.
+    assert (other["E1"]["coils"], other["E1"]["coil"]) == ([], None)
+    assert other["C1"]["switch"] is None
+    wired = {coil for item in other.values() for coil in item["coils"]}
+    assert "PF5" not in wired
+
+
+def test_a_card_without_supplies_keeps_an_empty_list(modern):
+    shots = _shots(convert_sheet(modern, "250915", REGISTRY))
+    assert shots[46590]["planned_configuration"]["magnetic"]["power_supplies"] == []
 
 
 def test_a_card_is_recognised_by_its_section_titles_not_column_a(tmp_path):
@@ -680,3 +773,41 @@ def test_the_cli_extracts_then_builds_the_trigger_table_from_the_stored_records(
     assert cli_main(["shotlog", "triggers", "--filedb", str(root), "--output", str(output)]) == 0
     table = yaml.safe_load(output.read_text(encoding="utf-8"))["shots"]
     assert table[46591]["IF"] == {"start_time_ms": 290, "end_time_ms": 310, "source_shot": 46590}
+
+
+# --------------------------------------------------------------------------- #
+# PF wiring runs (#2644)
+# --------------------------------------------------------------------------- #
+
+
+def _wired(shot, *coil_cells):
+    supplies = [{"identifier": f"S{index}", "coils": parse_pf_coils(cell)["coils"]}
+                for index, cell in enumerate(coil_cells)]
+    return {"shot": shot, "planned_configuration": {"magnetic": {"power_supplies": supplies}}}
+
+
+def test_wiring_runs_compress_records_into_shot_ranges():
+    from vaft.machine_mapping.pulse_schedule.wiring import connected_pf_coils, wiring_runs
+
+    standard = ("1", "2", "6", "5", "910P")
+    records = [
+        _wired(48353, *standard),
+        _wired(48354, *standard),
+        _wired(48355, "1", None, "6", "2", "910P"),  # D1 drives PF2; PF5 off
+        _wired(48371, "1", None, "6", "2", "910P"),
+        {"shot": 48380, "planned_configuration": {"magnetic": {"power_supplies": []}}},
+        _wired(48372, *standard),
+    ]
+    assert connected_pf_coils(records[2]) == frozenset({"PF1", "PF2", "PF6", "PF9", "PF10"})
+    assert connected_pf_coils(records[4]) is None
+    # An unreadable coil cell, or supplies naming no coil, say nothing.
+    unreadable = _wired(48390, "1", "5/7", "6")
+    unreadable["planned_configuration"]["magnetic"]["power_supplies"][1]["coil"] = parse_pf_coils("5/7")
+    assert connected_pf_coils(unreadable) is None
+    assert connected_pf_coils(_wired(48391, None, None)) is None
+    # Records are sorted by shot; a record that logs no supply ends the run.
+    assert wiring_runs(records) == [
+        {"shots": [48353, 48354], "connected": ["PF1", "PF2", "PF5", "PF6", "PF9", "PF10"]},
+        {"shots": [48355, 48371], "connected": ["PF1", "PF2", "PF6", "PF9", "PF10"]},
+        {"shots": [48372, 48372], "connected": ["PF1", "PF2", "PF5", "PF6", "PF9", "PF10"]},
+    ]

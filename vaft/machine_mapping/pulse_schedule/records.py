@@ -34,7 +34,9 @@ from typing import Any, Iterable
 from .batch import SourceWorkbook
 from ._legacy_nbi import with_reviewed_nbi_timing
 
-RECORD_VERSION = 1
+#: 2 (#2644): ``planned_configuration.magnetic.power_supplies`` is filled from
+#: the modern card's magnetic block; version-1 records always left it empty.
+RECORD_VERSION = 2
 
 #: The ShotLog's timing controller counts from 200 ms before the DAQ trigger,
 #: so a logged ``490-510`` is 290-310 ms on the DAQ clock vaft stores (the
