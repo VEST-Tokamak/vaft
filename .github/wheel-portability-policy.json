@@ -1,0 +1,73 @@
+{
+  "_comment": [
+    "Policy for .github/scripts/audit_binary_wheels.py (wheel-portability workflow).",
+    "A compiled wheel passes when every shared library it needs is bundled in a wheel of the same install, or is listed here.",
+    "linux.system is auditwheel's manylinux_2_28 allowlist (identical up to manylinux_2_41, auditwheel 6.8.2) MINUS linux.dropped.",
+    "Every key under 'exceptions' needs an issue and the mitigation that makes it safe; delete the entry when the upstream wheel is fixed.",
+    "An exception matches a binary finding by fnmatch patterns on the wheel filename, the binary's installed path and the needed library.",
+    "For a source-build finding (no usable wheel), 'wheel' matches 'name==version' (e.g. 'immutables==0.21') and 'binary' and 'dependency' are '-'.",
+    "'smoke_prebuild' (source-build exceptions only): the smoke matrix builds that requirement in a manylinux image and offers the wheel to the compiler-less container, so the excepted package alone does not fail every cell."
+  ],
+  "linux": {
+    "uv_platform": {"x86_64": "x86_64-manylinux_2_39", "aarch64": "aarch64-manylinux_2_39"},
+    "glibc_max_minor": 39,
+    "glibc_min_minor": 5,
+    "system": [
+      "libanl.so.1", "libatomic.so.1", "libc.so.6", "libdl.so.2", "libexpat.so.1", "libgcc_s.so.1",
+      "libm.so.6", "libmvec.so.1", "libpthread.so.0", "libresolv.so.2", "librt.so.1", "libstdc++.so.6",
+      "libutil.so.1", "libz.so.1", "ld-linux-x86-64.so.2", "ld-linux-aarch64.so.1"
+    ],
+    "desktop": {
+      "_why": "X11/GL/GLib: absent from minimal and server installs (containers, HPC nodes). An error when an extension module reaches it at import, a warning when only a plugin does.",
+      "libraries": [
+        "libGL.so.1", "libICE.so.6", "libSM.so.6", "libX11.so.6", "libXext.so.6", "libXrender.so.1",
+        "libglib-2.0.so.0", "libgobject-2.0.so.0", "libgthread-2.0.so.0", "libxcb.so.1"
+      ]
+    },
+    "dropped": {
+      "libnsl.so.1": "Still on every manylinux allowlist, but RHEL/Rocky/Alma 10 and other current distributions no longer ship it (#2463)."
+    }
+  },
+  "windows": {
+    "uv_platform": {"amd64": "x86_64-pc-windows-msvc"},
+    "system_patterns": ["api-ms-win-*.dll", "ext-ms-*.dll", "python3*.dll"],
+    "system": [
+      "advapi32.dll", "bcrypt.dll", "cfgmgr32.dll", "comctl32.dll", "comdlg32.dll", "crypt32.dll", "d3d11.dll",
+      "d3d9.dll", "dbghelp.dll", "dwmapi.dll", "dxgi.dll", "gdi32.dll", "gdiplus.dll", "imm32.dll", "iphlpapi.dll",
+      "kernel32.dll", "kernelbase.dll", "mf.dll", "mfplat.dll", "mfreadwrite.dll", "msvcrt.dll", "mswsock.dll",
+      "ncrypt.dll", "netapi32.dll", "ntdll.dll", "ole32.dll", "oleaut32.dll", "opengl32.dll", "psapi.dll",
+      "rpcrt4.dll", "secur32.dll", "setupapi.dll", "shell32.dll", "shlwapi.dll", "user32.dll", "userenv.dll",
+      "uxtheme.dll", "version.dll", "winmm.dll", "wldap32.dll", "ws2_32.dll", "wsock32.dll"
+    ],
+    "runtime": {
+      "_why": "CPython for Windows ships vcruntime140.dll and vcruntime140_1.dll next to python.exe; ucrtbase.dll is part of Windows 10+.",
+      "libraries": ["vcruntime140.dll", "vcruntime140_1.dll", "ucrtbase.dll"]
+    },
+    "redistributable": {
+      "_why": "Only present when the Visual C++ Redistributable is installed (checked before System32, where Visual Studio puts them on CI runners); a clean Windows raises 'DLL load failed'. Wheels normally bundle these (delvewheel). Reported as a warning.",
+      "libraries": ["msvcp140.dll", "msvcp140_1.dll", "msvcp140_2.dll", "msvcp140_atomic_wait.dll", "msvcp140_codecvt_ids.dll", "concrt140.dll", "vcomp140.dll", "mfc140.dll", "mfc140u.dll"]
+    }
+  },
+  "macos": {
+    "uv_platform": {"arm64": "aarch64-apple-darwin"},
+    "deployment_target": "15.0",
+    "system_prefixes": ["/usr/lib/", "/System/Library/"]
+  },
+  "exceptions": {
+    "imas_core libtirpc needs libnsl.so.1": {
+      "wheel": "imas_core-5.7.3-cp312-cp312-manylinux2014_x86_64*",
+      "binary": "imas_core.libs/libtirpc-*",
+      "dependency": "libnsl.so.1",
+      "issue": "#2463",
+      "mitigation": "vaft.compat.ensure_imas_core_libnsl (PR #2485) satisfies it at import; upstream iterorganization/IMAS-Core#122."
+    },
+    "immutables 0.21 has no cp314/cp315 wheels": {
+      "wheel": "immutables==0.21",
+      "binary": "-",
+      "dependency": "-",
+      "issue": "#2571",
+      "mitigation": "environment.yml takes immutables from conda-forge, so the conda bootstrap needs no compiler; plain pip on 3.14+ still does. Upstream MagicStack/immutables#124.",
+      "smoke_prebuild": "immutables==0.21"
+    }
+  }
+}

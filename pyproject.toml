@@ -10,7 +10,7 @@ authors = [
 description = "Versatile Analysis Framework for Tokamak"
 readme = "README.md"
 license = { file = "LICENSE" }
-requires-python = ">=3.10,<3.15"
+requires-python = ">=3.11,<3.15"
 dynamic = ["version"]
 keywords = ["tokamak", "imas", "omas", "fusion", "vest"]
 classifiers = [
@@ -18,7 +18,6 @@ classifiers = [
   "Intended Audience :: Science/Research",
   "License :: OSI Approved :: Apache Software License",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
@@ -69,7 +68,11 @@ dependencies = [
   # identical pass/fail list; its default IMAS DD version is still 3.41.0.
   "omas==0.95.2",
   "openpyxl",
-  "opencv-python>=4.9.0.80",
+  # Headless build: VAFT uses only imread/imwrite/projectPoints/solvePnP/
+  # Rodrigues. The GUI build links Qt, X11, GL and GLib into the cv2 module
+  # itself, so `import cv2` fails on servers and containers without them
+  # (found by .github/scripts/audit_binary_wheels.py).
+  "opencv-python-headless>=4.9.0.80",
   "pandas>=2.2.2",
   "PyYAML>=6.0.2,<7",
   "scikit-image",
