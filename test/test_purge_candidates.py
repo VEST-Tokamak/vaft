@@ -14,6 +14,7 @@ import gzip
 import hashlib
 import importlib.util
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -305,3 +306,85 @@ def test_legacy_bytes_a_published_reference_holds_or_restores_are_scenario_a(his
     pending = {"references": [{**container["references"][0], "status": "pending"}]}
     row = _by_sha(pc.classify(repo, lock, decided, [], None, None, pending))[s["legacy_new"]]
     assert (row["status"], row["scenario"]) == ("needs_archive", "B")
+
+
+def _archive_lock(row, status="published", sha=None):
+    return {"release_tag": "history-archive-v1", "references": [{"reference_id": "r", "status": status, "assets": [
+        {"asset": "x", "blob": row["blob"], "sha256": sha or row["sha256"], "size": row["raw_bytes"]}]}]}
+
+
+def test_a_published_archive_asset_makes_its_blob_archived(history, pc):
+    repo, s, result, lock, registry = history
+    row = _by_sha(result)[s["old"]]
+    args = (repo, lock, registry, [], None, None, None)
+    archived = _by_sha(pc.classify(*args, _archive_lock(row)))[s["old"]]
+    assert (archived["status"], archived["scenario"]) == ("archived", "A")
+    pending = _by_sha(pc.classify(*args, _archive_lock(row, "pending")))[s["old"]]
+    assert pending["status"] == "needs_archive"
+    with pytest.raises(ValueError, match="archive lock SHA-256"):
+        pc.classify(*args, _archive_lock(row, sha="0" * 64))
+
+
+def test_a_git_blob_retirement_never_reaches_locked_bytes(history, pc):
+    repo, s, result, lock, registry = history
+    old = _by_sha(result)[s["old"]]["blob"]
+    rows = _by_sha(pc.classify(repo, lock, registry, [], None, _decision(git_blobs=[old])))
+    assert (rows[s["old"]]["status"], rows[s["old"]]["decision"]) == ("retired", "d1")
+    new = _by_sha(result)[s["new"]]["blob"]
+    # Published bytes are never needs_archive, so the rule does not even apply to them.
+    rows = _by_sha(pc.classify(repo, lock, registry, [], None, _decision(git_blobs=[new])))
+    assert rows[s["new"]]["status"] == "published"
+
+
+def test_history_archive_lock_names_assets_and_keeps_status():
+    sys.path.insert(0, str(SCRIPT.parent))
+    import history_archive
+
+    def row(blob, path, reason, commit):
+        return {"blob": blob * 40, "status": "needs_archive", "reason": reason, "paths": [path],
+                "first_commit": commit * 40, "last_removed_commit": None, "raw_bytes": 5,
+                "sha256": blob * 64, "groups": ["history.retired_layouts"], "reference_ids": []}
+    candidates = {"candidates": [
+        row("a", "VEST/data/39915 copy.json", "retired layout", "1"),
+        row("b", "VEST/data/39915 copy.json", "retired layout", "1"),  # same commit + path
+        row("c", "vaft/data/wheel_samples/39915/imas.nc", "superseded wheel projection", "2"),
+        {**row("d", "x", "retired layout", "3"), "status": "retired"},  # not archived
+    ]}
+    lock = history_archive.build(candidates)
+    names = [a["asset"] for e in lock["references"] for a in e["assets"]]
+    assert names == ["111111111__VEST__data__39915-copy.json",
+                     "111111111__VEST__data__39915-copy.json__bbbbbbbbb",
+                     "222222222__vaft__data__wheel_samples__39915__imas.nc"]
+    assert all(re.fullmatch(r"[A-Za-z0-9._-]+", n) for n in names)
+    assert {e["status"] for e in lock["references"]} == {"pending"}
+    lock["references"][0]["status"] = "published"
+    again = history_archive.build(candidates, lock)
+    assert again["references"][0]["status"] == "published"
+    assert again["summary"] == {"assets": 3, "bytes": 15}
+
+
+def test_publish_stages_blob_bytes_and_rejects_a_mismatch(tmp_path):
+    sys.path.insert(0, str(SCRIPT.parent))
+    import publish_history_archive as pub
+
+    repo = tmp_path / "r"
+    repo.mkdir()
+    _git(repo, "init", "-q")
+    data = b"archived bytes\n"
+    (repo / "f").write_bytes(data)
+    blob = subprocess.run(["git", "-C", str(repo), "hash-object", "-w", "f"], check=True,
+                          capture_output=True, text=True).stdout.strip()
+    asset = {"asset": "a__f", "blob": blob, "size": len(data), "sha256": hashlib.sha256(data).hexdigest()}
+    out = tmp_path / "o"
+    out.mkdir()
+    assert pub.stage_blob(repo, asset, out).read_bytes() == data
+    with pytest.raises(RuntimeError, match="lock says"):
+        pub.stage_blob(repo, {**asset, "sha256": "0" * 64}, out)
+    assert not (out / "a__f").exists()
+
+
+def test_the_committed_archive_lock_matches_the_candidate_list():
+    sys.path.insert(0, str(SCRIPT.parent))
+    import history_archive
+
+    assert history_archive.LOCK.read_text() == history_archive.generated(), "run history_archive.py --write"

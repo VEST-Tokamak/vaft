@@ -14,6 +14,9 @@ purge"). The list is generated, never hand-edited, from:
 * ``vaft/data/efit/baseline_lock.yaml`` -- the #2330 EFIT baseline assets and status;
 * ``docs/architecture/data_assets/legacy_registry.json`` -- the #2598
   per-file roles, owner questions and decisions for ``vaft/data/legacy/``;
+* ``docs/architecture/data_assets/history_rewrite/archive_lock.yaml`` -- the
+  ``history-archive-v1`` assets (``history_archive.py``); a published one makes its
+  blob ``archived``;
 * ``docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml`` --
   owner retirements recorded on #207/#2330 (superseded sample ``reference_id``s,
   earlier EFIT table generations), each with the comment that records it;
@@ -28,6 +31,7 @@ Statuses (``STATUSES``) and the rehearsal scenario each belongs to:
 ``published``           bytes are a ``samples-v1`` asset, or an EFIT baseline asset whose
                         lock says ``published`` (SHA-256 / LFS oid in the lock)          A
 ``retired``             retired by a recorded owner decision (no archive)               A
+``archived``            bytes are a published ``history-archive-v1`` asset              A
 ``needs_archive``       superseded sample/projection bytes or a retired layout whose
                         bytes are not published: archive Release first (or record a
                         retirement on #207)                                             B
@@ -79,6 +83,7 @@ LEGACY_LOCK = "vaft/data/samples/legacy_release_lock.yaml"
 EFIT_LOCK = "vaft/data/efit/baseline_lock.yaml"
 LEGACY_REGISTRY = "docs/architecture/data_assets/legacy_registry.json"
 DECISIONS = "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml"
+ARCHIVE_LOCK = "docs/architecture/data_assets/history_rewrite/archive_lock.yaml"
 OUTPUT = "docs/architecture/data_assets/history_rewrite/purge_candidates.json"
 
 STATUSES: dict[str, dict[str, str]] = {
@@ -95,6 +100,13 @@ STATUSES: dict[str, dict[str, str]] = {
         "meaning": (
             "Retired without an archive by a recorded owner decision: legacy_registry.json "
             "owner_questions, or an entry of retirement_decisions.yaml (row field 'decision')."
+        ),
+    },
+    "archived": {
+        "scenario": "A",
+        "meaning": (
+            "Archived: an asset of the history-archive-v1 Release (archive_lock.yaml, reference "
+            "status published) holds these bytes (#207, owner decision 2026-12-08)."
         ),
     },
     "needs_archive": {
@@ -282,6 +294,7 @@ def classify(
     efit_lock: dict[str, Any] | None = None,
     decisions: dict[str, Any] | None = None,
     legacy_lock: dict[str, Any] | None = None,
+    archive_lock: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     min_bytes = int(lock.get("release_min_bytes", 1_048_576))
     published = {
@@ -315,6 +328,20 @@ def classify(
             if oid in baseline:
                 raise ValueError(f"decision {entry['id']} retires current EFIT baseline object {oid}")
             efit_retired[oid] = entry
+
+    # Blobs a decision retires by git blob id; never one whose bytes a current lock pins.
+    blob_retired: dict[str, dict[str, Any]] = {}
+    for entry in (decisions or {}).get("decisions", []):
+        for blob in entry.get("git_blobs", []):
+            blob_retired[blob] = entry
+    # history-archive-v1: blob -> (sha256, reference_id, asset) of published references.
+    archived: dict[str, tuple[str, str, str]] = {
+        a["blob"]: (a["sha256"], ref["reference_id"], a["asset"])
+        for ref in (archive_lock or {}).get("references", [])
+        if ref.get("status") == "published"
+        for a in ref.get("assets", [])
+    }
+    archive_tag = (archive_lock or {}).get("release_tag", "history archive")
 
     def decision_reason(entry: dict[str, Any]) -> str:
         return f"retired by owner decision {entry['id']} ({entry['decided']}): {entry['record']}"
@@ -459,6 +486,16 @@ def classify(
                     row.update(status="retired", reason=f"{kind}; " + decision_reason(entry),
                                decision=entry["id"])
                     break
+        if row["status"] in ("efit_baseline", "needs_archive") and blob in blob_retired:
+            if sha in published or sha in baseline or sha in legacy_published:
+                raise ValueError(f"decision {blob_retired[blob]['id']} retires {blob}, whose bytes a lock pins")
+            entry = blob_retired[blob]
+            row.update(status="retired", reason=f"{row['reason']}; " + decision_reason(entry), decision=entry["id"])
+        if row["status"] == "needs_archive" and blob in archived:
+            digest, rid, asset = archived[blob]
+            if digest != sha:
+                raise ValueError(f"{blob}: archive lock SHA-256 {digest[:12]} != candidate {str(sha)[:12]}")
+            row.update(status="archived", reason=f"{row['reason']}; {archive_tag} asset {asset} ({rid})")
         # Protection: a kept tip holds the blob under a path that is not a candidate path.
         held = []
         for ref, blobs in tips.items():
@@ -522,7 +559,10 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
     decisions = yaml.safe_load(decisions_path.read_text()) if decisions_path.is_file() else None
     legacy_lock_path = REPO_ROOT / LEGACY_LOCK
     legacy_lock = yaml.safe_load(legacy_lock_path.read_text()) if legacy_lock_path.is_file() else None
-    result = classify(Path(args.repo), lock, registry, args.keep_tip, efit_lock, decisions, legacy_lock)
+    archive_path = REPO_ROOT / ARCHIVE_LOCK
+    archive_lock = yaml.safe_load(archive_path.read_text()) if archive_path.is_file() else None
+    result = classify(Path(args.repo), lock, registry, args.keep_tip, efit_lock, decisions, legacy_lock,
+                      archive_lock)
     refs = git(Path(args.repo), "for-each-ref", "--format=%(refname)").decode().split()
     return {
         "_comment": [
@@ -537,6 +577,7 @@ def build(args: argparse.Namespace) -> dict[str, Any]:
             LEGACY_LOCK: file_sha256(legacy_lock_path) if legacy_lock else None,
             EFIT_LOCK: file_sha256(efit_path) if efit_lock else None,
             DECISIONS: file_sha256(decisions_path) if decisions else None,
+            ARCHIVE_LOCK: file_sha256(archive_path) if archive_lock else None,
         },
         "efit_lock_status": ((efit_lock or {}).get("baseline") or {}).get("status"),
         "scope": {

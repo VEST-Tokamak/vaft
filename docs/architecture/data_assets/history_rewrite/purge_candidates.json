@@ -10,14 +10,15 @@
   "docs/architecture/data_assets/legacy_registry.json": "0bf7e9230d04203c7cad1ddb7f15fbce58938e4fda407d73419de4570c5bdf57",
   "vaft/data/samples/legacy_release_lock.yaml": "527ceedea6485e8ecce7d51cb881cd56a664ecfe6b8a0cc08ea36c49a9dd3838",
   "vaft/data/efit/baseline_lock.yaml": "8a59e3df8496004c7ce174cec27b075bd1cc7c90da39c5e457a864abbb760bcf",
-  "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml": "f3d6265a7ac52edf6f3984ccbd76ba008e633ab20838518219c69edaf622ff50"
+  "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml": "b912f6590821e9873b8135f0f70968e37318416268ae95e745f073cc0b71049e",
+  "docs/architecture/data_assets/history_rewrite/archive_lock.yaml": "1369da9d61de0a216cb2edb2f95852d3c7f4cdbbe1587dfb39174262f524a2ca"
  },
  "efit_lock_status": "published",
  "scope": {
-  "refs": 1391,
-  "pull_refs": 1347,
+  "refs": 1395,
+  "pull_refs": 1350,
   "kept_tips": {
-   "refs/heads/develop": "106e56f24df5b32ab12cf1e6e50dd98285d95aa5",
+   "refs/heads/develop": "1a358681b0aabbf9b59a239190f4db90f54d5891",
    "refs/heads/main": "548d12d2ea15524c3eaf19b7b9348480f830bb31"
   },
   "release_min_bytes": 1048576,
@@ -40,6 +41,10 @@
    "scenario": "A",
    "meaning": "Retired without an archive by a recorded owner decision: legacy_registry.json owner_questions, or an entry of retirement_decisions.yaml (row field 'decision')."
   },
+  "archived": {
+   "scenario": "A",
+   "meaning": "Archived: an asset of the history-archive-v1 Release (archive_lock.yaml, reference status published) holds these bytes (#207, owner decision 2026-12-08)."
+  },
   "needs_archive": {
    "scenario": "B",
    "meaning": "Not published: superseded sample or wheel-projection bytes, or a retired layout. Archive Release under a distinct tag first, or record a retirement on #207."
@@ -54,6 +59,11 @@
   }
  },
  "summary": {
+  "decision:efit-earlier-plain-brzgfc": {
+   "blobs": 2,
+   "raw_bytes": 8520224,
+   "packed_bytes": 3993501
+  },
   "decision:efit-earlier-table-generations": {
    "blobs": 7,
    "raw_bytes": 924,
@@ -65,24 +75,19 @@
    "packed_bytes": 1516922232
   },
   "scenario:A": {
-   "blobs": 209,
-   "raw_bytes": 3136484100,
-   "packed_bytes": 2048314374
+   "blobs": 211,
+   "raw_bytes": 3145004324,
+   "packed_bytes": 2052307875
   },
   "scenario:B": {
-   "blobs": 46,
-   "raw_bytes": 1120581975,
-   "packed_bytes": 409683509
+   "blobs": 44,
+   "raw_bytes": 1112061751,
+   "packed_bytes": 405690008
   },
   "scenario:B_cumulative": {
    "blobs": 255,
    "raw_bytes": 4257066075,
    "packed_bytes": 2457997883
-  },
-  "status:efit_baseline": {
-   "blobs": 2,
-   "raw_bytes": 8520224,
-   "packed_bytes": 3993501
   },
   "status:needs_archive": {
    "blobs": 44,
@@ -95,9 +100,9 @@
    "packed_bytes": 502872672
   },
   "status:retired": {
-   "blobs": 107,
-   "raw_bytes": 2497533538,
-   "packed_bytes": 1545441702
+   "blobs": 109,
+   "raw_bytes": 2506053762,
+   "packed_bytes": 1549435203
   }
  },
  "excluded": {
@@ -287,11 +292,10 @@
    "status": "published",
    "reason": "efit-baseline-v1 asset vest-pre-43017-pf1906-129129-all-circuits__brzgfc.dat (plain Git)",
    "at_tips": [
-    "refs/heads/develop:vaft/data/efit/brzgfc.dat",
     "refs/heads/main:vaft/data/efit/brzgfc.dat"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
+   "last_removed_commit": "28ca67760f67b1ce7debaa16d4cf9f3ed2e1ebc4",
    "scenario": "A"
   },
   {
@@ -312,11 +316,10 @@
    "status": "published",
    "reason": "efit-baseline-v1 asset vest-pre-43017-pf1906-129129-all-circuits__ec129129.ddd (LFS pointer)",
    "at_tips": [
-    "refs/heads/develop:vaft/data/efit/ec129129.ddd",
     "refs/heads/main:vaft/data/efit/ec129129.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
+   "last_removed_commit": "28ca67760f67b1ce7debaa16d4cf9f3ed2e1ebc4",
    "scenario": "A"
   },
   {
@@ -337,11 +340,10 @@
    "status": "published",
    "reason": "efit-baseline-v1 asset vest-pre-43017-pf1906-129129-all-circuits__ep129129.ddd (LFS pointer)",
    "at_tips": [
-    "refs/heads/develop:vaft/data/efit/ep129129.ddd",
     "refs/heads/main:vaft/data/efit/ep129129.ddd"
    ],
    "first_commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",
-   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
+   "last_removed_commit": "28ca67760f67b1ce7debaa16d4cf9f3ed2e1ebc4",
    "scenario": "A"
   },
   {
@@ -362,11 +364,10 @@
    "status": "published",
    "reason": "efit-baseline-v1 asset vest-pre-43017-pf1906-129129-all-circuits__rfcoil.ddd (LFS pointer)",
    "at_tips": [
-    "refs/heads/develop:vaft/data/efit/rfcoil.ddd",
     "refs/heads/main:vaft/data/efit/rfcoil.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
+   "last_removed_commit": "28ca67760f67b1ce7debaa16d4cf9f3ed2e1ebc4",
    "scenario": "A"
   },
   {
@@ -387,11 +388,10 @@
    "status": "published",
    "reason": "efit-baseline-v1 asset vest-pre-43017-pf1906-129129-all-circuits__rv129129.ddd (LFS pointer)",
    "at_tips": [
-    "refs/heads/develop:vaft/data/efit/rv129129.ddd",
     "refs/heads/main:vaft/data/efit/rv129129.ddd"
    ],
    "first_commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
-   "last_removed_commit": "d4b5a3aecdaee53082bf9036dcb173440e64a38a",
+   "last_removed_commit": "28ca67760f67b1ce7debaa16d4cf9f3ed2e1ebc4",
    "scenario": "A"
   },
   {
@@ -2680,6 +2680,46 @@
    ],
    "first_commit": "73a04b1a823b14959ef8a2427903f8fba1c73851",
    "last_removed_commit": "7637edac83cf519742c09095d82288bdebeb62c4",
+   "scenario": "A"
+  },
+  {
+   "blob": "7482f3fbfeb9314a79ccf9e878afdb537a91b7a4",
+   "sha256": "5c15b0113070f014a6d03498a1d5cf1365e78d3da1f34283e883f995aa95734c",
+   "raw_bytes": 4260112,
+   "packed_bytes": 215,
+   "groups": [
+    "efit.generated_tables_plain"
+   ],
+   "paths": [
+    "vaft/data/efit/brzgfc.dat"
+   ],
+   "status": "retired",
+   "reason": "earlier EFUND generation (plain Git): no recorded decision (#2330); retired by owner decision efit-earlier-plain-brzgfc (2026-12-08): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7508774314",
+   "decision": "efit-earlier-plain-brzgfc",
+   "at_tips": [],
+   "first_commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",
+   "last_removed_commit": "c740ba1e6538f23f19a62c8a24c3e40bdfe7d12a",
+   "scenario": "A"
+  },
+  {
+   "blob": "e64174144c2dc7ce105bb0b33686b7ba65b5c478",
+   "sha256": "34ec35458bc270af10e30f9e7246bd8122a1c86ab587a19e6e6eff6ed8270948",
+   "raw_bytes": 4260112,
+   "packed_bytes": 3993286,
+   "groups": [
+    "efit.generated_tables_plain",
+    "efit.green_tables_lfs"
+   ],
+   "paths": [
+    "vaft/data/efit/brzgfc.dat",
+    "vaft/data/efit_table/16_coils/brzgfc.dat"
+   ],
+   "status": "retired",
+   "reason": "earlier EFUND generation (plain Git): no recorded decision (#2330); retired by owner decision efit-earlier-plain-brzgfc (2026-12-08): https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7508774314",
+   "decision": "efit-earlier-plain-brzgfc",
+   "at_tips": [],
+   "first_commit": "be3be688b092e42d76f221906c52601554a2d79c",
+   "last_removed_commit": "4c385b78adc82f8427de200f5ee4811c680582e4",
    "scenario": "A"
   },
   {
@@ -5024,44 +5064,6 @@
    "first_commit": "9ca5e7922774d02a0c1684bdb934a1863131460c",
    "last_removed_commit": "2ca0c3783da109e009d867a702bfdb18ef213b22",
    "scenario": "A"
-  },
-  {
-   "blob": "7482f3fbfeb9314a79ccf9e878afdb537a91b7a4",
-   "sha256": "5c15b0113070f014a6d03498a1d5cf1365e78d3da1f34283e883f995aa95734c",
-   "raw_bytes": 4260112,
-   "packed_bytes": 215,
-   "groups": [
-    "efit.generated_tables_plain"
-   ],
-   "paths": [
-    "vaft/data/efit/brzgfc.dat"
-   ],
-   "status": "efit_baseline",
-   "reason": "earlier EFUND generation (plain Git): no recorded decision (#2330)",
-   "at_tips": [],
-   "first_commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",
-   "last_removed_commit": "c740ba1e6538f23f19a62c8a24c3e40bdfe7d12a",
-   "scenario": "B"
-  },
-  {
-   "blob": "e64174144c2dc7ce105bb0b33686b7ba65b5c478",
-   "sha256": "34ec35458bc270af10e30f9e7246bd8122a1c86ab587a19e6e6eff6ed8270948",
-   "raw_bytes": 4260112,
-   "packed_bytes": 3993286,
-   "groups": [
-    "efit.generated_tables_plain",
-    "efit.green_tables_lfs"
-   ],
-   "paths": [
-    "vaft/data/efit/brzgfc.dat",
-    "vaft/data/efit_table/16_coils/brzgfc.dat"
-   ],
-   "status": "efit_baseline",
-   "reason": "earlier EFUND generation (plain Git): no recorded decision (#2330)",
-   "at_tips": [],
-   "first_commit": "be3be688b092e42d76f221906c52601554a2d79c",
-   "last_removed_commit": "4c385b78adc82f8427de200f5ee4811c680582e4",
-   "scenario": "B"
   },
   {
    "blob": "12c72223a415b564c7003a229c02fb27f41d1482",
