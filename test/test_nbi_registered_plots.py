@@ -273,3 +273,43 @@ def test_nbi_daq_plot_uses_shot_calibration_and_standard_plot_adapters(tmp_path)
     np.testing.assert_allclose(pressure.data[0].y, 10.0 ** (1.667 * np.array([1.0, 1.2]) - 11.46))
     with pytest.raises(ValueError, match="raw and calibrated"):
         vomas.plot_nbi_time_daq([raw, calibrated], channel=138, **options)
+
+
+def test_nbi_seed_plot_overlays_detector_channels_of_reference_shots(tmp_path):
+    from vaft.machine_mapping.nbi import nbi_daq_channels
+    from vaft.plot import nbi_time_seed
+
+    def mapped(shot, fields):
+        archive = tmp_path / "raw" / str(shot) / f"vest_{shot}_daq_raw.json.gz"
+        archive.parent.mkdir(parents=True)
+        with gzip.open(archive, "wt", encoding="utf-8") as handle:
+            json.dump({"shot": shot, "fields": {
+                str(code): {"type": "slow", "t0": 0.0, "dt": 40e-6, "data": data}
+                for code, data in fields.items()
+            }}, handle)
+        ods = ODS()
+        nbi(ods, shot, {"filedb_root": tmp_path})
+        return ods
+
+    assert nbi_daq_channels(31937) == nbi_daq_channels(31938) == (106, 107, 108)
+    reference = mapped(31937, {106: [0.0, 0.3, 0.4], 107: [0.0, 0.6, 0.7], 108: [0.0, 0.5, 0.6]})
+    injection = mapped(31935, {106: [0.0, 0.1, 0.2], 107: [0.0, 0.2, 0.3], 108: [0.0, 0.3, 0.4]})
+    options = {"filedb_root": tmp_path, "time_range": (40e-6, 80e-6)}
+    assert "nbi_time_seed" in {r["name"] for r in vomas.available_plots(reference)}
+    assert "nbi_time_seed" not in {r["name"] for r in vomas.available_plots(mapped(24444, {138: [0.0, 1.0]}))}
+
+    model = vomas.extract_nbi_time_seed(reference, **options)
+    fig, ax = plt.subplots()
+    assert nbi_time_seed(model, ax=ax) == (fig, ax)
+    assert [line.get_label() for line in ax.lines] == ["#31937 DAQ 106", "#31937 DAQ 107", "#31937 DAQ 108"]
+    assert "raw" in ax.get_ylabel()
+    np.testing.assert_allclose(ax.lines[1].get_xdata(), [0.04, 0.08])
+    np.testing.assert_allclose(ax.lines[1].get_ydata(), [0.6, 0.7])
+    plt.close(fig)
+
+    fig, ax = vomas.plot_nbi_time_seed([reference, injection], channel=107, **options)
+    assert [line.get_label() for line in ax.lines] == ["#31937 DAQ 107", "#31935 DAQ 107"]
+    np.testing.assert_allclose(ax.lines[1].get_ydata(), [0.2, 0.3])
+    plt.close(fig)
+    with pytest.raises(ValueError, match="unavailable for #31937"):
+        vomas.extract_nbi_time_seed(reference, channel=105, **options)

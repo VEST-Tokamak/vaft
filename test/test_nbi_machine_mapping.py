@@ -16,9 +16,56 @@ import numpy as np
 import pytest
 from omas import ODS
 
+from vaft.machine_mapping import seed_settings
 from vaft.machine_mapping.nbi import nbi, nbi_run_conditions
 
 GROUP = "nbi.unit.0.beamlets_group.0"
+
+
+def test_seed_settings_resolve_only_the_reviewed_shot_and_channel_group():
+    settings = seed_settings(46455)
+    assert settings["source"]["sheet"] == "250904"
+    assert settings["bias"] == {"value": 0, "unit": "V", "cell": "V107", "raw": "0 V"}
+    assert settings["wiring"]["cell"] == "A102"
+    assert settings["wiring"]["detector_by_scope_channel"] == {
+        "CH1": 1, "CH2": 2, "CH3": 3, "CH4": 4, "CH5": 5,
+    }
+
+    assert "wiring" not in seed_settings(46474)
+    assert "wiring" not in seed_settings(46479)
+    assert seed_settings(46454) is None
+    assert seed_settings(47461) is None
+    assert seed_settings(47948)["wiring"]["detector_by_scope_channel"] == {"CH7": 3, "CH8": 5}
+    assert seed_settings(47338)["bias"]["cell"] == "P81"
+
+
+def test_seed_settings_persist_in_nbi_without_creating_calibrated_signals(tmp_path):
+    from vaft.omas import load, save
+
+    ods = ODS()
+    report = nbi(ods, 46601)
+    record = report["seed"]
+    assert record["wiring"] == {
+        "detector_by_scope_channel": {"CH6": 3},
+        "trigger_scope_channel": "CH4",
+        "cell": "V77",
+    }
+    assert "bias" not in record
+    assert record["scope_to_vest_alignment"] == "unverified"
+    assert record["scope_signal_calibration"] == "unverified"
+    assert "nbi.unit.0.energy" not in ods
+
+    artifact = tmp_path / "nbi.json"
+    save(ods, artifact)
+    restored = load(artifact)
+    assert json.loads(restored["nbi.code.parameters"])["seed"] == record
+
+    next_record = nbi(restored, 48226)["seed"]
+    assert next_record["bias"] == {"value": 120, "unit": "V", "cell": "P105", "raw": 120}
+    assert "wiring" not in next_record
+    assert json.loads(restored["nbi.code.parameters"])["seed"] == next_record
+    assert "seed" not in nbi(restored, 46454)
+    assert "nbi.code.parameters" not in restored
 
 
 @pytest.fixture

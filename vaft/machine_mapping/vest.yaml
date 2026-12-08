@@ -2153,6 +2153,10 @@
           session: "210331 NB heating reference and injection"
           codes: [106, 107, 108]
           evidence: "VEST operating log, March 2021, sheet 210331; IAEA FEC 2020 preprint 1259 Fig. 4; DAQ response contrast at 307 ms"
+        - shots: [31937, 31938]
+          session: "210331 SEE beam reference without plasma"
+          codes: [106, 107, 108]
+          evidence: "VEST operating log, March 2021 (ShotLog_2021_03 #31098-31960.xlsx, SHA-256 d0703bb271f475157d58bc9a0820ae07a8a39bc42e9037908c28003e9ca93402), sheet 210331, Beam ref cards X276 and X283 at the logged 12 kV and 10 ms of injection shot 31935; FileDB DAQ 106-108 pulse from 307 to 317 ms on the 40 us timebase with peak plasma current below 2.5 kA"
     scope_archive:
       unit: B_001
       # Original-byte hashes are from the FileDB NBI archive manifest
@@ -2190,6 +2194,418 @@
         43881: {nominal_offset_ms: 300, sha256: b103ba51ff1879b7c1b9a27141e183891d3316119bf8c04957693d987957c46d}
         43882: {nominal_offset_ms: 300, sha256: 7eb57c728de88aee7f34ebbae5aeb69783810a70d980adfbee56283b710c7501}
         43884: {nominal_offset_ms: 300, sha256: 55818526b6be923fcdbf92ce03ca2171fe131fd02f27d9148d49c3a8bda229f3}
+
+    seed:
+      # Exact shot cards only. Session notes are applied where the card corroborates
+      # the channel group. A shot number, filename or DAQ field name alone is insufficient.
+      - workbook: "ShotLog_2025_08 #46129-46402.xlsx"
+        sha256: "4ba34ef56b99c34df44295c96883bb88010809d199f99da76db40e65b66f6701"
+        sheet: "250827"
+        shots:
+          46389:
+            bias: {value: 30, unit: V, cell: V15, raw: "+30V"}
+      - workbook: "ShotLog_2025_08 #46129-46402.xlsx"
+        sha256: "4ba34ef56b99c34df44295c96883bb88010809d199f99da76db40e65b66f6701"
+        sheet: "250829"
+        shots:
+          46391:
+            bias: {value: 30, unit: V, cell: V5, raw: "+30V"}
+            recorded_scope_file: {value: TEK0005.csv, cell: V5}
+      - workbook: "ShotLog_2025_09 #46403-46748.xlsx"
+        sha256: "28c865d2da7bb91689e80b69fc80826fd25ca386f093125f111aa61878f8a4e2"
+        sheet: "250904"
+        shots:
+          46443:
+            bias: {value: 0, unit: V, cell: V16, raw: "0 V"}
+            recorded_scope_file: {value: TEK00016, cell: V16}
+          46444:
+            bias: {value: 20, unit: V, cell: V26, raw: "20 V"}
+            recorded_scope_file: {value: TEK00017, cell: V26}
+          46445:
+            bias: {value: 40, unit: V, cell: V36, raw: "40 V"}
+            recorded_scope_file: {value: TEK00018, cell: V36}
+          46446:
+            bias: {value: 50, unit: V, cell: V46, raw: "50 V"}
+            recorded_scope_file: {value: TEK00019, cell: V46}
+          46447:
+            bias: {value: 60, unit: V, cell: V56, raw: "60 V"}
+            recorded_scope_file: {value: TEK00020, cell: V56}
+          46448:
+            bias: {value: 70, unit: V, cell: V66, raw: "70 V"}
+            recorded_scope_file: {value: TEK00021, cell: V66}
+          46449:
+            bias: {value: 80, unit: V, cell: V76, raw: "80 V"}
+            recorded_scope_file: {value: TEK00022, cell: V76}
+          46450:
+            bias: {value: 80, unit: V, cell: V86, raw: "80 V"}
+            recorded_scope_file: {value: TEK00023, cell: V86}
+          46455:
+            bias: {value: 0, unit: V, cell: V107, raw: "0 V"}
+            recorded_detector_group: {value: "ch12345", cell: V107}
+            wiring: &seed_250904_wiring {detector_by_scope_channel: {CH1: 1, CH2: 2, CH3: 3, CH4: 4, CH5: 5}, cell: A102}
+          46456:
+            bias: {value: 0, unit: V, cell: V117, raw: "0 V"}
+            recorded_detector_group: {value: "ch12345", cell: V117}
+            wiring: *seed_250904_wiring
+          46457:
+            bias: {value: 20, unit: V, cell: V127, raw: "20 V"}
+            recorded_detector_group: {value: "ch12345", cell: V127}
+            wiring: *seed_250904_wiring
+          46458:
+            bias: {value: 40, unit: V, cell: V137, raw: "40 V"}
+            recorded_detector_group: {value: "ch12345", cell: V137}
+            wiring: *seed_250904_wiring
+          46459:
+            bias: {value: 50, unit: V, cell: V147, raw: "50 V"}
+            recorded_detector_group: {value: "ch12345", cell: V147}
+            wiring: *seed_250904_wiring
+          46460:
+            bias: {value: 50, unit: V, cell: V157, raw: "50 V"}
+            recorded_detector_group: {value: "ch3", cell: V157}
+          46461:
+            bias: {value: 50, unit: V, cell: V167, raw: "50 V"}
+            recorded_detector_group: {value: "ch3", cell: V167}
+          46462:
+            bias: {value: 60, unit: V, cell: V177, raw: "60 V"}
+            recorded_detector_group: {value: "ch12345", cell: V177}
+            wiring: *seed_250904_wiring
+          46463:
+            bias: {value: 70, unit: V, cell: V187, raw: "70 V"}
+            recorded_detector_group: {value: "ch12345", cell: V187}
+            wiring: *seed_250904_wiring
+          46464:
+            bias: {value: 80, unit: V, cell: V197, raw: "80 V"}
+            recorded_detector_group: {value: "ch12345", cell: V197}
+            wiring: *seed_250904_wiring
+          46465:
+            bias: {value: 90, unit: V, cell: V207, raw: "90 V"}
+            recorded_detector_group: {value: "ch12345", cell: V207}
+            wiring: *seed_250904_wiring
+          46466:
+            bias: {value: 100, unit: V, cell: V217, raw: "100 V"}
+            recorded_detector_group: {value: "ch12345", cell: V217}
+            wiring: *seed_250904_wiring
+          46467:
+            bias: {value: 110, unit: V, cell: V227, raw: "110 V"}
+            recorded_detector_group: {value: "ch12345", cell: V227}
+            wiring: *seed_250904_wiring
+          46468:
+            bias: {value: 120, unit: V, cell: V237, raw: "120 V"}
+            recorded_detector_group: {value: "ch12345", cell: V237}
+            wiring: *seed_250904_wiring
+          46469:
+            bias: {value: 130, unit: V, cell: V247, raw: "130 V"}
+            recorded_detector_group: {value: "ch12345", cell: V247}
+            wiring: *seed_250904_wiring
+          46470:
+            bias: {value: 140, unit: V, cell: V257, raw: "140 V"}
+            recorded_detector_group: {value: "ch12345", cell: V257}
+            wiring: *seed_250904_wiring
+          46471:
+            bias: {value: 150, unit: V, cell: V267, raw: "150 V"}
+            recorded_detector_group: {value: "ch12345", cell: V267}
+            wiring: *seed_250904_wiring
+          46472:
+            bias: {value: 120, unit: V, cell: V278, raw: "120 V"}
+            recorded_detector_group: {value: "ch12345", cell: V278}
+            wiring: *seed_250904_wiring
+          46473:
+            bias: {value: 120, unit: V, cell: V288, raw: "120 V"}
+            recorded_detector_group: {value: "ch12345", cell: V288}
+            wiring: *seed_250904_wiring
+          46474:
+            bias: {value: 120, unit: V, cell: V298, raw: "120 V"}
+            recorded_detector_group: {value: "ch67389", cell: V298}
+          46475:
+            bias: {value: 120, unit: V, cell: V308, raw: "120 V"}
+            recorded_detector_group: {value: "ch67389", cell: V308}
+          46476:
+            bias: {value: 120, unit: V, cell: V318, raw: "120 V"}
+            recorded_detector_group: {value: "ch67389", cell: V318}
+      - workbook: "ShotLog_2025_09 #46403-46748.xlsx"
+        sha256: "28c865d2da7bb91689e80b69fc80826fd25ca386f093125f111aa61878f8a4e2"
+        sheet: "250906"
+        shots:
+          46477:
+            bias: {value: 0, unit: V, cell: V6, raw: "0 V"}
+            recorded_detector_group: {value: "ch67389", cell: V6}
+          46478:
+            bias: {value: 0, unit: V, cell: V16, raw: "0 V"}
+            recorded_detector_group: {value: "ch67389", cell: V16}
+          46479:
+            bias: {value: 0, unit: V, cell: V26, raw: "0 V"}
+            recorded_detector_group: {value: "ch12345", cell: V26}
+          46480:
+            bias: {value: 0, unit: V, cell: V36, raw: "0 V"}
+            recorded_detector_group: {value: "ch12345", cell: V36}
+          46481:
+            bias: {value: 0, unit: V, cell: V46, raw: "0 V"}
+            recorded_detector_group: {value: "ch12345", cell: V46}
+          46482:
+            bias: {value: 0, unit: V, cell: V56, raw: "0 V"}
+            recorded_detector_group: {value: "ch12345", cell: V56}
+          46483:
+            bias: {value: 0, unit: V, cell: V66, raw: "0 V"}
+            recorded_detector_group: {value: "ch12345", cell: V66}
+      - workbook: "ShotLog_2025_09 #46403-46748.xlsx"
+        sha256: "28c865d2da7bb91689e80b69fc80826fd25ca386f093125f111aa61878f8a4e2"
+        sheet: "250915"
+        shots:
+          46601:
+            enabled: {value: true, cell: K82, raw: "on"}
+            wiring: {detector_by_scope_channel: {CH6: 3}, trigger_scope_channel: CH4, cell: V77}
+      - workbook: "ShotLog_2026_02 #47752-.xlsx"
+        sha256: "9688438a6ae425bebde6103b467954c62fbfc9e4adc519aa52107588df2e2acf"
+        sheet: "260224"
+        shots:
+          47947:
+            wiring: {detector_by_scope_channel: {CH7: 1, CH8: 3}, cell: U70}
+          47948:
+            wiring: {detector_by_scope_channel: {CH7: 3, CH8: 5}, cell: U80}
+            reported_detector_positions: {value: {"3": 0.21, "5": 0.27}, unit: m, cell: U80}
+      - workbook: "ShotLog_2026_02 #47752-.xlsx"
+        sha256: "9688438a6ae425bebde6103b467954c62fbfc9e4adc519aa52107588df2e2acf"
+        sheet: "260225"
+        shots:
+          47977:
+            wiring: {detector_by_scope_channel: {CH1: 1, CH2: 2, CH3: 3, CH4: 4, CH5: 5, CH6: 6, CH7: 7}, trigger_scope_channel: CH8, cell: A82}
+            recorded_bias_cell: {cell: P92, raw: "O"}
+      - workbook: "ShotLog_2026_04 #48193-.xlsx"
+        sha256: "ccb08a9ca312d22cbbab8c0983de9c621d83ddb46304a2608b4224f6236d988d"
+        sheet: "260403"
+        shots:
+          48224:
+            bias: {value: 120, unit: V, cell: P85, raw: 120}
+            enabled: {value: true, cell: M85, raw: "O"}
+          48225:
+            bias: {value: 120, unit: V, cell: P95, raw: 120}
+            enabled: {value: true, cell: M95, raw: "O"}
+          48226:
+            bias: {value: 120, unit: V, cell: P105, raw: 120}
+            enabled: {value: true, cell: M105, raw: "O"}
+
+      # Dedicated SEED (V) cells from unambiguous, current shot cards.
+      - workbook: "ShotLog_2025_12 #47173-47466.xlsx"
+        sha256: "8b635fc5bece3b2a6cd4f49939e34713a78dea62b329e64ca1a82e45f4106b6e"
+        sheet: "251222"
+        shots:
+          47338: {bias: {value: 100, unit: V, cell: P81, label_cell: O81, raw: 100}}
+          47339: {bias: {value: 100, unit: V, cell: P91, label_cell: O91, raw: 100}}
+          47340: {bias: {value: 100, unit: V, cell: P101, label_cell: O101, raw: 100}}
+          47341: {bias: {value: 100, unit: V, cell: P111, label_cell: O111, raw: 100}}
+          47342: {bias: {value: 100, unit: V, cell: P121, label_cell: O121, raw: 100}}
+          47343: {bias: {value: 100, unit: V, cell: P131, label_cell: O131, raw: 100}}
+          47344: {bias: {value: 100, unit: V, cell: P141, label_cell: O141, raw: 100}}
+          47345: {bias: {value: 100, unit: V, cell: P151, label_cell: O151, raw: 100}}
+          47346: {bias: {value: 100, unit: V, cell: P161, label_cell: O161, raw: 100}}
+          47348: {bias: {value: 100, unit: V, cell: P181, label_cell: O181, raw: 100}}
+          47349: {bias: {value: 100, unit: V, cell: P191, label_cell: O191, raw: 100}}
+          47350: {bias: {value: 100, unit: V, cell: P201, label_cell: O201, raw: 100}}
+          47351: {bias: {value: 100, unit: V, cell: P211, label_cell: O211, raw: 100}}
+          47352: {bias: {value: 100, unit: V, cell: P221, label_cell: O221, raw: 100}}
+          47353: {bias: {value: 100, unit: V, cell: P231, label_cell: O231, raw: 100}}
+          47354: {bias: {value: 100, unit: V, cell: P241, label_cell: O241, raw: 100}}
+          47355: {bias: {value: 100, unit: V, cell: P251, label_cell: O251, raw: 100}}
+          47356: {bias: {value: 100, unit: V, cell: P261, label_cell: O261, raw: 100}}
+          47357: {bias: {value: 100, unit: V, cell: P271, label_cell: O271, raw: 100}}
+          47358: {bias: {value: 100, unit: V, cell: P281, label_cell: O281, raw: 100}}
+          47359: {bias: {value: 100, unit: V, cell: P291, label_cell: O291, raw: 100}}
+          47360: {bias: {value: 100, unit: V, cell: P301, label_cell: O301, raw: 100}}
+          47361: {bias: {value: 100, unit: V, cell: P311, label_cell: O311, raw: 100}}
+          47362: {bias: {value: 100, unit: V, cell: P321, label_cell: O321, raw: 100}}
+          47363: {bias: {value: 100, unit: V, cell: P331, label_cell: O331, raw: 100}}
+          47364: {bias: {value: 100, unit: V, cell: P341, label_cell: O341, raw: 100}}
+          47365: {bias: {value: 100, unit: V, cell: P351, label_cell: O351, raw: 100}}
+          47366: {bias: {value: 100, unit: V, cell: P361, label_cell: O361, raw: 100}}
+      - workbook: "ShotLog_2025_12 #47173-47466.xlsx"
+        sha256: "8b635fc5bece3b2a6cd4f49939e34713a78dea62b329e64ca1a82e45f4106b6e"
+        sheet: "251230"
+        shots:
+          47450: {bias: {value: 120, unit: V, cell: P11, label_cell: O11, raw: 120}}
+          47451: {bias: {value: 120, unit: V, cell: P21, label_cell: O21, raw: 120}}
+          47452: {bias: {value: 120, unit: V, cell: P31, label_cell: O31, raw: 120}}
+          47453: {bias: {value: 120, unit: V, cell: P41, label_cell: O41, raw: 120}}
+          47454: {bias: {value: 120, unit: V, cell: P51, label_cell: O51, raw: 120}}
+          47455: {bias: {value: 120, unit: V, cell: P61, label_cell: O61, raw: 120}}
+          47456: {bias: {value: 120, unit: V, cell: P71, label_cell: O71, raw: 120}}
+          47457: {bias: {value: 120, unit: V, cell: P81, label_cell: O81, raw: 120}}
+          47458: {bias: {value: 120, unit: V, cell: P91, label_cell: O91, raw: 120}}
+          47459: {bias: {value: 120, unit: V, cell: P101, label_cell: O101, raw: 120}}
+          47460: {bias: {value: 120, unit: V, cell: P111, label_cell: O111, raw: 120}}
+      - workbook: "ShotLog_2025_12 #47173-47466.xlsx"
+        sha256: "8b635fc5bece3b2a6cd4f49939e34713a78dea62b329e64ca1a82e45f4106b6e"
+        sheet: "251231"
+        shots:
+          47465: {bias: {value: 120, unit: V, cell: P51, label_cell: O51, raw: 120}}
+          47466: {bias: {value: 120, unit: V, cell: P61, label_cell: O61, raw: 120}}
+      - workbook: "ShotLog_2026_02 #47752-.xlsx"
+        sha256: "9688438a6ae425bebde6103b467954c62fbfc9e4adc519aa52107588df2e2acf"
+        sheet: "260224"
+        shots:
+          47956: {bias: {value: 0, unit: V, cell: P165, label_cell: O165, raw: 0}}
+      - workbook: "ShotLog_2026_04 #48193-.xlsx"
+        sha256: "ccb08a9ca312d22cbbab8c0983de9c621d83ddb46304a2608b4224f6236d988d"
+        sheet: "260403"
+        shots:
+          48219: {bias: {value: 120, unit: V, cell: P35, label_cell: O35, raw: 120}, enabled: {value: true, cell: M35, raw: "O"}}
+          48220: {bias: {value: 120, unit: V, cell: P45, label_cell: O45, raw: 120}, enabled: {value: true, cell: M45, raw: "O"}}
+          48221: {bias: {value: 120, unit: V, cell: P55, label_cell: O55, raw: 120}, enabled: {value: true, cell: M55, raw: "O"}}
+          48222: {bias: {value: 120, unit: V, cell: P65, label_cell: O65, raw: 120}, enabled: {value: true, cell: M65, raw: "O"}}
+          48223: {bias: {value: 120, unit: V, cell: P75, label_cell: O75, raw: 120}, enabled: {value: true, cell: M75, raw: "O"}}
+          48227: {bias: {value: 120, unit: V, cell: P115, label_cell: O115, raw: 120}, enabled: {value: true, cell: M115, raw: "O"}}
+          48228: {bias: {value: 120, unit: V, cell: P125, label_cell: O125, raw: 120}, enabled: {value: true, cell: M125, raw: "O"}}
+          48229: {bias: {value: 120, unit: V, cell: P135, label_cell: O135, raw: 120}, enabled: {value: true, cell: M135, raw: "O"}}
+          48230: {bias: {value: 120, unit: V, cell: P145, label_cell: O145, raw: 120}, enabled: {value: true, cell: M145, raw: "O"}}
+          48231: {bias: {value: 120, unit: V, cell: P155, label_cell: O155, raw: 120}, enabled: {value: true, cell: M155, raw: "O"}}
+          48232: {bias: {value: 120, unit: V, cell: P165, label_cell: O165, raw: 120}, enabled: {value: true, cell: M165, raw: "O"}}
+          48233: {bias: {value: 120, unit: V, cell: P175, label_cell: O175, raw: 120}, enabled: {value: true, cell: M175, raw: "O"}}
+          48234: {bias: {value: 120, unit: V, cell: P185, label_cell: O185, raw: 120}, enabled: {value: true, cell: M185, raw: "O"}}
+          48235: {bias: {value: 120, unit: V, cell: P195, label_cell: O195, raw: 120}, enabled: {value: true, cell: M195, raw: "O"}}
+          48236: {bias: {value: 120, unit: V, cell: P205, label_cell: O205, raw: 120}, enabled: {value: true, cell: M205, raw: "O"}}
+          48237: {bias: {value: 120, unit: V, cell: P215, label_cell: O215, raw: 120}, enabled: {value: true, cell: M215, raw: "O"}}
+      - workbook: "ShotLog_2026_05 #48378-48447.xlsx"
+        sha256: "2cdbd50d44557022d0dd2c543ff764033934adb4e5bb392b6da309f64fb721fd"
+        sheet: "260508"
+        shots:
+          48389: {bias: {value: 120, unit: V, cell: P133, label_cell: O133, raw: 120}}
+          48390: {bias: {value: 120, unit: V, cell: P143, label_cell: O143, raw: 120}}
+          48391: {bias: {value: 120, unit: V, cell: P153, label_cell: O153, raw: 120}}
+          48392: {bias: {value: 120, unit: V, cell: P163, label_cell: O163, raw: 120}}
+      - workbook: "ShotLog_2026_06 #48448-48576.xlsx"
+        sha256: "8cac2fe05a521954ddf7356a0d9e147e99ad3ef4908325108fb8c143555d7123"
+        sheet: "260619"
+        shots:
+          48547: {bias: {value: 120, unit: V, cell: P112, label_cell: O112, raw: 120}}
+          48548: {bias: {value: 120, unit: V, cell: P122, label_cell: O122, raw: 120}}
+          48549: {bias: {value: 120, unit: V, cell: P132, label_cell: O132, raw: 120}}
+          48550: {bias: {value: 120, unit: V, cell: P142, label_cell: O142, raw: 120}}
+          48552: {bias: {value: 120, unit: V, cell: P152, label_cell: O152, raw: 120}}
+          48555: {bias: {value: 120, unit: V, cell: P182, label_cell: O182, raw: 120}}
+          48556: {bias: {value: 120, unit: V, cell: P192, label_cell: O192, raw: 120}}
+          48557: {bias: {value: 120, unit: V, cell: P202, label_cell: O202, raw: 120}}
+          48558: {bias: {value: 120, unit: V, cell: P212, label_cell: O212, raw: 120}}
+          48559: {bias: {value: 120, unit: V, cell: P222, label_cell: O222, raw: 120}}
+          48560: {bias: {value: 120, unit: V, cell: P233, label_cell: O233, raw: 120}}
+          48561: {bias: {value: 120, unit: V, cell: P243, label_cell: O243, raw: 120}}
+          48562: {bias: {value: 120, unit: V, cell: P253, label_cell: O253, raw: 120}}
+          48563: {bias: {value: 120, unit: V, cell: P263, label_cell: O263, raw: 120}}
+          48564: {bias: {value: 120, unit: V, cell: P273, label_cell: O273, raw: 120}}
+          48565: {bias: {value: 120, unit: V, cell: P283, label_cell: O283, raw: 120}}
+          48566: {bias: {value: 120, unit: V, cell: P293, label_cell: O293, raw: 120}}
+          48567: {bias: {value: 120, unit: V, cell: P303, label_cell: O303, raw: 120}}
+          48568: {bias: {value: 120, unit: V, cell: P313, label_cell: O313, raw: 120}}
+          48569: {bias: {value: 120, unit: V, cell: P323, label_cell: O323, raw: 120}}
+          48570: {bias: {value: 120, unit: V, cell: P333, label_cell: O333, raw: 120}}
+          48571: {bias: {value: 120, unit: V, cell: P344, label_cell: O344, raw: 120}}
+          48572: {bias: {value: 120, unit: V, cell: P354, label_cell: O354, raw: 120}}
+          48573: {bias: {value: 120, unit: V, cell: P364, label_cell: O364, raw: 120}}
+          48574: {bias: {value: 120, unit: V, cell: P374, label_cell: O374, raw: 120}}
+      - workbook: "ShotLog_2026_07 #48577-48815.xlsx"
+        sha256: "955b7ea39e14dc8467e2cb50c00426c4bc5b92d5f58451e8878dbf2ee3b9ef9e"
+        sheet: "260715"
+        shots:
+          48770: {bias: {value: 120, unit: V, cell: P103, label_cell: O103, raw: 120}}
+          48771: {bias: {value: 120, unit: V, cell: P113, label_cell: O113, raw: 120}}
+          48772: {bias: {value: 120, unit: V, cell: P123, label_cell: O123, raw: 120}}
+          48773: {bias: {value: 120, unit: V, cell: P133, label_cell: O133, raw: 120}}
+          48774: {bias: {value: 120, unit: V, cell: P143, label_cell: O143, raw: 120}}
+          48775: {bias: {value: 120, unit: V, cell: P153, label_cell: O153, raw: 120}}
+          48776: {bias: {value: 120, unit: V, cell: P163, label_cell: O163, raw: 120}}
+          48777: {bias: {value: 120, unit: V, cell: P173, label_cell: O173, raw: 120}}
+      - workbook: "ShotLog_2026_10 #48917-49152.xlsx"
+        sha256: "262b0f3d867794c28edc84910c3b7b5b739a38d9c7a74ffc6b7217cf92841ad4"
+        sheet: "261015"
+        shots:
+          49092: {bias: {value: 0, unit: V, cell: P65, label_cell: O65, raw: 0}}
+          49093: {bias: {value: 0, unit: V, cell: P75, label_cell: O75, raw: 0}}
+          49094: {bias: {value: 120, unit: V, cell: P85, label_cell: O85, raw: 120}}
+          49095: {bias: {value: 120, unit: V, cell: P95, label_cell: O95, raw: 120}}
+          49096: {bias: {value: 120, unit: V, cell: P105, label_cell: O105, raw: 120}}
+          49097: {bias: {value: 120, unit: V, cell: P115, label_cell: O115, raw: 120}}
+          49098: {bias: {value: 120, unit: V, cell: P125, label_cell: O125, raw: 120}}
+          49099: {bias: {value: 120, unit: V, cell: P136, label_cell: O136, raw: 120}}
+          49100: {bias: {value: 120, unit: V, cell: P146, label_cell: O146, raw: 120}}
+          49101: {bias: {value: 120, unit: V, cell: P156, label_cell: O156, raw: 120}}
+          49102: {bias: {value: 120, unit: V, cell: P166, label_cell: O166, raw: 120}}
+          49103: {bias: {value: 120, unit: V, cell: P176, label_cell: O176, raw: 120}}
+          49104: {bias: {value: 120, unit: V, cell: P187, label_cell: O187, raw: 120}}
+          49105: {bias: {value: 120, unit: V, cell: P197, label_cell: O197, raw: 120}}
+          49106: {bias: {value: 120, unit: V, cell: P207, label_cell: O207, raw: 120}}
+          49107: {bias: {value: 120, unit: V, cell: P217, label_cell: O217, raw: 120}}
+          49108: {bias: {value: 120, unit: V, cell: P227, label_cell: O227, raw: 120}}
+          49109: {bias: {value: 120, unit: V, cell: P237, label_cell: O237, raw: 120}}
+          49110: {bias: {value: 120, unit: V, cell: P247, label_cell: O247, raw: 120}}
+          49111: {bias: {value: 120, unit: V, cell: P257, label_cell: O257, raw: 120}}
+      - workbook: "ShotLog_2026_10 #48917-49152.xlsx"
+        sha256: "262b0f3d867794c28edc84910c3b7b5b739a38d9c7a74ffc6b7217cf92841ad4"
+        sheet: "261016"
+        shots:
+          49112: {bias: {value: 120, unit: V, cell: P11, label_cell: O11, raw: 120}}
+          49113: {bias: {value: 120, unit: V, cell: P21, label_cell: O21, raw: 120}}
+          49114: {bias: {value: 120, unit: V, cell: P31, label_cell: O31, raw: 120}}
+          49115: {bias: {value: 120, unit: V, cell: P41, label_cell: O41, raw: 120}}
+          49116: {bias: {value: 120, unit: V, cell: P51, label_cell: O51, raw: 120}}
+          49117: {bias: {value: 120, unit: V, cell: P61, label_cell: O61, raw: 120}}
+          49118: {bias: {value: 120, unit: V, cell: P71, label_cell: O71, raw: 120}}
+          49119: {bias: {value: 120, unit: V, cell: P81, label_cell: O81, raw: 120}}
+          49120: {bias: {value: 120, unit: V, cell: P91, label_cell: O91, raw: 120}}
+          49121: {bias: {value: 120, unit: V, cell: P101, label_cell: O101, raw: 120}}
+          49122: {bias: {value: 120, unit: V, cell: P111, label_cell: O111, raw: 120}}
+          49123: {bias: {value: 120, unit: V, cell: P121, label_cell: O121, raw: 120}}
+          49124: {bias: {value: 120, unit: V, cell: P131, label_cell: O131, raw: 120}}
+          49125: {bias: {value: 120, unit: V, cell: P141, label_cell: O141, raw: 120}}
+      - workbook: "ShotLog_2026_11 #49153-49261.xlsx"
+        sha256: "0b6ebfb1789ddf5a8d5088f42558fca60c054625f0b93a3101cf38bd67f96bec"
+        sheet: "261102"
+        shots:
+          49153: {bias: {value: 120, unit: V, cell: P21, label_cell: O21, raw: 120}}
+          49154: {bias: {value: 120, unit: V, cell: P31, label_cell: O31, raw: 120}}
+          49155: {bias: {value: 120, unit: V, cell: P41, label_cell: O41, raw: 120}}
+      - workbook: "ShotLog_2026_11 #49153-49261.xlsx"
+        sha256: "0b6ebfb1789ddf5a8d5088f42558fca60c054625f0b93a3101cf38bd67f96bec"
+        sheet: "261104"
+        shots:
+          49156: {bias: {value: 120, unit: V, cell: P21, label_cell: O21, raw: 120}}
+          49157: {bias: {value: 120, unit: V, cell: P31, label_cell: O31, raw: 120}}
+          49158: {bias: {value: 120, unit: V, cell: P41, label_cell: O41, raw: 120}}
+          49159: {bias: {value: 120, unit: V, cell: P51, label_cell: O51, raw: 120}}
+          49160: {bias: {value: 120, unit: V, cell: P61, label_cell: O61, raw: 120}}
+          49161: {bias: {value: 120, unit: V, cell: P71, label_cell: O71, raw: 120}}
+          49162: {bias: {value: 120, unit: V, cell: P81, label_cell: O81, raw: 120}}
+          49163: {bias: {value: 120, unit: V, cell: P91, label_cell: O91, raw: 120}}
+          49164: {bias: {value: 120, unit: V, cell: P101, label_cell: O101, raw: 120}}
+          49165: {bias: {value: 120, unit: V, cell: P111, label_cell: O111, raw: 120}}
+          49166: {bias: {value: 120, unit: V, cell: P121, label_cell: O121, raw: 120}}
+          49167: {bias: {value: 120, unit: V, cell: P131, label_cell: O131, raw: 120}}
+          49168: {bias: {value: 120, unit: V, cell: P141, label_cell: O141, raw: 120}}
+          49169: {bias: {value: 120, unit: V, cell: P151, label_cell: O151, raw: 120}}
+          49170: {bias: {value: 120, unit: V, cell: P161, label_cell: O161, raw: 120}}
+          49171: {bias: {value: 120, unit: V, cell: P171, label_cell: O171, raw: 120}}
+          49172: {bias: {value: 120, unit: V, cell: P181, label_cell: O181, raw: 120}}
+      - workbook: "ShotLog_2026_11 #49153-49261.xlsx"
+        sha256: "0b6ebfb1789ddf5a8d5088f42558fca60c054625f0b93a3101cf38bd67f96bec"
+        sheet: "261111"
+        shots:
+          49201: {bias: {value: 120, unit: V, cell: P62, label_cell: O62, raw: 120}}
+          49203: {bias: {value: 120, unit: V, cell: P83, label_cell: O83, raw: 120}}
+          49204: {bias: {value: 120, unit: V, cell: P93, label_cell: O93, raw: 120}}
+          49205: {bias: {value: 120, unit: V, cell: P103, label_cell: O103, raw: 120}}
+          49206: {bias: {value: 120, unit: V, cell: P113, label_cell: O113, raw: 120}}
+          49207: {bias: {value: 120, unit: V, cell: P123, label_cell: O123, raw: 120}}
+          49208: {bias: {value: 120, unit: V, cell: P133, label_cell: O133, raw: 120}}
+          49209: {bias: {value: 120, unit: V, cell: P143, label_cell: O143, raw: 120}}
+          49210: {bias: {value: 120, unit: V, cell: P153, label_cell: O153, raw: 120}}
+          49211: {bias: {value: 120, unit: V, cell: P163, label_cell: O163, raw: 120}}
+      - workbook: "ShotLog_2026_11 #49153-49261.xlsx"
+        sha256: "0b6ebfb1789ddf5a8d5088f42558fca60c054625f0b93a3101cf38bd67f96bec"
+        sheet: "261112"
+        shots:
+          49213: {bias: {value: 120, unit: V, cell: P32, label_cell: O32, raw: 120}}
+          49214: {bias: {value: 120, unit: V, cell: P42, label_cell: O42, raw: 120}}
+          49215: {bias: {value: 120, unit: V, cell: P52, label_cell: O52, raw: 120}}
+          49217: {bias: {value: 120, unit: V, cell: P72, label_cell: O72, raw: 120}}
+          49218: {bias: {value: 120, unit: V, cell: P82, label_cell: O82, raw: 120}}
+          49220: {bias: {value: 120, unit: V, cell: P102, label_cell: O102, raw: 120}}
 
   # EC launcher geometry, consumed by
   # vaft.machine_mapping.ec_launchers. Power stays in `diagnostics:`.

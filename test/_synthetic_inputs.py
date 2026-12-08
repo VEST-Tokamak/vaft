@@ -473,6 +473,7 @@ SYNTHETIC: dict[str, Callable[[ODS], ODS]] = {
     "nbi_geometry_topview": make_nbi_geometry,
     "nbi_time_scope": make_nbi_scope,
     "nbi_time_daq": make_nbi_daq,
+    "nbi_time_seed": make_nbi_daq,
     "interferometer_spectrogram": make_interferometer,
     "passive_structure_time_current": make_eddy_solved,
     "current_overview_reconstruction": make_eddy_solved,
