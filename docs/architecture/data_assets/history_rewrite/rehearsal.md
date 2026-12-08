@@ -4,7 +4,7 @@
 
 ## Result
 
-> **Owner decision 2026-12-08** ([#207 comment](https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7508774314)): one rewrite, at **scenario B**. The 44 `needs_archive` blobs are archived on `history-archive-v1` ([`archive_lock.yaml`](archive_lock.yaml), upload pending approval). The two earlier plain-Git `brzgfc.dat` generations are retired. The gh-pages backups are deleted in the rewrite. The B blob set below is unchanged by this decision. Only the statuses move: `archived` once the archive is published, `retired` for `brzgfc.dat`.
+> **Owner decision 2026-12-08** ([#207 comment](https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7508774314)): one rewrite, at **scenario B**. The 44 `needs_archive` blobs are archived on `history-archive-v1` ([`archive_lock.yaml`](archive_lock.yaml), uploaded and verified 2026-12-08; all 255 candidates are now scenario A). The two earlier plain-Git `brzgfc.dat` generations are retired. The gh-pages backups are deleted in the rewrite. The B blob set below is unchanged by this decision. Only the statuses move: `archived` once the archive is published, `retired` for `brzgfc.dat`.
 
 Scenario A was re-measured on `develop` `106e56f24` (third mirror, 2026-12-06), after the owner decisions of 2026-12-06, #2636 (EFIT lock `published`) and #2637 (the ten `vaft/data/legacy` references published on `samples-v1`). The scenario B blob set did not change: the same 255 blobs, because the decisions and the new locks only move blobs from B to A. So B was not rerun. Its figures are from the first mirror at `180999ce9`, whose cloned pack was 3,146,834 KiB.
 
