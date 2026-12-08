@@ -26,10 +26,6 @@ _ALLOWED_DATA_FILES = {
     "legacy/sxr_te_ratio_be_al.csv",
     "legacy/langmuir_probe_positions.csv",
     "samples/39915/manifest.yaml",
-    # The IMAS netCDF twin of the same product (samples/39915/imas.nc) is
-    # repository-only since 0.8.0: listing it here would both require it
-    # and allow it, and the wheel went over its size budget carrying it.
-    "samples/39915/omas.json.gz",
     "samples/41524/manifest.yaml",
     "samples/40600/manifest.yaml",
     "samples/41672/manifest.yaml",
@@ -61,6 +57,14 @@ _ALLOWED_DATA_FILES = {
 _SDIST_ONLY_DATA_FILES = {
     "wheel_samples/39915/manifest.yaml",
     "wheel_samples/39915/omas.json.gz",
+}
+# What that hook writes: the projection, at the path the released sample
+# occupies in a checkout. The released samples/39915/omas.json.gz is a Release
+# asset (#2331) and never ships; the sdist carries the projection only, so a
+# checkout without the released bytes (#207) still builds. The IMAS netCDF
+# twin (samples/39915/imas.nc) is repository-only since 0.8.0 in both forms.
+_WHEEL_ONLY_DATA_FILES = {
+    "samples/39915/omas.json.gz": "wheel_samples/39915/omas.json.gz",
 }
 _ALLOWED_DATA_SUFFIXES = {
     # Code, not data: the public-database readers ship; the databases they
@@ -167,6 +171,30 @@ def _distribution_names(path: Path) -> set[str]:
         return names
 
 
+def _member_bytes(path: Path, name: str) -> bytes:
+    """The bytes of ``name`` (relative to the distribution root) in a wheel or sdist."""
+    if path.suffix == ".whl":
+        with zipfile.ZipFile(path) as archive:
+            return archive.read(name)
+    with tarfile.open(path, "r:gz") as archive:
+        for info in archive.getmembers():
+            if info.isfile() and info.name.partition("/")[2] == name:
+                handle = archive.extractfile(info)
+                assert handle is not None
+                return handle.read()
+    raise KeyError(f"{path.name}: no {name}")
+
+
+def _verify_projection(wheel: Path, sdist: Path) -> None:
+    """The wheel's swapped-in sample is byte-for-byte the sdist's projection."""
+    for target, source in _WHEEL_ONLY_DATA_FILES.items():
+        if _member_bytes(wheel, f"vaft/data/{target}") != _member_bytes(sdist, f"vaft/data/{source}"):
+            raise ValueError(
+                f"{wheel.name}: vaft/data/{target} is not the projection "
+                f"vaft/data/{source} that {sdist.name} carries"
+            )
+
+
 def _allowed_data_file(name: str) -> bool:
     if not name.startswith("vaft/data/"):
         return True
@@ -176,6 +204,8 @@ def _allowed_data_file(name: str) -> bool:
         return relative.endswith(".py")
     if relative in _ALLOWED_DATA_FILES or relative in _SDIST_ONLY_DATA_FILES:
         return True
+    if relative in _WHEEL_ONLY_DATA_FILES:
+        return True  # required in the wheel, refused in the sdist (_verify_distribution)
     for category, suffixes in _ALLOWED_DATA_SUFFIXES.items():
         if relative.startswith(category):
             return relative.endswith(suffixes)
@@ -225,12 +255,26 @@ def _verify_distribution(path: Path) -> None:
                 f"{path.name}: ships the compact wheel sample as well as the copy "
                 f"setup.py swaps into samples/: {', '.join(duplicated)}"
             )
+        absent = sorted(f"vaft/data/{name}" for name in _WHEEL_ONLY_DATA_FILES
+                        if f"vaft/data/{name}" not in names)
+        if absent:
+            raise ValueError(
+                f"{path.name}: missing the compact sample the build hook writes: "
+                f"{', '.join(absent)}"
+            )
     else:
         absent = sorted(sdist_only - names)
         if absent:
             raise ValueError(
                 f"{path.name}: missing the compact sample the build hook reads: "
                 f"{', '.join(absent)}"
+            )
+        released = sorted(f"vaft/data/{name}" for name in _WHEEL_ONLY_DATA_FILES
+                          if f"vaft/data/{name}" in names)
+        if released:
+            raise ValueError(
+                f"{path.name}: ships a released reference sample (a Release asset, "
+                f"#2331); the sdist carries only the projection: {', '.join(released)}"
             )
 
     if path.suffix != ".whl" and any(name.startswith("test/") for name in names):
@@ -275,6 +319,7 @@ def main() -> None:
 
     for path in (*wheels, *sdists):
         _verify_distribution(path)
+    _verify_projection(wheels[0], sdists[0])
     print(f"wheel size: {wheel_size_mib:.1f} MiB")
 
 

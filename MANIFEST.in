@@ -55,6 +55,5 @@ include vaft/data/efit/efund_table_manifest.json
 include vaft/data/efit/mhdin.dat
 include vaft/data/efit/lim.dat
 include vaft/data/efit/dprobe.dat
-include vaft/data/samples/39915/omas.json.gz
 include vaft/data/wheel_samples/39915/manifest.yaml
 include vaft/data/wheel_samples/39915/omas.json.gz
