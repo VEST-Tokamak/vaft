@@ -11,12 +11,12 @@
   "vaft/data/samples/legacy_release_lock.yaml": "527ceedea6485e8ecce7d51cb881cd56a664ecfe6b8a0cc08ea36c49a9dd3838",
   "vaft/data/efit/baseline_lock.yaml": "8a59e3df8496004c7ce174cec27b075bd1cc7c90da39c5e457a864abbb760bcf",
   "docs/architecture/data_assets/history_rewrite/retirement_decisions.yaml": "b912f6590821e9873b8135f0f70968e37318416268ae95e745f073cc0b71049e",
-  "docs/architecture/data_assets/history_rewrite/archive_lock.yaml": "1369da9d61de0a216cb2edb2f95852d3c7f4cdbbe1587dfb39174262f524a2ca"
+  "docs/architecture/data_assets/history_rewrite/archive_lock.yaml": "472fcc9d1bf6f6ace99d5b859240ffc90483467dcf37d7e9c152cc62ba7a26aa"
  },
  "efit_lock_status": "published",
  "scope": {
-  "refs": 1395,
-  "pull_refs": 1350,
+  "refs": 1398,
+  "pull_refs": 1352,
   "kept_tips": {
    "refs/heads/develop": "1a358681b0aabbf9b59a239190f4db90f54d5891",
    "refs/heads/main": "548d12d2ea15524c3eaf19b7b9348480f830bb31"

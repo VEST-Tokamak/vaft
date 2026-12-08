@@ -309,8 +309,10 @@ def test_legacy_bytes_a_published_reference_holds_or_restores_are_scenario_a(his
 
 
 def _archive_lock(row, status="published", sha=None):
-    return {"release_tag": "history-archive-v1", "references": [{"reference_id": "r", "status": status, "assets": [
-        {"asset": "x", "blob": row["blob"], "sha256": sha or row["sha256"], "size": row["raw_bytes"]}]}]}
+    # The reference says published but only the asset's own status counts.
+    return {"release_tag": "history-archive-v1", "references": [{"reference_id": "r", "status": "published", "assets": [
+        {"asset": "x", "status": status, "blob": row["blob"], "sha256": sha or row["sha256"],
+         "size": row["raw_bytes"]}]}]}
 
 
 def test_a_published_archive_asset_makes_its_blob_archived(history, pc):
@@ -357,10 +359,17 @@ def test_history_archive_lock_names_assets_and_keeps_status():
                      "222222222__vaft__data__wheel_samples__39915__imas.nc"]
     assert all(re.fullmatch(r"[A-Za-z0-9._-]+", n) for n in names)
     assert {e["status"] for e in lock["references"]} == {"pending"}
-    lock["references"][0]["status"] = "published"
+    for a in lock["references"][0]["assets"]:
+        a["status"] = "published"
     again = history_archive.build(candidates, lock)
     assert again["references"][0]["status"] == "published"
     assert again["summary"] == {"assets": 3, "bytes": 15}
+    # A blob that joins a published reference later stays pending, and so does the reference.
+    candidates["candidates"].append(row("e", "VEST/data/39916.json", "retired layout", "4"))
+    grown = history_archive.build(candidates, again)
+    statuses = {a["blob"][0]: a["status"] for a in grown["references"][0]["assets"]}
+    assert statuses == {"a": "published", "b": "published", "e": "pending"}
+    assert grown["references"][0]["status"] == "pending"
 
 
 def test_publish_stages_blob_bytes_and_rejects_a_mismatch(tmp_path):
@@ -388,3 +397,11 @@ def test_the_committed_archive_lock_matches_the_candidate_list():
     import history_archive
 
     assert history_archive.LOCK.read_text() == history_archive.generated(), "run history_archive.py --write"
+
+
+def test_a_git_blob_retirement_may_not_drop_an_archive_lock_entry(history, pc):
+    repo, s, result, lock, registry = history
+    row = _by_sha(result)[s["old"]]
+    with pytest.raises(ValueError, match="whose bytes a lock pins"):
+        pc.classify(repo, lock, registry, [], None, _decision(git_blobs=[row["blob"]]), None,
+                    _archive_lock(row, "pending"))

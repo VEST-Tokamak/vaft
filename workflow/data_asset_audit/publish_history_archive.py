@@ -21,8 +21,10 @@ With ``--execute`` it:
 
 Publishing is a separate owner approval (#2304 section 9): never run
 ``--execute`` without it. ``--verify-published`` is the read-only check: every
-reference the lock marks ``published`` (with ``--base``, only those newly marked
-since that revision) has each asset on the Release with its recorded size.
+asset the lock marks ``published`` (with ``--base``, only those newly marked
+since that revision) is on the Release with its recorded size; with
+``--download`` it is downloaded again and its SHA-256 checked, which the runbook
+requires right before the purge.
 
 Usage::
 
@@ -92,27 +94,34 @@ def base_lock(base: str) -> dict[str, Any]:
     return yaml.safe_load(result.stdout) if result.returncode == 0 else {}
 
 
-def verify_published(base: str | None) -> int:
+def verify_published(base: str | None, download: bool = False) -> int:
+    """Every (newly) published asset is on the Release with its size; with ``download``, its SHA-256 too."""
     lock = history_archive.load() or {"references": []}
-    published = {e["reference_id"] for e in lock["references"] if e.get("status") == "published"}
+    published = [(e, a) for e in lock["references"] for a in e["assets"] if a.get("status") == "published"]
     if base:
-        before = {e["reference_id"] for e in (base_lock(base) or {}).get("references", [])
-                  if e.get("status") == "published"}
-        published -= before
+        before = {a["asset"] for e in (base_lock(base) or {}).get("references", []) for a in e.get("assets", [])
+                  if a.get("status") == "published"}
+        published = [(e, a) for e, a in published if a["asset"] not in before]
     if not published:
-        print("No published history-archive references to verify.")
+        print("No published history-archive assets to verify.")
         return 0
     assets = samples.existing_assets(lock["repository"], lock["release_tag"])
     problems = []
-    for entry in lock["references"]:
-        if entry["reference_id"] in published:
-            for asset in entry["assets"]:
-                size = None if assets is None else assets.get(asset["asset"])
-                if size != asset["size"]:
-                    problems.append(f"{asset['asset']}: release has {size}, lock {asset['size']}")
+    for _, asset in published:
+        size = None if assets is None else assets.get(asset["asset"])
+        if size != asset["size"]:
+            problems.append(f"{asset['asset']}: release has {size}, lock {asset['size']}")
+    if download and not problems:
+        with tempfile.TemporaryDirectory(prefix="vaft-history-archive-") as scratch:
+            for _, asset in published:
+                try:
+                    samples.verify_reference(lock["repository"], lock["release_tag"], {"assets": [asset]}, Path(scratch))
+                except RuntimeError as exc:
+                    problems.append(str(exc))
     for problem in problems:
         print(f"error: {problem}", file=sys.stderr)
-    print(f"Verified {len(published)} published history-archive reference(s); {len(problems)} problem(s).")
+    print(f"Verified {len(published)} published history-archive asset(s)"
+          f"{' (downloaded, SHA-256)' if download else ' (sizes)'}; {len(problems)} problem(s).")
     return 1 if problems else 0
 
 
@@ -121,17 +130,22 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--repo", type=Path, help="git directory with full history (a --mirror clone)")
     parser.add_argument("--execute", action="store_true", help="create, upload, verify and update the lock")
     parser.add_argument("--verify-published", action="store_true", help="read-only Release check")
-    parser.add_argument("--base", help="with --verify-published: only references newly published since this revision")
+    parser.add_argument("--base", help="with --verify-published: only assets newly published since this revision")
+    parser.add_argument("--download", action="store_true",
+                        help="with --verify-published: download every asset and check its SHA-256 (run before the purge)")
     args = parser.parse_args(argv)
     if args.verify_published:
-        return verify_published(args.base)
+        return verify_published(args.base, args.download)
     if args.repo is None:
         parser.error("--repo is required to publish")
 
-    if history_archive.LOCK.read_text() != history_archive.generated():
+    # One snapshot of the candidate list for the whole run: the write-back must rebuild
+    # exactly the lock that was checked and published.
+    candidates = history_archive.json.loads(history_archive.CANDIDATES.read_text())
+    lock = history_archive.load()
+    if history_archive.LOCK.read_text() != history_archive.dump(history_archive.build(candidates, lock)):
         print("error: archive_lock.yaml is stale; run history_archive.py --write", file=sys.stderr)
         return 1
-    lock = history_archive.load()
     repository, tag = lock["repository"], lock["release_tag"]
     assets = samples.existing_assets(repository, tag)
     uploads, conflicts = samples.plan(lock, assets)
@@ -165,10 +179,11 @@ def main(argv: list[str] | None = None) -> int:
         for entry in lock["references"]:
             if entry.get("status") == "published" and entry["reference_id"] not in uploaded:
                 continue
+            # Every asset of the reference is downloaded again and hashed before any is marked.
             samples.verify_reference(repository, tag, entry, directory)
-            entry["status"] = "published"
+            for asset in entry["assets"]:
+                asset["status"] = "published"
             print(f"  verified {entry['reference_id']}")
-    candidates = history_archive.json.loads(history_archive.CANDIDATES.read_text())
     history_archive.LOCK.write_text(history_archive.dump(history_archive.build(candidates, lock)),
                                     encoding="utf-8", newline="\n")
     print(f"Updated {history_archive.LOCK.relative_to(REPO_ROOT)}; commit it, then regenerate purge_candidates.json.")

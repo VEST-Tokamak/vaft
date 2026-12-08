@@ -335,12 +335,14 @@ def classify(
         for blob in entry.get("git_blobs", []):
             blob_retired[blob] = entry
     # history-archive-v1: blob -> (sha256, reference_id, asset) of published references.
+    # Asset-level status only: a published reference never vouches for an asset added later.
     archived: dict[str, tuple[str, str, str]] = {
         a["blob"]: (a["sha256"], ref["reference_id"], a["asset"])
         for ref in (archive_lock or {}).get("references", [])
-        if ref.get("status") == "published"
         for a in ref.get("assets", [])
+        if a.get("status") == "published"
     }
+    in_archive_lock = {a["blob"] for ref in (archive_lock or {}).get("references", []) for a in ref.get("assets", [])}
     archive_tag = (archive_lock or {}).get("release_tag", "history archive")
 
     def decision_reason(entry: dict[str, Any]) -> str:
@@ -487,7 +489,7 @@ def classify(
                                decision=entry["id"])
                     break
         if row["status"] in ("efit_baseline", "needs_archive") and blob in blob_retired:
-            if sha in published or sha in baseline or sha in legacy_published:
+            if sha in published or sha in baseline or sha in legacy_published or blob in in_archive_lock:
                 raise ValueError(f"decision {blob_retired[blob]['id']} retires {blob}, whose bytes a lock pins")
             entry = blob_retired[blob]
             row.update(status="retired", reason=f"{row['reason']}; " + decision_reason(entry), decision=entry["id"])
@@ -514,6 +516,10 @@ def classify(
         row["scenario"] = STATUSES[row["status"]]["scenario"]
         rows.append(row)
 
+    matched = {r["blob"] for r in rows if r["blob"] in blob_retired and r.get("decision") == blob_retired[r["blob"]]["id"]}
+    for blob in sorted(set(blob_retired) - matched):
+        print(f"warning: decision {blob_retired[blob]['id']} names {blob}, which no candidate row matched",
+              file=sys.stderr)
     # The rewrite deletes a candidate blob on EVERY path, not only under HISTORY_PATHSPECS
     # (e.g. the pre-2025 VEST/ layout): report every path and the true first/last commit.
     full = blob_occurrences(repo, pathspecs=(), only={r["blob"] for r in rows})

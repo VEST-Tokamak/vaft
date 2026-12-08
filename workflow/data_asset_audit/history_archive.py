@@ -86,8 +86,12 @@ def build(candidates: dict[str, Any], previous: dict[str, Any] | None = None) ->
         r for r in candidates["candidates"]
         if r["status"] in ARCHIVED_STATUSES and not r.get("protected_by")
     ]
+    # Status lives on each asset, keyed by its exact bytes: a blob added later to a
+    # reference never inherits "published", and a reference is published only when every
+    # one of its assets is (publish_history_archive.py re-verifies the whole reference).
     status = {
-        e["reference_id"]: e.get("status", "pending") for e in (previous or {}).get("references", [])
+        (a["blob"], a["sha256"]): a.get("status", "pending")
+        for e in (previous or {}).get("references", []) for a in e.get("assets", [])
     }
     references: dict[str, dict[str, Any]] = {}
     names: dict[str, str] = {}
@@ -106,11 +110,12 @@ def build(candidates: dict[str, Any], previous: dict[str, Any] | None = None) ->
             "reference_id": rid,
             "kind": kind,
             "decision": DECISION,
-            "status": status.get(rid, "pending"),
+            "status": "pending",
             "assets": [],
         })
         entry["assets"].append({
             "asset": name,
+            "status": status.get((row["blob"], row["sha256"]), "pending"),
             "blob": row["blob"],
             "size": row["raw_bytes"],
             "sha256": row["sha256"],
@@ -120,6 +125,8 @@ def build(candidates: dict[str, Any], previous: dict[str, Any] | None = None) ->
             "lineage": lineage(row, kind),
         })
     refs = [references[k] for k in sorted(references)]
+    for e in refs:
+        e["status"] = "published" if all(a["status"] == "published" for a in e["assets"]) else "pending"
     return {
         "schema_version": 1,
         "generator": "python workflow/data_asset_audit/history_archive.py --write",

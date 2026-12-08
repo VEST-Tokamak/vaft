@@ -8,7 +8,7 @@ The measured rehearsal behind this runbook is in [`history_rewrite/rehearsal.md`
 
 - The rewrite deletes, in every commit, each path whose content is one of the listed blobs. It uses `git filter-repo --commit-callback` to turn each such change into a deletion (the callback is in `workflow/data_asset_audit/rehearse_history_rewrite.py`). **Do not use `--strip-blobs-with-ids`**: it drops the *change*, so the path keeps its parent's version. The rehearsal caught this: with it, `develop`'s `samples/39915/imas.nc` silently became an earlier, superseded version instead of disappearing.
 - **Every commit gets a new SHA** (6,630 of 6,630 in the rehearsal), not only those after the first purged blob. `filter-repo` always drops commit signatures, and most history descends from GitHub-signed merge commits. It also rewrites commit hashes quoted in commit messages to the new ones; the gh-pages commits quote `develop`/`main` SHAs. Signed commits lose their "Verified" badge.
-- Every branch and tag that reaches a rewritten commit moves to the new SHA. That includes the release tags `v0.5.0`–`v0.9.0` and the Release tags `samples-v1`, `efit-baseline-v1` and `docs-media`. A GitHub Release follows its tag *name*, so its assets stay attached, but its target commit changes.
+- Every branch and tag that reaches a rewritten commit moves to the new SHA. That includes the release tags `v0.5.0`–`v0.9.0` and the Release tags `samples-v1`, `efit-baseline-v1`, `docs-media` and, once published, `history-archive-v1`. A GitHub Release follows its tag *name*, so its assets stay attached, but its target commit changes.
 - **`refs/pull/*` cannot be rewritten.** GitHub owns them and rejects pushes to them. Every pull request, open or closed, keeps its old head (and merge) commit, and with it the old blobs. GitHub's own storage only shrinks after **GitHub Support** removes the cached views and runs a garbage collection (§7). A fresh `git clone` never fetches `refs/pull/*`, so the clone size drops at once; the "repository size" GitHub reports does not.
 - Forks keep the old history. They are separate repositories (§6).
 - Git LFS objects are separate GitHub storage. Removing LFS pointers from history does not delete the objects; only deleting them on GitHub does (§8).
@@ -108,6 +108,7 @@ On a worktree of the rewritten `develop` (rehearsed, see `rehearsal.md`):
 - `VAFT_CACHE_DIR=<fresh> vaft data fetch`, then `VAFT_OFFLINE=1 python -m pytest -q -m "core and not perf" -n 2`.
 - `python -m build` and `python test/verify_dist.py dist/*`.
 - `git -C vaft-new.git fsck --connectivity-only`, and none of the stripped ids is still present (`git cat-file --batch-check` reports each one missing).
+- Every `archived` blob is on the Release with its exact bytes: `python workflow/data_asset_audit/publish_history_archive.py --verify-published --download` (downloads and hashes each published archive asset; the lock's status alone is not proof).
 - The tree of `develop` and of `main` differs from before **only** by deleted paths that held a purged blob: nothing modified, nothing added (`rehearse_history_rewrite.py` reports this as `tree`).
 - The commit-map covers every commit SHA that a tracked record cites (`rewrite_provenance.py`, §5).
 
