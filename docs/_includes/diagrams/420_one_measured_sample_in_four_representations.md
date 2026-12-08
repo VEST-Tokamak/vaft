@@ -74,7 +74,8 @@ Rules the figure keeps, each one tested:
 - (c) draws a channel at its native $R$ only when $|Z| \le$ `midplane_tolerance` (1 mm). A channel further
   off is omitted there and listed in `metadata["off_midplane_channels"]`; it still appears in (a), (b)
   and (d), and is never relabelled as a midplane point;
-- a $\rho_{\mathrm{tor},N}$ table that is the legacy $\sqrt{\psi_N}$ proxy (#276) is refused;
+- a $\rho_{\mathrm{tor},N}$ table that is the legacy $\sqrt{\psi_N}$ proxy (a normalized poloidal radius
+  written into the toroidal-flux field) is refused;
 - (a) is the `electron_density_profile` recipe's series; on the equilibrium's own grid (`refine=1`) the map
   is the `electron_density_field` recipe's values inside the boundary, and the published figure reads
   $\psi$ bilinearly at three times that resolution (`refine=3`);
@@ -88,7 +89,8 @@ Rules the figure keeps, each one tested:
   assuming it. `electrons.density_fit.measured` holds all five usable values, at $\rho_{\mathrm{tor},N}$
   positions up to 0.057 from this equilibrium's mapping, so the stored fit used a mapping of its own.
   A $\rho_{\mathrm{tor},N}$ integrated from this slice's $q$ would differ from the stored table by up to
-  0.037, near the axis, where $q_0 = 8.07$ is an outlier (#317).
+  0.037, near the axis, where $q_0 = 8.07$ is an outlier against neighbouring values near 1.9: this
+  kinetic-EFIT reference equilibrium is not reliable inside about $\psi_N < 0.05$.
 
 `python -m vaft.diagram.build` regenerates the canonical SVG. The vector PDF (byte-for-byte
 reproducible) and the TikZ source come from the same call:
