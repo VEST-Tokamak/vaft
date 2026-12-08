@@ -256,20 +256,24 @@ def test_the_wheel_sample_must_be_the_sdist_projection(tmp_path):
     import io
     import tarfile
 
-    def sdist(payload: bytes) -> Path:
-        path = tmp_path / f"vaft-0.0-{len(payload)}.tar.gz"
+    def sdist(payload: bytes, manifest: bytes = b"wheel manifest") -> Path:
+        path = tmp_path / f"vaft-0.0-{len(payload)}-{len(manifest)}.tar.gz"
         with tarfile.open(path, "w:gz") as archive:
-            info = tarfile.TarInfo("vaft-0.0/vaft/data/wheel_samples/39915/omas.json.gz")
-            info.size = len(payload)
-            archive.addfile(info, io.BytesIO(payload))
+            for name, data in (("omas.json.gz", payload), ("manifest.yaml", manifest)):
+                info = tarfile.TarInfo(f"vaft-0.0/vaft/data/wheel_samples/39915/{name}")
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
         return path
 
     wheel = tmp_path / "vaft-0.0-py3-none-any.whl"
     with zipfile.ZipFile(wheel, "w") as archive:
         archive.writestr(OMAS_SAMPLE, b"projection")
+        archive.writestr("vaft/data/samples/39915/manifest.yaml", b"wheel manifest")
     verify_dist._verify_projection(wheel, sdist(b"projection"))
-    with pytest.raises(ValueError, match="is not the projection"):
+    with pytest.raises(ValueError, match="omas.json.gz is not the projection"):
         verify_dist._verify_projection(wheel, sdist(b"released sample"))
+    with pytest.raises(ValueError, match="manifest.yaml is not the projection"):
+        verify_dist._verify_projection(wheel, sdist(b"projection", b"released manifest"))
 
 
 WHEEL_SAMPLE_HOOK_FILES = {

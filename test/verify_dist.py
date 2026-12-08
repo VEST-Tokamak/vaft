@@ -187,7 +187,8 @@ def _member_bytes(path: Path, name: str) -> bytes:
 
 def _verify_projection(wheel: Path, sdist: Path) -> None:
     """The wheel's swapped-in sample is byte-for-byte the sdist's projection."""
-    for target, source in _WHEEL_ONLY_DATA_FILES.items():
+    pairs = {**_WHEEL_ONLY_DATA_FILES, "samples/39915/manifest.yaml": "wheel_samples/39915/manifest.yaml"}
+    for target, source in pairs.items():
         if _member_bytes(wheel, f"vaft/data/{target}") != _member_bytes(sdist, f"vaft/data/{source}"):
             raise ValueError(
                 f"{wheel.name}: vaft/data/{target} is not the projection "
