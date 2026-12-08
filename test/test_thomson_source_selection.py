@@ -394,3 +394,51 @@ class TestUnmappableLayoutsReportTheirSchema:
         ods = ODS(consistency_check=False)
         thomson_scattering(ods, 40330, data_root=tmp_path)
         np.testing.assert_allclose(_channel_te(ods), np.full(SAMPLES, 20.0))
+
+
+def test_legacy_bayesian_fit_preserves_radial_slots_and_asymmetric_errors(tmp_path):
+    path = tmp_path / "NeTe_Shot22700_v4.mat"
+    payload = {"time_TS": [308, 309]}
+    for tag, filters, value in (
+        ("poly1R1", "234", 15.0),
+        ("poly2R3", "234", 20.0),
+        ("poly2R3", "2345", 25.0),
+    ):
+        for quantity, scale in (("Te", 1.0), ("Ne", 1e17)):
+            payload[f"{tag}_{quantity}_bay_{filters}"] = [value * scale, 0]
+            payload[f"{tag}_{quantity}_bay_under{filters}"] = [(value - 2) * scale, 0]
+            payload[f"{tag}_{quantity}_bay_upper{filters}"] = [(value + 3) * scale, 0]
+    savemat(path, payload)
+
+    ods = ODS()
+    thomson_scattering(ods, 22700, mat_file=path)
+    assert len(ods["thomson_scattering.channel"]) == 2
+    np.testing.assert_allclose(ods["thomson_scattering.time"], [0.308, 0.309])
+    channel = ods["thomson_scattering.channel.1"]
+    assert channel["name"] == "Polychrometer 2R3"
+    assert channel["position.r"] == pytest.approx(0.370)
+    np.testing.assert_allclose(channel["t_e.data"], [25, np.nan])
+    np.testing.assert_allclose(channel["t_e.data_error_lower"], [2, np.nan])
+    np.testing.assert_allclose(channel["t_e.data_error_upper"], [3, np.nan])
+    np.testing.assert_allclose(channel["n_e.data"], [2.5e18, np.nan])
+
+
+def test_versioned_fit_prefers_asymmetric_endpoints_and_preserves_sigma_fallback(tmp_path):
+    path = tmp_path / "NeTe_Shot40330_v10.mat"
+    _write_v9(path, te=20.0, ne=2e18)
+
+    payload = loadmat(path)
+    payload["poly1R1_Te"][0, 0] = 0
+    payload["poly1R1_Te_under"] = np.full(SAMPLES, 18.0)
+    payload["poly1R1_Te_upper"] = np.full(SAMPLES, 27.0)
+    payload["poly1R1_Te_under"][1] = 21.0
+    savemat(path, {key: value for key, value in payload.items() if not key.startswith("__")})
+
+    ods = ODS()
+    thomson_scattering(ods, 40330, mat_file=path)
+    channel = ods["thomson_scattering.channel.0"]
+    np.testing.assert_allclose(channel["t_e.data"][:3], [0, 20, 20])
+    np.testing.assert_allclose(channel["t_e.data_error_upper"][:3], [np.nan, 7, 7])
+    np.testing.assert_allclose(channel["t_e.data_error_lower"][:3], [np.nan, np.nan, 2])
+    np.testing.assert_allclose(channel["n_e.data_error_upper"], 1e17)
+    assert "n_e.data_error_lower" not in channel
