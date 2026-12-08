@@ -42,8 +42,12 @@ jobs:
           python-version: "3.14"
 
       - name: Build distributions
+        # From a checkout without the released reference-sample bytes, as after
+        # the history rewrite (#207): the sdist carries only the 39915
+        # projection that setup.py's build hook reads (#2331).
         run: |
-          python -m pip install --upgrade build twine
+          python -m pip install --upgrade build twine pyyaml
+          python workflow/reference_samples/drop_released_bytes.py
           python -m build
           twine check dist/*
 

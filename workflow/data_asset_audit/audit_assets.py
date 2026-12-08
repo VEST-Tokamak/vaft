@@ -707,8 +707,10 @@ def wheel_rules(ref: str) -> WheelRules:
     )
 
 
-#: ``setup.py``'s ``build_py`` hook copies these wheel_samples files over the
-#: package-data matches of the same name under ``samples/39915`` at build time.
+#: ``setup.py``'s ``build_py`` hook copies these wheel_samples files to
+#: ``samples/39915`` of the build: over the package-data match for the
+#: manifest, and as the only source of ``omas.json.gz`` (a Release asset that
+#: is no longer package data, #2331).
 WHEEL_SUBSTITUTES = {
     "vaft/data/wheel_samples/39915/manifest.yaml": "vaft/data/samples/39915/manifest.yaml",
     "vaft/data/wheel_samples/39915/omas.json.gz": "vaft/data/samples/39915/omas.json.gz",

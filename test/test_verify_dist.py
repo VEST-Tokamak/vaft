@@ -46,8 +46,12 @@ def _manifest_includes() -> list[str]:
     ]
 
 
-def _wheel_of(tmp_path: Path, names: set[str], tag: str) -> Path:
+def _wheel_of(tmp_path: Path, names: set[str], tag: str, *, projection: bool = True) -> Path:
+    """A wheel holding ``names`` and, unless ``projection=False``, the 39915
+    sample the build hook writes (every real wheel has it)."""
     path = tmp_path / f"vaft-0.0-{tag}-py3-none-any.whl"
+    if projection:
+        names = names | {"vaft/data/samples/39915/omas.json.gz"}
     with zipfile.ZipFile(path, "w") as archive:
         for name in sorted(names):
             archive.writestr(name, "x")
@@ -203,13 +207,18 @@ def test_the_39915_imas_twin_is_in_no_packaging_rule():
     product; the IMAS netCDF form is repository-only and the OMAS form ships."""
     globs = _package_data_globs()
     assert not any(fnmatch.fnmatch("data/samples/39915/imas.nc", pattern) for pattern in globs)
-    assert any(fnmatch.fnmatch("data/samples/39915/omas.json.gz", pattern) for pattern in globs)
     includes = _manifest_includes()
     assert not any(fnmatch.fnmatch(IMAS_TWIN, pattern) for pattern in includes)
-    assert any(fnmatch.fnmatch(OMAS_SAMPLE, pattern) for pattern in includes)
     assert IMAS_TWIN not in verify_dist.REQUIRED_FILES
     assert "samples/39915/imas.nc" not in verify_dist._ALLOWED_DATA_FILES
-    assert OMAS_SAMPLE in verify_dist.REQUIRED_FILES
+    # The OMAS form ships in the wheel only as the projection the hook writes
+    # (#2331); the released samples/39915/omas.json.gz is a Release asset.
+    assert not any(fnmatch.fnmatch("data/samples/39915/omas.json.gz", pattern) for pattern in globs)
+    assert not any(fnmatch.fnmatch(OMAS_SAMPLE, pattern) for pattern in includes)
+    assert OMAS_SAMPLE not in verify_dist.REQUIRED_FILES
+    assert verify_dist._WHEEL_ONLY_DATA_FILES == {
+        "samples/39915/omas.json.gz": "wheel_samples/39915/omas.json.gz"
+    }
     # the build hook no longer swaps the twin into the build output either
     setup_py = (ROOT / "setup.py").read_text(encoding="utf-8")
     assert '"imas.nc"' not in setup_py
@@ -230,8 +239,41 @@ def test_verify_dist_refuses_a_distribution_carrying_the_39915_imas_twin(tmp_pat
     verify_dist._verify_distribution(_wheel_of(tmp_path, base, "no-imas-twin"))
     with pytest.raises(ValueError, match="repository-only data.*samples/39915/imas\\.nc"):
         verify_dist._verify_distribution(_wheel_of(tmp_path, base | {IMAS_TWIN}, "imas-twin"))
-    with pytest.raises(ValueError, match="missing required files.*omas\\.json\\.gz"):
-        verify_dist._verify_distribution(_wheel_of(tmp_path, base - {OMAS_SAMPLE}, "no-omas"))
+    with pytest.raises(ValueError, match="missing the compact sample the build hook writes.*omas\\.json\\.gz"):
+        verify_dist._verify_distribution(_wheel_of(tmp_path, base, "no-omas", projection=False))
+
+
+def test_the_sdist_never_carries_the_released_39915_sample(tmp_path):
+    """A checkout without the released bytes (#207) must build: the sdist
+    carries the projection the hook reads, never the Release asset (#2331)."""
+    base = verify_dist.REQUIRED_FILES | WHEEL_SAMPLE_HOOK_FILES
+    verify_dist._verify_distribution(_sdist_of(tmp_path, base, "projection-only"))
+    with pytest.raises(ValueError, match="ships a released reference sample.*39915/omas\\.json\\.gz"):
+        verify_dist._verify_distribution(_sdist_of(tmp_path, base | {OMAS_SAMPLE}, "released"))
+
+
+def test_the_wheel_sample_must_be_the_sdist_projection(tmp_path):
+    import io
+    import tarfile
+
+    def sdist(payload: bytes, manifest: bytes = b"wheel manifest") -> Path:
+        path = tmp_path / f"vaft-0.0-{len(payload)}-{len(manifest)}.tar.gz"
+        with tarfile.open(path, "w:gz") as archive:
+            for name, data in (("omas.json.gz", payload), ("manifest.yaml", manifest)):
+                info = tarfile.TarInfo(f"vaft-0.0/vaft/data/wheel_samples/39915/{name}")
+                info.size = len(data)
+                archive.addfile(info, io.BytesIO(data))
+        return path
+
+    wheel = tmp_path / "vaft-0.0-py3-none-any.whl"
+    with zipfile.ZipFile(wheel, "w") as archive:
+        archive.writestr(OMAS_SAMPLE, b"projection")
+        archive.writestr("vaft/data/samples/39915/manifest.yaml", b"wheel manifest")
+    verify_dist._verify_projection(wheel, sdist(b"projection"))
+    with pytest.raises(ValueError, match="omas.json.gz is not the projection"):
+        verify_dist._verify_projection(wheel, sdist(b"released sample"))
+    with pytest.raises(ValueError, match="manifest.yaml is not the projection"):
+        verify_dist._verify_projection(wheel, sdist(b"projection", b"released manifest"))
 
 
 WHEEL_SAMPLE_HOOK_FILES = {
