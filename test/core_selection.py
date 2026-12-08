@@ -214,6 +214,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_docstring_engine.py",
     # Repository-footprint guard (#207): every rule on synthetic git repositories.
     "test_footprint_guard.py",
+    # #207 purge candidate generator: archive status per blob, on a throw-away git repository.
+    "test_purge_candidates.py",
     # The plasma-model guide's generated tables and glossary against the
     # formalism record: file read plus two registry imports.
     "test_docs_plasma_model_guide.py",

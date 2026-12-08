@@ -1,0 +1,62 @@
+# Owner retirement decisions for the #207 history rewrite (storage policy 4.2:
+# "archive before purge", or a recorded retirement). Read by
+# workflow/data_asset_audit/purge_candidates.py; each entry cites the comment that
+# records the decision. Only what an entry names is retired: everything else keeps
+# the status the locks and the legacy registry give it.
+#
+# Legacy vaft/data/legacy retirements (Q1 41514.h5, Q5 two-rate archives) live in
+# legacy_registry.json owner_questions, not here.
+
+decisions:
+- id: samples-superseded-reference-ids
+  decided: 2026-12-06
+  record: https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7448340355
+  # Representation and source bytes attributed (through a historical manifest) only to
+  # these ids, or to an id that release_lock.yaml still carries but at bytes the lock
+  # does not pin ("earlier byte versions of the reused ids").
+  groups: [samples.shot.representations, samples.shot.sources]
+  include_unpinned_bytes_of_locked_ids: true
+  reference_ids:
+  - vest-39915-until-efit-v1
+  - vest-39915-until-efit-v2
+  - vest-39915-until-efit-v3
+  - vest-39915-until-efit-v4
+  - vest-40600-camera-fluctuation-v1
+  - vest-41524-legacy-full-imas-v1
+  - vest-41524-pipeline-full-imas-v2
+  - vest-41524-pipeline-full-imas-v3
+  - vest-41524-pipeline-full-imas-v4
+  - vest-41524-pipeline-full-imas-v5
+  - vest-41672-legacy-full-imas-v1
+  - vest-41672-pipeline-full-imas-v2
+  - vest-41672-pipeline-full-imas-v3
+  - vest-41672-pipeline-full-imas-v4
+  - vest-41672-pipeline-full-imas-v5
+  - vest-45531-fluctuation-v1
+  - vest-48224-kinetic-300ms-v1
+  # Not covered: history.retired_layouts (39916, 39917, 44740, OMAS/IMAS layouts) and
+  # superseded wheel projections stay needs_archive.
+
+- id: efit-earlier-table-generations
+  decided: 2026-12-06
+  record: https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7450145331  # also #2330#issuecomment-7448140620
+  # The history-only LFS objects of earlier EFUND table generations (~317 MB) and the
+  # pointer blobs that name them. The current baseline is efit-baseline-v1 and follows
+  # baseline_lock.yaml's status instead.
+  efit_lfs_objects:
+  - f7b07a58c21f86a7aed18fab24e1ceaf44df5bd6f8f436edbe1c6b91ed8002f7  # ec129129.ddd 19305664
+  - b2570c761691bebca47df641ad47f3010edded06d00ac089453717aeed002c8d  # ec129129.ddd 19305664
+  - 03fe274694893f0328eb64aa441546030b3f9dea9ad44c026f238a826d67f934  # ep129129.ddd 9984616
+  - 4e17f5deeedc76c96b8b655fdd659cf0a2b2ada7907a1792845d69cb1d5b6a6f  # rfcoil.ddd 9616
+  - 9f9a42b6bbe7dc57322613a0d77f0f670d9e8031407eec7dc4f156cf16e571f3  # rfcoil.ddd 9616
+  - 6884c517cfbefc4f2c2948a67621d832e2544aa15941865470ca726b147a870f  # rv129129.ddd 134383248
+  - 047b7700d45530330759738d7cf257e0a8191be054705e622d714fe065996e2a  # rv129129.ddd 134383248
+
+- id: efit-earlier-plain-brzgfc
+  decided: 2026-12-08
+  record: https://github.com/VEST-Tokamak/vaft/issues/207#issuecomment-7508774314
+  # The two earlier plain-Git vaft/data/efit/brzgfc.dat generations, superseded by the
+  # published efit-baseline-v1 (3.8 MiB packed). Retired by git blob id.
+  git_blobs:
+  - 7482f3fbfeb9314a79ccf9e878afdb537a91b7a4  # vaft/data/efit/brzgfc.dat 4260112
+  - e64174144c2dc7ce105bb0b33686b7ba65b5c478  # vaft/data/efit/brzgfc.dat, efit_table/16_coils 4260112

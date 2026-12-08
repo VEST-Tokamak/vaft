@@ -128,9 +128,12 @@ jobs:
             python workflow/reference_samples/publish_release.py --verify-published --base "origin/$BASE_REF"
             python -m vaft.data.legacy_release --check --base "origin/$BASE_REF"
             python workflow/reference_samples/publish_legacy_release.py --verify-published --base "origin/$BASE_REF"
+            python workflow/data_asset_audit/history_archive.py --check
+            python workflow/data_asset_audit/publish_history_archive.py --verify-published --base "origin/$BASE_REF"
           else
             python -m vaft.data.sample_release --check
             python -m vaft.data.legacy_release --check
+            python workflow/data_asset_audit/history_archive.py --check
           fi
 
       # The checkout the history purge (#207) will leave (#2331): every file the
