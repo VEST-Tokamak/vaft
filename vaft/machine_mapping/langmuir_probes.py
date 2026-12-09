@@ -221,8 +221,7 @@ def _build_target_time(source_time: np.ndarray, tstart: float, tend: float, dt: 
     if dt > 0 and source_time.size > 0:
         start = max(tstart, float(source_time[0]))
         end = min(tend, float(source_time[-1]))
-        if end > start:
-            return np.arange(start, end, dt)
+        return np.arange(start, end, dt)
     step = dt if dt > 0 else DEFAULT_DT
     return np.arange(tstart, tend, step)
 
@@ -332,6 +331,8 @@ def vfit_langmuir_probes_dynamic(
             if target_time is not None
             else _build_target_time(result["time"], tstart, tend, dt)
         )
+        if time.size == 0:
+            continue
         # solver_ok is a logical mask, not a bandlimited waveform: low-passing it
         # would blur the "any contributing sample failed" rule the threshold
         # below encodes, so the anti-alias stage is opted out of explicitly.

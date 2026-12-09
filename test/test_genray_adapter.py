@@ -152,7 +152,11 @@ def _number(value):
 
 
 def test_inputs_carry_the_launcher_in_genray_units(vest_48224, tmp_path):
-    inputs = prepare_genray_inputs(_with_launcher(vest_48224), _config(), tmp_path)
+    from vaft.machine_mapping import ec_launchers_from_geometry
+
+    ods = vest_48224.copy()
+    ec_launchers_from_geometry(ods, 48224, [0.3])
+    inputs = prepare_genray_inputs(ods, _config(), tmp_path)
     text = inputs.genray_in.read_text()
 
     assert _number(_namelist_value(text, "wave", "frqncy")) == pytest.approx(2.45)  # GHz
@@ -168,7 +172,34 @@ def test_inputs_carry_the_launcher_in_genray_units(vest_48224, tmp_path):
     record = json.loads((tmp_path / "vaft_genray_inputs.json").read_text())
     assert record["equilibrium_time_s"] == pytest.approx(0.3)
     assert record["core_profiles_time_s"] == pytest.approx(0.3)
+    assert record["launcher"]["identifier"] == "5ML10"
+    assert record["launcher"]["geometry_time_s"] == pytest.approx(0.3)
+    assert record["launcher"]["power_source"] == "config.power_w"
+    assert "status provisional" in record["ec_launchers_comment"]
     assert record["temperature_points_floored"] >= 1  # the fit pins Te = 0 at the separatrix
+
+
+def test_geometry_only_launch_condition_requires_a_matching_shot_era():
+    from vaft.machine_mapping import ec_launchers_from_geometry
+
+    ods = ODS()
+    with pytest.raises(ValueError, match="no configured .* launcher geometry"):
+        ec_launchers_from_geometry(ods, 29499, [0.3])
+    assert "ec_launchers" not in ods
+
+    ec_launchers_from_geometry(ods, 29500, [0.3])
+    assert "power_launched" not in ods["ec_launchers.beam.0"]
+    with pytest.raises(ValueError, match="already exists"):
+        ec_launchers_from_geometry(ods, 48224, [0.3])
+
+
+def test_geometry_only_launch_condition_rejects_a_different_ods_pulse(vest_48224):
+    from vaft.machine_mapping import ec_launchers_from_geometry
+
+    ods = vest_48224.copy()
+    with pytest.raises(ValueError, match="does not match ODS pulse 48224"):
+        ec_launchers_from_geometry(ods, 29500, [0.3])
+    assert "ec_launchers" not in ods
 
 
 def test_profiles_are_tabulated_on_sqrt_psi_n_in_1e19(vest_48224, tmp_path):
