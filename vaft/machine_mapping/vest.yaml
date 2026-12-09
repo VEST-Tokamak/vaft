@@ -323,6 +323,7 @@
             factor: 1.0e-5
 
     barometry_main:
+      pressure_reference_port: 8L6
       source:
         field: 12
         raw_unit: V
@@ -335,6 +336,7 @@
       # description / product function).
       gauge:
         name: PKR-251 Main Gauge
+        physical_number: 1
         type_index: -3
         description: Pfeiffer PKR 251 full-range (Pirani + cold cathode) main-chamber gauge
       calibration:
@@ -354,8 +356,9 @@
         unit_conversion:
           factor: 133.3223684211
           output_unit: Pa
-      # The main-chamber gauge was replaced by a Pfeiffer IKR 251 at 46993
-      # (2025-10-29; confirmed by VEST operations, record: #1543). The IKR
+      # The saved main pressure input switched from #1 PKR 251 to #4 IKR 251
+      # at 46993 (2025-10-29, #1543). The 2025-10-31 operation meeting
+      # shows both heads on separate branches of the 8L6 long adapter. The IKR
       # formula below is the one VEST operations supplied for this DAQ input
       # (2026-10-05); it is not the bare datasheet law, so it includes the
       # signal chain as installed. Field 12 is
@@ -376,6 +379,7 @@
             field: 12
           gauge:
             name: IKR-251 Main Gauge
+            physical_number: 4
             type_index: -1
             description: Pfeiffer IKR 251 cold-cathode (inverted magnetron) main-chamber gauge
           calibration:
@@ -391,6 +395,7 @@
             field: 218
           gauge:
             name: IKR-251 Main Gauge
+            physical_number: 4
             type_index: -1
             description: Pfeiffer IKR 251 cold-cathode (inverted magnetron) main-chamber gauge
           calibration:
@@ -405,6 +410,7 @@
             field: 12
           gauge:
             name: IKR-251 Main Gauge
+            physical_number: 4
             type_index: -1
             description: Pfeiffer IKR 251 cold-cathode (inverted magnetron) main-chamber gauge
           calibration:
@@ -3310,7 +3316,30 @@ port_map:
     - {name: 6L,     clock: 6,  chamber: lower, use: No port}
     - {name: 7L6,    clock: 7,  chamber: lower, size_inch: 6, use: Available}
     - {name: 7L4,    clock: 7,  chamber: lower, size_inch: 4, use: Available}
-    - {name: 8L6,    clock: 8,  chamber: lower, size_inch: 6, use: Feed-through}
+    - name: 8L6
+      clock: 8
+      chamber: lower
+      size_inch: 6
+      use: Main-chamber pressure gauge manifold
+      geometry:
+        reference_plane: Center of the chamber CF6 flange outer face
+        r_m: 0.6475
+        z_m: -0.9795
+        z_datum: Vertical midpoint of the CAD middle chamber
+        cad_sources:
+          - path: legacy/cad/converted/inventor/step/ALL_ASSY.stp
+            sha256: 39e6d3d272dbd534179258f3ab04b11b33ed45a6e8b7af6e7e9a30f99780176f
+            occurrences: [3606, 3224, 2864, 2850]
+          - path: legacy/cad/converted/cadmpeg/pilot_step/CHAMBER PART/CF6 FLANGE.step
+            sha256: 8f5f9bdb767b1303cce6a2727348bb6c02f9990f56fdf223af007197fed67e4f
+            face_local_y_mm: 19.8
+          - path: legacy/device_history/2026-12-05/sources/nas/0. VEST/160509 VEST Schematic/CHAMBER ASSY (PUMP).iam
+            sha256: 82089d5b621fa8f147e150f3a8ab742411235e4e7ee7664d6a65b162e8d392ea
+            occurrence: "GAUGE PORT:1"
+            mating_constraints: [Mate:34, Mate:35, Mate:36]
+            crosscheck_z_m: -0.9800
+        installation_source: "VEST NAS 8. VEST회의록/주간운전회의/251031/251031 Operation Meeting_jch.pptx, slides 3–4"
+        note: "The 2025 photo shows #1 PKR and #4 IKR on separate branches. Head coordinates and the exact installation date are unverified."
     - {name: 8L4,    clock: 8,  chamber: lower, size_inch: 4, use: Available}
     - {name: 9LR,    clock: 9,  chamber: lower, size: rectangular, use: Available}
     - {name: 10L,    clock: 10, chamber: lower, use: No port}

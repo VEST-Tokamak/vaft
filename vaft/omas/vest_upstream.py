@@ -22,7 +22,7 @@ from vaft.database import raw as raw_db
 from vaft.database.sources import STAGE_REPLICATION
 from vaft.process.signal_processing import SignalRepairError
 from vaft.database._local import load_ods
-from vaft.machine_mapping.barometry import barometry
+from vaft.machine_mapping.barometry import barometry, main_gauge_port_reference
 from vaft.machine_mapping.ec_launchers import ec_launchers
 from vaft.machine_mapping.gas_injection import gas_injection_static
 from vaft.machine_mapping.dataset_description import dataset_description
@@ -1212,6 +1212,8 @@ def build_diagnostics_ods(
     run_component("barometry", ("barometry",), map_barometry)
     if main_gauge_quality:
         statuses["barometry"].update(status="partial", main_gauge=main_gauge_quality)
+    if statuses["barometry"]["status"] != "unavailable":
+        statuses["barometry"]["main_gauge_port_reference"] = main_gauge_port_reference(shot)
     if pig_summary is not None and statuses["barometry"]["status"] != "unavailable":
         statuses["barometry"]["pig"] = pig_summary
     record_realized_grid("barometry", "barometry", "barometry.gauge.0.pressure.time")

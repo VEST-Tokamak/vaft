@@ -36,6 +36,7 @@ from scipy.signal import medfilt
 from vaft.database import raw as raw_db
 from vaft.process.signal_processing import detect_clipped_samples, resample_to_time
 
+from .registry import load_port_map, port_phi
 from .utils import (
     PRESSURE_UNIT_TO_PA,
     VestConfigurationError,
@@ -124,6 +125,18 @@ def main_gauge_identity(shot: int) -> dict[str, Any]:
     return resolve_gauge_identity(config.get("gauge"), context=f"vest.yaml barometry_main (shot {int(shot)})")
 
 
+def main_gauge_port_reference(shot: int) -> dict[str, Any]:
+    """Return the chamber-side pressure port geometry for the selected gauge."""
+    config = resolve_vest_diagnostic(int(shot), "barometry_main")
+    port = config["pressure_reference_port"]
+    return {
+        "port": port,
+        "physical_gauge_number": config["gauge"]["physical_number"],
+        "phi_rad": float(port_phi(port)),
+        **load_port_map()[port]["geometry"],
+    }
+
+
 def _safe_vest_load(
     shot: int,
     field: int,
@@ -139,7 +152,7 @@ def _safe_vest_load(
 def vfit_barometry_static(ods: object, shot: int | None = None) -> None:
     """IDS properties of ``barometry``; with ``shot``, also gauge.0's identity.
 
-    No gauge identity is written without a shot: the main gauge changed with
+    No gauge identity is written without a shot: the saved pressure input changed with
     the shot era (PKR 251 -> IKR 251 at 46993), so a shot-free default would
     name the wrong hardware on half the database (issue #2589).
     """
@@ -183,9 +196,7 @@ def vfit_barometry_dynamic(
         else build_window_time_axis(source_time, tstart, tend, dt)
     )
 
-    # The gauge itself changed with the shot era (PKR 251 -> IKR 251 at 46993,
-    # recorded in vest.yaml), so its identity -- name, type identifier and
-    # description -- is written with the shot's calibration.
+    # Write the selected gauge's identity with the shot-era calibration.
     _write_gauge_identity(ods, 0, identity)
     rail_check = processing["adc_rail_check"]
     finite_voltage = source_data[np.isfinite(source_data)]
@@ -584,6 +595,7 @@ __all__ = [
     "gauge_type",
     "load_pig_record",
     "main_gauge_identity",
+    "main_gauge_port_reference",
     "pig_archive_dir",
     "pig_archive_exists",
     "pig_file_candidates",

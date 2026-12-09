@@ -8,6 +8,7 @@ the runtime configuration returned by :func:`resolve_vest_diagnostic`.
 from __future__ import annotations
 
 import argparse
+from copy import deepcopy
 import hashlib
 import re
 from functools import lru_cache
@@ -171,8 +172,7 @@ def _load_port_map_cached(source: Path) -> tuple[tuple[str, tuple[tuple[str, Any
     same ``lru_cache`` treatment the channel tables in
     :mod:`vaft.machine_mapping.magnetics` get, for the same reason.
 
-    Hashable items are returned so the cache cannot hand out a shared mutable
-    dict that a caller could corrupt for everyone else.
+    The cached records are copied before they are exposed to callers.
     """
     content = yaml.safe_load(source.read_text(encoding="utf-8")) or {}
     block = content.get(PORT_MAP_KEY)
@@ -201,15 +201,14 @@ def _load_port_map_cached(source: Path) -> tuple[tuple[str, tuple[tuple[str, Any
 def load_port_map(path: str | Path | None = None) -> dict[str, dict[str, Any]]:
     """Load and validate the VEST port table, keyed by port name.
 
-    The returned records carry the ``clock`` position only.  A toroidal angle is
-    *derived* (:func:`port_phi`), never stored, so the table and the convention
-    cannot drift apart.
+    A port's toroidal angle is derived from its ``clock`` position by
+    :func:`port_phi`. Some records also carry surveyed or CAD geometry.
 
     A fresh dict is built on each call, so a caller may mutate the result
     without disturbing the cached parse behind it.
     """
     return {
-        name: dict(items)
+        name: deepcopy(dict(items))
         for name, items in _load_port_map_cached(registry_path(path))
     }
 
