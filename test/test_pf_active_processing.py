@@ -342,7 +342,8 @@ _GAP_SHOT = 48700  # PF5's field 5 was not recorded on 48644-48760
 
 def _gap_dump(tmp_path, fields=(4, 59, 62, 65)):
     source = tmp_path / "raw.json.gz"
-    samples = np.sin(np.linspace(0.0, 20.0, 1200)) + np.linspace(0.0, 0.2, 1200)
+    # Full length (25000 samples, 0-1 s): the era's PF5 drift fit reads after 0.42 s.
+    samples = np.sin(np.linspace(0.0, 20.0, 25000)) + np.linspace(0.0, 0.2, 25000)
     _write_raw_dump(source, _GAP_SHOT, {field: samples for field in fields})
     return source
 
@@ -559,7 +560,7 @@ def test_baseline_window_is_scoped_to_the_2026_autumn_eras(shot, window):
 
 @pytest.mark.parametrize(
     ("shot", "coils"),
-    [(48865, None), (48866, [5]), (49076, [5]), (49077, [4, 5]), (49220, [4, 5]), (49221, [4, 5]), (49289, [4, 5])],
+    [(48371, None), (48372, [4]), (48861, [4]), (48862, None), (48865, None), (48866, [5]), (49076, [5]), (49077, [4, 5]), (49220, [4, 5]), (49221, [4, 5]), (49289, [4, 5])],
 )
 def test_drift_correction_is_scoped_to_the_drifting_eras(shot, coils):
     from vaft.machine_mapping.utils import resolve_vest_diagnostic as _resolve
