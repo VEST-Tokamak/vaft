@@ -647,7 +647,8 @@ def draw_reference_lines(axes: Any, lines: Sequence[Any]) -> None:
     """Draw :class:`~vaft.plot.models.ReferenceLine` markers into ``axes``.
 
     A marker with ``x_end`` is a shaded interval beneath the data it
-    qualifies; otherwise a dotted grey line.  ``axis="x"`` draws it vertical,
+    qualifies -- beneath the traces of ``axes`` itself; a twin axes drawn
+    behind it is not below the band -- otherwise a dotted grey line.  ``axis="x"`` draws it vertical,
     ``axis="y"`` horizontal.  A marker's own ``style`` overrides the defaults.
     """
     for line in lines:

@@ -149,15 +149,26 @@ def plain_axis_label(label: str, unit: str = "") -> str:
     return f"{label} [{unit}]"
 
 
-def add_reference_lines(figure: Any, lines: Any, cell: dict) -> None:
+def add_reference_lines(figure: Any, lines: Any, cell: dict, *, log_y: bool = False) -> None:
     """Draw :class:`~vaft.plot.models.ReferenceLine` markers into a Plotly cell.
 
     The Plotly counterpart of :func:`vaft.plot.style.draw_reference_lines`:
     ``axis="x"`` markers are vertical, ``axis="y"`` horizontal, and a marker
-    with ``x_end`` is a shaded interval beneath the traces.
+    with ``x_end`` is a shaded interval beneath the traces.  ``log_y`` says
+    the cell's y axis is logarithmic: Plotly takes a shape's position as a
+    data value but an annotation's as its logarithm, so a horizontal
+    marker's label is placed at ``log10`` of the value.  A marker is drawn
+    even in a cell whose traces all sit on a secondary axis.
     """
+    import math
+
     for line in lines:
         horizontal = getattr(line, "axis", "x") == "y"
+        label = {}
+        if line.label:
+            label["annotation_text"] = plain_text(line.label)
+            if horizontal and log_y:
+                label["annotation_y"] = math.log10(line.x if line.x_end is None else max(line.x, line.x_end))
         if line.x_end is not None:
             add_rect = figure.add_hrect if horizontal else figure.add_vrect
             bounds = {"y0": line.x, "y1": line.x_end} if horizontal else {"x0": line.x, "x1": line.x_end}
@@ -165,9 +176,8 @@ def add_reference_lines(figure: Any, lines: Any, cell: dict) -> None:
                 **bounds,
                 fillcolor=color(line.style.get("color", "emphasis:faint")),
                 opacity=float(line.style.get("alpha", 0.25)), line_width=0, layer="below",
-                annotation_text=plain_text(line.label) if line.label else None,
-                annotation_position="top left",
-                **cell,
+                annotation_position="top left", exclude_empty_subplots=False,
+                **label, **cell,
             )
             continue
         add_rule = figure.add_hline if horizontal else figure.add_vline
@@ -178,7 +188,6 @@ def add_reference_lines(figure: Any, lines: Any, cell: dict) -> None:
                 "color": color(line.style.get("color", "#666666")),
                 "width": line.style.get("linewidth", 1.0),
             },
-            annotation_text=plain_text(line.label) if line.label else None,
-            annotation_position="top right" if horizontal else "top",
-            **cell,
+            annotation_position="top right" if horizontal else "top", exclude_empty_subplots=False,
+            **label, **cell,
         )

@@ -44,9 +44,14 @@ def _rule(axes, orientation):
 
 
 def _band(axes):
+    """The single band patch and its extent: (x0, x1) in axes fraction, (y0, y1) in data."""
     bands = [patch for patch in axes.patches if patch.get_label() == "band"]
     assert len(bands) == 1
-    return bands[0]
+    axes.figure.canvas.draw()
+    box = bands[0].get_window_extent()
+    (ax0, _), (ax1, _) = axes.transAxes.inverted().transform([[box.x0, box.y0], [box.x1, box.y1]])
+    (_, dy0), (_, dy1) = axes.transData.inverted().transform([[box.x0, box.y0], [box.x1, box.y1]])
+    return bands[0], (ax0, ax1), (dy0, dy1)
 
 
 @pytest.mark.parametrize("render, model_type", [
@@ -62,10 +67,9 @@ def test_both_orientations_and_bands_draw_on_both_models(render, model_type):
 
     low, high, span = _rule(axes, "y")
     assert low == high == 1.5 and tuple(span) == (0, 1)          # full width, in axes fraction
-    band = _band(axes)
-    # axhspan: a horizontal band spans the axes' width between the two data values
-    assert band.get_y() == pytest.approx(2.0) and band.get_height() == pytest.approx(1.0)
-    assert band.get_x() == pytest.approx(0.0) and band.get_width() == pytest.approx(1.0)
+    _, across, between = _band(axes)
+    # a horizontal band spans the axes' width between the two data values
+    assert between == pytest.approx((2.0, 3.0), abs=1e-6) and across == pytest.approx((0.0, 1.0), abs=1e-6)
     vertical = [line for line in axes.lines if line.get_label() == "vertical"]
     assert len(vertical) == 1 and tuple(vertical[0].get_xdata()) == (0.5, 0.5)
     legend = [text.get_text() for text in axes.get_legend().get_texts()]
@@ -113,9 +117,10 @@ def test_uncertainty_band_and_reference_band_stay_distinct():
         reference_lines=(ReferenceLine(2.0, label="band", x_end=3.0, axis="y"),),
     )
     _, axes = render_line_series(model, uncertainty="band")
-    band = _band(axes)
-    assert band.get_zorder() == 0                                 # beneath the traces it qualifies
-    assert any(collection.get_label() != "band" for collection in axes.collections)  # yerr fill_between
+    band, _, _ = _band(axes)
+    assert band.get_zorder() < min(line.get_zorder() for line in axes.lines)  # beneath the traces
+    # the measured uncertainty is its own band (a fill_between collection), not the reference patch
+    assert len(axes.collections) == 1 and axes.collections[0] is not band
 
 
 def test_vertical_output_is_unchanged():
@@ -130,6 +135,10 @@ def test_vertical_output_is_unchanged():
 def test_model_validation():
     with pytest.raises(ValueError, match="axis must be"):
         ReferenceLine(1.0, axis="z")
+    for bad in ({"x": np.nan}, {"x": 1.0, "x_end": np.inf}):
+        with pytest.raises(ValueError, match="finite"):
+            ReferenceLine(axis="y", **bad)
+    ReferenceLine(np.nan)  # a vertical marker keeps the tolerance it always had
     with pytest.raises(TypeError, match="LineSeries.reference_lines holds ReferenceLine"):
         LineSeries(series=_series(), reference_lines=(0.5,))
     assert LineSeries(series=_series()).reference_lines == ()
@@ -157,13 +166,52 @@ def test_plotly_draws_both_orientations():
     )
     for render, model_type in ((plotly_lines, LineSeries), (plotly_profile, Profile1D)):
         figure = render(model_type(series=_series(), reference_lines=markers))
-        shapes = {(shape.type, shape.xref, shape.yref): shape for shape in figure.layout.shapes}
         horizontal_rule = [s for s in figure.layout.shapes if s.type == "line" and s.y0 == s.y1 == 1.5]
         assert len(horizontal_rule) == 1 and horizontal_rule[0].xref.endswith("domain")
         rect = [s for s in figure.layout.shapes if s.type == "rect"]
         assert len(rect) == 1 and (rect[0].y0, rect[0].y1) == (2.0, 3.0) and rect[0].xref.endswith("domain")
         vertical = [s for s in figure.layout.shapes if s.type == "line" and s.x0 == s.x1 == 0.5]
         assert len(vertical) == 1 and vertical[0].yref.endswith("domain")
-        assert shapes  # every marker became a shape
+        assert len(figure.layout.shapes) == 3  # every marker became exactly one shape
         labels = {annotation.text for annotation in figure.layout.annotations}
         assert {"rule", "band", "vertical"} <= labels
+
+
+def test_plotly_vertical_marker_is_unchanged():
+    """The pre-#2670 Profile1D drew a dotted grey vline labelled at the top."""
+    pytest.importorskip("plotly")
+    from vaft.plot.plotly.profiles import render_profile_1d as plotly_profile
+
+    figure = plotly_profile(Profile1D(series=_series(), reference_lines=(ReferenceLine(0.5, label="axis"),)))
+    (shape,) = figure.layout.shapes
+    assert (shape.x0, shape.x1, shape.line.dash, shape.line.width) == (0.5, 0.5, "dot", 1.0)
+    (note,) = [a for a in figure.layout.annotations if a.text == "axis"]
+    assert note.x == 0.5 and note.yanchor == "bottom"
+
+
+def test_plotly_log_axis_places_labels_at_the_logarithm():
+    """Plotly takes a shape's y as data but an annotation's as log10 on a log axis."""
+    pytest.importorskip("plotly")
+    from vaft.plot.plotly.lines import render_line_series as plotly_lines
+
+    figure = plotly_lines(LineSeries(series=_series(), log_y=True, reference_lines=(
+        ReferenceLine(50.0, label="rule", axis="y"), ReferenceLine(2.0, x_end=5.0, label="band", axis="y"),
+    )))
+    rule = next(s for s in figure.layout.shapes if s.type == "line")
+    rect = next(s for s in figure.layout.shapes if s.type == "rect")
+    assert (rule.y0, rect.y0, rect.y1) == (50.0, 2.0, 5.0)                 # shapes in data values
+    notes = {a.text: a.y for a in figure.layout.annotations}
+    assert notes["rule"] == pytest.approx(np.log10(50.0)) and notes["band"] == pytest.approx(np.log10(5.0))
+
+
+def test_plotly_marker_survives_a_cell_of_secondary_traces():
+    pytest.importorskip("plotly")
+    from plotly.subplots import make_subplots
+
+    from vaft.plot.plotly.lines import add_line_series
+
+    figure = make_subplots(rows=1, cols=2, specs=[[{}, {"secondary_y": True}]])
+    twin_only = LineSeries(series=(Series(np.array([0.0, 1.0]), np.array([1.0, 2.0]), label="t", secondary=True),),
+                           reference_lines=(ReferenceLine(1.5, label="rule", axis="y"),))
+    add_line_series(figure, twin_only, row=1, col=2)
+    assert len(figure.layout.shapes) == 1

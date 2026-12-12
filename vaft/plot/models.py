@@ -317,6 +317,10 @@ class ReferenceLine(ViewModel):
             object.__setattr__(self, "x_end", float(self.x_end))
         if self.axis not in ("x", "y"):
             raise ValueError(f"ReferenceLine.axis must be 'x' or 'y'; got {self.axis!r}")
+        if self.axis == "y" and not all(np.isfinite(v) for v in (self.x, self.x_end) if v is not None):
+            # A horizontal marker is new, so it is held to a finite value; a
+            # vertical one keeps the tolerance it always had.
+            raise ValueError(f"ReferenceLine: a horizontal marker needs a finite value; got {self.x!r}, {self.x_end!r}")
 
 
 def _reference_lines(lines: Iterable[ReferenceLine], *, where: str) -> tuple[ReferenceLine, ...]:
@@ -339,7 +343,8 @@ class Profile1D(ViewModel):
     x_limits: tuple[float, float] | None = None
     #: Resolved display policy (unit/scale/notation); see :class:`LineSeries`.
     display: "DisplaySpec | None" = None
-    #: Vertical markers in the abscissa's coordinate.
+    #: Reference markers (:class:`ReferenceLine`): vertical in the abscissa's
+    #: coordinate, or horizontal in the profile's own unit.
     reference_lines: tuple["ReferenceLine", ...] = ()
     #: How a derived profile was formed, as plain JSON-serialisable values: a
     #: profile gradient carries the resolved record of

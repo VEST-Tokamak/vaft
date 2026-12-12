@@ -218,7 +218,7 @@ def add_line_series(
             for trace in figure.data[before:]:
                 trace.update(xaxis=secondary[0], yaxis=secondary[1])
     _apply_legend_policy(figure, judged, labelled, legend, legend_title, cell, start)
-    add_reference_lines(figure, model.reference_lines, cell)
+    add_reference_lines(figure, model.reference_lines, cell, log_y=model.log_y)
     figure.update_xaxes(title_text=plain_axis_label(model.x_label, model.x_unit) if x_title else None,
                         range=list(model.x_limits) if model.x_limits else None, **cell)
     yaxis: dict[str, Any] = {"title_text": plain_axis_label(model.y_label, model.y_unit)}
