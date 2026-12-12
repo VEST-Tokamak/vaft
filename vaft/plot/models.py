@@ -247,11 +247,28 @@ class LineSeries(ViewModel):
     #: traces are drawn against; unused when no trace is secondary.
     secondary_y_label: str = ""
     secondary_y_unit: str = ""
+    #: Vertical and horizontal reference markers (:class:`ReferenceLine`), in
+    #: the model's own units: a value or range the traces are read against.
+    #: A horizontal marker belongs to the primary (left) axis.
+    reference_lines: tuple[ReferenceLine, ...] = ()
 
     def __post_init__(self) -> None:
         object.__setattr__(
             self, "series", _as_series_tuple(self.series, where="LineSeries.series")
         )
+        object.__setattr__(
+            self, "reference_lines",
+            _reference_lines(self.reference_lines, where="LineSeries.reference_lines"),
+        )
+        if self.log_y:
+            for line in self.reference_lines:
+                ends = (line.x,) if line.x_end is None else (line.x, line.x_end)
+                if line.axis == "y" and min(ends) <= 0.0:
+                    # A log axis has no place for it: it would vanish, not show.
+                    raise ValueError(
+                        f"LineSeries.reference_lines: horizontal marker {line.label or line.x!r} at "
+                        f"{ends} is not positive and cannot be drawn on a log y axis"
+                    )
         for name in ("x_limits", "y_limits"):
             limits = getattr(self, name)
             if limits is not None:
@@ -271,26 +288,43 @@ class LineSeries(ViewModel):
 
 @dataclass(frozen=True)
 class ReferenceLine(ViewModel):
-    """A vertical marker on a profile's abscissa: the magnetic axis, a limiter.
+    """A reference marker on one axis of a line or profile plot.
 
-    ``x`` is in the profile's coordinate; ``label`` joins the legend when set
-    (an empty label draws the line unlabelled, for the second of a pair);
+    With ``axis="x"`` (the default) it is a vertical marker on the abscissa:
+    the magnetic axis, a limiter, the double-null point of a scan.  With
+    ``axis="y"`` it is a horizontal reference value: a measurement a scan is
+    compared with, an operating limit.  ``x`` is the position on that axis --
+    the field keeps its name for either orientation -- in the plot's own
+    coordinate or display unit; ``label`` joins the legend when
+    set (an empty label draws the line unlabelled, for the second of a pair);
     ``style`` overrides the renderer's dotted grey default.  With ``x_end``
-    the marker is the shaded interval ``[x, x_end]`` instead of a line -- the
-    radial span a diagnostic measured, beyond which a fitted profile is
-    extrapolated.
+    the marker is the shaded interval ``[x, x_end]`` on that axis instead of a
+    line -- the radial span a diagnostic measured, or the range of a quantity
+    an experiment covered.  A reference value or range is not an uncertainty:
+    a measured error belongs on :attr:`Series.yerr`, which draws its own band.
     """
 
     x: float
     label: str = ""
     style: Mapping[str, Any] = field(default_factory=dict)
     x_end: float | None = None
+    axis: str = "x"
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "x", float(self.x))
         object.__setattr__(self, "style", dict(self.style))
         if self.x_end is not None:
             object.__setattr__(self, "x_end", float(self.x_end))
+        if self.axis not in ("x", "y"):
+            raise ValueError(f"ReferenceLine.axis must be 'x' or 'y'; got {self.axis!r}")
+
+
+def _reference_lines(lines: Iterable[ReferenceLine], *, where: str) -> tuple[ReferenceLine, ...]:
+    lines = tuple(lines)
+    for line in lines:
+        if not isinstance(line, ReferenceLine):
+            raise TypeError(f"{where} holds ReferenceLine entries; got {type(line).__name__}")
+    return lines
 
 
 @dataclass(frozen=True)
@@ -325,13 +359,10 @@ class Profile1D(ViewModel):
             limits = getattr(self, name)
             if limits is not None:
                 object.__setattr__(self, name, (float(limits[0]), float(limits[1])))
-        lines = tuple(self.reference_lines)
-        for line in lines:
-            if not isinstance(line, ReferenceLine):
-                raise TypeError(
-                    f"Profile1D.reference_lines holds ReferenceLine entries; got {type(line).__name__}"
-                )
-        object.__setattr__(self, "reference_lines", lines)
+        object.__setattr__(
+            self, "reference_lines",
+            _reference_lines(self.reference_lines, where="Profile1D.reference_lines"),
+        )
 
     def to_xarray(self, **attrs: Any) -> Any:
         """The profiles as an :class:`xarray.Dataset` on ``(series, sample)``; see :mod:`vaft.plot._xarray`.

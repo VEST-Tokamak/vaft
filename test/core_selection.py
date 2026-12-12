@@ -128,6 +128,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_plot_contract.py",
     "test_plot_intent.py",
     "test_plot_presentation.py",
+    # Reference values and ranges on line and profile plots, both orientations.
+    "test_plot_reference_lines.py",
     "test_plot_taxonomy.py",
     "test_process_magnetics_geometry.py",
     "test_profile_coordinates.py",
