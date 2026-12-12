@@ -70,7 +70,7 @@ def _neighbour_gaps(figure):
     figure.canvas.draw()
     renderer = figure.canvas.get_renderer()
     dpi = figure.dpi
-    drawn = [axis for axis in figure.axes if axis.get_visible() and axis.get_label() != "<colorbar>"]
+    drawn = [axis for axis in figure.axes if axis.get_visible() and axis.get_position().width >= 0.05]
     gaps = []
     for right in drawn:
         tight = right.get_tightbbox(renderer)
@@ -102,7 +102,8 @@ def test_unequal_spans_keep_the_panel_gap(name):
         assert gap >= 0.9 * gap_in, f"{label!r} is {gap:.3f} in from its neighbour; the format asks {gap_in:.3f} in"
 
 
-def test_a_colorbar_span_keeps_the_panel_gap():
+def test_a_colorbar_span_keeps_its_spacing():
+    """A map's colorbar has a cell of its own; the profile beside it keeps the gap (unchanged behaviour)."""
     grid = np.linspace(0.1, 1.0, 8)
     field = Field2D(r=grid, z=grid, values=np.outer(grid, grid), colorbar=True, value_label="psi [Wb]")
     model = Panels(
@@ -111,9 +112,14 @@ def test_a_colorbar_span_keeps_the_panel_gap():
     )
     figure, _ = render_panels(model, format="double_column")
     gap_in = FORMATS["double_column"].panel_gap_pt / 72.0
-    colorbars = [axis for axis in figure.axes if axis.get_visible() and axis.get_label() == "<colorbar>"]
+    figure.canvas.draw()
+    # The colorbar is the narrow strip in its own cell beside the map.
+    colorbars = [axis for axis in figure.axes if axis.get_visible() and axis.get_position().width < 0.05]
+    assert len(colorbars) == 1
     renderer = figure.canvas.get_renderer()
-    for profile in (axis for axis in figure.axes if axis.get_ylabel() in ("q95", "kappa")):
+    profiles = [axis for axis in figure.axes if axis.get_ylabel() in ("q95", "kappa")]
+    assert len(profiles) == 2
+    for profile in profiles:
         tight = profile.get_tightbbox(renderer)
         for colorbar in colorbars:
             reach = colorbar.get_tightbbox(renderer)

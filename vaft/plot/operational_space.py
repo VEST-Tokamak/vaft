@@ -955,7 +955,8 @@ def li_qa_pair(table: pd.DataFrame, *, x_range: Optional[Tuple[float, float]] = 
                 handles, labels = legend.legend_handles, [t.get_text() for t in legend.get_texts()]
                 ax.legend(handles, labels, frameon=False, loc="upper center", bbox_to_anchor=(0.5, -0.16),
                           fontsize="xx-small", ncol=1)
-        fig.tight_layout(pad=pres.pad if pres.pad is not None else 1.08)
+        spacing = {} if pres.gap is None else {"w_pad": pres.gap, "h_pad": pres.gap}
+        fig.tight_layout(pad=pres.pad if pres.pad is not None else 1.08, **spacing)
         if show:
             plt.show()
     return fig, axs

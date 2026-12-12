@@ -531,6 +531,8 @@ class Presentation:
                 "figure.titlesize": base * fmt.title_scale,
                 # Panel gaps relative to Matplotlib's own 0.2 at the screen
                 # format's 8 pt, so a tighter format closes the gaps with it.
+                # These hold only for a figure no tight_layout runs on; a laid-out
+                # figure gets panel_gap_pt as w_pad/h_pad (Presentation.gap).
                 "figure.subplot.wspace": 0.2 * fmt.panel_gap_pt / 8.0,
                 "figure.subplot.hspace": 0.2 * fmt.panel_gap_pt / 8.0,
             })
