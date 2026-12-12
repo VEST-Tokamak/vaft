@@ -429,6 +429,13 @@ class Presentation:
             return None
         return self.format.outer_pad_pt / self.format.base_font_pt
 
+    @property
+    def gap(self) -> float | None:
+        """Space between neighbouring panels for ``tight_layout``, in font units."""
+        if self.format is None:
+            return None
+        return self.format.panel_gap_pt / self.format.base_font_pt
+
     def figsize(
         self, model: Any, fallback: tuple[float, float] | None, *, colorbar: bool | None = None,
     ) -> tuple[float, float] | None:
@@ -949,7 +956,9 @@ def presented(default_figsize: tuple[float, float] | None = None) -> Callable:
                 if ax is None and presentation.pad is not None:
                     from .style import finalize
 
-                    finalize(figure, axes, show=False, tight_layout=True, pad=presentation.pad)
+                    finalize(
+                        figure, axes, show=False, tight_layout=True, pad=presentation.pad, gap=presentation.gap,
+                    )
                     # Only an R-Z view the machine or the field grid sizes is
                     # fitted: a boundary alone keeps the fallback ratio, so the
                     # canvas does not follow the plasma from shot to shot, and
