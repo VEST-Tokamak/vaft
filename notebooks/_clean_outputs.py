@@ -321,10 +321,12 @@ BUDGET_EXCEPTIONS: dict[str, tuple[int, str]] = {
         ),
     ),
     "notebooks/plotting_sample_using_vaft_plot_module.ipynb": (
-        4_200_000,
+        4_500_000,
         (
             "the vaft.plot gallery: its stored figures are the evidence "
-            "test/test_notebook_outputs.py requires and have been lost three times"
+            "test/test_notebook_outputs.py requires and have been lost three times; "
+            "raised from 4.2 MB when a full re-execution (#2670) refreshed outputs "
+            "develop had left stale"
         ),
     ),
 }
