@@ -598,6 +598,69 @@ def test_signed_ods_f0_controls_dry_run_and_resume(tmp_path, monkeypatch):
             assert payload["held"] == original.held
 
 
+@pytest.mark.parametrize("interrupt_at", ["export", "manifest"])
+def test_interrupted_export_invalidates_only_its_case(tmp_path, monkeypatch, interrupt_at):
+    class Interrupted(BaseException):
+        pass
+
+    calls, _ = make_fake_oft(monkeypatch)
+    first = _scan(tmp_path).run()
+    affected = first.cases[0]
+    marker = affected.manifest.parent / fb.CASE_EXPORT_MARKER
+    original = affected.gfile.read_bytes()
+    paths = [first.manifest, *(case.manifest for case in first.cases)]
+    before = {path: path.read_bytes() for path in paths}
+
+    ods = _build_ods()
+    ods["tf.b_field_tor_vacuum_r.data"] = np.full(2, 0.12)
+    changed = _scan(tmp_path, ods=ods)
+    assert changed.base_inputs.f0 == 0.12
+    replacement = b"replacement for F0=0.12\n"
+    write_json = fb._write_json_atomic
+
+    def replace_gfile(mygs, path, config, run_info):
+        assert path == affected.gfile
+        path.write_bytes(replacement)
+        if interrupt_at == "export":
+            raise Interrupted("export")
+
+    def interrupt_commit(path, payload):
+        if path == affected.manifest:
+            assert payload["status"] == "succeeded"
+            raise Interrupted("manifest")
+        return write_json(path, payload)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(fb, "_save_eqdsk", replace_gfile)
+        patch.setattr(fb, "_write_json_atomic", interrupt_commit)
+        with pytest.raises(Interrupted, match=interrupt_at):
+            changed.run(resume=True)
+
+    marked_at = marker.stat().st_mtime_ns
+    restored = _scan(tmp_path)
+    assert restored.base_inputs.f0 == 0.06
+    calls.clear()
+    dry = restored.dry_run()
+    expected = ["pending", "succeeded", "succeeded"]
+    assert [case.status.value for case in dry.cases] == expected
+    assert dry.cases[0].manifest is None
+    preview = json.loads(dry.manifest.read_text())
+    assert [case["status"] for case in preview["cases"]] == expected
+    assert marker.stat().st_mtime_ns == marked_at
+    assert {path: path.read_bytes() for path in paths} == before
+    assert affected.gfile.read_bytes() == replacement
+    assert not calls
+
+    assert len(restored.run(resume=True).succeeded) == 3
+    assert [entry[0] for entry in calls].count("solve") == 1
+    assert [entry[1] for entry in calls if entry[0] == "save_eqdsk"] == [str(affected.gfile)]
+    assert affected.gfile.read_bytes() == original
+    assert not marker.exists()
+    calls.clear()
+    assert len(restored.run(resume=True).succeeded) == 3
+    assert not any(entry[0] == "solve" for entry in calls)
+
+
 @pytest.mark.parametrize("overrides, reusable", [
     ({}, False),
     ({"f0": 0.25, "bt0": 0.5, "major_r": 1.0}, True),

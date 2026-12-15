@@ -64,6 +64,7 @@ _log = logging.getLogger(__name__)
 
 SCAN_MANIFEST_NAME = "scan_manifest.json"
 CASE_MANIFEST_NAME = "case_manifest.json"
+CASE_EXPORT_MARKER = ".export_in_progress"
 SCAN_SCHEMA_VERSION = 1
 
 CONTROL_MODES = ("absolute_A", "offset_A", "scale")
@@ -466,6 +467,10 @@ class FreeBoundaryScan:
         }
 
     def _matches_case(self, case: ScanCase, payload: Mapping[str, Any]) -> bool:
+        # An interrupted export may have replaced the g-file under the old manifest.
+        if (case.workdir / CASE_EXPORT_MARKER).exists():
+            return False
+
         # The config hash omits the hold selection and ODS-derived inputs.
         if payload.get("config_sha256") != case.config_sha or payload.get("held") != self.held:
             return False
@@ -766,6 +771,7 @@ class FreeBoundaryScan:
         last_good: Optional[FreeBoundaryCaseResult],
     ) -> FreeBoundaryCaseResult:
         case.workdir.mkdir(parents=True, exist_ok=True)
+        export_marker = case.workdir / CASE_EXPORT_MARKER
         cold = (not self.continuation) or not solver_is_warm
         continuation_from = (
             last_good.case_id if (self.continuation and not cold and last_good) else None
@@ -814,6 +820,7 @@ class FreeBoundaryScan:
                 stats = dict(mygs.get_stats())
                 stats.update(_wall_check(mygs, self.base_inputs.geometry["limiter"]))
                 materialized = dict(mygs.get_coil_currents()[0])
+                export_marker.touch()
                 try:
                     xp_array, diverted = mygs.get_xpoints()
                     solver_xp = tuple(
@@ -852,6 +859,8 @@ class FreeBoundaryScan:
             "error": error,
         })
         result.manifest = _write_json_atomic(case.workdir / CASE_MANIFEST_NAME, payload)
+        # Only the committed case status supersedes an interrupted export.
+        export_marker.unlink(missing_ok=True)
         return result
 
     def _refine_toward(
