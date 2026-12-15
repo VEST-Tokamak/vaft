@@ -1,6 +1,7 @@
 """Public occurrence selectors must be validated before any HSDS access."""
 
 import sys
+from contextlib import nullcontext
 from types import MappingProxyType
 from unittest.mock import Mock
 
@@ -73,6 +74,74 @@ def test_integer_selectors_reach_load_as_python_ints(remote):
     mapped = remote.ids.load.call_args.kwargs["occurrence"]
     assert mapped == {"*": 3}
     assert type(mapped["*"]) is int
+
+
+def test_native_facade_accepts_none(remote):
+    database.load(39915, representation="imas", paths="summary", occurrence=None)
+    assert remote.ids.load.call_args.kwargs["occurrence"] == {}
+
+
+@pytest.fixture
+def native_io(monkeypatch):
+    imas = pytest.importorskip("imas")
+    pytest.importorskip("h5pyd")
+    pytest.importorskip("omas")
+    from vaft.database import ids
+
+    io = Mock()
+    io.resolve.return_value = "main"
+    io.stage.return_value = {"files": [], "cache_hits": {}}
+    io.entry.get.side_effect = lambda name, occurrence: occurrence
+    io.backend.return_value = nullcontext(io.entry)
+    monkeypatch.setattr(ids, "resolve_source", io.resolve)
+    monkeypatch.setattr(ids, "temporary_directory", io.tempdir)
+    monkeypatch.setattr(ids, "stage_imas_shot", io.stage)
+    monkeypatch.setattr(imas, "DBEntry", io.backend, raising=False)
+    return ids.load, io
+
+
+@pytest.mark.parametrize("names", ["equilibrium", ["equilibrium", "summary"]])
+@pytest.mark.parametrize(
+    "occurrence, error, message",
+    [
+        *((value, TypeError, "occurrence.*integer") for value in (
+            None, False, np.bool_(True), "1", -0.7, 0.0, np.float64(1),
+            MappingProxyType({"equilibrium": 1}),
+            {"equilibrium": False}, {"*": "1"}, {"unused": 0.9},
+            {"equilibrium": 1, "summary": 2, "*": None},
+        )),
+        (-1, ValueError, "occurrence must be non-negative"),
+        ({"unused": np.int64(-1)}, ValueError, "occurrence values must be non-negative"),
+    ],
+)
+def test_direct_native_occurrence_before_io(native_io, tmp_path, names, occurrence, error, message):
+    load, io = native_io
+    local_dir = tmp_path / "staging"
+    for directory in (None, str(local_dir)):
+        with pytest.raises(error, match=message):
+            load(39915, names, occurrence=occurrence, local_dir=directory)
+    assert not local_dir.exists()
+    assert io.mock_calls == []
+
+
+@pytest.mark.parametrize("names", ["equilibrium", ["equilibrium", "summary"]])
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        ({}, [0, 0]),
+        ({"occurrence": 2}, [2, 2]),
+        ({"occurrence": np.int64(3)}, [3, 3]),
+        ({"occurrence": {"equilibrium": np.uint32(4)}}, [4, 0]),
+        ({"occurrence": {"*": np.int32(5), "equilibrium": 0}}, [0, 5]),
+    ],
+)
+def test_direct_native_occurrence_selection(native_io, tmp_path, names, options, expected):
+    load, io = native_io
+    result = load(39915, names, local_dir=str(tmp_path), **options)
+    requested = [names] if isinstance(names, str) else names
+    assert io.stage.call_args.kwargs["requested_ids"] == requested
+    assert result == (expected[0] if isinstance(names, str) else dict(zip(names, expected)))
+    assert all(type(call.args[1]) is int for call in io.entry.get.call_args_list)
 
 
 def test_omas_save_accepts_integer_mapping(remote):
