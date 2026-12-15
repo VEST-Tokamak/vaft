@@ -343,6 +343,7 @@ def test_cold_start_mode_reinitializes_every_case(tmp_path, monkeypatch):
     names = [entry[0] for entry in calls]
     assert names.count("init_psi") == 3
     assert all(case.continuation_from is None for case in result.cases)
+    assert not any(case.continuation_break for case in result.cases)
 
 
 def test_failure_is_recorded_and_chain_recovers(tmp_path, monkeypatch):
@@ -361,11 +362,63 @@ def test_failure_is_recorded_and_chain_recovers(tmp_path, monkeypatch):
     # the diverged iterate is dropped before the next case
     names = [entry[0] for entry in calls]
     assert "set_psi" in names
+    assert names.count("init_psi") == 1
+    assert result.cases[2].continuation_from == result.cases[0].case_id
+    assert not result.cases[2].continuation_break
     # failed case stays visible in the scan manifest
     payload = json.loads(result.manifest.read_text(encoding="utf-8"))
     assert [c["status"] for c in payload["cases"]] == [
         "succeeded", "not_converged", "succeeded",
     ]
+
+
+@pytest.mark.parametrize("fault", ["restore", "capture", "missing"])
+def test_flux_loss_breaks_continuation_until_cold_recovery(tmp_path, monkeypatch, fault):
+    calls, _ = make_fake_oft(
+        monkeypatch, solve_error="maxits" if fault == "restore" else None, solve_error_at=2
+    )
+    solver = fb.import_oft().TokaMaker
+    if fault == "restore":
+        monkeypatch.setattr(solver, "set_psi", Mock(side_effect=RuntimeError("restore")))
+    else:
+        snapshot = np.ones(3)
+        failed = RuntimeError("capture") if fault == "capture" else None
+        snapshots = Mock(side_effect=[snapshot, failed, snapshot, snapshot])
+        monkeypatch.setattr(solver, "get_psi", snapshots)
+
+    seen = []
+    scan = _scan(tmp_path, controls={"PF2": {"offset_A": [-100, 0, 100, 200]}})
+    result = scan.run(on_case=seen.append)
+    first, second, recovered, warm = result.cases
+    assert tuple(seen) == result.cases
+    expected = ["succeeded"] * 4
+    if fault == "restore":
+        expected[1] = "not_converged"
+        assert "maxits" in second.error
+    assert [case.status.value for case in result.cases] == expected
+    assert [c["status"] for c in json.loads(result.manifest.read_text())["cases"]] == expected
+    assert all(case.gfile.is_file() for case in result.succeeded)
+    assert second.continuation_from == first.case_id and not second.continuation_break
+    assert recovered.continuation_break and recovered.continuation_from is None
+    assert recovered.discontinuity["reference"] == (first if fault == "restore" else second).case_id
+    payload = json.loads(recovered.manifest.read_text())
+    assert payload["continuation_break"] is True and payload["continuation_from"] is None
+    assert payload["discontinuity"] == recovered.discontinuity
+    assert warm.continuation_from == recovered.case_id and not warm.continuation_break
+    assert [c[0] for c in calls if c[0] in ("init_psi", "solve", "reset")] == [
+        "init_psi", "solve", "solve", "init_psi", "solve", "solve", "reset",
+    ]
+
+
+def test_lost_snapshot_cannot_seed_refinement(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch, solve_error="maxits", solve_error_at=3)
+    snapshots = Mock(side_effect=[np.ones(3), RuntimeError("capture")])
+    monkeypatch.setattr(fb.import_oft().TokaMaker, "get_psi", snapshots)
+    result = _scan(tmp_path, refine_on_failure=2).run()
+    failed = result.cases[2]
+    assert failed.status is fb.CaseStatus.NOT_CONVERGED
+    assert failed.continuation_break and not failed.refinement_history
+    assert not any(c[0] == "set_psi" for c in calls)
 
 
 def test_unexpected_exception_maps_to_failed(tmp_path, monkeypatch):
@@ -390,6 +443,25 @@ def test_refinement_bisects_and_recovers_the_target(tmp_path, monkeypatch):
     # midpoint currents sit between the last-good and target commanded values
     mid = case.refinement_history[0]["commanded"]["PF2"]
     assert mid == pytest.approx(0.5 * (220.0 + 320.0))
+
+
+@pytest.mark.parametrize("missing", [None, RuntimeError("capture")])
+def test_refinement_does_not_restore_a_missing_midpoint(tmp_path, monkeypatch, missing):
+    calls, _ = make_fake_oft(monkeypatch)
+    solver = fb.import_oft().TokaMaker
+    target_error = ValueError("maxits")
+    solve = Mock(side_effect=[None, target_error, None, target_error, None])
+    monkeypatch.setattr(solver, "solve", solve)
+    original = np.ones(3)
+    monkeypatch.setattr(solver, "get_psi", Mock(side_effect=[original, missing, np.ones(3)]))
+
+    first, failed, last = _scan(tmp_path, refine_on_failure=2).run().cases
+    assert failed.status is fb.CaseStatus.NOT_CONVERGED
+    assert last.ok and last.continuation_from == first.case_id
+    restored = [c[1] for c in calls if c[0] == "set_psi"]
+    assert len(restored) == 2
+    for psi in restored:
+        np.testing.assert_array_equal(psi, original)
 
 
 def test_refinement_halves_toward_origin_while_midpoints_fail(tmp_path, monkeypatch):

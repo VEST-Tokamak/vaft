@@ -24,8 +24,9 @@ discontinuity flags relative to the previous converged case. Failed and
 non-converged cases stay visible in the manifests; nothing is bridged.
 
 Continuation warm-starts each case from the previous converged case's flux
-state inside ONE TokaMaker instance (the solver state carries; after a failure
-the last converged state is restored). ``continuation=False`` cold-starts
+state inside ONE TokaMaker instance. After a failure the solver restores the
+last converged state. If capture or restoration fails, the next case records
+a continuation break and cold-starts. ``continuation=False`` cold-starts
 every case from ``init_psi`` for branch comparison. ``refine_on_failure=N``
 inserts up to N bisection steps between the last converged and a failed
 commanded state before giving up on that case.
@@ -204,6 +205,20 @@ def _valid_f0(value: Any) -> bool:
     if isinstance(value, (int, np.integer)):
         return not isinstance(value, bool) and value != 0
     return isinstance(value, (float, np.floating)) and np.isfinite(value) and value != 0
+
+
+def _capture_psi(mygs, case_id: str):
+    """Return a restorable flux snapshot without changing the solve outcome."""
+    try:
+        psi = mygs.get_psi(False)
+    except Exception:
+        logging.getLogger(__name__).warning(
+            "Could not capture flux for case %s", case_id, exc_info=True,
+        )
+        return None
+    if psi is None:
+        _log.warning("No flux snapshot returned for case %s", case_id)
+    return psi
 
 
 def _finite_json_number(value: Any) -> bool:
@@ -765,9 +780,9 @@ class FreeBoundaryScan:
             _apply_vsc(mygs, self.config)
             _apply_profiles(oft, mygs, self.config)
 
-            psi_good: Any = None            # flux state of the last converged case
+            # A case remains the discontinuity reference even if its flux is lost.
+            psi_good: Any = None
             last_good: Optional[FreeBoundaryCaseResult] = None
-            solver_is_warm = False          # solver state == psi_good
 
             for case in self.cases:
                 if resume:
@@ -779,7 +794,6 @@ class FreeBoundaryScan:
                         statuses[case.case_id] = reloaded.status.value
                         last_good = reloaded
                         psi_good = None
-                        solver_is_warm = False
                         if on_case is not None:
                             on_case(reloaded)
                         continue
@@ -788,19 +802,22 @@ class FreeBoundaryScan:
                     oft, mygs, case, shot, ctime,
                     mesh_sha256=mesh_sha256,
                     psi_good=psi_good,
-                    solver_is_warm=solver_is_warm,
+                    solver_is_warm=psi_good is not None,
                     last_good=last_good,
                 )
                 if result.ok:
-                    psi_good = mygs.get_psi(False)
-                    solver_is_warm = True
                     last_good = result
+                    psi_good = _capture_psi(mygs, case.case_id)
                 elif psi_good is not None:
                     # drop the diverged iterate before the next case
                     try:
                         mygs.set_psi(psi_good)
-                    except Exception:  # pragma: no cover - defensive
-                        _log.warning("Could not restore the last converged flux")
+                    except Exception:
+                        psi_good = None
+                        logging.getLogger(__name__).warning(
+                            "Could not restore the last converged flux after case %s",
+                            case.case_id, exc_info=True,
+                        )
                 results.append(result)
                 statuses[case.case_id] = result.status.value
                 _write_json_atomic(
@@ -1006,6 +1023,8 @@ class FreeBoundaryScan:
         target = dict(case.commanded)
         probe = dict(target)          # shrinks toward origin while midpoints fail
         for step in range(1, self.refine_on_failure + 1):
+            if psi_good is None:
+                break
             try:
                 mygs.set_psi(psi_good)
             except Exception:  # pragma: no cover - defensive
@@ -1021,7 +1040,6 @@ class FreeBoundaryScan:
                 entry["converged"] = True
                 origin = midpoint
                 probe = dict(target)
-                psi_good = mygs.get_psi(False)
             except Exception as exc:
                 entry["converged"] = False
                 entry["error"] = str(exc)
@@ -1029,6 +1047,8 @@ class FreeBoundaryScan:
                 probe = midpoint
                 continue
             refinements.append(entry)
+            # The live midpoint can seed one target retry even without a snapshot.
+            psi_good = _capture_psi(mygs, case.case_id)
             try:
                 self._solve_currents(mygs, target, cold=False)
                 refinements.append({"step": step, "commanded": target, "converged": True,
