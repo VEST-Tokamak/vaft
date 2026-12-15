@@ -36,6 +36,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import numbers
 import os
 import re
 import tempfile
@@ -184,7 +185,7 @@ def _value_slug(value: float) -> str:
     return re.sub(r"[^0-9a-zA-Z+.-]", "", f"{value:g}").replace("+", "")
 
 
-def _coerce_scan_scalar(raw: Any, label: str) -> float:
+def _coerce_scan_scalar(raw: Any, label: str, *, threshold: bool = False) -> float:
     """Coerce real scalars. An absolute command can replace a nonfinite baseline."""
     if isinstance(raw, np.ndarray):
         if raw.ndim != 0 or np.ma.is_masked(raw):
@@ -196,10 +197,15 @@ def _coerce_scan_scalar(raw: Any, label: str) -> float:
         raise ValueError(f"{label} must not be a datetime or timedelta")  # noqa: TRY004
     if isinstance(raw, (complex, np.complexfloating)):
         raise ValueError(f"{label} must be real")  # noqa: TRY004
+    if threshold and not isinstance(raw, numbers.Number):
+        raise ValueError(f"{label} must be numeric")
     try:
-        return float(raw)
+        value = float(raw)
     except (TypeError, ValueError, OverflowError) as exc:
         raise ValueError(f"{label} must be representable as a finite float") from exc
+    if threshold and (not np.isfinite(value) or value < 0):
+        raise ValueError(f"{label} must be finite and nonnegative")
+    return value
 
 
 def _parse_explicit_currents(currents: Mapping[str, float]) -> dict[str, float]:
@@ -313,6 +319,14 @@ class FreeBoundaryScan:
         self.jump_thresholds = dict(jump_thresholds)
         self.workdir = workdir
         self.classify_kwargs = dict(classify_kwargs)
+        for name, raw in self.jump_thresholds.items():
+            if name in ("axis_m", "d_r_sep_m"):
+                self.jump_thresholds[name] = _coerce_scan_scalar(raw, name, threshold=True)
+        for name, raw in self.classify_kwargs.items():
+            if name in ("active_tolerance", "near_null_band") or (
+                name == "contact_tolerance" and raw is not None
+            ):
+                self.classify_kwargs[name] = _coerce_scan_scalar(raw, name, threshold=True)
 
         if config.vessel_currents:
             raise ValueError(

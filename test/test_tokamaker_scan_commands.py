@@ -1,6 +1,7 @@
 """Free-boundary scan commands are validated during materialization."""
 
 import json
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -37,6 +38,75 @@ def build_scan(tmp_path, monkeypatch):
 def test_duplicate_normalized_axes(build_scan, mode):
     with pytest.raises(ValueError, match="Duplicate.*PF2"):
         build_scan({"PF2": {"scale": [1, 2]}, "pf2": {"offset_A": [0, 1]}}, mode)
+
+
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize(("field", "value"), [
+    ("d_r_sep_m", float("nan")), ("axis_m", np.inf),
+    ("active_tolerance", -np.inf), ("near_null_band", -0.01),
+    ("contact_tolerance", np.nan), ("d_r_sep_m", -1),
+    ("axis_m", None), ("d_r_sep_m", None),
+    ("active_tolerance", None), ("near_null_band", None),
+    ("axis_m", False), ("d_r_sep_m", np.bool_(True)),
+    ("near_null_band", np.array(True)), ("contact_tolerance", 1 + 0j),
+    ("active_tolerance", np.complex64(1)), ("axis_m", np.ma.masked),
+    ("contact_tolerance", np.ma.array(1, mask=True)), ("axis_m", np.array([1])),
+    ("near_null_band", "bad"), ("d_r_sep_m", "0.02"), ("axis_m", 10**400),
+    *(("active_tolerance", value) for value in _TEMPORAL_VALUES),
+])
+def test_invalid_threshold_before_preparation(tmp_path, monkeypatch, field, value):
+    def unexpected_preparation(ods, config):
+        pytest.fail("invalid threshold reached input preparation")
+
+    monkeypatch.setattr(fb, "prepare_tokamaker_inputs", unexpected_preparation)
+    kwargs = {field: value}
+    if field in ("axis_m", "d_r_sep_m"):
+        kwargs = {"jump_thresholds": kwargs}
+    with pytest.raises(ValueError, match=field):
+        fb.scan(
+            None, controls={"PF2": {"scale": [1]}}, config=TokaMakerConfig(),
+            workdir=tmp_path / "scan", **kwargs,
+        )
+    assert not (tmp_path / "scan").exists()
+
+
+def test_scan_threshold_defaults_and_overrides(tmp_path, monkeypatch):
+    inputs = SimpleNamespace(coil_currents={"PF2": 2.0}, targets={"Ip": 1.0}, mesh_file=None)
+    monkeypatch.setattr(fb, "prepare_tokamaker_inputs", lambda ods, config: inputs)
+
+    def build(**kwargs):
+        return fb.scan(
+            None, controls={"PF2": {"scale": [1]}}, config=TokaMakerConfig(),
+            workdir=tmp_path / "scan", **kwargs,
+        )
+
+    default = build()
+    assert default.jump_thresholds == {"axis_m": 0.05, "d_r_sep_m": 0.02}
+    assert default.classify_kwargs == {
+        "active_tolerance": 0.002, "near_null_band": 0.05, "contact_tolerance": None,
+    }
+    partial = build(jump_thresholds={"axis_m": np.float32(0.125)}, contact_tolerance=None)
+    assert partial.jump_thresholds == {"axis_m": 0.125, "d_r_sep_m": 0.02}
+    assert type(partial.jump_thresholds["axis_m"]) is float
+    assert partial.classify_kwargs == default.classify_kwargs
+
+    custom = build(
+        jump_thresholds={"d_r_sep_m": np.array(0.25)},
+        active_tolerance=np.float32(0.125), near_null_band=1, contact_tolerance=np.int64(2),
+    )
+    assert custom.jump_thresholds == {"axis_m": 0.05, "d_r_sep_m": 0.25}
+    assert custom.classify_kwargs == {
+        "active_tolerance": 0.125, "near_null_band": 1.0, "contact_tolerance": 2.0,
+    }
+    for value in (*custom.jump_thresholds.values(), *custom.classify_kwargs.values()):
+        assert type(value) is float
+
+    zero = build(
+        jump_thresholds={"axis_m": 0, "d_r_sep_m": np.array(0)},
+        active_tolerance=np.int64(0), near_null_band=np.float32(0), contact_tolerance=0,
+    )
+    for value in (*zero.jump_thresholds.values(), *zero.classify_kwargs.values()):
+        assert type(value) is float and value == 0.0
 
 
 @pytest.mark.parametrize("values", [
