@@ -33,6 +33,29 @@ __all__ = [
 _DEFAULT_FIGSIZE = (5.0, 6.0)
 
 
+def _save_cad_mesh_overlay(model: Image2D, path: Path) -> None:
+    """Save the VEST CAD study's dense point overlay without registering a pyplot figure."""
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+
+    figure = Figure(figsize=(7, 8.5))
+    FigureCanvasAgg(figure)
+    try:
+        axes = figure.subplots()
+        axes.imshow(model.values, cmap=model.cmap, origin=model.origin, vmax=model.vmax)
+        # Use scatter area in points squared for the dense CAD vertex clouds.
+        for layer in model.overlays:
+            axes.scatter(layer.r, layer.z, s=0.05, alpha=0.4, label=layer.label, **layer.style)
+        height, width = model.values.shape
+        axes.set_xlim(0, width)
+        axes.set_ylim(height, 0)
+        axes.set_title(model.title)
+        axes.legend(markerscale=60, fontsize=7, loc="lower right")
+        figure.tight_layout()
+        figure.savefig(path, dpi=90)
+    finally:
+        figure.clear()
+
+
 @presented(default_figsize=_DEFAULT_FIGSIZE)
 def render_image_2d(
     model: Image2D,

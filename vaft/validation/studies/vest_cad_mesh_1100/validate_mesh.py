@@ -39,6 +39,43 @@ def _bore_half_extent(mesh, axis: np.ndarray, centre: np.ndarray) -> float:
     return float(np.median(np.abs(offset[inward])))
 
 
+def _save_camera_overlay(mesh, image: np.ndarray, projection, shot: int, out: Path) -> Path:
+    """Project selected CAD components into the camera frame and save the study PNG."""
+    from vaft.plot.models import GeometryLayer, Image2D
+    from vaft.plot.renderers.images import _save_cad_mesh_overlay
+
+    height, width = image.shape
+    colours = {
+        "MIDDLE SHIELD": "cyan", "RECTANGLE FLANGE": "yellow",
+        "CF10": "lime", "CF12": "magenta", "RIB": "orange",
+    }
+    layers = []
+    for key, colour in colours.items():
+        names = [name for name in mesh.component_names if key in name]
+        if not names:
+            continue
+        verts = np.vstack([mesh.select(name).vertices_m for name in names])
+        verts = verts[:: max(1, len(verts) // 60000)]
+        uv, valid = projection.project(verts * 100.0)  # metres to centimetres
+        inside = (
+            valid
+            & (uv[:, 0] >= 0) & (uv[:, 0] < width)
+            & (uv[:, 1] >= 0) & (uv[:, 1] < height)
+        )
+        layers.append(GeometryLayer(
+            uv[inside, 0], uv[inside, 1], kind="points", label=key, style={"color": colour},
+        ))
+
+    model = Image2D(
+        image, cmap="gray", origin="upper", vmax=np.percentile(image, 99.5),
+        x_label="", y_label="", overlays=tuple(layers),
+        title=f"VEST CAD mesh through the shot-{shot} pose (no occlusion)",
+    )
+    path = out / f"cad_mesh_on_{shot}.png"
+    _save_cad_mesh_overlay(model, path)
+    return path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--mesh", type=Path, required=True)
@@ -112,31 +149,12 @@ def main() -> None:
     # 3. projection through the packaged pose
     if args.frame:
         import cv2
-        import matplotlib
-        matplotlib.use("Agg")
-        import matplotlib.pyplot as plt
 
         from vaft.omas.process_wrapper import camera_projection_for
 
         projection = camera_projection_for(args.shot)
         image = cv2.imread(str(args.frame), cv2.IMREAD_GRAYSCALE)
-        fig, ax = plt.subplots(figsize=(7, 8.5))
-        ax.imshow(image, cmap="gray", vmax=np.percentile(image, 99.5))
-        colours = {"MIDDLE SHIELD": "cyan", "RECTANGLE FLANGE": "yellow", "CF10": "lime", "CF12": "magenta", "RIB": "orange"}
-        for key, colour in colours.items():
-            names = [n for n in mesh.component_names if key in n.rsplit("/", 1)[-1] or key in n]
-            if not names:
-                continue
-            verts = np.vstack([mesh.select(n).vertices_m for n in names])
-            verts = verts[:: max(1, len(verts) // 60000)]
-            uv, valid = projection.project(verts * 100.0)
-            inside = valid & (uv[:, 0] >= 0) & (uv[:, 0] < image.shape[1]) & (uv[:, 1] >= 0) & (uv[:, 1] < image.shape[0])
-            ax.scatter(uv[inside, 0], uv[inside, 1], s=0.05, c=colour, alpha=0.4, label=key)
-        ax.set_xlim(0, image.shape[1]); ax.set_ylim(image.shape[0], 0)
-        ax.set_title(f"VEST CAD mesh through the shot-{args.shot} pose (no occlusion)")
-        ax.legend(markerscale=60, fontsize=7, loc="lower right")
-        fig.tight_layout(); fig.savefig(args.out / f"cad_mesh_on_{args.shot}.png", dpi=90)
-        report["overlay_png"] = str(args.out / f"cad_mesh_on_{args.shot}.png")
+        report["overlay_png"] = str(_save_camera_overlay(mesh, image, projection, args.shot, args.out))
 
     # 4. GGD round trip (port tubes) and VTK of everything
     from omas import ODS
