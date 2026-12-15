@@ -124,10 +124,29 @@ def profiles_for_config(config, equilibrium=None) -> TokaMakerProfiles | None:
     return TokaMakerProfiles(x, pp.copy(), ffp.copy(), pax)
 
 
+def validate_power_law_targets(targets: Mapping[str, float]) -> None:
+    """Reject competing hard targets for the single pressure scale before solve."""
+    # OFT gs_solve (v26.9:2241, 9951971d:2402) discards competing targets.
+    # Dflux and Ip_ratio pass through unscaled and can be zero or negative.
+    active = [
+        name for name, threshold in (
+            ("R0", 0.), ("pax", 0.), ("estore", 0.),
+            ("Dflux", -1e98), ("Ip_ratio", -1e98),
+        )
+        if targets.get(name) is not None and targets[name] > threshold
+    ]
+    if len(active) > 1:
+        raise ValueError(
+            f"Conflicting power-law pressure normalization targets {', '.join(active)}. "
+            "Enable at most one of these targets."
+        )
+
+
 def profile_targets(profiles: TokaMakerProfiles | None, targets: Mapping[str, float]) -> dict[str, float]:
-    """Set source amplitudes without a singular pure-pressure FF column."""
+    """Check power-law targets or bind tabulated source amplitudes for solve."""
     result = dict(targets)
     if profiles is None:
+        validate_power_law_targets(result)
         return result
     if profiles.ip_A is not None:
         result.setdefault("Ip", profiles.ip_A)

@@ -92,6 +92,9 @@ def run_tokamaker_evolution(
     """March the quasi-static evolution and collect per-slice outputs."""
     if config.profile_mode != "power_law":
         raise ValueError("tabulated static profile normalization is not supported for evolution")
+    if not inputs.vacuum:
+        from .profiles import validate_power_law_targets
+        validate_power_law_targets(inputs.base.targets)
     oft = import_oft()
     env = get_oft_env(config.nthreads)
     base = inputs.base
