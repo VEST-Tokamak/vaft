@@ -9,6 +9,7 @@ the supported IMAS-Python release by VAFT's optional dependency set.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, Iterable
 
@@ -284,7 +285,11 @@ class HSDSIMASHandle:
         return self.open()
 
     def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close()
+        if exc_type is None:
+            self.close()
+        else:
+            with suppress(Exception):
+                self.close()
 
 
 def open_imas(
