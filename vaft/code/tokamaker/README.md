@@ -1,0 +1,72 @@
+# Native TokaMaker targets in OFT 26.9
+
+In these synthetic cases, fixed-boundary solves with flat sources meet
+`Ip` with **either** `pax` **or** `R0`. Forward solves with VSC meet the hard
+vertical target. The inverse isoflux fit **converges but misses `Z0`**.
+
+## Evidence by mode
+
+The synthetic two-coil free-boundary cases use `opoint_target_weight = -1`
+and require `Ip = 100 kA` within 0.05 A on every successful solve.
+
+| Mode | Requests and controls | Regression checks |
+| --- | --- | --- |
+| Fixed | `Ip + pax` (nominal, 0.8× pax or 1.1× Ip) | Ip error ≤ 1e-6 A, pax error ≤ 0.01 Pa |
+| Fixed | Nominal `Ip` with `R0` of 0.997 or 1.003 m | Ip error ≤ 1e-6 A, R error ≤ 1 µm |
+| Forward with VSC | `Z0` of ±5 mm and a centered control | Z error ≤ 1 µm, up/down separation 10 mm ± 2 µm |
+| Forward alias with VSC | `V0 = +5 mm` alone, or `V0 = 0` with `Z0 = +5 mm` | Matches respective +5 mm or zero control within 1 µm in Z and 0.05 A per coil |
+| Forward without VSC | `Z0 = +5 mm` | Expected `ValueError` with `Error in solve: Matrix solve failed for targets` |
+| Inverse isoflux with VSC | `Z0 = ±5 mm`, symmetric eight-point ellipse | Within 10 µm of midplane, Z error ≥ 4.99 mm. Fits differ by ≤ 1 µm in Z and ≤ 1 A per coil |
+
+Inverse peak-to-peak ψ must fall below 1/20 of the matching shifted forward
+spread. Normalized by the absolute ψ span, it must fall below 1/5 of the
+centered forward ratio.
+
+## Check the solved equilibrium
+
+1. Record requests separately. Use `Z0` alone. Deprecated `V0` overrides
+   forward `Z0` even when zero.
+2. Check convergence (`nl_tol = 1e-10`) with a successful
+   `eq, iterations = gs.solve(return_its=True)` and `0 < iterations <= gs.settings.maxits`.
+3. Check finite **achieved minus requested** residuals against the absolute
+   limits above. Read Ip from `eq.get_globals()[0]`, (R, Z) from `eq.o_point`
+   and axis pressure from `eq.get_profiles(psi=np.array([0.0]))[3][0]`
+   (ψ convention 0).
+
+The 1e-9 A consistency check compares only raw OFT equilibrium outputs from
+`eq.get_coil_currents()`. Each coil current already includes VSC and must
+match regional ampere-turns divided by turns within that tolerance. Neither fixture
+exercises VAFT's `commanded_currents` or `materialized_currents` bookkeeping.
+
+From −2500 A per coil, forward increments (+1/−1 gains) sum to zero
+within 1e-9 A. Each magnitude exceeds 10 A for ±5 mm and stays below
+10 A for zero. For displaced forward solves in this fixture only, achieved
+Z has the same sign as the effective vertical target (`V0` if supplied,
+otherwise `Z0`), and the upper coil increment has the opposite sign.
+
+The inverse fit bounds each coil current between −4000 and −1000 A and
+applies a regularization weight of `1e-5` to `(I - I_initial) / (1000 A)`.
+With these controls, each current rises by >200 A and stays strictly
+inside the bounds.
+
+## Run the opt-in tests
+
+Run from the repository root at **each linked PR commit**. Both tests are
+absent from develop at `6f1f4807f`. Install OFT 26.9 in the pytest environment
+because `python -I` ignores `PYTHONPATH` and user site packages.
+
+For [#2717 fixed pairs](https://github.com/VEST-Tokamak/vaft/blob/468f6c8f351040cd9544620b6ebee222e2366b18/test/test_tokamaker_native_target_pairs.py), confirm the printed OFT version is `26.9`.
+
+```sh
+VAFT_RUN_OFT_TARGET_PAIRS=1 python -B -m pytest -qs test/test_tokamaker_native_target_pairs.py
+```
+
+[#2721 free boundary](https://github.com/VEST-Tokamak/vaft/blob/78ef5d82404fe824dd1807b14c607c619a5495fd/test/test_tokamaker_native_vsc.py) skips other OFT versions.
+
+```sh
+VAFT_RUN_OFT_VSC=1 python -B -m pytest -qs test/test_tokamaker_native_vsc.py
+```
+
+These synthetic regression limits are mesh-specific. The tests do not qualify
+simultaneous `Ip + pax + R0`, arbitrary profiles, frozen PF currents, other
+OFT versions or any device data, including MAST-U.
