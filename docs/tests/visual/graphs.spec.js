@@ -204,10 +204,10 @@ test('an alias resolves to its canonical concept, and a family member stays itse
   await expect(page.locator('.vg-details')).toContainText('Aliases');
   await search(page, 'beta_n');
   await expect(page.locator('.vg-title')).toHaveText('beta_n');
+  await expect(page.locator('.vg-details')).toContainText('member of');
   // case is part of a name: "IP" is not the registered alias "ip"
   await search(page, 'IP');
   await expect(page.locator('.vg-title')).not.toHaveText('plasma_current');
-  await expect(page.locator('.vg-details')).toContainText('member of');
 });
 
 test('the representations view shows where a concept lives in the Data Dictionary', async ({ page }) => {
@@ -220,6 +220,18 @@ test('the representations view shows where a concept lives in the Data Dictionar
 test('the assessment view links a concept to the check that assesses it', async ({ page }) => {
   await openOntology(page, '#view=assessment&focus=concept:plasma_current');
   await expect(page.locator('.vg-details')).toContainText('diagnostic_fit.ip');
+});
+
+test('assessment details show the transformation axis and Fourier convention', async ({ page }) => {
+  await openOntology(page, '#view=assessment&focus=validation:verification.harmonic_phase_convention');
+  const details = page.locator('.vg-details');
+  await expect(details).toContainText('axis: transformation');
+
+  await openOntology(page, '#view=assessment&focus=convention:fourier_helical_harmonic');
+  await expect(details.locator('li')).toContainText([
+    'kernel sign: 1', 'coefficient scale: 2', 'toroidal angle: imas_phi',
+    'phase origin: phi = 0', 'poloidal angle: pest',
+  ]);
 });
 
 test('a physical model lists the ordering quantities it assumes, and each names its kernel', async ({ page }) => {

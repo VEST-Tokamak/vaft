@@ -190,7 +190,8 @@
       if (f.aliases && f.aliases.length) html += '<p>Aliases: ' + f.aliases.map(function (a) { return '<code>' + v.escape(a) + '</code>'; }).join(', ') + '</p>';
       if (f.description || f.documentation) html += '<p>' + v.escape(f.description || f.documentation) + '</p>';
       var facts = [];
-      ['units', 'coordinates', 'data_type', 'lifecycle', 'dd_version', 'view', 'domain', 'category', 'family',
+      ['units', 'coordinates', 'data_type', 'lifecycle', 'dd_version', 'view', 'domain', 'category', 'axis', 'family',
+        'kernel_sign', 'coefficient_scale', 'toroidal_angle', 'phase_origin', 'poloidal_angle',
         'availability', 'mapping_status', 'ids_path', 'unit', 'measure', 'tolerance', 'cocos', 'psi_unit', 'roles', 'mode',
         'maturity', 'role', 'physical_model', 'definition', 'scale', 'scope', 'group', 'reduction_input',
         'reduction_output', 'reduction_kind', 'locality', 'physical_role', 'bounded_quantity', 'boundary_kind',
