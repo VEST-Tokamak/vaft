@@ -2,7 +2,7 @@
 
 A TokaMaker-only realization of the free-boundary scan contract, mirroring the
 fixed-boundary CHEASE scan conventions (:mod:`vaft.code.chease_scan`: control axes, case status
-taxonomy, atomic scan/case manifests with config-sha resume, continuation with
+taxonomy, atomic scan/case manifests with config and mesh hashes, continuation with
 explicit break marking) without sharing code yet — the common core is deferred
 until both implementations are mature.
 
@@ -181,6 +181,15 @@ def _config_sha(config: TokaMakerConfig) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _mesh_sha256(path: Path) -> str:
+    """Hash the mesh bytes once per scan invocation, even when the path is unchanged."""
+    digest = hashlib.sha256()
+    with path.open("rb") as mesh:
+        while chunk := mesh.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def _valid_f0(value: Any) -> bool:
     # JSON booleans compare equal to 0 and 1 in Python.
     if isinstance(value, (int, np.integer)):
@@ -279,7 +288,11 @@ def _axis_of(stats: Mapping[str, Any]) -> Optional[tuple[float, float]]:
 #  Scan object
 # --------------------------------------------------------------------------- #
 class FreeBoundaryScan:
-    """Materialized scan: inspect ``.cases``, then ``.run()`` or ``.dry_run()``."""
+    """Materialized scan: inspect ``.cases``, then ``.run()`` or ``.dry_run()``.
+
+    Resuming re-solves legacy cases without ``mesh_sha256`` once.
+    The mesh must remain unchanged throughout the run.
+    """
 
     def __init__(
         self,
@@ -466,13 +479,18 @@ class FreeBoundaryScan:
             ],
         }
 
-    def _matches_case(self, case: ScanCase, payload: Mapping[str, Any]) -> bool:
+    def _matches_case(
+        self, case: ScanCase, payload: Mapping[str, Any], mesh_sha256: str | None
+    ) -> bool:
         # An interrupted export may have replaced the g-file under the old manifest.
         if (case.workdir / CASE_EXPORT_MARKER).exists():
             return False
 
         # The config hash omits the hold selection and ODS-derived inputs.
         if payload.get("config_sha256") != case.config_sha or payload.get("held") != self.held:
+            return False
+        # The config pins only the mesh path. A missing mesh or digest proves nothing.
+        if mesh_sha256 is None or payload.get("mesh_sha256") != mesh_sha256:
             return False
 
         # Only pinned values in the hashed config can fill legacy gaps.
@@ -523,10 +541,12 @@ class FreeBoundaryScan:
     def dry_run(self) -> FreeBoundaryScanResult:
         """Materialize case directories and manifests without solving.
 
-        Report recorded status only for matching configurations, shot, time,
-        holds, prescribed targets and F0. Preserve existing scan and case manifests, writing
-        a separate preview when the scan manifest already exists.
+        Report recorded status only for matching configurations, mesh content,
+        shot, time, holds, prescribed targets and F0. Preserve existing scan and
+        case manifests, writing a separate preview when the scan manifest exists.
         """
+        mesh = self.base_inputs.mesh_file
+        mesh_sha256 = _mesh_sha256(mesh) if mesh.is_file() else None
         results = []
         statuses: dict[str, str] = {}
         for case in self.cases:
@@ -535,7 +555,7 @@ class FreeBoundaryScan:
             if manifest.is_file():
                 try:
                     payload = json.loads(manifest.read_text(encoding="utf-8"))
-                    if self._matches_case(case, payload):
+                    if self._matches_case(case, payload, mesh_sha256):
                         status = CaseStatus(payload["status"])
                     else:
                         manifest = None
@@ -543,7 +563,7 @@ class FreeBoundaryScan:
                     manifest = None
             else:
                 manifest = _write_json_atomic(
-                    manifest, self._case_payload_base(case, CaseStatus.PENDING)
+                    manifest, self._case_payload_base(case, CaseStatus.PENDING, mesh_sha256)
                 )
             statuses[case.case_id] = status.value
             results.append(FreeBoundaryCaseResult(
@@ -557,7 +577,9 @@ class FreeBoundaryScan:
         _write_json_atomic(manifest, self._scan_manifest_payload(statuses))
         return FreeBoundaryScanResult(self.workdir, tuple(results), manifest)
 
-    def _case_payload_base(self, case: ScanCase, status: CaseStatus) -> dict[str, Any]:
+    def _case_payload_base(
+        self, case: ScanCase, status: CaseStatus, mesh_sha256: str | None
+    ) -> dict[str, Any]:
         return {
             "schema_version": SCAN_SCHEMA_VERSION,
             "case_id": case.case_id,
@@ -566,6 +588,7 @@ class FreeBoundaryScan:
             "shot": self.base_inputs.shot,
             "time": self.base_inputs.time,
             "config_sha256": case.config_sha,
+            "mesh_sha256": mesh_sha256,
             "requested": case.requested,
             "commanded_currents_A": case.commanded,
             "held": self.held,
@@ -573,7 +596,7 @@ class FreeBoundaryScan:
             "F0_T_m": self.base_inputs.f0,
         }
 
-    def _resumable(self, case: ScanCase) -> Optional[FreeBoundaryCaseResult]:
+    def _resumable(self, case: ScanCase, mesh_sha256: str) -> Optional[FreeBoundaryCaseResult]:
         manifest = case.workdir / CASE_MANIFEST_NAME
         if not manifest.is_file():
             return None
@@ -583,7 +606,7 @@ class FreeBoundaryScan:
             return None
         if payload.get("status") != CaseStatus.SUCCEEDED.value:
             return None
-        if not self._matches_case(case, payload):
+        if not self._matches_case(case, payload, mesh_sha256):
             return None
         gfile_name = payload.get("gfile")
         gfile = case.workdir / gfile_name if gfile_name else None
@@ -623,6 +646,7 @@ class FreeBoundaryScan:
         base = self.base_inputs
         if not base.mesh_file.is_file():
             build_tokamaker_mesh(base.geometry, base.mesh_file, self.config)
+        mesh_sha256 = _mesh_sha256(base.mesh_file)
 
         results: list[FreeBoundaryCaseResult] = []
         statuses: dict[str, str] = {}
@@ -641,7 +665,7 @@ class FreeBoundaryScan:
 
             for case in self.cases:
                 if resume:
-                    reloaded = self._resumable(case)
+                    reloaded = self._resumable(case, mesh_sha256)
                     if reloaded is not None:
                         # resumed cases do not warm the live solver chain
                         self._refresh_resumed(reloaded, last_good)
@@ -656,6 +680,7 @@ class FreeBoundaryScan:
 
                 result = self._run_case(
                     oft, mygs, case, shot, ctime,
+                    mesh_sha256=mesh_sha256,
                     psi_good=psi_good,
                     solver_is_warm=solver_is_warm,
                     last_good=last_good,
@@ -767,7 +792,7 @@ class FreeBoundaryScan:
 
     def _run_case(
         self, oft, mygs, case: ScanCase, shot: int, ctime: int, *,
-        psi_good, solver_is_warm: bool,
+        mesh_sha256: str, psi_good, solver_is_warm: bool,
         last_good: Optional[FreeBoundaryCaseResult],
     ) -> FreeBoundaryCaseResult:
         case.workdir.mkdir(parents=True, exist_ok=True)
@@ -844,7 +869,7 @@ class FreeBoundaryScan:
                 error = result.error = f"post-solve bookkeeping failed: {exc}"
                 _log.warning("Scan case %s: %s", case.case_id, result.error)
 
-        payload = self._case_payload_base(case, status)
+        payload = self._case_payload_base(case, status, mesh_sha256)
         payload.update({
             "materialized_currents_A": result.materialized_currents,
             "achieved": result.achieved,

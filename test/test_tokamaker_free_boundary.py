@@ -1,7 +1,9 @@
 """Unit tests for the free-boundary PF-coil scan framework (OFT-free)."""
 
+import hashlib
 import json
 from dataclasses import replace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -522,6 +524,98 @@ def test_resume_reloads_succeeded_cases_without_solving(tmp_path, monkeypatch):
     assert "solve" not in names                      # everything reloaded
     assert [case.status.value for case in second.cases] == ["succeeded"] * 3
     assert second.cases[2].achieved["Ip"] == pytest.approx(51.0e3)
+
+
+def _preview_preserving_artifacts(scan, previous):
+    paths = [previous.manifest]
+    for case in previous.cases:
+        paths.extend([case.manifest, case.gfile])
+    before = {path: path.read_bytes() for path in paths}
+    preview = scan.dry_run()
+    assert {path: path.read_bytes() for path in paths} == before
+    return preview
+
+
+def test_same_scan_resumes_only_matching_mesh_bytes(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    mesh = scan.base_inputs.mesh_file
+    digest = Mock(wraps=fb._mesh_sha256)
+    monkeypatch.setattr(fb, "_mesh_sha256", digest)
+    # Equal-sized files differing only beyond the first chunk.
+    prefix = bytes(1024 * 1024)
+    previous = None
+    for suffix, solves in [(b"A", 3), (b"A", 0), (b"B", 3), (b"B", 0), (b"A", 3)]:
+        content = prefix + suffix
+        mesh.write_bytes(content)
+        digest.reset_mock()
+        dry = scan.dry_run() if previous is None else _preview_preserving_artifacts(scan, previous)
+        digest.assert_called_once_with(mesh)
+        expected = "pending" if solves else "succeeded"
+        assert [case.status.value for case in dry.cases] == [expected] * 3
+        preview = json.loads(dry.manifest.read_text())
+        assert [case["status"] for case in preview["cases"]] == [expected] * 3
+
+        calls.clear()
+        digest.reset_mock()
+        previous = scan.run(resume=True)
+        digest.assert_called_once_with(mesh)
+        assert [entry[0] for entry in calls].count("solve") == solves
+        assert len(previous.succeeded) == 3
+        expected_digest = hashlib.sha256(content).hexdigest()
+        for case in previous.cases:
+            assert json.loads(case.manifest.read_text())["mesh_sha256"] == expected_digest
+
+
+def test_missing_mesh_stays_pending_until_run_builds_it(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    first = scan.run()
+    mesh = scan.base_inputs.mesh_file
+    mesh.unlink()
+
+    def unexpected_call(*args, **kwargs):
+        pytest.fail("dry run must not require OFT or build a mesh")
+
+    with monkeypatch.context() as preview:
+        preview.setattr(fb, "import_oft", unexpected_call)
+        preview.setattr(fb, "get_oft_env", unexpected_call)
+        preview.setattr(fb, "build_tokamaker_mesh", unexpected_call)
+        dry = _preview_preserving_artifacts(scan, first)
+    assert not mesh.exists()
+    assert all(case.status is fb.CaseStatus.PENDING for case in dry.cases)
+    assert all(case.manifest is None for case in dry.cases)
+
+    def build_mesh(geometry, path, config):
+        path.write_bytes(b"rebuilt")
+        return path
+
+    monkeypatch.setattr(fb, "build_tokamaker_mesh", build_mesh)
+    calls.clear()
+    result = scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == 3
+    expected_digest = hashlib.sha256(b"rebuilt").hexdigest()
+    for case in result.cases:
+        assert json.loads(case.manifest.read_text())["mesh_sha256"] == expected_digest
+
+
+def test_missing_and_malformed_mesh_digests_rerun_once(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    first = scan.run()
+    for case, evidence in zip(first.cases, [{}, {"mesh_sha256": "invalid"}]):
+        payload = json.loads(case.manifest.read_text())
+        del payload["mesh_sha256"]
+        payload.update(evidence)
+        case.manifest.write_text(json.dumps(payload))
+
+    dry = _preview_preserving_artifacts(scan, first)
+    assert [case.ok for case in dry.cases] == [False, False, True]
+    for solves in (2, 0):
+        calls.clear()
+        assert len(scan.run(resume=True).succeeded) == 3
+        assert [entry[0] for entry in calls].count("solve") == solves
+        assert len(scan.dry_run().succeeded) == 3
 
 
 @pytest.mark.parametrize("scale, expected_solves", [(1, 0), (2, 3)])
