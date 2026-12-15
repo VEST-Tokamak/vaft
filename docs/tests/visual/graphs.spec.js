@@ -234,6 +234,14 @@ test('a physical model lists the ordering quantities it assumes, and each names 
   await expect(page.locator('.vg-details')).toContainText('provided by');
 });
 
+test('adapter details show both the inherited TGLF contract and its uncovered closure', async ({ page }) => {
+  await openOntology(page, '#view=assessment&focus=code:gacode');
+  const details = page.locator('.vg-details');
+  await expect(details).toContainText('tglf: gyrokinetic_delta_f (inherited)');
+  await expect(details).toContainText('tglf: a reduced model adds its own closure or fit');
+  await expect(details.locator('[data-focus="model:gyrokinetic_delta_f"]')).toHaveCount(1);
+});
+
 test('in-site navigation between the explorers leaks no handlers or dividers', async ({ page }) => {
   await page.goto('workflows/start-here/');
   for (const label of ['Dependency explorer', 'Pipeline lineage explorer', 'Dependency explorer']) {

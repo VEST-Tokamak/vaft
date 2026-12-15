@@ -201,10 +201,10 @@
         facts.push('<li><span class="vg-meta">' + v.escape(key.replace(/_/g, ' ')) + ':</span> ' + v.escape(value) + '</li>');
       });
       if (facts.length) html += '<ul class="vg-list">' + facts.join('') + '</ul>';
-      // sentences, one per line: a contract's assumptions, limitations and references
-      ['assumptions', 'limitations', 'references'].forEach(function (key) {
+      // A mode can have both a contract and an uncovered part.
+      ['contract_modes', 'unmapped_modes', 'assumptions', 'limitations', 'references'].forEach(function (key) {
         if (!Array.isArray(f[key]) || !f[key].length) return;
-        html += '<h4>' + v.escape(key) + '</h4><ul class="vg-list">' + f[key].map(function (item) {
+        html += '<h4>' + v.escape(key.replace(/_/g, ' ')) + '</h4><ul class="vg-list">' + f[key].map(function (item) {
           return '<li>' + v.escape(item) + '</li>';
         }).join('') + '</ul>';
       });
@@ -225,7 +225,9 @@
         var rows = groups[kind];
         var outRows = rows.filter(function (r) { return r.dir === 'out'; });
         var inRows = rows.filter(function (r) { return r.dir === 'in'; });
-        [[outRows, kind.replace(/_/g, ' ')], [inRows, INVERSE[kind] || kind]].forEach(function (pair) {
+        var forward = kind === 'assumes' && n.kind === 'code' ? 'assumes in listed modes' : kind.replace(/_/g, ' ');
+        var inverse = kind === 'assumes' && n.kind === 'model' ? 'assumed by adapter modes of' : INVERSE[kind] || kind;
+        [[outRows, forward], [inRows, inverse]].forEach(function (pair) {
           if (!pair[0].length) return;
           html += '<h4>' + v.escape(pair[1]) + ' (' + pair[0].length + ')</h4><ul class="vg-list">' + pair[0].slice(0, 60).map(function (r) {
             var other = g.nodes[r.other];

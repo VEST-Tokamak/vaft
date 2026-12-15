@@ -321,6 +321,53 @@ def test_model_contracts_and_ordering_quantities_come_from_the_orderings_registr
         n.split(":", 1)[1] for n in nodes if n.startswith("concept:")}
 
 
+def test_code_assumptions_match_the_adapter_modes_and_roles(snapshot):
+    from vaft.validation import model_contracts
+
+    nodes = _nodes(snapshot)
+    expected = set()
+    contracts, gaps = {}, {}
+    for mode in model_contracts.ADAPTER_MODES:
+        code = f"code:{mode.adapter}"
+        assert model_contracts.__name__ in nodes[code]["origins"]
+        uses, reasons = mode.contracts()
+        for use in uses:
+            expected.add((code, f"model:{use.contract}"))
+            contracts.setdefault(code, []).append(f"{mode.mode}: {use.contract} ({use.role})")
+        for reason in reasons:
+            gaps.setdefault(code, set()).add(f"{mode.mode}: {reason}")
+
+    assert {(s, t) for s, t in _edges(snapshot, "assumes") if s.startswith("code:")} == expected
+    for code, node in nodes.items():
+        if node["kind"] == "code":
+            assert node["facets"].get("contract_modes", []) == sorted(contracts.get(code, ())), code
+            assert node["facets"].get("unmapped_modes", []) == sorted(gaps.get(code, ())), code
+
+
+def test_adapter_contracts_keep_partial_coverage_without_run_outcomes(snapshot):
+    nodes = _nodes(snapshot)
+    assumes = _edges(snapshot, "assumes")
+    assert ("code:gpec", "model:ideal_single_fluid_mhd") in assumes
+    assert ("code:gacode", "model:gyrokinetic_delta_f") in assumes
+    assert "rdcon_rmatch: resistive_mhd (layer_solution)" in nodes["code:gpec"]["facets"]["contract_modes"]
+    gacode = nodes["code:gacode"]["facets"]
+    assert "tglf: gyrokinetic_delta_f (inherited)" in gacode["contract_modes"]
+    assert any(row.startswith("tglf: ") for row in gacode["unmapped_modes"])
+    runtime = {"status", "margin", "margins", "evaluation", "supported"}
+    for node in nodes.values():
+        if node["kind"] in ("model", "code"):
+            assert runtime.isdisjoint(node["facets"]), node["id"]
+            assert all("SUPPORTED" not in row and "OUTSIDE" not in row
+                       for row in node["facets"].get("contract_modes", ())), node["id"]
+
+
+def test_source_receipt_covers_adapter_modes_and_their_formalism_builders(snapshot):
+    assert {row["path"] for row in snapshot["source"]} >= {
+        "vaft/validation/model_contracts.py", "vaft/code/formalism.py", "vaft/code/gacode/_formalism.py",
+        "vaft/code/gacode/cgyro/_types.py", "vaft/code/gacode/neo/_types.py", "vaft/code/gacode/tglf/_types.py",
+    }
+
+
 def test_generation_is_offline(monkeypatch):
     def refuse(*_args, **_kwargs):
         raise AssertionError("ontology generation opened a network socket")

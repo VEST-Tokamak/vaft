@@ -31,6 +31,8 @@ edge comes from a registry that already owns the fact, and records which:
   docstrings -- the quantities a function consumes and produces, in the vocabulary;
 * :mod:`vaft.validation.orderings` -- the physical models' approximation
   contracts, the ordering quantities they assume and the kernels computing them;
+* :mod:`vaft.validation.model_contracts` -- the contracts each adapter mode
+  uses, their roles and any parts of the formalism they leave uncovered;
 * :mod:`vaft.formula.boundaries` -- published and derived operational
   boundaries and design guidelines, the quantity each bounds, its inputs, and
   the domain its source established it on (machine class, ranges, assumptions).
@@ -106,7 +108,8 @@ RELATIONS = {
     "approximates": "a proxy estimates a quantity under its own assumptions; never identity",
     "applies": "a data routine evaluates a formula on inputs it selects from data",
     "constrained_by": "a reconstruction code fits or imposes a measured Data Dictionary path as a constraint",
-    "assumes": "a physical model is valid only where an ordering quantity is small or large",
+    "assumes": "a physical model requires an ordering quantity to be small or large, or a code uses a model "
+               "in the adapter modes and roles listed on the code",
     "illustrated_by": "a code, or one capability of it, is explained by a canonical diagram in a reviewed role",
     "plottable_by": "a canonical plot can draw what a code, or one capability of it, is given or mapped into, in a "
                     "reviewed role: compatibility, never a rendered run or a validation",
@@ -888,6 +891,44 @@ def _orderings(graph: _Graph) -> None:
             graph.edge(node_id, target, "assumes", origin)
 
 
+def _model_contracts(graph: _Graph) -> None:
+    """Link codes to models by adapter mode and role, without evaluating a run."""
+    from vaft.validation.model_contracts import ADAPTER_MODES
+
+    origin = "vaft.validation.model_contracts"
+    mapped: dict[str, list[str]] = {}
+    unmapped: dict[str, set[str]] = {}
+    for mode in ADAPTER_MODES:
+        code_id = _code_node(graph, mode.adapter, origin)
+        uses, reasons = mode.contracts()
+        for use in uses:
+            target = f"model:{use.contract}"
+            if target not in graph.nodes:
+                raise OntologyError(f"adapter mode {mode.key} names contract {use.contract}, which is no model")
+            graph.edge(code_id, target, "assumes", origin)
+            mapped.setdefault(code_id, []).append(f"{mode.mode}: {use.contract} ({use.role})")
+        # A reduced model can inherit a contract and still have an uncovered closure.
+        for reason in reasons:
+            unmapped.setdefault(code_id, set()).add(f"{mode.mode}: {reason}")
+    for code_id, rows in mapped.items():
+        graph.nodes[code_id]["facets"]["contract_modes"] = sorted(rows)
+    for code_id, reasons in unmapped.items():
+        graph.nodes[code_id]["facets"]["unmapped_modes"] = sorted(reasons)
+
+
+def _adapter_formalism_files() -> list[Path]:
+    """Track the builders behind the public adapter exports used by ADAPTER_MODES."""
+    import inspect
+
+    from vaft.code.formalism import PlasmaFormalism
+    from vaft.code.gacode import cgyro, neo, tglf
+    from vaft.code.gacode._formalism import tglf_surrogate_plasma_formalism
+
+    sources = (PlasmaFormalism, cgyro.plasma_formalism, neo.plasma_formalism,
+               tglf.plasma_formalism, tglf_surrogate_plasma_formalism)
+    return [Path(inspect.getfile(source)).resolve() for source in sources]
+
+
 def _ambiguous_aliases(graph: _Graph) -> None:
     """An alias that identifies two different subjects identifies nothing; drop and audit it.
 
@@ -946,6 +987,7 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
     _semantics(graph)
     _data_routines(graph)
     _orderings(graph)
+    _model_contracts(graph)
     _boundaries(graph)
     _ambiguous_aliases(graph)
     _views(graph)
@@ -963,6 +1005,7 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         _ROOT / "vaft" / "machine_mapping" / "vest.yaml", _ROOT / "vaft" / "_ecosystem.py",
         _ROOT / "vaft" / "plot" / "registry.py", _ROOT / "vaft" / "plot" / "backend" / "dd.py",
         Path(reduction_module.__file__).resolve(), Path(orderings_module.__file__).resolve(),
+        _ROOT / "vaft" / "validation" / "model_contracts.py", *_adapter_formalism_files(),
         Path(boundaries_module.__file__).resolve(), _ROOT / "vaft" / "diagram" / "__init__.py",
         _ROOT / "vaft" / "diagram" / "docs_catalog.py", *sorted(read_by_references),
     ]
