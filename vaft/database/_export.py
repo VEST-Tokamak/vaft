@@ -243,11 +243,12 @@ def export(
     from vaft.compat import temporary_directory
 
     from . import staging
+    from ._local import _read_occurrence
     from .sources import resolve
 
     names = _backends(backend)
     semantic = [name for name in names if BACKENDS[name][1]]
-    if occurrence != 0:
+    if _read_occurrence(occurrence) != 0:
         raise ValueError(
             f"occurrence={occurrence!r} is not supported; export reads occurrence 0 "
             "('imas-hdf5' copies every stored occurrence as it is)"

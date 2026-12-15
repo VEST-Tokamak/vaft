@@ -249,7 +249,9 @@ class HSDSIMASHandle:
 
     def get(self, ids_name: str | None = None, occurrence: int | None = None):
         """Return a native, read-only, lazy ``IDSToplevel`` for an IDS."""
-        if occurrence not in (None, 0):
+        from ._local import _read_occurrence
+
+        if occurrence is not None and _read_occurrence(occurrence) != 0:
             raise NotImplementedError("HSDS native lazy IDS supports occurrence 0 only")
         if ids_name is None:
             if len(self.ids) != 1:
