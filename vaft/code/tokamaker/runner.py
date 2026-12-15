@@ -132,7 +132,8 @@ def _sample_axis_pressure(solver, prescribed, target_atol) -> tuple[float, float
 
 def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: bool,
                         target_atol: Mapping[str, float],
-                        axis_pressure: tuple[float, float] | None) -> dict[str, Any]:
+                        axis_pressure: tuple[float, float] | None,
+                        setter_failure: str | None = None) -> dict[str, Any]:
     """Compare post-solve observations with the non-seed set_targets kwargs."""
     stats = sidecar.get("stats")
     axis = sidecar.get("o_point")
@@ -169,7 +170,7 @@ def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: boo
             # OFT replaces Z0 with V0 even when V0 disables the target.
             entry["reason"] = "overridden_by_V0"
         elif not sidecar["converged"]:
-            entry["reason"] = "solve_failed"
+            entry["reason"] = setter_failure or "solve_failed"
         elif source is None:
             entry["reason"] = "unsupported_observation"
             # The sampler skips invalid or inactive pax before calling get_profiles.
@@ -597,6 +598,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     verified_dir = inputs.workdir / "verified_free"
     requested = dict(inputs.targets)
     setter_attempted = False
+    setter_failure = None
     prescribed = None
     axis_pressure = None
     sidecar: dict[str, Any] = {
@@ -637,7 +639,11 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         # but its initial uniform plasma must still have a physical amplitude.
         seed_ip = profiles.ip_A if profiles is not None and "Ip" not in effective_targets else None
         if seed_ip is not None:
-            mygs.set_targets(Ip=seed_ip)
+            try:
+                mygs.set_targets(Ip=seed_ip)
+            except Exception:
+                setter_failure = "seed_setter_failed"
+                raise
         if config.init_equilibrium is not None:
             # curr_source in init_psi is an assembled FE load, not nodal J.
             # vac_solve(rhs_source=...) integrates a nodal source natively, in
@@ -651,7 +657,11 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 config.init_kappa, config.init_delta,
             )
         if seed_ip is not None:
-            mygs.set_targets(**effective_targets)
+            try:
+                mygs.set_targets(**effective_targets)
+            except Exception:
+                setter_failure = "restore_setter_failed"
+                raise
         if refinement is not None:
             from .refinement import apply_shape_refinement
             sidecar["shape_refinement"] = apply_shape_refinement(mygs, refinement)
@@ -725,7 +735,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
 
     sidecar["target_diagnostics"] = _target_diagnostics(
         sidecar, requested, prescribed, setter_attempted=setter_attempted,
-        target_atol=target_atol, axis_pressure=axis_pressure)
+        target_atol=target_atol, axis_pressure=axis_pressure, setter_failure=setter_failure)
     _write_sidecar(inputs.workdir, sidecar)
 
     result = collect_tokamaker_outputs(inputs.workdir, config)

@@ -529,6 +529,59 @@ def test_profile_normalization_excludes_seed_current(tmp_path, monkeypatch, atol
         _unavailable(diagnostics["evidence"]["pax"], "unsupported_observation")
 
 
+@pytest.mark.parametrize("failure,reason", [
+    ("seed", "seed_setter_failed"),
+    ("init_psi", "solve_failed"),
+    ("restore", "restore_setter_failed"),
+    ("solve", "solve_failed"),
+])
+def test_seeded_profile_failure_preserves_prescription(tmp_path, monkeypatch, failure, reason):
+    error = "injected failure"
+    calls, _ = make_fake_oft(monkeypatch, solve_error=error if failure == "solve" else None)
+    config = TokaMakerConfig(workdir=tmp_path, profile_mode="explicit", profile_tables={
+        "psi_n": [0., 1.], "pprime": [1., 0.], "ffprime": [0., 0.], "axis_pressure_Pa": 40.})
+    profile = replace(profiles.profiles_for_config(config), ip_A=48000.)
+    monkeypatch.setattr(profiles, "profiles_for_config", lambda config: profile)
+    cls = import_oft().TokaMaker
+    set_targets = cls.set_targets
+    stages = iter(("initial", "seed", "restore"))
+
+    def set_or_fail(self, **kwargs):
+        set_targets(self, **kwargs)
+        if next(stages) == failure:
+            raise ValueError(error)
+
+    def reject_init(self, *args):
+        calls.append(("init_psi", *args))
+        raise ValueError(error)
+
+    monkeypatch.setattr(cls, "set_targets", set_or_fail)
+    if failure == "init_psi":
+        monkeypatch.setattr(cls, "init_psi", reject_init)
+    inputs = make_inputs(tmp_path, targets={"Ip": 52000.})
+    atol = {"Ip": 1.e6, "pax": 0.}
+    result = run_tokamaker(inputs, config, target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    assert not result.ok and not data["converged"] and result.gfile is None
+    assert result.error == data["error"] == error
+    assert result.scalars["target_diagnostics"] == diagnostics
+    assert diagnostics["requested"] == {"Ip": 52000.}
+    assert diagnostics["prescribed"] == data["targets"] == {"pax": 40.}
+    assert diagnostics["checks"] == {"Ip": "unavailable", "pax": "unavailable"}
+    assert diagnostics["acceptance"] == "unavailable"
+    _unavailable(diagnostics["evidence"]["Ip"], "not_prescribed")
+    _unavailable(diagnostics["evidence"]["pax"], reason)
+    expected = [("set_targets", {"pax": 40.}), ("set_targets", {"Ip": 48000.})]
+    if failure != "seed":
+        expected.append(("init_psi",))
+    if failure in ("restore", "solve"):
+        expected.append(("set_targets", {"pax": 40.}))
+    if failure == "solve":
+        expected.append(("solve", 1))
+    assert [c[:1] if c[0] == "init_psi" else c for c in calls
+            if c[0] in ("set_targets", "init_psi", "solve", "save_eqdsk")] == expected
+
+
 @pytest.mark.parametrize("fail", [False, True])
 @pytest.mark.parametrize("targets,atol", [
     ({"Ip": 51000., "R0": .4}, None),
