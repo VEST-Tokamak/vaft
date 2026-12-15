@@ -19,6 +19,27 @@ from vaft.data.equilibrium import EquilibriumData
 from vaft.process._equilibrium_parametric import convert_cocos
 
 
+def _checked_psi_grids(psi_n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Detach the public grid and check the reversal OFT performs in the table dtype."""
+    if np.ma.is_masked(psi_n):
+        raise ValueError("psi_n must not contain masked values")
+    values = np.asarray(psi_n)
+    if values.ndim != 1 or values.size < 2:
+        raise ValueError("psi_n must be a 1D vector with at least two points")
+    if values.dtype.kind not in "iuf" or not np.isfinite(values).all():
+        raise ValueError("psi_n must contain only finite real numeric values")
+    with np.errstate(over="ignore"):
+        public = np.array(values, dtype=np.float64, order="C", copy=True)
+    if not np.isfinite(public).all():
+        raise ValueError("psi_n must be finite in float64")
+    if not np.all(public[1:] > public[:-1]):
+        raise ValueError("psi_n must be strictly increasing in float64")
+    reversed_grid = 1.0 - public
+    if not np.all(reversed_grid[1:] < reversed_grid[:-1]):
+        raise ValueError("1.0 - psi_n must be strictly decreasing in float64")
+    return public, reversed_grid
+
+
 @dataclass(frozen=True)
 class TokaMakerProfiles:
     """Native per-radian derivatives sampled axis to edge; pressure in Pa."""
@@ -32,8 +53,9 @@ class TokaMakerProfiles:
 
     def solver_tables(self) -> dict[str, dict[str, Any]]:
         """Return OFT linterp definitions; its normalization sets amplitudes."""
-        return {"pp_prof": {"type": "linterp", "x": self.psi_n, "y": self.pprime},
-                "ffp_prof": {"type": "linterp", "x": self.psi_n, "y": self.ffprime}}
+        grid, _ = _checked_psi_grids(self.psi_n)
+        return {"pp_prof": {"type": "linterp", "x": grid, "y": self.pprime},
+                "ffp_prof": {"type": "linterp", "x": grid, "y": self.ffprime}}
 
 
 def _validate(x, pp, ffp, pax):
@@ -186,11 +208,9 @@ def _diagnostic_psi_convention(solver) -> int:
 
 def source_profile_diagnostics(solver, profiles: TokaMakerProfiles) -> dict[str, Any]:
     """Sample in native coordinates and report sources in axis-to-LCFS order."""
-    grid = profiles.psi_n.copy()
-    native_grid = np.ascontiguousarray(grid, dtype=np.float64)
-    if _diagnostic_psi_convention(solver) == 1:
-        # Only the normalized locations change. Dimensional derivatives keep their signs.
-        native_grid = 1.0 - native_grid
+    grid, reversed_grid = _checked_psi_grids(profiles.psi_n)
+    # Only the normalized locations change. Dimensional derivatives keep their signs.
+    native_grid = reversed_grid if _diagnostic_psi_convention(solver) == 1 else grid
     # OFT can return the request itself. Keep the expected coordinates independent.
     result = solver.get_profiles(native_grid.copy())
     try:

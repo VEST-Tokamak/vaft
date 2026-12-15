@@ -1,5 +1,6 @@
 """Offline contracts for the adapter's source profile diagnostics."""
 
+from dataclasses import replace
 from types import SimpleNamespace
 from unittest.mock import Mock
 
@@ -32,6 +33,102 @@ def solver(profiles):
         np.array([8.0, 6.0, 2.0, 0.0]),
     ]
     return solver
+
+
+@pytest.mark.parametrize("path", ["tables", "legacy", 0, 1])
+@pytest.mark.parametrize(
+    "grid",
+    [
+        pytest.param([0.0, 2**-54, 0.5, 1.0], id="reversed-endpoint"),
+        pytest.param([0.0, 0.125, np.nextafter(0.125, 1.0), 1.0], id="reversed-interior"),
+        pytest.param([0.0, 0.5, 0.5, 1.0], id="public-duplicate"),
+        pytest.param([0.0, 0.75, 0.5, 1.0], id="public-decreasing"),
+    ],
+)
+def test_reject_unresolved_grid_before_solver_use(profiles, solver, grid, path):
+    profiles.psi_n[:] = grid
+    if path in (0, 1):
+        solver.psi_convention = path
+    with pytest.raises(ValueError, match="psi_n.*float64"):
+        if path == "tables":
+            profiles.solver_tables()
+        else:
+            source_profile_diagnostics(solver, profiles)
+    solver.get_profiles.assert_not_called()
+    np.testing.assert_array_equal(profiles.psi_n, grid)
+
+
+@pytest.mark.parametrize("convention", [0, 1])
+@pytest.mark.parametrize(
+    "grid",
+    [
+        [0.0, 2**-53, 0.1, 1.0],  # 0.1 need not round-trip through the reversal.
+        [0.0, 0.5, np.nextafter(0.5, 1.0), 1.0],
+    ],
+)
+def test_preserve_resolvable_close_samples(profiles, solver, grid, convention):
+    profiles.psi_n[:] = grid
+    tables = profiles.solver_tables()
+    for name in ("pp_prof", "ffp_prof"):
+        np.testing.assert_array_equal(tables[name]["x"], grid)
+
+    solver.psi_convention = convention
+    expected = np.array(grid) if convention == 0 else 1.0 - np.array(grid)
+    solver.get_profiles.return_value[0] = expected
+    diagnostics = source_profile_diagnostics(solver, profiles)
+    np.testing.assert_array_equal(solver.get_profiles.call_args.args[0], expected)
+    np.testing.assert_array_equal(diagnostics["psi_n"], grid)
+    np.testing.assert_array_equal(profiles.psi_n, grid)
+
+
+@pytest.mark.parametrize("dtype,step", [(np.float32, 2**-26), (np.float16, 2**-14)])
+@pytest.mark.parametrize("convention", [0, 1])
+def test_solver_and_diagnostics_use_checked_coordinates(profiles, solver, dtype, step, convention):
+    grid = np.array([0.0, step, 0.5, 1.0], dtype=dtype)
+    profiles = replace(profiles, psi_n=grid)
+    expected = grid.astype(np.float64)
+    # OFT reverses x in the supplied dtype, which would merge the first two knots.
+    assert (1.0 - grid)[1] == 1.0
+    tables = profiles.solver_tables()
+    for name, derivative in (("pp_prof", profiles.pprime), ("ffp_prof", profiles.ffprime)):
+        x = tables[name]["x"]
+        assert x.dtype == np.float64 and x.flags.c_contiguous
+        np.testing.assert_array_equal(x, expected)
+        assert np.all(np.diff(1.0 - x) < 0)
+        assert tables[name]["y"] is derivative
+
+    solver.psi_convention = convention
+    native = expected if convention == 0 else 1.0 - expected
+    solver.get_profiles.return_value[0] = native
+    reported = source_profile_diagnostics(solver, profiles)["psi_n"]
+    np.testing.assert_array_equal(solver.get_profiles.call_args.args[0], native)
+    assert reported.dtype == np.float64 and not np.shares_memory(reported, grid)
+    np.testing.assert_array_equal(reported, expected)
+    assert profiles.psi_n is grid and grid.dtype == dtype
+    np.testing.assert_array_equal(grid, expected)
+
+
+@pytest.mark.parametrize(
+    "grid",
+    [
+        np.array(0.0),
+        np.array([]),
+        np.array([0.0]),
+        np.array([[0.0], [0.125], [0.7], [1.0]]),
+        np.array([0.0, 0.125, 0.7, np.inf]),
+        np.array([0.0, np.nan, 0.7, 1.0]),
+        np.array([0.0, 0.125 + 1j, 0.7, 1.0]),
+        np.array(["0", "0.125", "0.7", "1"]),
+        np.ma.array([0.0, 0.125, 0.7, 1.0], mask=[False, True, False, False]),
+    ],
+)
+def test_reject_malformed_coordinates_before_solver_use(profiles, solver, grid):
+    profiles = replace(profiles, psi_n=grid)
+    with pytest.raises(ValueError, match="psi_n"):
+        profiles.solver_tables()
+    with pytest.raises(ValueError, match="psi_n"):
+        source_profile_diagnostics(solver, profiles)
+    solver.get_profiles.assert_not_called()
 
 
 def test_nonuniform_grid_native_values_and_snapshot_lifetime(profiles, solver):
