@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import imas
 import numpy as np
 
-from vaft.imas import omas_imas
+from vaft.imas import access, omas_imas
 
 
 def _equilibrium_fixture():
@@ -19,6 +19,70 @@ def _equilibrium_fixture():
     equilibrium.time_slice[0].profiles_2d.resize(1)
     equilibrium.time_slice[0].profiles_2d[0].psi = np.arange(12.0).reshape(3, 4)
     return equilibrium
+
+
+def test_handle_projection_preserves_unnamed_occurrence_and_isolates_payload():
+    default = _equilibrium_fixture()
+    selected = _equilibrium_fixture()
+    selected.time_slice[0].profiles_2d[0].psi = np.full((3, 4), 22.0)
+    calls = []
+
+    def get(name, occurrence):
+        calls.append((name, occurrence))
+        return {0: default, 2: selected}[occurrence]
+
+    handle = SimpleNamespace(ids=("equilibrium",), get=get)
+    entry = access.IDSEntry(handle, occurrence=2)
+    ods = entry.as_ods_for(["equilibrium"])
+    baseline = access.IDSEntry(handle).as_ods_for(["equilibrium"])
+    assert entry.as_ods_for(["equilibrium"]) is ods
+    assert calls == [("equilibrium", 2), ("equilibrium", 0)]
+    assert ods["equilibrium.ids_properties.occurrence"] == 2
+    assert baseline["equilibrium.ids_properties.occurrence"] == 0
+    assert set(ods["equilibrium.ids_properties"].keys()) == {"homogeneous_time", "occurrence"}
+
+    path = "equilibrium.time_slice.0.profiles_2d.0.psi"
+    np.testing.assert_array_equal(ods[path], np.full((3, 4), 22.0))
+    np.testing.assert_array_equal(baseline[path], np.arange(12.0).reshape(3, 4))
+    ods[path][0, 0] = -1.0
+    assert selected.time_slice[0].profiles_2d[0].psi.value[0, 0] == 22.0
+
+
+def test_dbentry_projection_uses_same_occurrence_for_lazy_and_full_reads(monkeypatch):
+    native = _equilibrium_fixture()
+    calls = []
+
+    def get(name, occurrence, *, lazy):
+        calls.append((name, occurrence, lazy))
+        return SimpleNamespace(_lazy=True) if lazy else native
+
+    source = SimpleNamespace(get=get)
+    monkeypatch.setattr(access, "is_native_entry", lambda obj: obj is source)
+    entry = access.IDSEntry(source, occurrence=2)
+    ods = entry.as_ods_for(["equilibrium"])
+    assert entry.as_ods_for(["equilibrium"]) is ods
+    assert calls == [("equilibrium", 2, True), ("equilibrium", 2, False)]
+    assert ods["equilibrium.ids_properties.occurrence"] == 2
+    np.testing.assert_array_equal(ods["equilibrium.time"], native.time.value)
+
+
+def test_preloaded_toplevels_keep_default_occurrence_without_retrieval():
+    native = _equilibrium_fixture()
+    mapping = {"equilibrium": native}
+    assert omas_imas.ods_from_toplevels(mapping)["equilibrium.ids_properties.occurrence"] == 0
+    for source in (native, mapping):
+        ods = access.IDSEntry(source, occurrence=2).as_ods_for(["equilibrium", "wall"])
+        assert ods["equilibrium.ids_properties.occurrence"] == 0
+        assert "wall" not in ods
+
+
+def test_projection_does_not_create_missing_ids_properties():
+    native = imas.IDSFactory("3.41.0").new("equilibrium")
+    native.time = np.asarray([0.1])
+    handle = SimpleNamespace(ids=("equilibrium",), get=lambda name, occurrence: native)
+    ods = access.IDSEntry(handle, occurrence=2).as_ods_for(["equilibrium"])
+    assert "equilibrium.time" in ods
+    assert "equilibrium.ids_properties" not in ods
 
 
 def test_al5_fast_converter_gets_once_and_preserves_nested_array():

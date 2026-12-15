@@ -175,7 +175,9 @@ class IDSEntry:
             top = self._full_toplevel(name)
             if top is not None:
                 toplevels[name] = top
-        ods = ods_from_toplevels(toplevels)
+        # Preloaded toplevels and mappings never used a retrieval selector.
+        occurrence = self._occurrence if self._getter is not None else 0
+        ods = ods_from_toplevels(toplevels, occurrence=occurrence)
         self._ods_cache[wanted] = ods
         return ods
 
