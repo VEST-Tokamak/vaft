@@ -1,4 +1,4 @@
-"""#2685 WP3. Circulating fraction on seven interior diverted surfaces only."""
+"""#2685 WP3. Diverted circulating fraction and the effect of axis request order."""
 
 import json
 import os
@@ -119,6 +119,43 @@ def test_actual_coordinates_and_failures_stay_in_native_order():
     assert record["failed"] == [True] * 6 + [False]
 
 
+def _axis_psi(convention, case):
+    grid = (np.arange(8) + convention) / 8
+    return grid[::-1] if case == "sauter_axis_reversed" else grid
+
+
+@pytest.mark.parametrize("convention", [0, 1])
+@pytest.mark.parametrize("case", probe.SAUTER_AXIS_CASES)
+def test_axis_masks_follow_returned_coordinates(convention, case):
+    requested = _axis_psi(convention, case)
+    returned = requested.copy()
+    returned[[2, 3]] = returned[[3, 2]]
+    s = 1 - returned if convention else returned
+    values = (1 + s) / 2
+    # Even supplying a plausible axis value must not qualify it.
+    refs = {x: dict.fromkeys(probe.SAUTER_RTOL, (1 + x) / 2) for x in s}
+
+    def native(psi):
+        np.testing.assert_array_equal(psi, requested)
+        psi[:] = returned
+        radii = dict.fromkeys(("<R>", "<1/R>", "<a>"), values)
+        return psi, values, radii, np.stack([values, values])
+
+    eq = SimpleNamespace(psi_convention=convention, calc_sauter_fc=native)
+    record = probe.sample_sauter(eq, case, refs)
+    json.dumps(record, allow_nan=False)
+    assert record["requested"] == requested.tolist()
+    assert record["returned"] == returned.tolist() and record["s"] == s.tolist()
+    assert record["endpoint"] == (s == 0).tolist()
+    assert record["coordinate_mismatch"] == (requested != returned).tolist()
+    assert record["failed"] == ((requested != returned) | (s == 0)).tolist()
+    assert not record["qualified"] and not any(record["nonfinite"])
+    for key in probe.SAUTER_RTOL:
+        assert record[key] == values.tolist()
+        assert record["relative_error"][key] == [None if x == 0 else 0 for x in s]
+        assert record["field_failed"][key] == record["endpoint"]
+
+
 def test_padded_call_failure_preserves_request():
     def failed(psi_pad, npsi):
         assert (psi_pad, npsi) == (0.125, 7)
@@ -224,10 +261,11 @@ def test_fc_qualification_is_two_sided_at_50_ppm(ppm, qualified):
     assert record["field_failed"]["fc"] == record["failed"] == expected
 
 
-def test_sauter_probe_requires_opt_in(monkeypatch):
+@pytest.mark.parametrize("case", probe.SAUTER_PROBES)
+def test_sauter_probe_requires_opt_in(monkeypatch, case):
     monkeypatch.delenv("VAFT_RUN_OFT_DIVERTED", raising=False)
     with pytest.raises(RuntimeError, match="VAFT_RUN_OFT_DIVERTED=1"):
-        probe.probe(0, "sauter_interior")
+        probe.probe(0, case)
 
 
 def _checked_sauter(convention, case):
@@ -241,9 +279,13 @@ def _checked_sauter(convention, case):
     assert "error" not in record and not any(record["nonfinite"]), record
     assert not any(record["coordinate_mismatch"])
     grid = np.arange(1, 8) / 8
-    np.testing.assert_array_equal(record["requested"], grid)
-    np.testing.assert_array_equal(record["returned"], grid)
-    np.testing.assert_array_equal(record["s"], 1 - grid if convention else grid)
+    psi = _axis_psi(convention, case) if case in probe.SAUTER_AXIS_CASES else grid
+    s = 1 - psi if convention else psi
+    np.testing.assert_array_equal(record["requested"], psi)
+    np.testing.assert_array_equal(record["returned"], psi)
+    np.testing.assert_array_equal(record["s"], s)
+    if case in probe.SAUTER_AXIS_CASES:
+        np.testing.assert_array_equal(record["endpoint"], s == 0)
     rows = report["contours"]
     np.testing.assert_array_equal([row["s"] for row in rows], grid)
     for row in rows:
@@ -257,35 +299,63 @@ def _checked_sauter(convention, case):
             assert row["refinement_relative_error"][key] == pytest.approx(change, abs=1e-15)
             assert abs(change) < 5e-8
 
-    # Check errors and masks in call order. Every moment must independently
-    # qualify, including the five values on the surface where fc fails.
+    # Align all seven interior samples by physical s, keeping failed samples.
+    indices = [np.flatnonzero(s == x).item() for x in grid]
+    axis_first = s[0] == 0
     ordered = {}
     assert probe.SAUTER_RTOL["fc"] == 5e-5
+    assert record["qualified"] is False
+    assert record["failed"] == record["field_failed"]["fc"]
     for key, rtol in probe.SAUTER_RTOL.items():
         raw = np.asarray(record[key], float)
-        ordered[key] = raw[::-1] if convention else raw
+        assert raw.shape == s.shape and np.isfinite(raw).all()
+        ordered[key] = raw[indices]
         reference = np.array([row[key] for row in rows])
-        error = raw / (reference[::-1] if convention else reference) - 1
-        np.testing.assert_allclose(record["relative_error"][key], error, rtol=0, atol=1e-15)
-        np.testing.assert_array_equal(record["field_failed"][key], np.abs(error) > rtol)
-        if key != "fc":
+        error = ordered[key] / reference - 1
+        relative = record["relative_error"][key]
+        np.testing.assert_array_equal([x is None for x in relative], s == 0)
+        np.testing.assert_allclose(np.asarray(relative, float)[indices], error, rtol=0, atol=1e-15)
+        failed = s == 0
+        failed[indices] = np.abs(error) > rtol
+        np.testing.assert_array_equal(record["field_failed"][key], failed)
+        if axis_first:
+            assert failed.all()
+        elif key != "fc":
             np.testing.assert_allclose(ordered[key], reference, rtol=rtol, atol=0, equal_nan=False)
+
+    fc_error = np.asarray(record["relative_error"]["fc"], float)
+    if axis_first:
+        assert np.all((0.53 < fc_error[indices]) & (fc_error[indices] < 1.33))
+        return ordered
 
     # Reproducing this OFT 26.9 discrepancy is a regression check. The
     # 50 ppm qualification fails and the cause is not established here.
-    mismatch = np.asarray(record["s"]) == 3 / 8
-    assert record["qualified"] is False
-    np.testing.assert_array_equal(record["failed"], mismatch)
-    np.testing.assert_array_equal(record["field_failed"]["fc"], mismatch)
-    ppm = 1e6 * np.asarray(record["relative_error"]["fc"])[mismatch].item()
-    assert ppm == pytest.approx((82.21, 81.71)[convention], abs=0.05)
+    mismatch = s == 3 / 8
+    np.testing.assert_array_equal(record["failed"], (s == 0) | mismatch)
+    ppm = 1e6 * fc_error[mismatch].item()
+    assert ppm == pytest.approx(82.21 if s[0] < s[-1] else 81.71, abs=0.05)
     return ordered
 
 
-@pytest.mark.skipif(
+native = pytest.mark.skipif(
     os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1",
     reason="Set VAFT_RUN_OFT_DIVERTED=1 for native OFT 26.9",
 )
+
+
+@native
+@pytest.mark.slow
+@pytest.mark.parametrize("convention", [0, 1])
+@pytest.mark.parametrize("case", probe.SAUTER_AXIS_CASES)
+def test_native_26_9_axis_order_effect(convention, case):
+    fc = _checked_sauter(convention, case)["fc"]
+    if _axis_psi(convention, case)[0] == convention:
+        np.testing.assert_allclose(fc, 0.999759, rtol=0, atol=1e-6)
+    else:
+        assert np.all((0.431 < fc) & (fc < 0.653))
+
+
+@native
 @pytest.mark.slow
 def test_native_26_9_reproduces_fc_discrepancy_interior_and_matched_padding():
     results = []

@@ -14,6 +14,10 @@ on each reference contour. OFT does not return its internal maximum.
 The reference uses 32 projected subdivisions per chord. Relative errors
 are native / reference - 1, or 16x / 32x - 1 for refinement. Flux errors
 are normalized by the core-to-edge flux span.
+
+The opt-in probe cases sauter_axis and sauter_axis_reversed include the
+axis in ascending and descending native psi, respectively. They are separate
+from the four --sauter controls.
 """
 
 import json
@@ -29,6 +33,8 @@ import numpy as np
 INTERIOR = np.arange(1, 8) / 8
 CASES = ("interior", "padded", "axis", "lcfs", "both", "axis_reversed")
 SAUTER_CASES = ("sauter_interior", "sauter_padded")
+SAUTER_AXIS_CASES = ("sauter_axis", "sauter_axis_reversed")
+SAUTER_PROBES = SAUTER_CASES + SAUTER_AXIS_CASES
 # Qualification limits, including when the 26.9 regression reproduces a failure.
 SAUTER_RTOL = {"fc": 5e-5, "B": 1e-5, "B2": 1e-5, "<R>": 1e-5, "<1/R>": 1e-5, "<a>": 3e-5}
 FIELDS = ("q", "<R>", "<1/R>", "<1/R^2>", "dV/dPsi")
@@ -364,12 +370,21 @@ def _sauter_references(eq):
 
 
 def sample_sauter(eq, case, refs):
-    """Retain call order and compare only at the actual returned physical s."""
-    args = {
-        "sauter_interior": {"psi": INTERIOR.copy()},
-        "sauter_padded": {"psi_pad": 1 / 8, "npsi": len(INTERIOR)},
+    """Retain call order. An axis sample has no reference and cannot qualify."""
+    # Native psi at the axis equals the convention number.
+    axis_grid = np.sort(np.append(INTERIOR, eq.psi_convention))
+    requested = {
+        "sauter_interior": INTERIOR,
+        "sauter_padded": INTERIOR,
+        "sauter_axis": axis_grid,
+        "sauter_axis_reversed": axis_grid[::-1],
     }[case]
-    record = {"requested": INTERIOR.tolist(), "relative_error": {}, "field_failed": {}}
+    args = (
+        {"psi_pad": 1 / 8, "npsi": len(INTERIOR)}
+        if case == "sauter_padded"
+        else {"psi": requested.copy()}
+    )
+    record = {"requested": requested.tolist(), "relative_error": {}, "field_failed": {}}
     errors = []
     try:
         result = tuple(eq.calc_sauter_fc(**args))
@@ -394,7 +409,7 @@ def sample_sauter(eq, case, refs):
 
     # Store the native shape, but compare only full vectors. NaN placeholders
     # force a full-length failure mask without broadcasting a short return.
-    nonfinite = np.zeros_like(INTERIOR, dtype=bool)
+    nonfinite = np.zeros_like(requested, dtype=bool)
 
     def vector(key, raw):
         if raw is None:
@@ -403,11 +418,11 @@ def sample_sauter(eq, case, refs):
         else:
             raw = np.asarray(raw, dtype=float)
             record[key] = _json_values(raw)
-            if raw.shape == INTERIOR.shape:
+            if raw.shape == requested.shape:
                 nonfinite[:] |= ~np.isfinite(raw)
                 return raw
             errors.append(f"Unexpected {key} shape {raw.shape}")
-        return np.full_like(INTERIOR, np.nan)
+        return np.full_like(requested, np.nan)
 
     grid = vector("returned", returned)
     if returned is not None:
@@ -416,12 +431,16 @@ def sample_sauter(eq, case, refs):
     else:
         record["s"] = None
     s = 1 - grid if eq.psi_convention else grid
-    mismatch = (grid != INTERIOR) | ~np.isin(s, INTERIOR)
-    failed = mismatch.copy()
+    mismatch = grid != requested
+    if case in SAUTER_AXIS_CASES:
+        record["endpoint"] = (s == 0).tolist()
     record["coordinate_mismatch"] = mismatch.tolist()
+    interior = np.isin(s, INTERIOR)
+    failed = mismatch | ~interior
+    rows = [refs.get(x) if valid else None for x, valid in zip(s, interior)]
     for key, rtol in SAUTER_RTOL.items():
         raw = vector(key, data.get(key))
-        expected = np.array([refs[x][key] if x in refs else np.nan for x in s])
+        expected = np.array([row[key] if row is not None else np.nan for row in rows])
         relative = raw / expected - 1
         bad = ~np.isfinite(relative) | (np.abs(relative) > rtol) | (raw <= 0)
         if key == "fc":
@@ -437,7 +456,7 @@ def sample_sauter(eq, case, refs):
 
 
 def _check_opt_in(case):
-    if case in SAUTER_CASES and os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1":
+    if case in SAUTER_PROBES and os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1":
         raise RuntimeError("Set VAFT_RUN_OFT_DIVERTED=1 to run calc_sauter_fc")
 
 
@@ -449,7 +468,7 @@ def _native(convention, case):
         raise RuntimeError(f"Requires OFT 26.9, found {oft.__version__}")
     eq, iterations, wall = _solve(convention)
     state = _qualify(eq, iterations, wall)
-    sauter = case in SAUTER_CASES
+    sauter = case in SAUTER_PROBES
     refs = _sauter_references(eq) if sauter else _references(eq)
     report = {
         "version": oft.__version__,
