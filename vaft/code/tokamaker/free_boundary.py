@@ -41,6 +41,7 @@ import re
 import tempfile
 from dataclasses import asdict, dataclass, field, replace
 from enum import Enum
+from numbers import Integral, Real
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -224,10 +225,35 @@ def _matches_prescription(recorded: Any, expected: Any) -> bool:
     return recorded == expected
 
 
-def _valid_result_fields(payload: Mapping[str, Any]) -> bool:
+def _checked_materialized_currents(
+    currents: Any, commanded: Mapping[str, float]
+) -> dict[str, float]:
+    """Check every circuit and snapshot the solver's actual currents for JSON."""
+    if not isinstance(currents, Mapping) or not commanded.keys() <= currents.keys():
+        raise ValueError("materialized currents must map every commanded coil to a current")
+    checked = {}
+    for name, value in currents.items():
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("materialized currents require nonblank circuit names")
+        # NumPy registers timedelta64 as an integer despite its time units.
+        if not isinstance(value, Real) or isinstance(value, (bool, np.timedelta64)):
+            raise TypeError(f"invalid materialized current for {name}")
+        number = int(value) if isinstance(value, Integral) else float(value)
+        if not _finite_json_number(number):
+            raise ValueError(f"nonfinite materialized current for {name}")
+        checked[name] = number
+    return checked
+
+
+def _valid_result_fields(payload: Mapping[str, Any], commanded: Mapping[str, float]) -> bool:
     """Check the structures used by reload and discontinuity refresh."""
-    for key in ("achieved", "materialized_currents_A", "discontinuity"):
+    for key in ("achieved", "discontinuity"):
         if not isinstance(payload.get(key, {}), dict):
+            return False
+    if "materialized_currents_A" in payload:
+        try:
+            _checked_materialized_currents(payload["materialized_currents_A"], commanded)
+        except (TypeError, ValueError):
             return False
 
     topology = payload.get("topology")
@@ -581,7 +607,7 @@ class FreeBoundaryScan:
             expected = f"g{base.shot:06d}.{round(base.time * 1000):05d}"
             if payload.get("gfile") != expected or not (case.workdir / expected).is_file():
                 return False
-            if not _valid_result_fields(payload):
+            if not _valid_result_fields(payload, case.commanded):
                 return False
 
         # F0 is a signed setup input. Only a missing legacy field can fall
@@ -916,7 +942,9 @@ class FreeBoundaryScan:
             try:
                 stats = dict(mygs.get_stats())
                 stats.update(_wall_check(mygs, self.base_inputs.geometry["limiter"]))
-                materialized = dict(mygs.get_coil_currents()[0])
+                materialized = _checked_materialized_currents(
+                    mygs.get_coil_currents()[0], case.commanded
+                )
                 export_marker.touch()
                 try:
                     xp_array, diverted = mygs.get_xpoints()

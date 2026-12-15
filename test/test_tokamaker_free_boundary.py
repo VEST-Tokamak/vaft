@@ -3,6 +3,7 @@
 import hashlib
 import json
 from dataclasses import replace
+from types import MappingProxyType
 from unittest.mock import Mock
 
 import numpy as np
@@ -607,6 +608,63 @@ def _preview_preserving_artifacts(scan, previous):
     return preview
 
 
+_INVALID_MATERIALIZED = [
+    {"PF2": 320},
+    *[{"PF1": value, "PF2": 320} for value in (
+        np.nan, np.inf, -np.inf, None, False, "-640", [-640], 10**400,
+    )],
+    {"PF1": -640, "PF2": 320, "extra": np.nan},
+    {"PF1": -640, "PF2": 320, "  ": 0},
+    [["PF1", -640], ["PF2", 320]],
+]
+
+
+@pytest.mark.parametrize("currents", [
+    *_INVALID_MATERIALIZED,
+    {"PF1": -640, "PF2": 320, 1: 0},
+    {"PF1": -640, "PF2": np.bool_(False)},
+    {"PF1": -640, "PF2": np.complex128(320)},
+    {"PF1": -640, "PF2": np.timedelta64(320, "s")},
+])
+def test_invalid_materialized_currents_fail_before_export(tmp_path, monkeypatch, currents):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, refine_on_failure=2)
+    valid = {"PF1": -640, "PF2": 320}
+    readings = Mock(side_effect=[(valid, None), (currents, None), (valid, None)])
+    monkeypatch.setattr(fb.import_oft().TokaMaker, "get_coil_currents", readings)
+
+    first, failed, last = scan.run().cases
+    assert first.ok and last.ok and last.continuation_from == first.case_id
+    assert failed.status is fb.CaseStatus.FAILED
+    assert "materialized" in failed.error
+    assert failed.gfile is None
+    assert json.loads(failed.manifest.read_text())["status"] == "failed"
+    assert [c[1] for c in calls if c[0] == "save_eqdsk"] == [str(first.gfile), str(last.gfile)]
+    assert [c[0] for c in calls].count("solve") == 3
+    assert any(c[0] == "set_psi" for c in calls)
+    assert scan.dry_run().cases[1].status is fb.CaseStatus.FAILED
+
+
+def test_distinct_materialized_currents_round_trip(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    currents = MappingProxyType({
+        "PF1": np.int64(0), "PF2": np.float32(12.5), "extra": np.longdouble(-1.25),
+    })
+    monkeypatch.setattr(
+        fb.import_oft().TokaMaker, "get_coil_currents", lambda self: (currents, None)
+    )
+    scan = _scan(tmp_path)
+    first = scan.run()
+    calls.clear()
+    assert len(_preview_preserving_artifacts(scan, first).succeeded) == 3
+    for result in (first, scan.run(resume=True)):
+        assert len(result.succeeded) == 3
+        middle = result.cases[1]
+        assert middle.commanded_currents == {"PF1": -640, "PF2": 320}
+        assert middle.materialized_currents == {"PF1": 0, "PF2": 12.5, "extra": -1.25}
+    assert not any(c[0] == "solve" for c in calls)
+
+
 @pytest.mark.parametrize("field, value", [
     ("root", []),
     ("case_id", "another_case"),
@@ -617,6 +675,7 @@ def _preview_preserving_artifacts(scan, previous):
     ("commanded_currents_A", {"PF1": 99}),
     ("commanded_currents_A", {"PF1": -640, "PF2": 321}),
     ("materialized_currents_A", None),
+    *[("materialized_currents_A", currents) for currents in _INVALID_MATERIALIZED],
     ("achieved", None),
     ("solver_x_points", None),
     ("solver_x_points", [None]),
@@ -687,6 +746,7 @@ def test_resume_defaults_for_absent_legacy_case_fields(tmp_path, monkeypatch):
     resumed = scan.run(resume=True).cases[1]
     assert resumed.ok and resumed.requested == middle.requested
     assert resumed.commanded_currents == middle.commanded_currents
+    assert resumed.materialized_currents == {}
     assert resumed.achieved == {} and resumed.solver_x_points == ()
     assert not any(call[0] == "solve" for call in calls)
 
