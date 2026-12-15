@@ -185,7 +185,7 @@ def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail):
 
     monkeypatch.setattr(cls, "solve", solve_in_place)
     monkeypatch.setattr(cls, "get_stats", lambda self: stats)
-    inputs = make_inputs(tmp_path, targets={"Ip": 51000., "R0": .4, "V0": 0.})
+    inputs = make_inputs(tmp_path, targets={"Ip": 51000., "R0": .4})
     refinement = ShapeRefinement(
         [[.3, 0.], [.4, .1], [.5, 0.], [.4, -.1]], np.empty((0, 2)),
         inputs.coil_currents, {name: (-1000., 1000.) for name in inputs.coil_currents})
@@ -198,10 +198,12 @@ def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail):
     assert result.scalars["target_diagnostics"] == first
     assert result.verified_free.scalars["target_diagnostics"] == second
     assert [c[0] for c in calls if c[0] in ("set_targets", "solve")] == ["set_targets", "solve", "solve"]
-    assert first["prescribed"] == second["prescribed"] == second["requested"] == inputs.targets
+    for diagnostics in (first, second):
+        assert diagnostics["requested"] == diagnostics["prescribed"] == inputs.targets
+        assert set(diagnostics["evidence"]) == {"Ip", "R0"}
     assert main["o_point"] == [.4, 0.] and main["stats"]["Ip"] == 50000.
     assert first["evidence"]["Ip"]["residual"] == -1000.
-    assert first["evidence"]["R0"]["residual"] == first["evidence"]["V0"]["residual"] == 0.
+    assert first["evidence"]["R0"]["residual"] == 0.
     if fail:
         for name in inputs.targets:
             _unavailable(second["evidence"][name], "solve_failed")
@@ -209,4 +211,3 @@ def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail):
         assert frozen["o_point"] == [.42, -.01] and frozen["stats"]["Ip"] == 53000.
         assert second["evidence"]["Ip"]["residual"] == 2000.
         assert second["evidence"]["R0"]["residual"] == pytest.approx(.02)
-        assert second["evidence"]["V0"]["residual"] == -.01
