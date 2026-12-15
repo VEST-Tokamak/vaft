@@ -621,6 +621,57 @@ def test_valid_vertical_observation_without_refinement(tmp_path, monkeypatch, ve
     assert diagnostics["checks"] == {vertical: "within"}
 
 
+@pytest.mark.parametrize("invalid_ip_first", [True, False])
+@pytest.mark.parametrize("ip,axis,stored_axis", [
+    (np.timedelta64(51000, "ns"), np.array([1, 0], dtype="datetime64[ns]"), None),
+    (np.timedelta64(51000, "s"), [1., np.timedelta64(0, "s")], [1., None]),
+    (np.datetime64(51000, "ns"), [np.timedelta64(1, "ns"), 0.], [None, 0.]),
+    (np.array(51000, dtype="datetime64[ns]"), np.array([1, 0], dtype="timedelta64[ns]"), None),
+    (np.array(51000, dtype="timedelta64[ns]"), [1., np.datetime64(0, "ns")], [1., None]),
+])
+def test_temporal_observations_are_unavailable_per_solve(
+    tmp_path, monkeypatch, invalid_ip_first, ip, axis, stored_axis
+):
+    make_fake_oft(monkeypatch)
+    cls = import_oft().TokaMaker
+    for name in ("set_isoflux", "set_saddles", "set_coil_bounds"):
+        monkeypatch.setattr(cls, name, lambda self, *args, **kwargs: None, raising=False)
+
+    def get_stats(self):
+        invalid_ip = (self._solve_count == 1) == invalid_ip_first
+        self.o_point = np.array([1, 0]) if invalid_ip else axis
+        return {"Ip": ip if invalid_ip else np.array(51000), "q_95": np.float64(2.5)}
+
+    monkeypatch.setattr(cls, "get_stats", get_stats)
+    targets = {"Ip": 51000., "R0": 1.}
+    atol = dict.fromkeys(targets, 0.)
+    inputs = make_inputs(tmp_path, targets=targets)
+    refinement = ShapeRefinement(
+        [[.3, 0.], [.4, .1], [.5, 0.], [.4, -.1]], np.empty((0, 2)),
+        inputs.coil_currents, {name: (-1000., 1000.) for name in inputs.coil_currents})
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path),
+                           refinement=refinement, verify_refinement=True, target_atol=atol)
+    for path, solve, invalid_ip in (
+        (tmp_path, result, invalid_ip_first),
+        (tmp_path / "verified_free", result.verified_free, not invalid_ip_first),
+    ):
+        data, diagnostics = _sidecar(path, atol)
+        assert solve.ok and data["converged"]
+        assert data["stats"] == {"Ip": None if invalid_ip else 51000, "q_95": 2.5}
+        assert data["o_point"] == ([1, 0] if invalid_ip else stored_axis)
+        assert solve.scalars["target_diagnostics"] == diagnostics
+        assert diagnostics["acceptance"] == "unavailable"
+        unavailable = {"Ip"} if invalid_ip else {"R0"}
+        for name, target in targets.items():
+            entry = diagnostics["evidence"][name]
+            if name in unavailable:
+                _unavailable(entry, "missing_or_nonfinite_observation")
+                assert diagnostics["checks"][name] == "unavailable"
+            else:
+                assert entry["achieved"] == target and entry["residual"] == 0.
+                assert diagnostics["checks"][name] == "within"
+
+
 @pytest.mark.parametrize("valid_z,invalid_first", [(0., False), (-.01, True)])
 def test_axis_pair_validated_per_solve(tmp_path, monkeypatch, valid_z, invalid_first):
     make_fake_oft(monkeypatch)

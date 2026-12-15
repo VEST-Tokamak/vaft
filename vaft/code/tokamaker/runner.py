@@ -42,6 +42,9 @@ def _json_safe(value: Any, *, finite_only: bool = False) -> Any:
         return {str(k): _json_safe(v, finite_only=finite_only) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
         return [_json_safe(v, finite_only=finite_only) for v in value]
+    # item() and tolist() can turn NumPy times into unitless integer observations.
+    if isinstance(value, (np.generic, np.ndarray)) and value.dtype.kind in "mM":
+        return None
     if isinstance(value, np.ndarray):
         return _json_safe(value.tolist(), finite_only=finite_only)
     if isinstance(value, (np.floating, np.integer, np.bool_)):
