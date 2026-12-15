@@ -38,6 +38,7 @@ import json
 import logging
 import os
 import re
+import stat
 import tempfile
 from dataclasses import asdict, dataclass, field, replace
 from enum import Enum
@@ -605,7 +606,13 @@ class FreeBoundaryScan:
             return False
         if payload.get("status") == CaseStatus.SUCCEEDED.value:
             expected = f"g{base.shot:06d}.{round(base.time * 1000):05d}"
-            if payload.get("gfile") != expected or not (case.workdir / expected).is_file():
+            if payload.get("gfile") != expected:
+                return False
+            try:
+                gfile_stat = (case.workdir / expected).stat()
+            except OSError:
+                return False
+            if not stat.S_ISREG(gfile_stat.st_mode) or gfile_stat.st_size <= 0:
                 return False
             if not _valid_result_fields(payload, case.commanded):
                 return False

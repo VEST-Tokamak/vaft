@@ -688,6 +688,7 @@ def test_distinct_materialized_currents_round_trip(tmp_path, monkeypatch):
     ("refinement_history", None),
     ("refinement_history", [None]),
     ("missing_gfile", None),
+    ("empty_gfile", None),
 ])
 def test_malformed_case_reruns_only_once(tmp_path, monkeypatch, field, value):
     calls, _ = make_fake_oft(monkeypatch)
@@ -696,6 +697,8 @@ def test_malformed_case_reruns_only_once(tmp_path, monkeypatch, field, value):
     middle = first.cases[1]
     if field == "missing_gfile":
         middle.gfile.unlink()
+    elif field == "empty_gfile":
+        middle.gfile.write_bytes(b"")
     else:
         payload = json.loads(middle.manifest.read_text())
         if field == "root":
