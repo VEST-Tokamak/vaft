@@ -34,12 +34,23 @@ class TokaMakerProfiles:
                 "ffp_prof": {"type": "linterp", "x": self.psi_n, "y": self.ffprime}}
 
 
-def _validate(x, pp, ffp, pax):
+def _normalized_grid(x, pp, ffp):
+    """Check the supplied table before snapping, then check the solver grid."""
     if (x.ndim != 1 or len(x) < 2 or pp.shape != x.shape or ffp.shape != x.shape
-            or not np.isfinite(np.r_[x, pp, ffp, pax]).all()
+            or not np.isfinite(np.r_[x, pp, ffp]).all()
             or np.any(np.diff(x) <= 0) or not np.isclose(x[0], 0, atol=1e-10, rtol=0)
             or not np.isclose(x[-1], 1, atol=1e-10, rtol=0)):
         raise ValueError("profiles need finite distinct axis-to-edge psi_n spanning [0,1]")
+    x = x.copy()
+    x[0], x[-1] = 0.0, 1.0
+    if np.any(np.diff(x) <= 0):
+        raise ValueError("axis-to-edge psi_n must remain strictly increasing after endpoint normalization")
+    return x
+
+
+def _validate_sources(x, pp, ffp, pax):
+    if not np.isfinite(pax):
+        raise ValueError("relative axis pressure must be finite")
     if not np.any(pp) and not np.any(ffp):
         raise ValueError("both Grad-Shafranov sources are zero")
     if np.any(pp):
@@ -87,16 +98,14 @@ def equilibrium_to_tokamaker_profiles(equilibrium: EquilibriumData) -> TokaMaker
     if eq.pressure is not None and (np.shape(eq.pressure) != x.shape or not np.isfinite(eq.pressure).all()):
         raise ValueError("stored pressure must be finite and match psi_1d")
     order = np.argsort(x)
-    x = x[order]
     pp = np.asarray(eq.pprime, dtype=float)[order]
     ffp = np.asarray(eq.ffprime, dtype=float)[order]
+    native_pp, native_ffp = -2 * np.pi * pp, -2 * np.pi * ffp
+    x = _normalized_grid(x[order], native_pp, native_ffp)
     # Trapezoidal integration of the declared piecewise-linear derivative.
     pax = -float(np.sum((pp[1:] + pp[:-1]) * np.diff(x) / 2) * span)
+    _validate_sources(x, native_pp, native_ffp, pax)
     edge_pressure = 0.0 if eq.pressure is None else float(np.asarray(eq.pressure)[order[-1]])
-    native_pp, native_ffp = -2 * np.pi * pp, -2 * np.pi * ffp
-    _validate(x, native_pp, native_ffp, pax)
-    x = x.copy()
-    x[0], x[-1] = 0.0, 1.0
     return TokaMakerProfiles(x, native_pp, native_ffp, pax, edge_pressure, float(eq.ip))
 
 
@@ -116,11 +125,10 @@ def profiles_for_config(config, equilibrium=None) -> TokaMakerProfiles | None:
         raise ValueError("explicit profiles require psi_n/pprime/ffprime and axis_pressure_Pa")
     x, pp, ffp = (np.asarray(table[name], dtype=float) for name in ("psi_n", "pprime", "ffprime"))
     pax = float(table["axis_pressure_Pa"])
-    _validate(x, pp, ffp, pax)
+    x = _normalized_grid(x, pp, ffp)
+    _validate_sources(x, pp, ffp, pax)
     # Explicit tables use native derivatives per radian, with declared
     # axis-to-edge coordinates; no silent units or convention inference.
-    x = x.copy()
-    x[0], x[-1] = 0.0, 1.0
     return TokaMakerProfiles(x, pp.copy(), ffp.copy(), pax)
 
 
