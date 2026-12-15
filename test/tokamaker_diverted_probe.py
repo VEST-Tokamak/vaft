@@ -19,6 +19,10 @@ The opt-in probe cases sauter_axis and sauter_axis_reversed include the
 axis in ascending and descending native psi, respectively. sauter_lcfs adds
 the separatrix to the interior grid and sauter_both includes both endpoints,
 in ascending native psi. These probes are separate from the four --sauter controls.
+
+With the same opt-in, --stats compares get_stats with direct calls in native
+psi and at fixed physical s. q_0 samples a padded interior surface.
+Pressure is in Pa. Only the direct calls return sampling coordinates.
 """
 
 import json
@@ -461,7 +465,40 @@ def sample_sauter(eq, case, refs):
     )
 
 
+def sample_stats(eq):
+    """Compare sampling locations, without treating get_q as an accuracy reference."""
+    stats = eq.get_stats()
+
+    def coordinates(x):
+        # The same reflection maps native psi to s and s back to native psi.
+        return 1 - x if eq.psi_convention else x
+
+    def direct(field, psi, **kwargs):
+        requested = psi.tolist()
+        if field == "q":
+            returned, values, *_ = eq.get_q(psi=psi, **kwargs)
+        else:
+            returned, _, _, values, _ = eq.get_profiles(psi=psi)
+        return {
+            "requested": requested,
+            "returned": _json_values(returned),
+            "s": _json_values(coordinates(returned)),
+            field: _json_values(values),
+        }
+
+    return {
+        **{key: _json_values(stats[key]) for key in ("q_95", "q_0", "P_ax")},
+        # Match the diverted trace order, including the first geometry surface.
+        "native_q": direct("q", np.array([0.99, 0.95, 0.02]), compute_geo=True),
+        "native_p": direct("P", np.array([0.001])),
+        "physical_q": direct("q", coordinates(np.array([0.02, 0.05, 0.95, 0.98]))),
+        "physical_p": direct("P", coordinates(np.array([0.0, 0.001, 0.999]))),
+    }
+
+
 def _check_opt_in(case):
+    if case == "stats" and os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1":
+        raise RuntimeError("Set VAFT_RUN_OFT_DIVERTED=1 to run get_stats")
     if case in SAUTER_PROBES and os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1":
         raise RuntimeError("Set VAFT_RUN_OFT_DIVERTED=1 to run calc_sauter_fc")
 
@@ -474,19 +511,22 @@ def _native(convention, case):
         raise RuntimeError(f"Requires OFT 26.9, found {oft.__version__}")
     eq, iterations, wall = _solve(convention)
     state = _qualify(eq, iterations, wall)
-    sauter = case in SAUTER_PROBES
-    refs = _sauter_references(eq) if sauter else _references(eq)
     report = {
         "version": oft.__version__,
         "convention": eq.psi_convention,
         "case": case,
         "state": state,
-        "contours": [dict(s=s, **ref) for s, ref in refs.items()],
     }
-    if sauter:
-        report["calc_sauter_fc"] = sample_sauter(eq, case, refs)
+    if case == "stats":
+        report["get_stats"] = sample_stats(eq)
     else:
-        report["get_q"] = sample(eq, case, refs)
+        sauter = case in SAUTER_PROBES
+        refs = _sauter_references(eq) if sauter else _references(eq)
+        report["contours"] = [dict(s=s, **ref) for s, ref in refs.items()]
+        if sauter:
+            report["calc_sauter_fc"] = sample_sauter(eq, case, refs)
+        else:
+            report["get_q"] = sample(eq, case, refs)
     Path("report.json").write_text(json.dumps(report, allow_nan=False))
     print(SUCCESS, flush=True)
 
@@ -542,4 +582,6 @@ if __name__ == "__main__":
         _native(int(sys.argv[2]), sys.argv[3])
     else:
         cases = SAUTER_CASES if sys.argv[1:] == ["--sauter"] else CASES
+        if sys.argv[1:] == ["--stats"]:
+            cases = ("stats",)
         print(json.dumps([probe(c, case) for case in cases for c in (0, 1)], allow_nan=False))
