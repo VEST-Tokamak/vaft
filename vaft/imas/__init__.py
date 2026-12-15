@@ -85,6 +85,7 @@ def _copy_entry(source_uri, target, ids_names, dd_version, *, occurrence=None):
     import imas
 
     target_path = Path(target)
+    expected = {}
     with imas.DBEntry(source_uri, "r", dd_version=dd_version) as source_entry:
         mode = "x" if not target_path.exists() else "w"
         with imas.DBEntry(str(target_path), mode, dd_version=dd_version) as target_entry:
@@ -96,9 +97,27 @@ def _copy_entry(source_uri, target, ids_names, dd_version, *, occurrence=None):
                 try:
                     occurrence_value = _occurrence_for(occurrence, name)
                     target_entry.put(source_entry.get(name, occurrence_value), occurrence_value)
+                    expected[name] = occurrence_value
                 except Exception as exc:
                     raise RuntimeError(f"Could not export IDS {name!r} to {target_path}") from exc
+    _verify_netcdf(target_path, dd_version, expected)
     return target_path
+
+
+def _verify_netcdf(staged: Path, dd_version, expected: dict[str, int]):
+    """Reopen the closed file and check each intended IDS occurrence before publication."""
+    import imas
+
+    if not expected:
+        raise RuntimeError("No IDS to publish in staged NetCDF")
+    try:
+        with imas.DBEntry(str(staged), "r", dd_version=dd_version) as entry:
+            available = {name: entry.list_all_occurrences(name) for name in expected}
+    except Exception as exc:
+        raise RuntimeError(f"Could not verify staged NetCDF {staged}") from exc
+    for name, index in expected.items():
+        if index not in available[name]:
+            raise RuntimeError(f"Missing IDS {name!r} occurrence {index} in staged NetCDF {staged}")
 
 
 @contextmanager
@@ -150,7 +169,10 @@ def save(data, target, *, imas_version=None, occurrence=None):
         data = data.to_omas()
 
     if isinstance(data, imas.ids_toplevel.IDSToplevel):
-        if target_path.suffix.lower() == ".nc":
+        ids_name = data.metadata.name
+        index = _occurrence_for(occurrence, ids_name)
+        is_netcdf = target_path.suffix.lower() == ".nc"
+        if is_netcdf:
             output = _staged_netcdf(target_path)
             mode = "x"
         else:
@@ -160,9 +182,11 @@ def save(data, target, *, imas_version=None, occurrence=None):
                 mode = "a" if occurrence is not None else "w"
             else:
                 mode = "x"
-        with output as uri, imas.DBEntry(str(uri), mode, dd_version=version) as entry:
-            ids_name = data.metadata.name
-            entry.put(data, _occurrence_for(occurrence, ids_name))
+        with output as uri:
+            with imas.DBEntry(str(uri), mode, dd_version=version) as entry:
+                entry.put(data, index)
+            if is_netcdf:
+                _verify_netcdf(uri, version, {ids_name: index})
         return target_path
 
     if target_path.suffix.lower() == ".nc":

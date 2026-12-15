@@ -2,6 +2,7 @@
 
 import os
 import stat
+from pathlib import Path
 
 import imas
 import pytest
@@ -57,6 +58,119 @@ def test_failed_write_never_publishes(tmp_path, monkeypatch, existing, failure):
         vaft.imas.save(_native(2.0) if native else _ods(2.0), target, imas_version=DD)
     assert str(error.value if native else error.value.__cause__) == "failed after put"
     assert written == (["magnetics"] if native else ["dataset_description"])
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("existing", [True, False])
+@pytest.mark.parametrize("failure", ["drop", "wrong occurrence"])
+@pytest.mark.parametrize(
+    ("make_data", "missing"),
+    [(_native, "magnetics"), (_ods, "magnetics"), (_ods, "dataset_description")],
+)
+def test_missing_staged_occurrence_never_publishes(
+    tmp_path, monkeypatch, existing, failure, make_data, missing
+):
+    target = tmp_path / "shot.nc"
+    if existing:
+        vaft.imas.save(_native(1.0), target, imas_version=DD)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    put = imas.DBEntry.put
+    attempted = []
+
+    def faulty_put(entry, ids, occurrence=0):
+        if entry.uri.endswith(".nc") and ids.metadata.name == missing:
+            attempted.append(occurrence)
+            if failure == "drop":
+                return
+            occurrence = 0
+        return put(entry, ids, occurrence)
+
+    monkeypatch.setattr(imas.DBEntry, "put", faulty_put)
+    selector = {"*": 2, "dataset_description": 4}
+    with pytest.raises(RuntimeError, match="staged NetCDF"):
+        vaft.imas.save(make_data(2.0), target, imas_version=DD, occurrence=selector)
+    assert attempted == [4 if missing == "dataset_description" else 2]
+    assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
+
+
+@pytest.mark.parametrize("failure", ["drop", "wrong occurrence"])
+def test_export_verifies_before_overwrite(tmp_path, monkeypatch, failure):
+    from vaft.database import staging
+
+    def stage_local(_directory, _shot, entry, **kwargs):
+        vaft.imas.save(_native(time), entry, imas_version=DD)
+
+    def export():
+        return vaft.database.export(42, "public", backend="imas-nc", output=tmp_path, overwrite=True)
+
+    monkeypatch.setattr(staging, "stage_imas_shot", stage_local)
+    time = 1.0
+    target = export()["imas-nc"]
+    before = target.read_bytes()
+    put = imas.DBEntry.put
+
+    def faulty_put(entry, ids, occurrence=0):
+        if entry.uri.endswith(".nc"):
+            if failure == "drop":
+                return
+            occurrence = 1
+        return put(entry, ids, occurrence)
+
+    time = 2.0
+    with monkeypatch.context() as patch:
+        patch.setattr(imas.DBEntry, "put", faulty_put)
+        with pytest.raises(RuntimeError, match="staged NetCDF"):
+            export()
+    assert target.read_bytes() == before
+    assert list(tmp_path.iterdir()) == [target]
+
+    assert export() == {"imas-nc": target}
+    with imas.DBEntry(str(target), "r", dd_version=DD) as entry:
+        assert list(entry.get("magnetics", 0).time) == [2.0]
+
+
+@pytest.mark.parametrize("make_data", [_native, _ods])
+def test_verification_only_lists_occurrences(tmp_path, monkeypatch, make_data):
+    target = tmp_path / "shot.nc"
+    get = imas.DBEntry.get
+    list_occurrences = imas.DBEntry.list_all_occurrences
+    checked = set()
+
+    def check_list(entry, name):
+        assert entry.mode == "r"
+        assert entry.uri.endswith(".nc")
+        assert not target.exists()
+        checked.add(name)
+        return list_occurrences(entry, name)
+
+    def source_get(entry, *args, **kwargs):
+        assert not entry.uri.endswith(".nc")
+        return get(entry, *args, **kwargs)
+
+    monkeypatch.setattr(imas.DBEntry, "list_all_occurrences", check_list)
+    monkeypatch.setattr(imas.DBEntry, "get", source_get)
+    vaft.imas.save(make_data(2.0), target, imas_version=DD)
+    assert checked == ({"magnetics"} if make_data is _native else {"magnetics", "dataset_description"})
+
+
+@pytest.mark.parametrize("existing", [True, False])
+@pytest.mark.parametrize("make_data", [_native, _ods])
+def test_empty_file_after_close_never_publishes(tmp_path, monkeypatch, existing, make_data):
+    target = tmp_path / "shot.nc"
+    if existing:
+        vaft.imas.save(_native(1.0), target, imas_version=DD)
+    before = {p: p.read_bytes() for p in tmp_path.iterdir()}
+    close = imas.DBEntry.close
+
+    def truncate_after_close(entry, **kwargs):
+        writer = entry.uri.endswith(".nc") and entry.mode != "r"
+        close(entry, **kwargs)
+        if writer:
+            Path(entry.uri).write_bytes(b"")
+
+    monkeypatch.setattr(imas.DBEntry, "close", truncate_after_close)
+    with pytest.raises(RuntimeError, match="staged NetCDF"):
+        vaft.imas.save(make_data(2.0), target, imas_version=DD)
     assert {p: p.read_bytes() for p in tmp_path.iterdir()} == before
 
 
