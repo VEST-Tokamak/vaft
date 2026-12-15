@@ -563,6 +563,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                                     shape_constraints_cleared=True, coil_currents_A=currents)
             try:
                 cleared = False
+                verified_sidecar["gs_converged"] = None
                 if not _valid_pf_currents(currents, inputs.coil_currents):
                     raise RuntimeError("Missing or invalid refined PF currents for frozen verification "
                                        "(expected finite real scalars for every circuit)")
@@ -576,7 +577,9 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 saddles(None)
                 cleared = True
                 mygs.set_coil_currents(dict(currents))
+                verified_sidecar["gs_converged"] = False
                 mygs.solve()
+                verified_sidecar["gs_converged"] = True
                 realized = _measured_pf_currents(mygs)
                 delta = _pf_current_delta(currents, realized)
                 if delta is None or delta > _PF_CURRENT_ATOL_A:

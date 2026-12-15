@@ -10,6 +10,7 @@ from vaft.code.tokamaker import (
     TokaMakerConfig,
     closure,
     fixed_to_free,
+    parse_stats_sidecar,
     prepare_shape_refinement,
     run_tokamaker,
     runner,
@@ -72,11 +73,27 @@ def test_ordinary_forward_preserves_dict_conversion(tmp_path, monkeypatch, readi
         assert result.ok and result.scalars['coil_currents_A'] == INITIAL
 
 
+def assert_gs_outcome(result, expected):
+    assert 'gs_converged' not in json.loads(result.stats_file.read_text())
+    assert 'gs_converged' not in result.scalars
+    verified = result.verified_free
+    assert json.loads(verified.stats_file.read_text())['gs_converged'] is expected
+    assert verified.scalars['gs_converged'] is expected
+
+
+@pytest.mark.parametrize('converged', [False, True])
+def test_legacy_frozen_sidecar_does_not_imply_gs_outcome(tmp_path, converged):
+    path = tmp_path / 'tokamaker_result.json'
+    path.write_text(json.dumps({'converged': converged, 'shape_constraints_cleared': True}))
+    assert 'gs_converged' not in parse_stats_sidecar(path)
+
+
 def assert_rejected(result, calls, solves):
     assert result.ok and result.gfile.is_file() and result.stats_file.is_file()
     verified = result.verified_free
     assert verified is not None and not verified.ok and 'PF currents' in verified.error
     assert verified.scalars['converged'] is False
+    assert_gs_outcome(result, None if solves == 1 else True)
     assert verified.scalars['shape_constraints_cleared'] is (solves == 2)
     assert verified.gfile is None and verified.geqdsk == () and verified.ods is None
     assert not list(verified.workdir.glob('g[0-9]*'))
@@ -135,6 +152,8 @@ def test_freeze_every_native_circuit_with_absolute_tolerance(native):
     measured = {**EXTRA, 'PF1': -600.0000005, 'PF3': 1e-6}
     result = run(EXTRA, measured)
     assert result.ok and result.verified_free.ok and result.verified_free.gfile.is_file()
+    assert result.verified_free.scalars['converged'] is True
+    assert_gs_outcome(result, True)
     assert [c[1] for c in calls if c[0] == 'set_coil_currents'] == [INITIAL, EXTRA]
     assert result.scalars['coil_currents_A'] == EXTRA
     assert result.verified_free.scalars['coil_currents_A'] == measured
@@ -151,8 +170,34 @@ def test_partial_constraint_clear_is_not_reported_as_complete(native, monkeypatc
     monkeypatch.setattr(import_oft().TokaMaker, setter, fail)
     result = run(REFINED, REFINED)
     assert result.ok and not result.verified_free.ok
+    assert_gs_outcome(result, None)
     assert result.verified_free.scalars['shape_constraints_cleared'] is False
     assert [c for c in calls if c[0] == 'solve'] == [('solve', 1)]
+
+
+@pytest.mark.parametrize('method, expected', [('solve', False), ('get_stats', True)])
+def test_frozen_exception_preserves_gs_outcome(native, monkeypatch, method, expected):
+    run, calls = native
+    cls = import_oft().TokaMaker
+    original = getattr(cls, method)
+
+    def fail_when_frozen(self):
+        value = original(self)
+        if self._solve_count == 2:
+            raise RuntimeError(f'frozen {method} failed')
+        return value
+
+    monkeypatch.setattr(cls, method, fail_when_frozen)
+    result = run(REFINED, REFINED)
+    verified = result.verified_free
+    assert result.ok and result.gfile.is_file()
+    assert not verified.ok and verified.gfile is None
+    assert verified.error == verified.scalars['error'] == f'frozen {method} failed'
+    assert verified.scalars['converged'] is False
+    assert verified.scalars['shape_constraints_cleared'] is True
+    assert_gs_outcome(result, expected)
+    assert [c for c in calls if c[0] == 'solve'] == [('solve', 1), ('solve', 2)]
+    assert sum(c[0] == 'save_eqdsk' for c in calls) == 1
 
 
 @pytest.fixture
