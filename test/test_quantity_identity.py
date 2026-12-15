@@ -41,7 +41,17 @@ def test_stable_quantity_identities():
     _assert_identity("estimated_q95", "estimated_q95")
 
 
-@pytest.mark.parametrize("term, subject", [("delta_prime", "ntms"), ("null_field", "vacuum")])
+@pytest.mark.parametrize(
+    "term, subject",
+    [
+        ("delta_prime", "ntms"),
+        ("bootstrap_current", "neoclassical"),
+        ("connection_length", "field_line_topology"),
+        ("linear_spectrum", "gyrokinetics"),
+        ("nubeam", "nbi"),
+        ("null_field", "vacuum"),
+    ],
+)
 def test_current_exact_plot_subject_alias_lookup(term, subject):
     match = match_query(term)
     assert match.subjects == (subject,)
