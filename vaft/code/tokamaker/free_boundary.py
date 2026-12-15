@@ -233,7 +233,7 @@ def _valid_o_point(point: Any) -> Optional[tuple[float, float]]:
         return None
     try:
         r, z = point
-        if any(isinstance(v, bool) or not isinstance(v, Real) for v in (r, z)):
+        if any(isinstance(v, (bool, np.timedelta64)) or not isinstance(v, Real) for v in (r, z)):
             return None
         r, z = float(r), float(z)
     except (TypeError, ValueError, OverflowError):

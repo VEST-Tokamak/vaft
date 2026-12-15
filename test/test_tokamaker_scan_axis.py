@@ -53,6 +53,8 @@ def test_jump_tracks_reused_o_point_independently_of_centroid(tmp_path, monkeypa
 @pytest.mark.parametrize("invalid", [
     AttributeError(), RuntimeError(), None, [-1, 0], [0, 0], [np.inf, 0], [0.4, np.nan],
     [0.4], [0.4, 0, 0], ["0.4", 0], [True, 0], [[0.4], [0]],
+    [np.timedelta64(1, "ns"), 0], [0.4, np.timedelta64(1, "ps")],
+    np.array([1, 2], dtype="timedelta64[ns]"),
 ])
 def test_unavailable_axis_omits_both_adjacent_jumps(tmp_path, monkeypatch, recording_solver, invalid):
     solver, _ = recording_solver
