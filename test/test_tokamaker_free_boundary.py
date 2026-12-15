@@ -1,6 +1,7 @@
 """Unit tests for the free-boundary PF-coil scan framework (OFT-free)."""
 
 import json
+from dataclasses import replace
 
 import numpy as np
 import pytest
@@ -10,6 +11,8 @@ from tokamaker_fakes import make_fake_oft
 
 from vaft.code.tokamaker import TokaMakerConfig
 from vaft.code.tokamaker import free_boundary as fb
+from vaft.code.tokamaker.profiles import profiles_for_config
+from vaft.process.equilibrium import solovev_example
 
 
 def _build_ods():
@@ -46,14 +49,21 @@ def _config(tmp_path, **overrides):
     return TokaMakerConfig(**kwargs)
 
 
-def _scan(tmp_path, monkeypatch=None, **kwargs):
+def _scan(tmp_path, ods=None, **kwargs):
     defaults = dict(
         controls={"PF2": {"offset_A": [-100.0, 0.0, 100.0]}},
         config=_config(tmp_path),
         workdir=tmp_path / "scan",
     )
     defaults.update(kwargs)
-    return fb.scan(_build_ods(), **defaults)
+    return fb.scan(_build_ods() if ods is None else ods, **defaults)
+
+
+def _explicit(tmp_path, **table):
+    return _config(tmp_path, profile_mode="explicit", profile_tables={
+        "psi_n": [0., .5, 1.], "pprime": [1., .5, 0.], "ffprime": [2., 1., 0.],
+        "axis_pressure_Pa": 100., **table,
+    })
 
 
 # --------------------------------------------------------------------------- #
@@ -123,6 +133,105 @@ def test_dry_run_writes_pending_manifests(tmp_path):
     case_payload = json.loads(result.cases[0].manifest.read_text(encoding="utf-8"))
     assert case_payload["status"] == "pending"
     assert case_payload["config_sha256"] == scan.cases[0].config_sha
+
+
+def test_power_law_holds_keep_exponents_and_only_requested_targets(tmp_path):
+    cfg = _config(tmp_path, alpha_p_a=3., v0_target=0., pax=250.)
+    scan = _scan(tmp_path, config=cfg, hold=("profile_shape", "axis_position"))
+    assert scan.held == {
+        "profile_shape": {"alpha_f_a": 1.5, "alpha_f_b": 2., "alpha_p_a": 3., "alpha_p_b": 1.},
+        "axis_position": {"r0": None, "v0": 0.},
+    }
+    with pytest.raises(ValueError, match="axis_position"):
+        _scan(tmp_path, hold=("axis_position",))
+
+
+def test_pure_pressure_requires_omitting_ip_even_with_explicit_ip(tmp_path, monkeypatch):
+    cfg = replace(_explicit(tmp_path, ffprime=[0., 0., 0.]), ip=42000.)
+    with pytest.raises(ValueError, match="hold 'ip'.*Ip.*Remove 'ip' from hold"):
+        _scan(tmp_path, config=cfg)
+
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, config=cfg, hold=("pax",))
+    result = scan.run()
+    targets = [entry[1] for entry in calls if entry[0] == "set_targets"]
+    assert targets == [{"pax": 100.}] * len(scan.cases)
+    payload = json.loads(result.manifest.read_text())
+    assert payload["prescribed_targets"] == payload["held"] == {"pax": 100.}
+    for case in result.cases:
+        assert case.achieved["Ip"] == pytest.approx(51000.)
+        assert case.held == json.loads(case.manifest.read_text())["held"] == {"pax": 100.}
+
+
+def test_zero_pressure_has_no_pax_hold_even_with_zero_override(tmp_path):
+    cfg = replace(_explicit(tmp_path, pprime=[0., 0., 0.], axis_pressure_Pa=0.), pax=0.)
+    with pytest.raises(ValueError, match="hold 'pax'"):
+        _scan(tmp_path, config=cfg, hold=("pax",))
+    assert _scan(tmp_path, config=cfg, hold=("ip",)).held == {"ip": pytest.approx(32000.)}
+
+
+@pytest.mark.parametrize("override", [None, 275.])
+def test_tabulated_pressure_dry_run_records_only_declared_holds(tmp_path, override):
+    cfg = replace(_explicit(tmp_path), pax=override)
+    scan = _scan(tmp_path, config=cfg, hold=("pax", "profile_shape"))
+    result = scan.dry_run()
+    assert set(scan.held) == {"pax", "profile_shape"}
+    assert scan.held["pax"] == (100. if override is None else override)
+    payload = json.loads(result.manifest.read_text())
+    assert payload["held"] == scan.held
+    assert payload["prescribed_targets"] == {"Ip": 32000., "pax": scan.held["pax"]}
+    for case in result.cases:
+        payload = json.loads(case.manifest.read_text())
+        assert payload["held"] == case.held == scan.held
+        assert payload["prescribed_targets"] == scan.base_inputs.targets
+        assert "achieved" not in payload
+
+
+def test_table_identity_uses_resolved_grid_and_both_native_derivatives(tmp_path):
+    def shape(**table):
+        return _scan(tmp_path, config=_explicit(tmp_path, **table)).held["profile_shape"]
+
+    base = shape()
+    assert base["profile_mode"] == "explicit"
+    assert base["npoints"] == 3
+    assert base["derivatives"] == "native_per_radian"
+    assert len(base["table_sha256"]) == 64
+    assert all(isinstance(value, (str, int)) for value in base.values())
+    assert shape(psi_n=np.array([1.e-12, .5, 1.]), axis_pressure_Pa=200.) == base
+    table = _explicit(tmp_path).profile_tables
+    for field in ("psi_n", "pprime", "ffprime"):
+        values = list(table[field])
+        values[1] += .1
+        assert shape(**{field: values})["table_sha256"] != base["table_sha256"]
+
+
+def test_signed_zero_is_canonical_only_in_table_digest(tmp_path):
+    positive = _scan(tmp_path, config=_explicit(tmp_path))
+    cfg = _explicit(tmp_path, pprime=[1., .5, -0.], ffprime=[2., 1., -0.])
+    negative = _scan(tmp_path, config=cfg)
+    assert negative.held["profile_shape"] == positive.held["profile_shape"]
+    assert negative.cases[0].config_sha != positive.cases[0].config_sha
+    assert np.signbit(cfg.profile_tables["pprime"][-1])
+    assert np.signbit(cfg.profile_tables["ffprime"][-1])
+
+
+def test_equilibrium_shape_matches_converted_explicit_tables(tmp_path):
+    eq = solovev_example(resolution=33, convention=12)
+    cfg = _config(tmp_path, profile_mode="equilibrium", profile_equilibrium=eq)
+    profiles = profiles_for_config(cfg)
+    explicit = _explicit(
+        tmp_path, psi_n=profiles.psi_n, pprime=profiles.pprime,
+        ffprime=profiles.ffprime, axis_pressure_Pa=profiles.axis_pressure_Pa,
+    )
+    hold = ("ip", "pax", "profile_shape")
+    held = _scan(tmp_path, config=cfg, hold=hold).held
+    assert eq.ip != profiles.ip_A  # COCOS 12 and 11 use opposite current signs
+    assert held["ip"] == pytest.approx(profiles.ip_A)
+    assert held["pax"] == pytest.approx(profiles.axis_pressure_Pa)
+    shape = _scan(tmp_path, config=explicit).held["profile_shape"]
+    assert held["profile_shape"] == {**shape, "profile_mode": "equilibrium"}
+    override = replace(cfg, ip=42000., pax=275.)
+    assert _scan(tmp_path, config=override, hold=hold).held == {**held, "ip": 42000., "pax": 275.}
 
 
 # --------------------------------------------------------------------------- #
@@ -351,6 +460,118 @@ def test_resume_reloads_succeeded_cases_without_solving(tmp_path, monkeypatch):
     assert "solve" not in names                      # everything reloaded
     assert [case.status.value for case in second.cases] == ["succeeded"] * 3
     assert second.cases[2].achieved["Ip"] == pytest.approx(51.0e3)
+
+
+@pytest.mark.parametrize("scale, expected_solves", [(1, 0), (2, 3)])
+def test_unheld_ods_ip_controls_dry_run_and_resume(tmp_path, monkeypatch, scale, expected_solves):
+    calls, _ = make_fake_oft(monkeypatch)
+    ods = _build_ods()
+    kwargs = dict(ods=ods, config=_config(tmp_path), hold=("profile_shape",))
+    original = _scan(tmp_path, **kwargs)
+    first = original.run()
+    paths = [first.manifest, *(case.manifest for case in first.cases)]
+    before = {path: path.read_bytes() for path in paths}
+    assert original.base_inputs.targets == {"Ip": 32000.}
+
+    ods["magnetics.ip.0.data"] *= scale
+    scan = _scan(tmp_path, **kwargs)
+    assert scan.cases[0].config_sha == original.cases[0].config_sha
+    assert scan.held == original.held
+    assert scan.base_inputs.targets == {"Ip": 32000. * scale}
+    calls.clear()
+    dry = scan.dry_run()
+    expected = "pending" if expected_solves else "succeeded"
+    assert [case.status.value for case in dry.cases] == [expected] * 3
+    assert sum(case.manifest is None for case in dry.cases) == expected_solves
+    assert {path: path.read_bytes() for path in paths} == before
+    preview = json.loads(dry.manifest.read_text())
+    assert [case["status"] for case in preview["cases"]] == [expected] * 3
+    assert preview["prescribed_targets"] == scan.base_inputs.targets
+
+    resumed = scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == expected_solves
+    assert len(resumed.succeeded) == 3
+    for case in resumed.cases:
+        payload = json.loads(case.manifest.read_text())
+        assert payload["prescribed_targets"] == scan.base_inputs.targets
+        assert payload["held"] == scan.held
+        assert payload["achieved"]["Ip"] == pytest.approx(51000.)
+
+
+def test_resume_compares_entire_target_mapping(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, config=_config(tmp_path, ip_ratio=2., v0_target=0.))
+    first = scan.run()
+    for case in first.cases:
+        payload = json.loads(case.manifest.read_text())
+        targets = payload["prescribed_targets"]
+        assert targets == {"Ip": 32000., "Ip_ratio": 2., "V0": 0.}
+        if case.index == 0:
+            targets["Ip_ratio"] = 3.
+        elif case.index == 1:
+            del targets["V0"]
+        else:
+            targets["pax"] = 100.
+        case.manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    assert all(case.status is fb.CaseStatus.PENDING for case in scan.dry_run().cases)
+    scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == 3
+
+
+@pytest.mark.parametrize("hold, overrides, reusable", [
+    (("ip", "profile_shape"), {}, True),
+    (("profile_shape",), {}, False),
+    (("ip", "pax", "axis_position"), {"pax": 100., "v0_target": 0.}, True),
+    (("ip",), {"v0_target": 0.}, False),
+])
+def test_legacy_resume_requires_evidence_for_targets(tmp_path, monkeypatch, hold, overrides, reusable):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, hold=hold, config=_config(tmp_path, **overrides))
+    first = scan.run()
+    for case in first.cases:
+        payload = json.loads(case.manifest.read_text())
+        payload.pop("prescribed_targets")
+        payload["achieved"]["Ip"] = 32000.  # output cannot establish a prescription
+        case.manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    dry = scan.dry_run()
+    assert all(case.ok == reusable for case in dry.cases)
+    scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == (0 if reusable else 3)
+
+
+def test_stale_holds_are_not_reused_or_relabelled(tmp_path, monkeypatch):
+    make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, config=_explicit(tmp_path))
+    first = scan.run()
+    stale = first.cases[0].manifest
+    payload = json.loads(stale.read_text())
+    payload["held"]["profile_shape"] = {"alpha_f_a": 1.5}  # old tabulated bookkeeping
+    stale.write_text(json.dumps(payload))
+
+    dry = scan.dry_run()
+    assert [case.status.value for case in dry.cases] == ["pending", "succeeded", "succeeded"]
+    assert dry.cases[0].manifest is None
+    assert json.loads(stale.read_text()) == payload
+
+    calls, _ = make_fake_oft(monkeypatch)
+    resumed = scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == 1
+    for case in resumed.cases:
+        assert case.held == json.loads(case.manifest.read_text())["held"] == scan.held
+
+
+def test_changed_hold_selection_does_not_inherit_old_manifest(tmp_path, monkeypatch):
+    make_fake_oft(monkeypatch)
+    _scan(tmp_path).run()
+    result = _scan(tmp_path, hold=()).run(resume=True)
+    assert json.loads(result.manifest.read_text())["held"] == {}
+    for case in result.cases:
+        assert case.ok
+        assert case.held == json.loads(case.manifest.read_text())["held"] == {}
 
 
 def test_resume_reruns_when_the_config_changed(tmp_path, monkeypatch):

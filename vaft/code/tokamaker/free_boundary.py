@@ -17,8 +17,8 @@ until both implementations are mature.
 
 Every case records BOTH the commanded coil currents (baseline measured
 currents with the control applied) and the materialized ones reported by the
-solver, the held targets and the achieved global quantities, the scan-grade
-topology classification of the solved equilibrium (limited / near-null /
+solver, all prescribed targets, the requested holds, achieved global quantities,
+the scan-grade topology classification of the solved equilibrium (limited / near-null /
 single-null / double-null / ambiguous, X-points, dRsep, limiter contact), and
 discontinuity flags relative to the previous converged case. Failed and
 non-converged cases stay visible in the manifests; nothing is bridged.
@@ -180,6 +180,38 @@ def _config_sha(config: TokaMakerConfig) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _profile_shape(config: TokaMakerConfig) -> dict[str, Any]:
+    """Identify the prescribed shape independently of the amplitude targets."""
+    from .profiles import profiles_for_config
+
+    profiles = profiles_for_config(config)
+    if profiles is None:
+        return {
+            "alpha_f_a": config.alpha_f_a, "alpha_f_b": config.alpha_f_b,
+            "alpha_p_a": config.alpha_p_a, "alpha_p_b": config.alpha_p_b,
+        }
+
+    # Hash the resolved axis-to-edge grid and both native derivative tables,
+    # so equivalent explicit and converted equilibrium tables share an ID.
+    derivatives = "native_per_radian"
+    tables = profiles.solver_tables()
+    for table in tables.values():
+        for key in ("x", "y"):
+            values = table[key]
+            # Canonicalize signed zero only in the digest, never in solver inputs.
+            table[key] = np.where(values == 0, 0.0, values)
+    payload = json.dumps(
+        {"derivatives": derivatives, "tables": _json_safe(tables)},
+        sort_keys=True, separators=(",", ":"),
+    )
+    return {
+        "profile_mode": config.profile_mode,
+        "derivatives": derivatives,
+        "npoints": len(profiles.psi_n),
+        "table_sha256": hashlib.sha256(payload.encode("utf-8")).hexdigest(),
+    }
+
+
 def _value_slug(value: float) -> str:
     return re.sub(r"[^0-9a-zA-Z+.-]", "", f"{value:g}").replace("+", "")
 
@@ -270,7 +302,7 @@ class FreeBoundaryScan:
                 "free-boundary scans do not support vessel_currents=True yet: a static "
                 "scan point holds the wall current fixed while a coil changes (see #1535)."
             )
-        # Baseline inputs at config.time: measured coil currents + held targets.
+        # Baseline inputs at config.time: measured coil currents + prescribed targets.
         base_config = replace(config, workdir=workdir)
         self.base_inputs: TokaMakerInputs = prepare_tokamaker_inputs(ods, base_config)
         self.baseline_currents: dict[str, float] = dict(self.base_inputs.coil_currents)
@@ -286,14 +318,10 @@ class FreeBoundaryScan:
         self.cases: tuple[ScanCase, ...] = self._materialize_cases()
 
     def _resolve_hold(self, config: TokaMakerConfig) -> dict[str, Any]:
-        """Record what the scan holds fixed across cases.
+        """Record only requested prescriptions, without changing the solve.
 
-        ``hold`` is declarative bookkeeping, not a control switch: the solver
-        always applies every target configured on the ``TokaMakerConfig``
-        (``Ip`` always; ``pax``/``r0_target``/``v0_target`` when set) and the
-        profile shape is fixed per scan. ``hold`` validates that the config
-        actually pins what the caller claims is held, and records the held
-        values into the manifests.
+        Profile normalization can add or remove targets. Use the same
+        resolved arguments as ``_solve_currents``, before any solver output exists.
         """
         unknown = sorted(set(self.hold) - set(HOLDABLE))
         if unknown:
@@ -301,24 +329,27 @@ class FreeBoundaryScan:
                 f"Unknown hold quantities: {', '.join(unknown)}. "
                 f"Holdable: {', '.join(HOLDABLE)}"
             )
+        targets = self.base_inputs.targets
         held: dict[str, Any] = {}
-        if "ip" in self.hold:
-            held["ip"] = self.base_inputs.targets["Ip"]
-        if "profile_shape" in self.hold:
-            held["profile_shape"] = {
-                "alpha_f_a": config.alpha_f_a, "alpha_f_b": config.alpha_f_b,
-                "alpha_p_a": config.alpha_p_a, "alpha_p_b": config.alpha_p_b,
-            }
-        if "pax" in self.hold:
-            if config.pax is None:
-                raise ValueError("hold 'pax' requires TokaMakerConfig.pax to be set")
-            held["pax"] = config.pax
-        if "axis_position" in self.hold:
-            if config.r0_target is None and config.v0_target is None:
+        for name, key in (("ip", "Ip"), ("pax", "pax")):
+            if name not in self.hold:
+                continue
+            if key not in targets:
                 raise ValueError(
-                    "hold 'axis_position' requires r0_target and/or v0_target"
+                    f"hold {name!r} requires a prescribed {key} target, which is "
+                    f"absent after profile resolution (profile_mode={config.profile_mode!r}). "
+                    f"Remove {name!r} from hold or choose a prescription that targets {key}."
                 )
-            held["axis_position"] = {"r0": config.r0_target, "v0": config.v0_target}
+            held[name] = targets[key]
+        if "profile_shape" in self.hold:
+            held["profile_shape"] = _profile_shape(config)
+        if "axis_position" in self.hold:
+            if "R0" not in targets and "V0" not in targets:
+                raise ValueError(
+                    "hold 'axis_position' requires r0_target and/or v0_target "
+                    "to prescribe R0 or V0"
+                )
+            held["axis_position"] = {"r0": targets.get("R0"), "v0": targets.get("V0")}
         return held
 
     def _materialize_cases(self) -> tuple[ScanCase, ...]:
@@ -377,6 +408,7 @@ class FreeBoundaryScan:
             "mode": self.mode,
             "hold": list(self.hold),
             "held": self.held,
+            "prescribed_targets": self.base_inputs.targets,
             "continuation": self.continuation,
             "refine_on_failure": self.refine_on_failure,
             "jump_thresholds": self.jump_thresholds,
@@ -396,12 +428,29 @@ class FreeBoundaryScan:
             ],
         }
 
+    def _matches_case(self, case: ScanCase, payload: Mapping[str, Any]) -> bool:
+        # The config hash omits the hold selection and ODS-derived targets.
+        if payload.get("config_sha256") != case.config_sha or payload.get("held") != self.held:
+            return False
+        if "prescribed_targets" in payload:
+            return payload["prescribed_targets"] == self.base_inputs.targets
+
+        # Legacy cases can prove only the targets recorded in their holds.
+        # Achieved values are solver outputs and cannot fill gaps here.
+        held = payload["held"]
+        axis = held.get("axis_position", {})
+        recorded = {
+            "Ip": held.get("ip"), "pax": held.get("pax"),
+            "R0": axis.get("r0"), "V0": axis.get("v0"),
+        }
+        return {k: v for k, v in recorded.items() if v is not None} == self.base_inputs.targets
+
     def dry_run(self) -> FreeBoundaryScanResult:
         """Materialize case directories and manifests without solving.
 
-        Cases that already have a case manifest on disk (from a previous run)
-        are left untouched and reported with their recorded status, so a
-        dry run never invalidates completed work or resume state.
+        Report recorded status only for matching configurations, holds and
+        prescribed targets. Preserve existing scan and case manifests, writing
+        a separate preview when the scan manifest already exists.
         """
         results = []
         statuses: dict[str, str] = {}
@@ -410,9 +459,13 @@ class FreeBoundaryScan:
             status = CaseStatus.PENDING
             if manifest.is_file():
                 try:
-                    status = CaseStatus(json.loads(manifest.read_text(encoding="utf-8"))["status"])
+                    payload = json.loads(manifest.read_text(encoding="utf-8"))
+                    if self._matches_case(case, payload):
+                        status = CaseStatus(payload["status"])
+                    else:
+                        manifest = None
                 except Exception:
-                    status = CaseStatus.PENDING
+                    manifest = None
             else:
                 manifest = _write_json_atomic(
                     manifest, self._case_payload_base(case, CaseStatus.PENDING)
@@ -423,9 +476,10 @@ class FreeBoundaryScan:
                 requested=case.requested, commanded_currents=case.commanded,
                 held=self.held, manifest=manifest,
             ))
-        manifest = _write_json_atomic(
-            self.workdir / SCAN_MANIFEST_NAME, self._scan_manifest_payload(statuses)
-        )
+        manifest = self.workdir / SCAN_MANIFEST_NAME
+        if manifest.exists():
+            manifest = self.workdir / "dry_run_manifest.json"
+        _write_json_atomic(manifest, self._scan_manifest_payload(statuses))
         return FreeBoundaryScanResult(self.workdir, tuple(results), manifest)
 
     def _case_payload_base(self, case: ScanCase, status: CaseStatus) -> dict[str, Any]:
@@ -438,6 +492,7 @@ class FreeBoundaryScan:
             "requested": case.requested,
             "commanded_currents_A": case.commanded,
             "held": self.held,
+            "prescribed_targets": self.base_inputs.targets,
         }
 
     def _resumable(self, case: ScanCase) -> Optional[FreeBoundaryCaseResult]:
@@ -450,7 +505,7 @@ class FreeBoundaryScan:
             return None
         if payload.get("status") != CaseStatus.SUCCEEDED.value:
             return None
-        if payload.get("config_sha256") != case.config_sha:
+        if not self._matches_case(case, payload):
             return None
         gfile_name = payload.get("gfile")
         gfile = case.workdir / gfile_name if gfile_name else None
@@ -463,7 +518,7 @@ class FreeBoundaryScan:
             requested=payload.get("requested", case.requested),
             commanded_currents=payload.get("commanded_currents_A", case.commanded),
             materialized_currents=payload.get("materialized_currents_A", {}),
-            held=payload.get("held", self.held),
+            held=payload["held"],
             achieved=payload.get("achieved", {}),
             topology=payload.get("topology"),
             solver_x_points=tuple(
@@ -829,6 +884,12 @@ def scan(
     mode ``absolute_A`` | ``offset_A`` | ``scale``. ``mode="product"`` crosses
     the axes; ``mode="zip"`` marches them together as one current trajectory
     (target-assisted continuation without an optimizer).
+
+    ``hold`` selects prescribed quantities to record. It does not change the
+    solver targets. For a pure-pressure table (zero FF'), use e.g.
+    ``hold=("pax", "profile_shape")`` because Ip is not prescribed. Resume
+    requires matching case configuration, holds and all prescribed targets,
+    including targets omitted from ``hold``.
     """
     if config is None:
         raise ValueError(
