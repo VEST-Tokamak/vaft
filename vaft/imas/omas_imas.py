@@ -1019,8 +1019,11 @@ def ods_from_toplevels(
     ``occurrence`` is the numeric index used to fetch all supplied toplevels.
     It defaults to zero and is recorded only where IDS properties exist.
     """
+    from .access import _validate_native_root
+
     ods = ODS(imas_version=imas_version, consistency_check=False)
     for ds, native in toplevels.items():
+        _validate_native_root(ds, native)
         _write_toplevel(ods, native, ds, skip_uncertainties=skip_uncertainties)
         if "ids_properties" in ods[ds]:
             ods[ds]["ids_properties.occurrence"] = occurrence

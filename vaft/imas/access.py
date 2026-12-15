@@ -53,6 +53,14 @@ def is_native_ids(obj: Any) -> bool:
     return _module_root(obj) == "imas" and type(obj).__name__ == "IDSToplevel"
 
 
+def _validate_native_root(expected: str, native: Any) -> None:
+    """Check the IDS type, independent of the user-defined ids_properties.name."""
+    if is_native_ids(native):
+        actual = str(native.metadata.name)
+        if actual != expected:
+            raise ValueError(f"Expected IDS {expected!r}, got native metadata.name {actual!r}")
+
+
 def is_native_entry(obj: Any) -> bool:
     """Whether ``obj`` is an imas-python ``DBEntry``."""
     return _module_root(obj) == "imas" and type(obj).__name__ == "DBEntry"
@@ -107,6 +115,7 @@ class IDSEntry:
                     raise TypeError(
                         f"IDSEntry mapping values must be IDSToplevel objects; got {type(toplevel).__name__} for {name!r}"
                     )
+                _validate_native_root(str(name), toplevel)
                 self._toplevels[str(name)] = toplevel
             self._names = tuple(str(n) for n in source)
         elif hasattr(source, "get") and hasattr(source, "ids"):
@@ -139,6 +148,7 @@ class IDSEntry:
         if toplevel is None:
             self._absent.add(name)
             return None
+        _validate_native_root(name, toplevel)
         self._toplevels[name] = toplevel
         return toplevel
 
@@ -215,6 +225,7 @@ class IDSEntry:
                 top = self._full_getter(name)
             except Exception:
                 return None
+            _validate_native_root(name, top)
         self._full[name] = top
         return top
 

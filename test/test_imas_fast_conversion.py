@@ -4,6 +4,7 @@ from types import SimpleNamespace
 
 import imas
 import numpy as np
+import pytest
 
 from vaft.imas import access, omas_imas
 
@@ -19,6 +20,53 @@ def _equilibrium_fixture():
     equilibrium.time_slice[0].profiles_2d.resize(1)
     equilibrium.time_slice[0].profiles_2d[0].psi = np.arange(12.0).reshape(3, 4)
     return equilibrium
+
+
+@pytest.mark.parametrize("convert", [access.IDSEntry, omas_imas.ods_from_toplevels])
+def test_mapping_rejects_wrong_native_root(convert):
+    native = _equilibrium_fixture()
+    native.ids_properties.name = "magnetics"
+    with pytest.raises(ValueError, match="magnetics.*equilibrium"):
+        convert({"magnetics": native})
+
+
+def test_handle_retries_wrong_root_and_preserves_semantic_name():
+    selected = imas.IDSFactory("3.41.0").new("magnetics")
+    selected.ids_properties.name = "0007"
+    selected.time = np.asarray([0.2])
+    results = iter([_equilibrium_fixture(), selected])
+
+    def get(name, occurrence):
+        assert (name, occurrence) == ("magnetics", 2)
+        return next(results)
+
+    entry = access.IDSEntry(SimpleNamespace(ids=("magnetics",), get=get), occurrence=2)
+    with pytest.raises(ValueError, match="magnetics.*equilibrium"):
+        access.IDS_ACCESSOR.get(entry, "magnetics.time")
+    assert entry.toplevel("magnetics") is selected
+    ods = entry.as_ods_for(["magnetics"])
+    assert ods["magnetics.ids_properties.name"] == "0007"
+    assert ods["magnetics.ids_properties.occurrence"] == 2
+    np.testing.assert_array_equal(ods["magnetics.time"], selected.time.value)
+
+
+def test_dbentry_retries_wrong_eager_root_after_lazy_read(monkeypatch):
+    selected = _equilibrium_fixture()
+    eager = iter([imas.IDSFactory("3.41.0").new("magnetics"), selected])
+    calls = []
+
+    def get(name, occurrence, *, lazy):
+        calls.append((name, occurrence, lazy))
+        return SimpleNamespace(_lazy=True) if lazy else next(eager)
+
+    source = SimpleNamespace(get=get)
+    monkeypatch.setattr(access, "is_native_entry", lambda obj: obj is source)
+    entry = access.IDSEntry(source, occurrence=2)
+    with pytest.raises(ValueError, match="equilibrium.*magnetics"):
+        entry.as_ods_for(["equilibrium"])
+    ods = entry.as_ods_for(["equilibrium"])
+    np.testing.assert_array_equal(ods["equilibrium.time"], selected.time.value)
+    assert calls == [("equilibrium", 2, True), ("equilibrium", 2, False), ("equilibrium", 2, False)]
 
 
 def test_handle_projection_preserves_unnamed_occurrence_and_isolates_payload():
