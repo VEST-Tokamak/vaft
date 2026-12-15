@@ -648,7 +648,7 @@ def save_omas_imas(
 
     :param run: IMAS run (reads ods['dataset_description.data_entry.run'] if run is None and finally fallsback on 0)
 
-    :param occurrence: dictinonary with the occurrence to save for each IDS
+    :param occurrence: integer for all IDSs or a mapping by IDS name with optional "*" default
 
     :param new: whether the open should create a new IMAS tree
 
@@ -708,6 +708,13 @@ def save_omas_imas(
         or (p[0] if p else None) == "dataset_description"
     ]
     set_paths = paths
+
+    # Resolve selectors after adding dataset_description so fetching existing
+    # fields and writing the updated IDS use the same occurrence.
+    if isinstance(occurrence, int):
+        occurrence = dict.fromkeys(ods, occurrence)
+    elif "*" in occurrence:
+        occurrence = {ds: _occurrence_for(occurrence, ds) for ds in ods}
 
     try:
         # open IMAS tree: by URI (AL5) or by legacy (user/machine/pulse/run)

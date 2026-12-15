@@ -9,7 +9,11 @@ twins live in ``.plotting`` / ``.access`` and are resolved lazily, so
 importing ``vaft.imas`` does not pull in Matplotlib.
 """
 
+import os
+import stat
+from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from ..database._local import IMASHandle
 from .omas_imas import IMAS_DD_VERSION_CONVERSION
@@ -85,21 +89,58 @@ def _copy_entry(source_uri, target, ids_names, dd_version, *, occurrence=None):
         mode = "x" if not target_path.exists() else "w"
         with imas.DBEntry(str(target_path), mode, dd_version=dd_version) as target_entry:
             for name in ids_names:
+                # Newer DDs omit this legacy IDS. Actual read and write
+                # failures for a defined IDS must still abort the copy.
+                if name == "dataset_description" and not source_entry.factory.exists(name):
+                    continue
                 try:
                     occurrence_value = _occurrence_for(occurrence, name)
                     target_entry.put(source_entry.get(name, occurrence_value), occurrence_value)
                 except Exception as exc:
-                    # Newer public DDs intentionally omit legacy
-                    # dataset_description; do not make a valid IDS export
-                    # fail because that image is unavailable.
-                    if name != "dataset_description":
-                        raise RuntimeError(f"Could not export IDS {name!r} to {target_path}") from exc
+                    raise RuntimeError(f"Could not export IDS {name!r} to {target_path}") from exc
     return target_path
 
 
+@contextmanager
+def _staged_netcdf(target: Path):
+    """Publish a closed NetCDF file on the same filesystem as the referent."""
+    target = target.resolve()
+    with TemporaryDirectory(dir=target.parent, prefix=".vaft-") as root, ExitStack() as locks:
+        staged = Path(root) / "entry.nc"
+        yield staged
+
+        try:
+            mode = target.lstat().st_mode
+        except FileNotFoundError:
+            pass
+        else:
+            if stat.S_ISDIR(mode):
+                raise IsADirectoryError(str(target))
+            if not stat.S_ISREG(mode):
+                raise OSError(f"Not a regular file: {target}")
+            # POSIX rename ignores the advisory file lock used by HDF5.
+            # Keep our lock through replacement. Windows enforces sharing itself.
+            if os.name == "posix":
+                import fcntl
+
+                previous = locks.enter_context(target.open("r+b"))
+                fcntl.flock(previous, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            staged.chmod(stat.S_IMODE(mode))
+        os.replace(staged, target)
+
+
 def save(data, target, *, imas_version=None, occurrence=None):
-    """Write OMAS, native IDS, or an IMAS handle to local IMAS HDF5/NetCDF."""
+    """Write OMAS, native IDS, or an IMAS handle to local IMAS HDF5/NetCDF.
+
+    For a native IDS in an existing HDF5 entry, an explicit ``occurrence``
+    (an integer including zero, or a mapping) updates only the selected IDS
+    occurrence. Omitting ``occurrence`` or passing ``None`` replaces the entire
+    entry with the native IDS at occurrence zero.
+
+    NetCDF saves replace the entire file even when ``occurrence`` is explicit.
+    """
     import imas
+
     from ..database._local import IMASHandle
     from .omas_imas import save_omas_imas
 
@@ -110,13 +151,16 @@ def save(data, target, *, imas_version=None, occurrence=None):
 
     if isinstance(data, imas.ids_toplevel.IDSToplevel):
         if target_path.suffix.lower() == ".nc":
-            uri = str(target_path)
-            mode = "x" if not target_path.exists() else "w"
+            output = _staged_netcdf(target_path)
+            mode = "x"
         else:
             target_path.mkdir(parents=True, exist_ok=True)
-            uri = "imas:hdf5?path=" + str(target_path)
-            mode = "x" if not (target_path / "master.h5").exists() else "w"
-        with imas.DBEntry(uri, mode, dd_version=version) as entry:
+            output = nullcontext("imas:hdf5?path=" + str(target_path))
+            if (target_path / "master.h5").exists():
+                mode = "a" if occurrence is not None else "w"
+            else:
+                mode = "x"
+        with output as uri, imas.DBEntry(str(uri), mode, dd_version=version) as entry:
             ids_name = data.metadata.name
             entry.put(data, _occurrence_for(occurrence, ids_name))
         return target_path
@@ -129,7 +173,10 @@ def save(data, target, *, imas_version=None, occurrence=None):
         # raises WinError 32 and fails a save that has already succeeded.
         from ..compat import temporary_directory
 
-        with temporary_directory(prefix="vaft-imas-save-") as root:
+        with (
+            _staged_netcdf(target_path) as staged,
+            temporary_directory(prefix="vaft-imas-save-") as root,
+        ):
             save_omas_imas(
                 data,
                 occurrence=occurrence or {},
@@ -143,7 +190,7 @@ def save(data, target, *, imas_version=None, occurrence=None):
             # roots rather than parsing staging filenames.
             _copy_entry(
                 "imas:hdf5?path=" + str(root),
-                target_path,
+                staged,
                 sorted(data.keys()),
                 version,
                 occurrence=occurrence,
