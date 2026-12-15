@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest.mock import Mock
 
 import imas
 import numpy as np
@@ -112,6 +113,111 @@ def test_dbentry_projection_uses_same_occurrence_for_lazy_and_full_reads(monkeyp
     assert calls == [("equilibrium", 2, True), ("equilibrium", 2, False)]
     assert ods["equilibrium.ids_properties.occurrence"] == 2
     np.testing.assert_array_equal(ods["equilibrium.time"], native.time.value)
+
+
+@pytest.fixture(params=["hdf5", "netcdf"])
+def native_uri(tmp_path, request):
+    if request.param == "hdf5":
+        return f"imas:hdf5?path={tmp_path / 'entry'}"
+    return str(tmp_path / "entry.nc")
+
+
+def test_dbentry_closed_before_first_lookup_propagates(native_uri):
+    with imas.DBEntry(native_uri, "x", dd_version="3.41.0") as source:
+        entry = access.IDSEntry(source)
+
+    with pytest.raises(RuntimeError, match="not open"):
+        entry.as_ods_for(["equilibrium"])
+    assert not entry._absent
+    assert not entry._ods_cache
+
+
+def test_dbentry_omits_missing_occurrence_and_unknown_ids(native_uri):
+    with imas.DBEntry(native_uri, "x", dd_version="3.41.0") as source:
+        entry = access.IDSEntry(source, occurrence=2)
+        names = ["equilibrium", "unknown_ids"]
+        ods = entry.as_ods_for(names)
+        assert entry._absent == set(names)
+        assert all(name not in ods for name in names)
+        assert entry.as_ods_for(reversed(names)) is ods
+
+
+def test_dbentry_omits_missing_default_in_sparse_netcdf(tmp_path):
+    uri = str(tmp_path / "sparse.nc")
+    equilibrium = imas.IDSFactory("3.41.0").new("equilibrium")
+    equilibrium.ids_properties.homogeneous_time = 1
+    equilibrium.time = np.asarray([0.1])
+    with imas.DBEntry(uri, "x", dd_version="3.41.0") as source:
+        source.put(equilibrium, occurrence=2)
+    with imas.DBEntry(uri, "r", dd_version="3.41.0") as source:
+        assert source.list_all_occurrences("equilibrium") == [2]
+        entry = access.IDSEntry(source)
+        assert "equilibrium" not in entry.as_ods_for(["equilibrium"])
+        assert entry._absent == {"equilibrium"}
+
+
+def test_dbentry_caches_absence_on_index_error_for_unlisted_occurrence(monkeypatch):
+    source = SimpleNamespace(get=Mock(side_effect=IndexError()), list_all_occurrences=Mock(return_value=[2]))
+    monkeypatch.setattr(access, "is_native_entry", lambda obj: obj is source)
+    entry = access.IDSEntry(source)
+    assert "equilibrium" not in entry.as_ods_for(["equilibrium"])
+    assert entry.toplevel("equilibrium") is None
+    source.get.assert_called_once_with("equilibrium", 0, lazy=True)
+    source.list_all_occurrences.assert_called_once_with("equilibrium")
+
+
+@pytest.mark.parametrize(
+    "failure, listing_failure",
+    [
+        (OSError("read failed"), None),
+        (RuntimeError("read failed"), None),
+        (IndexError("listed occurrence"), None),
+        (IndexError("lookup failed"), ValueError("listing failed")),
+    ],
+)
+def test_dbentry_retries_failed_first_lookup_without_caching_partial_ods(monkeypatch, failure, listing_failure):
+    equilibrium = _equilibrium_fixture()
+    magnetics = imas.IDSFactory("3.41.0").new("magnetics")
+    magnetics.ids_properties.homogeneous_time = 1
+    magnetics.time = np.asarray([0.2])
+    calls = []
+
+    def get(name, occurrence, *, lazy):
+        calls.append((name, occurrence, lazy))
+        if name == "magnetics" and lazy and calls.count(("magnetics", 2, True)) == 1:
+            raise failure
+        if lazy:
+            return SimpleNamespace(_lazy=True)
+        return {"equilibrium": equilibrium, "magnetics": magnetics}[name]
+
+    listing = Mock(return_value=[2], side_effect=listing_failure)
+    source = SimpleNamespace(get=get, list_all_occurrences=listing)
+    monkeypatch.setattr(access, "is_native_entry", lambda obj: obj is source)
+    entry = access.IDSEntry(source, occurrence=2)
+    names = ["equilibrium", "magnetics"]
+    expected = listing_failure or failure
+    with pytest.raises(type(expected)) as exc:
+        entry.as_ods_for(names)
+    assert exc.value is expected
+    assert "magnetics" not in entry._absent
+    assert not entry._ods_cache
+
+    ods = entry.as_ods_for(names)
+    assert entry.as_ods_for(reversed(names)) is ods
+    np.testing.assert_array_equal(ods["equilibrium.time"], equilibrium.time.value)
+    np.testing.assert_array_equal(ods["magnetics.time"], magnetics.time.value)
+    assert ods["magnetics.ids_properties.occurrence"] == 2
+    if isinstance(failure, IndexError):
+        listing.assert_called_once_with("magnetics")
+    else:
+        listing.assert_not_called()
+    assert calls == [
+        ("equilibrium", 2, True),
+        ("equilibrium", 2, False),
+        ("magnetics", 2, True),
+        ("magnetics", 2, True),
+        ("magnetics", 2, False),
+    ]
 
 
 @pytest.mark.parametrize("failure", [OSError("eager read failed"), None], ids=["oserror", "none"])

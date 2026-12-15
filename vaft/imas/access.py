@@ -96,6 +96,7 @@ class IDSEntry:
         self._ods_cache: dict[frozenset, Any] = {}
         self._parameters: dict[str, Any] = {}
         self._getter = None
+        self._lookup_skip_exceptions = (Exception,)
         self._full_getter = None
         self._full: dict[str, Any] = {}
         self._names: tuple[str, ...] | None = None
@@ -104,6 +105,9 @@ class IDSEntry:
             self._toplevels[name] = source
             self._names = (name,)
         elif is_native_entry(source):
+            from vaft.imas.omas_imas import _IDS_SKIP_EXCEPTIONS
+
+            self._lookup_skip_exceptions = _IDS_SKIP_EXCEPTIONS
             self._getter = lambda name: source.get(name, self._occurrence, lazy=True)
             # A fully loaded copy for the code-backed plots' conversion: the
             # native walk reads lazily, but a conversion must see every node.
@@ -132,7 +136,11 @@ class IDSEntry:
 
     # -- toplevels ------------------------------------------------------------
     def toplevel(self, name: str) -> Any:
-        """The native toplevel for IDS ``name``, or ``None`` when the source lacks it."""
+        """Return the native toplevel, or ``None`` for a missing IDS or occurrence.
+
+        Unexpected errors from a bare ``DBEntry`` propagate without marking
+        the IDS absent, so the next lookup retries the read.
+        """
         if name in self._toplevels:
             return self._toplevels[name]
         if name in self._absent or self._getter is None:
@@ -142,9 +150,14 @@ class IDSEntry:
             return None
         try:
             toplevel = self._getter(name)
-        except Exception:
-            self._absent.add(name)
-            return None
+        except self._lookup_skip_exceptions:
+            toplevel = None
+        except IndexError:
+            # Only bare DBEntry lookups reach here. Some NetCDF readers raise
+            # IndexError for a gap in the stored occurrences.
+            if self._occurrence in self._entry.list_all_occurrences(name):
+                raise
+            toplevel = None
         if toplevel is None:
             self._absent.add(name)
             return None
@@ -173,9 +186,9 @@ class IDSEntry:
         """An OMAS ODS holding only ``ids_names``, converted from the native toplevels.
 
         Used solely for the OMAS-bound computed views whose builders take an ODS.
-        Results are cached per name set. IDS missing on first lookup are
-        omitted. If an eager reread of a lazy IDS fails, the error propagates
-        and the next call retries without using a partial ODS.
+        Results are cached per name set, omitting missing IDS and occurrences.
+        Unexpected errors on the first ``DBEntry`` lookup and failures on an
+        eager reread propagate without caching a partial ODS.
         """
         wanted = frozenset(str(n) for n in ids_names)
         if wanted in self._ods_cache:
