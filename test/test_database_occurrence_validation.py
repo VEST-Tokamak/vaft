@@ -2,7 +2,8 @@
 
 import sys
 from contextlib import nullcontext
-from types import MappingProxyType
+from enum import Enum
+from types import MappingProxyType, SimpleNamespace
 from unittest.mock import Mock
 
 import numpy as np
@@ -62,6 +63,63 @@ def test_negative_occurrence_before_io(remote, occurrence, message):
     with pytest.raises(ValueError, match=f"^{message}$"):
         database.load(39915, occurrence=occurrence)
     assert remote.mock_calls == []
+
+
+class Root(str, Enum):
+    EQ = "equilibrium"
+    ALL = "*"
+
+
+def test_non_string_key_cannot_replace_explicit_selector(remote):
+    class Alias:
+        def __str__(self):
+            return "equilibrium"
+
+    with pytest.raises(TypeError, match="occurrence.*string"):
+        database.save(object(), 39915, occurrence={"equilibrium": 2, Alias(): 0})
+    assert remote.mock_calls == []
+
+
+def test_duplicate_string_contents_rejected_before_io(remote):
+    class DistinctName(str):
+        __hash__ = str.__hash__
+
+        def __eq__(self, other):
+            return self is other
+
+    occurrence = {"equilibrium": 2, DistinctName("equilibrium"): 0}
+    with pytest.raises(ValueError, match="duplicate occurrence.*equilibrium"):
+        database.load(39915, representation="imas", occurrence=occurrence)
+    assert remote.mock_calls == []
+
+
+def test_load_preserves_selector_contents_as_plain_strings(remote):
+    class DisplayName(str):
+        def __str__(self):
+            return "equilibrium"
+
+    occurrence = {Root.ALL: 3, Root.EQ: 0, np.str_("summary"): 2, DisplayName("custom"): 1}
+    database.load(39915, representation="imas", paths="equilibrium", occurrence=occurrence)
+    mapped = remote.ids.load.call_args.kwargs["occurrence"]
+    assert mapped == {"*": 3, "equilibrium": 0, "summary": 2, "custom": 1}
+    assert all(type(key) is str for key in mapped)
+
+
+@pytest.mark.parametrize(
+    "occurrence, expected",
+    [({Root.EQ: 2}, 2), ({Root.ALL: 3}, 3), ({Root.ALL: 3, Root.EQ: 0}, 0)],
+)
+def test_local_imas_save_selects_enum_occurrence(monkeypatch, tmp_path, occurrence, expected):
+    imas = pytest.importorskip("imas")
+    pytest.importorskip("omas")
+    from vaft import imas as local_imas
+
+    data = Mock(spec=imas.ids_toplevel.IDSToplevel)
+    data.metadata = SimpleNamespace(name="equilibrium")
+    entry = Mock()
+    monkeypatch.setattr(imas, "DBEntry", Mock(return_value=nullcontext(entry)))
+    local_imas.save(data, tmp_path / "entry", occurrence=occurrence)
+    entry.put.assert_called_once_with(data, expected)
 
 
 def test_integer_selectors_reach_load_as_python_ints(remote):

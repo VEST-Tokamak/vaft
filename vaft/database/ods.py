@@ -349,13 +349,15 @@ def _upload_local_shot(
 
 def _ods_occurrences(
     occurrence: Mapping[str, int] | Literal[0] | None,
+    *,
+    for_read: bool = False,
 ) -> dict[str, int]:
-    """Validate before treating the legacy scalar zero as an empty mapping."""
+    """Preserve explicit scalar zero on reads and omit it on legacy writes."""
     mapped = _occurrence_map(occurrence)
     if occurrence is None or isinstance(occurrence, Mapping):
         return mapped
     if mapped["*"] == 0:
-        return {}
+        return mapped if for_read else {}
     raise TypeError("occurrence must be a mapping of IDS names to integers or zero")
 
 
@@ -387,8 +389,8 @@ def load_ods(
         directory: Deprecated alias for ``source``.
         occurrence: Map IDS names to non-negative Python or NumPy integers.
             Named entries override the ``"*"`` default. All values, even unused
-            ones, are validated before I/O. ``None`` and integer zero pass no
-            overrides.
+            ones, are validated before I/O. ``None`` and ``{}`` pass no overrides.
+            Scalar integer zero explicitly selects ``{"*": 0}`` on reads.
         paths: Optional IMAS paths to fetch.
         time: Optional time slice in seconds.
         imas_version: Optional IMAS DD version for conversion.
@@ -409,7 +411,7 @@ def load_ods(
     Returns:
         One ``omas.ODS`` or a list of ``omas.ODS`` objects.
     """
-    occurrence = _ods_occurrences(occurrence)
+    occurrence = _ods_occurrences(occurrence, for_read=True)
     _quiet_http_loggers()
 
     source = resolve_source(source, directory=directory)

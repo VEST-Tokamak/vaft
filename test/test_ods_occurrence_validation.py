@@ -79,8 +79,6 @@ def test_write_rejects_wildcard_before_io(io, value):
         ({}, {}),
         ({"occurrence": None}, {}),
         ({"occurrence": {}}, {}),
-        ({"occurrence": 0}, {}),
-        ({"occurrence": np.int32(0)}, {}),
         ({"occurrence": MappingProxyType({"equilibrium": np.uint32(3)})}, {"equilibrium": 3}),
     ],
 )
@@ -92,6 +90,29 @@ def test_selectors_reach_converters(io, options, expected):
         mapped = converter.call_args.kwargs["occurrence"]
         assert mapped == expected
         assert all(type(value) is int for value in mapped.values())
+
+
+@pytest.mark.parametrize("zero", [0, np.int32(0)])
+@pytest.mark.parametrize("shots", [39915, [39915, 39916]])
+def test_scalar_zero_is_explicit_at_read_dispatch(io, monkeypatch, shots, zero):
+    monkeypatch.setattr(ods, "_load_one_shot", io.dispatch)
+    ods.load_ods(shots, occurrence=zero)
+    expected_shots = shots if isinstance(shots, list) else [shots]
+    assert [call.args[0] for call in io.dispatch.call_args_list] == expected_shots
+    for call in io.dispatch.call_args_list:
+        mapped = call.kwargs["occurrence"]
+        assert mapped == {"*": 0}
+        assert type(mapped["*"]) is int
+
+
+@pytest.mark.parametrize("zero", [0, np.int32(0)])
+def test_scalar_zero_reaches_only_read_converter_as_wildcard(io, zero):
+    ods.load_ods(39915, path="local", occurrence=zero)
+    ods.save_ods({}, 39915, env="local", path="output", occurrence=zero)
+    io.load_omas_imas.assert_called_once()
+    io.save_omas_imas.assert_called_once()
+    assert io.load_omas_imas.call_args.kwargs["occurrence"] == {"*": 0}
+    assert io.save_omas_imas.call_args.kwargs["occurrence"] == {}
 
 
 def test_list_read_preserves_wildcard_and_named_override(io):
