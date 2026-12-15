@@ -10,12 +10,14 @@ from __future__ import annotations
 
 import json
 import shutil
+from dataclasses import make_dataclass, replace
 from pathlib import Path
 
 import pytest
 
 import vaft
 from vaft.plot import docs_thumbnails, registry
+from vaft.plot.models import LineSeries, ReferenceLine
 
 ROOT = Path(__file__).resolve().parents[1]
 ASSETS = ROOT / "docs" / "assets" / "plots"
@@ -165,6 +167,23 @@ def test_the_view_model_hash_is_stable_and_sensitive(small_sample):
     assert one == two
     other = docs_thumbnails.model_sha256(vaft.plot.extract("equilibrium_time_beta_p", small_sample))
     assert other != one
+
+
+@pytest.mark.parametrize("x_end", [None, 2.0])
+def test_vertical_references_keep_the_pre_axis_hash(x_end):
+    # The hash includes the dataclass name and the fields in declaration order.
+    OldReferenceLine = make_dataclass("ReferenceLine", ["x", "label", "style", "x_end"])
+    old = OldReferenceLine(1.0, "limit", {}, x_end)
+    vertical = ReferenceLine(1.0, label="limit", x_end=x_end)
+    assert docs_thumbnails.model_sha256(vertical) == docs_thumbnails.model_sha256(old)
+    assert docs_thumbnails.model_sha256(replace(vertical, axis="y")) != docs_thumbnails.model_sha256(old)
+
+
+def test_line_series_hash_tracks_reference_lines_and_their_direction():
+    plain = LineSeries(series=())
+    vertical = replace(plain, reference_lines=(ReferenceLine(1.0),))
+    horizontal = replace(plain, reference_lines=(ReferenceLine(1.0, axis="y"),))
+    assert len({docs_thumbnails.model_sha256(model) for model in (plain, vertical, horizontal)}) == 3
 
 
 def test_the_view_model_hash_is_blind_to_the_last_bits_of_a_build():
