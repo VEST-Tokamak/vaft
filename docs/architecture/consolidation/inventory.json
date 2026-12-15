@@ -5234,7 +5234,8 @@
     }
    ],
    "callers": [
-    "vaft.machine_mapping.ec_launchers._ec_power_on"
+    "vaft.machine_mapping.ec_launchers._ec_power_on",
+    "vaft.machine_mapping.ec_launchers.vest_ec_directional_power"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -5558,7 +5559,7 @@
    "call_sites": [
     {
      "call": "numpy.interp",
-     "snippet": "np.interp(target_time, source_time, values)"
+     "snippet": "np.interp(target_time, source_time, values, left=outside, right=outside)"
     }
    ],
    "callers": [
