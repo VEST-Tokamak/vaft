@@ -52,17 +52,24 @@ def _lcfs_record(gfile: Path) -> Path:
     return gfile.with_name(f".{gfile.name}.lcfs.json")
 
 
-def _usable_gfile(gfile: Optional[Path], require_validation: bool) -> bool:
-    """Check the export verdict before any parsing, including IDS merges."""
+def _usable_gfile(gfile: Path | None, require_validation: bool, run: dict[str, Any]) -> bool:
+    """Check the run, current verdict and file contents before parsing or reuse."""
     if gfile is None or not gfile.is_file():
         return False
+    # A later producer can replace both the file and its verdict. Older checked
+    # runs without their own digest cannot establish which bytes they exported.
+    bound = require_validation or "gfile_sha256" in run
     record = _lcfs_record(gfile)
     if not record.exists():
-        return not require_validation
+        return not bound
     try:
         verdict = json.loads(record.read_text(encoding="utf-8"))
-        return (isinstance(verdict, dict) and verdict.get("accepted") is True
-                and verdict.get("sha256") == hashlib.sha256(gfile.read_bytes()).hexdigest())
+        if not isinstance(verdict, dict) or verdict.get("accepted") is not True:
+            return False
+        digest = verdict.get("sha256")
+        if bound and run.get("gfile_sha256") != digest:
+            return False
+        return isinstance(digest, str) and digest == hashlib.sha256(gfile.read_bytes()).hexdigest()
     except (OSError, ValueError) as exc:
         _log.warning("Could not verify LCFS export %s: %s", gfile, exc)
         return False
@@ -87,7 +94,7 @@ def _collect_gfile(
     else:
         patterns = ["g[0-9]*.[0-9]*"] if stability else ["g[0-9]*.[0-9]*", "g[0-9]*"]
         gfile = _find_one(base, patterns, last=not stability)
-    return gfile if _usable_gfile(gfile, required) else None
+    return gfile if _usable_gfile(gfile, required, record) else None
 
 
 def _parse_gfile(gfile: Path):
@@ -119,7 +126,7 @@ def parse_stats_sidecar(path: Path) -> dict[str, Any]:
                 "native_x_flux_tolerance_fraction", "native_x_points_reason", "native_all_x_points",
                 "lcfs_inside_wall", "lcfs_wall_excursion_m",
                 "vessel_currents_A", "vessel_current_total_A", "error", "shot", "time_s",
-                "gfile", "eqdsk_validate_lcfs"):
+                "gfile", "gfile_sha256", "eqdsk_validate_lcfs"):
         if key in payload:
             scalars[key] = payload[key]
     return scalars
@@ -225,7 +232,7 @@ def collect_tokamaker_evolution_outputs(
                     time=float(entry["time"]),
                     converged=bool(entry["converged"]),
                     error=str(entry.get("error", "")),
-                    gfile=gfile if _usable_gfile(gfile, required) else None,
+                    gfile=gfile if _usable_gfile(gfile, required, entry) else None,
                     stats=entry.get("stats", {}),
                     coil_currents_A=entry.get("coil_currents_A", {}),
                     vessel_currents_A=entry.get("vessel_currents_A", {}),

@@ -39,7 +39,7 @@ from .config import (
     TokaMakerStepRecord,
 )
 from .mesh import build_tokamaker_mesh
-from .outputs import EVOLUTION_SIDECAR_NAME, _merge_equilibrium
+from .outputs import EVOLUTION_SIDECAR_NAME, _merge_equilibrium, _usable_gfile
 from .runner import (
     _apply_profiles,
     _apply_vsc,
@@ -101,6 +101,7 @@ def run_tokamaker_evolution(
     shot = int(base.shot)
     probes = list(config.evolve_field_probes or ())
     records: list[TokaMakerStepRecord] = []
+    digests: dict[int, str] = {}
     aborted_error = ""
     export_error = ""
 
@@ -155,7 +156,9 @@ def run_tokamaker_evolution(
                     stats = dict(mygs.get_stats())
                     stats.update(_wall_check(mygs, base.geometry["limiter"]))
                     gpath = base.workdir / f"g{shot:06d}.{ms:05d}"
-                    _save_eqdsk(mygs, gpath, config, f"# {shot} {ms}ms")
+                    digest = _save_eqdsk(mygs, gpath, config, f"# {shot} {ms}ms")
+                    if digest is not None:
+                        digests[index] = digest
                     gfile = gpath
             except Exception as exc:
                 error = str(exc)
@@ -229,6 +232,15 @@ def run_tokamaker_evolution(
             for rec in records
         ],
     }
+    # Later writes can invalidate a slice before the first merge. Keep the
+    # original name and digest in the sidecar even when excluding its path.
+    for index, digest in digests.items():
+        entry = sidecar_payload["steps"][index]
+        entry["gfile_sha256"] = digest
+        rec = records[index]
+        if not _usable_gfile(rec.gfile, True, entry):
+            export_error = export_error or f"LCFS export changed before merge: {rec.gfile}"
+            rec.gfile = None
     sidecar_file = base.workdir / EVOLUTION_SIDECAR_NAME
     sidecar_file.write_text(json.dumps(_json_safe(sidecar_payload), indent=2, sort_keys=True), encoding="utf-8")
 

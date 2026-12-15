@@ -460,7 +460,7 @@ class FreeBoundaryScan:
             return None
         gfile_name = payload.get("gfile")
         gfile = case.workdir / gfile_name if gfile_name else None
-        if not _usable_gfile(gfile, self.config.eqdsk_validate_lcfs):
+        if not _usable_gfile(gfile, self.config.eqdsk_validate_lcfs, payload):
             return None
         return FreeBoundaryCaseResult(
             case_id=case.case_id,
@@ -685,6 +685,7 @@ class FreeBoundaryScan:
         )
 
         gs_converged = status is CaseStatus.SUCCEEDED
+        digest = None
         if gs_converged:
             # post-solve bookkeeping must not abort the scan: a case whose
             # results cannot be extracted/exported is recorded FAILED and the
@@ -705,7 +706,7 @@ class FreeBoundaryScan:
                 result.solver_x_points = solver_xp
                 result.solver_diverted = None if diverted is None else bool(diverted)
                 gfile = case.workdir / f"g{shot:06d}.{ctime:05d}"
-                _save_eqdsk(mygs, gfile, self.config, f"# {shot} {ctime}ms")
+                digest = _save_eqdsk(mygs, gfile, self.config, f"# {shot} {ctime}ms")
                 report = classify_boundary(gfile, **self.classify_kwargs)
                 result.gfile = gfile
                 result.topology = report.to_dict()
@@ -731,6 +732,8 @@ class FreeBoundaryScan:
             "gfile": result.gfile.name if result.gfile else None,
             "error": error,
         })
+        if digest is not None:
+            payload["gfile_sha256"] = digest
         result.manifest = _write_json_atomic(case.workdir / CASE_MANIFEST_NAME, payload)
         return result
 

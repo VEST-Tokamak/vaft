@@ -399,8 +399,8 @@ def _validate_eqdsk_lcfs(mygs, path: Path, config: TokaMakerConfig) -> None:
         ) from exc
 
 
-def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> None:
-    """Export the current equilibrium as a gEQDSK whose boundary is the LCFS.
+def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> str | None:
+    """Export the equilibrium and return its SHA-256 only after LCFS acceptance.
 
     ``truncate_eq=False`` keeps ``lcfs_pad`` for tracing but extrapolates the
     contour back to the true boundary flux. OFT's default (``True``) writes the
@@ -421,7 +421,7 @@ def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> Non
     record = _lcfs_record(path)
     if not config.eqdsk_validate_lcfs and not record.exists():
         write(path)
-        return
+        return None
 
     # Invalidate prior acceptance before a possible partial write. On reuse
     # require a fresh output even if OFT silently returns without writing.
@@ -442,8 +442,9 @@ def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> Non
         _validate_eqdsk_lcfs(mygs, path, config)
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
         record.write_text(json.dumps({"accepted": True, "sha256": digest}), encoding="utf-8")
-    else:
-        record.unlink()  # successful unchecked replacement
+        return digest
+    record.unlink()  # successful unchecked replacement
+    return None
 
 
 def _boundary_state(mygs) -> dict[str, Any]:
@@ -626,8 +627,10 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         sidecar["o_point"] = mygs.o_point
         sidecar.update(_boundary_state(mygs))
         sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
-        _save_eqdsk(mygs, gpath, config, f"# {shot} {ctime}ms")
+        digest = _save_eqdsk(mygs, gpath, config, f"# {shot} {ctime}ms")
         sidecar["gfile"] = gpath.name
+        if digest is not None:
+            sidecar["gfile_sha256"] = digest
         returncode = 0
         if verify_refinement:
             try:
@@ -663,8 +666,10 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 verified_sidecar.update(_boundary_state(mygs))
                 verified_sidecar.update(_native_active_x_points(mygs))
                 verified_sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
-                _save_eqdsk(mygs, verified_dir / gpath.name, config, f"# {shot} {ctime}ms frozen")
+                digest = _save_eqdsk(mygs, verified_dir / gpath.name, config, f"# {shot} {ctime}ms frozen")
                 verified_sidecar["gfile"] = gpath.name
+                if digest is not None:
+                    verified_sidecar["gfile_sha256"] = digest
             except Exception as exc:
                 verified_error = str(exc)
                 verified_sidecar["error"] = verified_error

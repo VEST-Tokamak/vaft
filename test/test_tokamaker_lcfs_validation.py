@@ -63,6 +63,12 @@ def _fake_exports(monkeypatch, *pressures, **options):
     return fake
 
 
+def _valid_exports(fake, *currents):
+    """Keep both edge derivatives valid while varying the exported bytes."""
+    values = iter(currents)
+    fake.save_eqdsk = lambda self, filename, **kw: _write(filename, CURRENT=next(values))
+
+
 @pytest.fixture
 def parsed(monkeypatch):
     # Count collection only. Live validation itself must read the raw file.
@@ -344,6 +350,53 @@ def test_accepted_verdict_cannot_cover_a_replaced_file_or_noop_write(tmp_path, m
     assert collect_tokamaker_outputs(tmp_path).gfile is None
 
 
+@pytest.mark.parametrize("stability_first", [False, True])
+@pytest.mark.parametrize("current", [10000, 20000])
+def test_checked_static_and_vertical_share_only_identical_bytes(
+    tmp_path, monkeypatch, parsed, stability_first, current
+):
+    _valid_exports(_fake_exports(monkeypatch), 10000, current)
+    inputs = make_inputs(tmp_path)
+    cfg = replace(CHECK, include_vessel=True)
+    first, second = run_tokamaker, run_tokamaker_vertical_stability
+    if stability_first:
+        first, second = second, first
+    original = first(inputs, cfg)
+    assert original.ok
+    raw = original.gfile.read_bytes()
+    replacement = second(inputs, cfg)
+    assert replacement.ok and replacement.gfile == original.gfile
+    identical = current == 10000
+    assert (replacement.gfile.read_bytes() == raw) is identical
+    parsed.clear()
+
+    static = collect_tokamaker_outputs(tmp_path)
+    vertical = collect_tokamaker_stability_outputs(tmp_path)
+    assert static.scalars["converged"] and static.scalars["Ip"] == 51000
+    assert vertical.scalars["gs_converged"] and vertical.gamma_s == 50
+    assert vertical.gfile == (original.gfile if identical or not stability_first else None)
+    if identical or stability_first:
+        assert parsed == [static.gfile] and static.geqdsk[0]["CURRENT"] == current
+    else:
+        assert not parsed and static.gfile is None and not static.geqdsk and static.ods is None
+
+
+@pytest.mark.parametrize("digest", [None, 123, [], "broken", "0" * 64, "missing"])
+def test_checked_run_requires_its_own_digest(tmp_path, monkeypatch, parsed, digest):
+    _fake_exports(monkeypatch, -12)
+    result = run_tokamaker(make_inputs(tmp_path), CHECK)
+    raw = result.gfile.read_bytes()
+    payload = json.loads(result.stats_file.read_text())
+    assert payload.pop("gfile_sha256") == hashlib.sha256(raw).hexdigest()
+    if digest != "missing":
+        payload["gfile_sha256"] = digest
+    result.stats_file.write_text(json.dumps(payload))
+    parsed.clear()
+    loaded = collect_tokamaker_outputs(tmp_path, TokaMakerConfig())
+    assert loaded.gfile is None and not parsed and loaded.scalars["converged"]
+    assert result.gfile.read_bytes() == raw and json.loads(result.stats_file.read_text()) == payload
+
+
 def _frozen_case(tmp_path, monkeypatch, *pressures):
     from vaft.code.tokamaker import refinement
 
@@ -354,6 +407,22 @@ def _frozen_case(tmp_path, monkeypatch, *pressures):
     options = dict(refinement=SimpleNamespace(reference_currents_A=inputs.coil_currents),
                    verify_refinement=True)
     return fake, inputs, options
+
+
+def test_checked_frozen_export_has_its_own_digest(tmp_path, monkeypatch, parsed):
+    fake, inputs, options = _frozen_case(tmp_path, monkeypatch)
+    _valid_exports(fake, 10000, 15000, 20000)
+    primary = run_tokamaker(inputs, CHECK, **options)
+    frozen = primary.verified_free
+    assert primary.ok and frozen.ok and frozen.geqdsk[0]["CURRENT"] == 15000
+    other = run_tokamaker_vertical_stability(
+        replace(inputs, workdir=frozen.workdir), replace(CHECK, include_vessel=True)
+    )
+    assert other.ok and other.gfile == frozen.gfile
+    parsed.clear()
+    loaded = collect_tokamaker_outputs(frozen.workdir)
+    assert loaded.scalars["converged"] and loaded.gfile is None and not parsed
+    assert collect_tokamaker_outputs(tmp_path).geqdsk[0]["CURRENT"] == 10000
 
 
 def test_frozen_verdict_is_independent_and_not_reused(tmp_path, monkeypatch, parsed):
@@ -462,6 +531,68 @@ def test_failed_evolution_readback_preserves_gs_status(tmp_path, monkeypatch):
     result = run_tokamaker_evolution(evolution, replace(CHECK, include_vessel=True))
     assert not result.ok and result.steps[0].converged and result.gfiles == ()
     assert result.error == "no flux" and result.scalars["n_failed"] == 0
+
+
+def test_checked_evolution_merges_only_unchanged_slices(tmp_path, monkeypatch):
+    _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000)
+    base = make_inputs(tmp_path, time=0.1)
+    cfg = replace(CHECK, include_vessel=True)
+    evolution = TokaMakerEvolutionInputs(base, (0.1, 0.2), {}, [1., 2.])
+    result = run_tokamaker_evolution(evolution, cfg)
+    assert result.ok and len(result.gfiles) == 2
+    replacement = run_tokamaker_vertical_stability(base, cfg)
+    assert replacement.ok and replacement.gfile == result.gfiles[0]
+    merges = []
+
+    def merge(paths, times):
+        merges.append((paths, times))
+        return None, ""
+
+    monkeypatch.setattr(outputs, "_merge_equilibrium", merge)
+    loaded = collect_tokamaker_evolution_outputs(tmp_path)
+    assert all(step.converged and step.stats["Ip"] == 51000 for step in loaded.steps)
+    assert loaded.steps[0].gfile is None and loaded.gfiles == result.gfiles[1:]
+    assert merges == [(result.gfiles[1:], (0.2,))]
+    assert collect_tokamaker_stability_outputs(tmp_path).gfile == replacement.gfile
+
+
+def test_checked_evolution_rechecks_before_first_merge(tmp_path, monkeypatch):
+    fake = _fake_exports(monkeypatch)
+    _valid_exports(fake, 10000, 20000)
+    cfg = replace(CHECK, include_vessel=True)
+    path = tmp_path / "g039915.00100"
+    original = []
+
+    def replace_before_merge(self):
+        original.append(hashlib.sha256(path.read_bytes()).hexdigest())
+        _save_eqdsk(self, path, cfg, "another checked export")
+
+    fake.reset = replace_before_merge
+    evolution = TokaMakerEvolutionInputs(make_inputs(tmp_path), (0.1,), {}, [1.])
+    result = run_tokamaker_evolution(evolution, cfg)
+    assert not result.ok and result.steps[0].converged and result.steps[0].gfile is None
+    assert not result.gfiles and result.ods is None and result.scalars["n_failed"] == 0
+    step, = json.loads(result.sidecar_file.read_text())["steps"]
+    assert step["gfile"] == path.name and step["gfile_sha256"] == original[0]
+    assert eqdsk.read_geqdsk(path)["CURRENT"] == 20000
+    assert not collect_tokamaker_evolution_outputs(tmp_path).gfiles
+
+
+def test_checked_scan_reruns_only_the_replaced_case(tmp_path, monkeypatch):
+    _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000, 25000)
+    inputs = make_inputs(tmp_path)
+    monkeypatch.setattr(free_boundary, "prepare_tokamaker_inputs", lambda *args: inputs)
+    scan = free_boundary.scan(None, controls={"PF1": {"offset_A": [0., 1.]}},
+                              config=CHECK, workdir=tmp_path)
+    first, second = scan.run().cases
+    assert first.ok and second.ok
+    other = run_tokamaker(replace(inputs, workdir=first.gfile.parent), CHECK)
+    assert other.ok and other.gfile == first.gfile
+    assert eqdsk.read_geqdsk(first.gfile)["CURRENT"] == 20000
+    rerun, resumed = scan.run(resume=True).cases
+    assert rerun.ok and resumed.ok
+    assert eqdsk.read_geqdsk(rerun.gfile)["CURRENT"] == 25000
+    assert eqdsk.read_geqdsk(resumed.gfile)["CURRENT"] == 15000
 
 
 def test_scan_preserves_gs_evidence_on_export_failure(tmp_path, monkeypatch, parsed):
