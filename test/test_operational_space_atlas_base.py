@@ -19,10 +19,7 @@ def _build_efit_base():
 @pytest.fixture(scope="module")
 def product():
     from vaft.omas.sample import sample_ods
-    try:
-        return sample_ods(41524)
-    except FileNotFoundError:
-        pytest.skip("the 41524 pipeline product is repository-only")
+    return sample_ods(41524)
 
 
 def test_b0_is_paired_with_the_slice_on_the_equilibrium_time_base(product):

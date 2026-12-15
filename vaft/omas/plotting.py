@@ -1465,6 +1465,50 @@ def plot_soft_x_rays_spectrum(
     )
 
 
+def plot_nbi_time_energy(
+    source: Any, *, ax: Any = None, show: bool = False,
+    label: str | Sequence[str] = "shot", **options: Any,
+) -> tuple[Any, Any]:
+    """Plot stored NBI full-component energy, including the VEST voltage estimate."""
+    return render("nbi_time_energy", source, ax=ax, show=show, label=label, **options)
+
+
+def plot_nbi_time_daq(
+    source: Any, *, ax: Any = None, show: bool = False,
+    label: str | Sequence[str] = "shot", **options: Any,
+) -> Any:
+    """Draw one audited legacy NBI DAQ channel for the VEST shot in the ODS.
+
+    Select a DAQ field code or mapped name with ``channel=``. By default this
+    selects 138 (plasma electrode voltage) when present, or the first available
+    channel. The time window is in seconds. Display time defaults to ms.
+    Calibration is selected per shot. Raw traces retain their archived values.
+    """
+    return render("nbi_time_daq", source, ax=ax, show=show, label=label, **options)
+
+
+def plot_nbi_time_scope(
+    source: Any, *, ax: Any = None, show: bool = False,
+    label: str | Sequence[str] = "shot", **options: Any,
+) -> tuple[Any, Any]:
+    """Plot a verified FileDB scope channel identified by the mapped NBI IDS.
+
+    The default field is extracted electrical power in kW. Choose another
+    channel with ``field=`` and set ``filedb_root=`` when FileDB is mounted
+    elsewhere. An ODC or list overlays the shots in source order. The plotted
+    clock follows the mapping unless ``time_reference=`` is specified.
+    """
+    return render("nbi_time_scope", source, ax=ax, show=show, label=label, **options)
+
+
+def plot_nbi_geometry_topview(
+    source: Any, *, ax: Any = None, show: bool = False,
+    label: str | Sequence[str] = "shot", **options: Any,
+) -> tuple[Any, Any]:
+    """Draw the NBI source and beam axis in plan view with available wall rings."""
+    return render("nbi_geometry_topview", source, ax=ax, show=show, label=label, **options)
+
+
 def plot_nbi_profile_electron_heating(
     source: Any,
     *,
@@ -1589,6 +1633,10 @@ __all__ = [
     "plot_nbi_profile_current_drive",
     "plot_nbi_profile_electron_heating",
     "plot_nbi_profile_ion_heating",
+    "plot_nbi_time_energy",
+    "plot_nbi_time_daq",
+    "plot_nbi_time_scope",
+    "plot_nbi_geometry_topview",
     "plot_mhd_linear_time_energy_perturbed",
     "plot_ntms_overview_delta_prime",
     "plot_ntms_time_delta_prime",

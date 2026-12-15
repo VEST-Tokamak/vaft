@@ -13,6 +13,7 @@ from __future__ import annotations
 import argparse
 import json
 import logging
+import os
 from pathlib import Path
 
 from vaft.omas.vest_upstream import build_diagnostics_ods, write_stage_product
@@ -60,6 +61,15 @@ def main() -> int:
             "plasma-analysis window only."
         ),
     )
+    parser.add_argument(
+        "--barometry-pig-root",
+        default=os.environ.get("VAFT_BAROMETRY_PIG_ROOT", ""),
+        help=(
+            "FileDB legacy/barometry_pig tree (default: $VAFT_BAROMETRY_PIG_ROOT, which "
+            "the Snakefile sets). A shot archived there also gets the in-situ Penning "
+            "gauge as barometry.gauge.1; empty or absent maps gauge.0 only."
+        ),
+    )
     args = parser.parse_args()
 
     # force=True: vaft.database.raw (imported transitively via build_diagnostics_ods)
@@ -82,6 +92,7 @@ def main() -> int:
         time_policies=json.loads(args.time_policies_json)
         if args.time_policies_json.strip()
         else None,
+        barometry_pig_root=args.barometry_pig_root.strip() or None,
     )
 
     write_stage_product(ods, manifest, output=args.output, metadata=args.metadata)

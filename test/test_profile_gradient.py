@@ -481,10 +481,10 @@ def test_an_ods_slice_whose_own_time_disagrees_with_the_vector_is_refused():
 
     from omas import load_omas_json
 
-    from vaft.data.resources import data_path
+    from vaft.data.resources import sample_file
 
     with tempfile.NamedTemporaryFile("wb", suffix=".json", delete=False) as raw:
-        raw.write(gzip.open(str(data_path("samples/39915/omas.json.gz"))).read())
+        raw.write(gzip.open(str(sample_file(39915, "omas.json.gz"))).read())
     ods = load_omas_json(raw.name, consistency_check=False)
     src = ODS(consistency_check=False)
     first = ods["equilibrium.time_slice.0"]

@@ -34,6 +34,7 @@ from importlib import import_module
 _SUBMODULES = {
     "acquisition": ".acquisition",
     "atomic": ".atomic",
+    "barometry": ".barometry",
     "particle": ".particle",
     "particle_fields": ".particle_fields",
     "camera_fluctuation": ".camera_fluctuation",
@@ -174,6 +175,8 @@ _IMPORT_ORDER = (
     # Equilibrium-native Mercier / GGJ interchange indices, DCON's formulas;
     # nothing it exports collides.
     "local_mhd_criteria",
+    # Penning gauge current -> pressure; nothing it exports collides.
+    "barometry",
 )
 
 #: Reached as attributes but never star-imported, then or now: ``cocos`` is a

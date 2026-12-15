@@ -37,7 +37,7 @@ from vaft.plot.renderers.geometry import render_geometry_layers
 def sample():
     with contextlib.redirect_stderr(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+        return vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
 
 
 def test_pf_coils_stored_as_rectangles_are_drawn_from_every_element(sample):

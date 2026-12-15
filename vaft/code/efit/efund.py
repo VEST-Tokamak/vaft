@@ -50,6 +50,8 @@ if TYPE_CHECKING:
     from ..execution import ExecutionBackend, ResourceRequest
 
 __all__ = [
+    "CALCULATION_IDENTITY_SCHEMA",
+    "EFIT_ONLY_GROUPS",
     "EFUNDConfig",
     "EFUNDInputs",
     "EFUNDResult",
@@ -58,10 +60,13 @@ __all__ = [
     "TABLE_DIR_MAX_CHARS",
     "TableExistsError",
     "TABLE_MANIFEST_NAME",
+    "calculation_identity",
+    "calculation_identity_payload",
     "collect_efund_outputs",
     "efund_config_from_manifest",
     "expected_table_files",
     "generate_era_table",
+    "geometry_calculation_identity",
     "prepare_efund_inputs",
     "fortran_byte_order",
     "read_fortran_arrays",
@@ -69,6 +74,7 @@ __all__ = [
     "read_table_manifest",
     "run_efund",
     "IDENTITY_EXCLUDED_FILES",
+    "table_calculation_identity",
     "table_dir_text",
     "table_identity",
     "table_machine_era",
@@ -419,6 +425,140 @@ def prepare_efund_inputs(
     )
 
 
+# --- calculation identity --------------------------------------------------
+
+#: Version tag of :func:`calculation_identity_payload`. Changing the payload
+#: changes every identity, so it needs a new tag.
+CALCULATION_IDENTITY_SCHEMA = "vaft.efund.calculation-identity/1"
+
+#: ``mhdin.dat`` groups that EFIT reads from the table directory and EFUND does
+#: not. ``&incheck`` (the acceptance envelope, #649) is read in exactly one
+#: place, EFIT's ``read_namelist.F90``, so it cannot change a Green table.
+EFIT_ONLY_GROUPS = frozenset({"incheck"})
+
+
+def _canonical_scalar(value: Any) -> Any:
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return value.rstrip()
+    if isinstance(value, (Integral, float, np.floating)):
+        number = float(value)
+        if not np.isfinite(number):
+            raise ValueError(f"a non-finite namelist value ({value!r}) has no calculation identity")
+        # -0.0 and 0.0 are the same input; ints and floats are numbers alike
+        # (``nesum = 0`` and ``nesum = 0.0`` describe one geometry).
+        return number + 0.0
+    raise TypeError(f"unsupported namelist value {value!r} ({type(value).__name__})")
+
+
+def _canonical_value(value: Any) -> list[Any]:
+    # f90nml reads a one-element array back as a scalar, so every value is a
+    # list here: a written-then-read namelist hashes like the in-memory one.
+    values = value if isinstance(value, (list, tuple, np.ndarray)) else [value]
+    return [_canonical_scalar(item) for item in values]
+
+
+def calculation_identity_payload(namelist: Mapping[str, Any], nw: int, nh: int) -> dict[str, Any]:
+    """What a Green-table calculation identity is a hash of.
+
+    The inputs that decide EFUND's numbers, and nothing else:
+
+    * the grid size, which EFUND takes on its command line (``nw``, ``nh``);
+    * every ``mhdin.dat`` namelist group EFUND reads -- ``&machinein`` (counts),
+      ``&in5`` (box, flags, quadrature) and ``&in3`` (PF coil, vessel, flux
+      loop and probe geometry) -- with each value normalised (numbers as
+      floats, arrays as lists, trailing blanks stripped).
+
+    Left out: the :data:`EFIT_ONLY_GROUPS`, the comment header, the generator
+    executable, the machine-input file hashes and the build environment. The
+    last three are *provenance* (recorded in the table manifest), not identity:
+    a whole-file hash of ``VEST_static_geometry.json.gz`` changed when only the
+    wall moved (#965), which EFUND never reads. Unknown groups are kept, so an
+    input this module does not know about can only make two tables differ.
+    Element names (``fcname``, ``vsname``, ...) are kept as well: renaming a
+    coil forces a regeneration it may not need, but never lets two different
+    calculations share a key.
+    """
+    for name, value in (("nw", nw), ("nh", nh)):
+        if isinstance(value, bool) or not isinstance(value, Integral) or value <= 0:
+            raise ValueError(f"{name} must be a positive integer, got {value!r}")
+    groups: dict[str, dict[str, Any]] = {}
+    for group, values in namelist.items():
+        key = str(group).lower()
+        if key in EFIT_ONLY_GROUPS:
+            continue
+        if key in groups or isinstance(values, list):
+            raise ValueError(f"namelist group &{key} appears more than once; its identity would be ambiguous")
+        canonical: dict[str, Any] = {str(name).lower(): _canonical_value(item) for name, item in dict(values).items()}
+        # `rf(3:4) = ...` puts values at an offset f90nml keeps aside; without
+        # it two different arrays would hash alike.
+        offsets = {
+            str(name).lower(): [None if index is None else int(index) for index in indices]
+            for name, indices in (getattr(values, "start_index", None) or {}).items()
+            if any(index not in (None, 1) for index in indices)
+        }
+        if offsets:
+            canonical["__start_index__"] = dict(sorted(offsets.items()))
+        groups[key] = canonical
+    if not groups:
+        raise ValueError("the namelist has no group EFUND reads")
+    return {
+        "schema": CALCULATION_IDENTITY_SCHEMA,
+        "grid": {"nw": int(nw), "nh": int(nh)},
+        "namelist": {group: dict(sorted(groups[group].items())) for group in sorted(groups)},
+    }
+
+
+def calculation_identity(
+    namelist: Mapping[str, Any] | str | os.PathLike[str], nw: int, nh: int
+) -> str:
+    """SHA-256 of :func:`calculation_identity_payload`: the key of a Green table.
+
+    ``namelist`` is a parsed namelist (for example :func:`efund_namelist`'s) or
+    the path of an ``mhdin.dat``. Two tables with the same key were computed
+    from the same EFUND inputs; which executable computed them is provenance,
+    and whether two generations agree numerically is a separate, measured
+    question (:mod:`vaft.code.efit.tables`, #695).
+    """
+    if isinstance(namelist, (str, os.PathLike)):
+        namelist = f90nml.read(os.fspath(namelist))
+    payload = calculation_identity_payload(namelist, nw, nh)
+    text = json.dumps(payload, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def geometry_calculation_identity(geometry: EFUNDGeometry, config: EFUNDConfig) -> str:
+    """The identity of the table :func:`run_efund` would build for ``geometry`` and ``config``."""
+    return calculation_identity(efund_namelist(geometry, config), config.nw, config.nh)
+
+
+def table_calculation_identity(directory: str | os.PathLike[str]) -> str | None:
+    """The calculation identity of a table directory, from its ``mhdin.dat``.
+
+    The grid comes from the manifest's EFUND configuration or, for a directory
+    without one, from the single ``ec<nw><nh>.ddd`` suffix that splits evenly
+    (``129129``). ``None`` when the directory has no ``mhdin.dat`` or its grid
+    cannot be told.
+    """
+    root = Path(directory).expanduser()
+    mhdin = root / MHDIN_NAME
+    if not mhdin.is_file():
+        return None
+    grid = (((read_table_manifest(root) or {}).get("efund") or {}).get("config") or {}).get("grid") or {}
+    nw, nh = grid.get("nw"), grid.get("nh")
+    if nw is None or nh is None:
+        suffixes = {path.name[2:-4] for path in root.glob("ec*.ddd")}
+        if len(suffixes) != 1:
+            return None
+        (suffix,) = suffixes
+        if not suffix.isdigit() or len(suffix) % 2:
+            return None
+        half = len(suffix) // 2
+        nw, nh = int(suffix[:half]), int(suffix[half:])
+    return calculation_identity(mhdin, int(nw), int(nh))
+
+
 # --- outputs ---------------------------------------------------------------
 
 
@@ -750,6 +890,7 @@ def write_table_manifest(
             "argv": config.argv,
             "stack_size_kb": config.stack_size_kb,
             "input": {"name": MHDIN_NAME, "sha256": inputs.mhdin_sha256},
+            "calculation_identity": geometry_calculation_identity(inputs.geometry, config),
             "config": config.to_dict(),
             "config_sha256": config.sha256,
         },

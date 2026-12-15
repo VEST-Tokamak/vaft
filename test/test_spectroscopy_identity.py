@@ -60,6 +60,36 @@ def test_c_three_is_not_c_three_plus():
     assert parse_species("C3+").ionization_stage == 4
 
 
+@pytest.mark.parametrize(
+    "carbon_header, oxygen_header, expected",
+    [
+        ("C III Intensity [a.u.]", "O II Intensity [a.u.]", ("C2+", 2, "O+", 1)),
+        ("Carbon intensity", "Oxygen intensity", ("C3+", 3, "O2+", 2)),
+    ],
+)
+def test_doppler_workbook_uses_spectroscopic_charge_state(
+    monkeypatch, tmp_path, carbon_header, oxygen_header, expected,
+):
+    import pandas as pd
+
+    from vaft.machine_mapping.charge_exchange import read_doppler_single
+    from vaft.ods_access import get_path
+
+    columns = ["Frame Index", "Time [ms]", carbon_header, *range(3, 8), oxygen_header, *range(9, 14)]
+    workbook = pd.DataFrame([[1, 290.1, *([1.0] * 12)]], columns=columns)
+    monkeypatch.setattr(pd, "read_excel", lambda *args, **kwargs: workbook)
+    ods = {}
+    read_doppler_single(ods, 31653, data_root=tmp_path)
+
+    actual = tuple(
+        get_path(ods, f"charge_exchange.channel.0.ion.{ion}.{field}")
+        for ion in range(2)
+        for field in ("label", "z_ion")
+    )
+    assert actual == expected
+    assert get_path(ods, "charge_exchange.time")[0] == pytest.approx(0.2901)
+
+
 def test_charge_may_be_written_on_either_side_of_the_sign():
     assert parse_species("C2+") == parse_species("C+2")
 

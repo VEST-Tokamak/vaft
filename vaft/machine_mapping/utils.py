@@ -442,6 +442,15 @@ def _required_number(mapping: Mapping[str, Any], key: str, *, context: str) -> f
         raise VestConfigurationError(f"{context}: parameter {key!r} must be numeric") from exc
 
 
+#: Pressure units a VEST calibration may be stated in, and their value in Pa.
+#: The Torr factor is the one the main-gauge processing has always used.
+PRESSURE_UNIT_TO_PA: dict[str, float] = {
+    "Pa": 1.0,
+    "mbar": 100.0,
+    "Torr": 133.3223684211,
+}
+
+
 def validate_calibration(calibration: Mapping[str, Any]) -> None:
     """Validate a declarative, named VEST calibration definition."""
     if not isinstance(calibration, Mapping):
@@ -468,6 +477,17 @@ def validate_calibration(calibration: Mapping[str, Any]) -> None:
         if float(calibration["base"]) <= 0 or float(calibration["slope"]) == 0:
             raise VestConfigurationError(f"{context}: base must be positive and slope non-zero")
         return
+    if calibration_type == "penning_power_law":
+        # I = coefficient * P**exponent, P in `pressure_unit`; the input is the
+        # discharge current [A], inverted by vaft.process.barometry.
+        for key in ("coefficient", "exponent"):
+            if _required_number(calibration, key, context=context) <= 0:
+                raise VestConfigurationError(f"{context}: {key} must be positive")
+        if calibration.get("pressure_unit") not in PRESSURE_UNIT_TO_PA:
+            raise VestConfigurationError(
+                f"{context}: pressure_unit must be one of {sorted(PRESSURE_UNIT_TO_PA)}"
+            )
+        return
     raise VestConfigurationError(f"Unsupported VEST calibration type {calibration_type!r}")
 
 
@@ -476,6 +496,12 @@ def calibrate_vest_signal(data: Any, calibration: Mapping[str, Any]) -> np.ndarr
     validate_calibration(calibration)
     values = np.asarray(data, dtype=float)
     calibration_type = calibration["type"]
+    if calibration_type == "penning_power_law":
+        from vaft.process.barometry import penning_pressure_from_current
+
+        return penning_pressure_from_current(
+            values, float(calibration["coefficient"]), float(calibration["exponent"])
+        )
     if calibration_type == "linear":
         factor = float(calibration["factor"])
         return values * factor if calibration["operation"] == "multiply" else values / factor
@@ -1749,6 +1775,7 @@ __all__ = [
     "DischargeTimingPolicy",
     "CroppedRecord",
     "DiagnosticsTimePolicyTable",
+    "PRESSURE_UNIT_TO_PA",
     "MIN_BASELINE_S",
     "PLASMA_FEATURES_KEY",
     "PLASMA_TIMING_KEY",

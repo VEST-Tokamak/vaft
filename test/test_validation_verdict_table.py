@@ -43,7 +43,7 @@ def _quiet(function, *args, **kwargs):
 
 @pytest.fixture(scope="module")
 def sample():
-    return _quiet(vaft.omas.load, str(vaft.data.data_path("samples/39915/omas.json.gz")))
+    return _quiet(vaft.omas.load, str(vaft.data.sample_file(39915, "omas.json.gz")))
 
 
 @pytest.fixture(scope="module")
@@ -257,7 +257,7 @@ def test_the_imas_adapter_reaches_the_same_verdicts(table):
     imas = pytest.importorskip("imas")
     import vaft.imas
 
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     try:
         native = _quiet(vaft.imas.extract_equilibrium_table_validation, entry)
     finally:

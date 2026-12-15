@@ -528,13 +528,19 @@ def extract_plot_data(
 
 def list_samples() -> dict[str, Any]:
     """The packaged reference shots, with what each contains and whether its data is installed here."""
-    from vaft.data import available_samples, sample, sample_manifest
+    from vaft.data import available_samples, reference_resolver, sample_manifest
 
     rows = []
     for shot in available_samples():
         manifest = sample_manifest(shot)
+        # Locate without downloading or hashing: listing must stay cheap and
+        # offline even when the sample is fetchable from the Release (#2329).
+        omas = ((manifest.get("representations") or {}).get("omas") or {}).get("path")
         try:
-            installed = Path(sample(shot, representation="omas")).is_file()
+            installed = any(
+                loc.path == omas and loc.local_path is not None
+                for loc in reference_resolver.where(shot, verify_hash=False)
+            )
         except (FileNotFoundError, KeyError, ValueError):
             installed = False
         pipeline = manifest.get("pipeline", {}) if isinstance(manifest, dict) else {}

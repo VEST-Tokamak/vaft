@@ -738,10 +738,7 @@ def test_the_same_probe_is_rejected_on_the_other_packaged_shots(shot):
     import vaft
     import vaft.omas
 
-    try:
-        path = vaft.data.sample(shot, "imas")
-    except (ValueError, FileNotFoundError):  # repository-only artifact
-        pytest.skip(f"sample {shot} is not available in this checkout")
+    path = vaft.data.sample(shot, "imas")
     report = validate_magnetics_signals(vaft.omas.load(path))
     condemned = [
         q
@@ -873,9 +870,14 @@ def test_a_re_assessment_of_a_vest_product_keeps_its_recorded_fault():
     ods["dataset_description.data_entry.machine"] = "VEST"
     ods["dataset_description.data_entry.pulse"] = 34125
 
-    # The record is the machine's, not this ODS's: C4-04 (45) is recorded on
-    # every shot whether or not a synthetic ODS carries that many probes.
-    assert set(recorded_faults_for(ods)) == {("b_field_pol_probe", 35), ("b_field_pol_probe", 45)}
+    # The record is the machine's, not this ODS's: C4-04 (45) and H3-08 (25)
+    # are recorded on every shot whether or not a synthetic ODS carries that
+    # many probes.
+    assert set(recorded_faults_for(ods)) == {
+        ("b_field_pol_probe", 25),
+        ("b_field_pol_probe", 35),
+        ("b_field_pol_probe", 45),
+    }
     assert validate_magnetics_signals(ods)[35].valid_fraction == 0.0
     assert validate_magnetics_signals(ods, known_faults={})[35].valid_fraction == 1.0
 
@@ -1064,10 +1066,7 @@ def test_on_the_packaged_shots_only_c4_04_sits_at_the_rail(shot):
     import vaft
     import vaft.omas
 
-    try:
-        path = vaft.data.sample(shot, "omas")
-    except (ValueError, FileNotFoundError):  # repository-only artifact
-        pytest.skip(f"sample {shot} is not available in this checkout")
+    path = vaft.data.sample(shot, "omas")
     ods = vaft.omas.load(path)
     railed = [q.name for q in validate_magnetics_signals(ods) if "raw_rail" in _reasons(q)]
     assert railed == ["MagneticFieldProbe_C4-04"]

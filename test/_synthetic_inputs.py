@@ -53,6 +53,30 @@ def make_nbi(_sample: ODS) -> ODS:
     return out
 
 
+def make_nbi_geometry(_sample: ODS) -> ODS:
+    from vaft.machine_mapping.nbi import nbi
+
+    ods = ODS()
+    nbi(ods)
+    return ods
+
+
+def make_nbi_scope(sample: ODS) -> ODS:
+    ods = make_nbi_geometry(sample)
+    ods["nbi.code.name"] = "vaft.machine_mapping.nbi"
+    ods["nbi.code.parameters"] = json.dumps({"shot": 43873, "sha256": "a" * 64})
+    return ods
+
+
+def make_nbi_daq(sample: ODS) -> ODS:
+    ods = make_nbi_geometry(sample)
+    ods["nbi.code.name"] = "vaft.machine_mapping.nbi.legacy_daq"
+    ods["nbi.code.parameters"] = json.dumps({"shot": 24560})
+    ods["dataset_description.data_entry.pulse"] = 24560
+    ods["dataset_description.data_entry.machine"] = "VEST"
+    return ods
+
+
 # ---------------------------------------------------------------------------
 # interferometer_spectrogram -- no test builds a channel (test_spectrogram_methods.py
 # only checks the option is honoured); shape from _build_interferometer_spectrogram.
@@ -107,7 +131,7 @@ def make_impa_composed(sample: ODS) -> ODS:
         from vaft.database.composition import impa_channels
         from vaft.omas.vest_upstream import build_impa_ods
 
-        raw = resources.data_path(f"samples/{shot}/source/vest_{shot}_daq_raw.json.gz")
+        raw = resources.sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz")
         with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings():
             warnings.simplefilter("ignore")
             impa, _ = build_impa_ods(shot=shot, raw_source=raw, tstart=0.26, tend=0.36, dt=4e-5)
@@ -446,6 +470,9 @@ SYNTHETIC: dict[str, Callable[[ODS], ODS]] = {
     "nbi_profile_electron_heating": make_nbi,
     "nbi_profile_ion_heating": make_nbi,
     "nbi_profile_current_drive": make_nbi,
+    "nbi_geometry_topview": make_nbi_geometry,
+    "nbi_time_scope": make_nbi_scope,
+    "nbi_time_daq": make_nbi_daq,
     "interferometer_spectrogram": make_interferometer,
     "passive_structure_time_current": make_eddy_solved,
     "current_overview_reconstruction": make_eddy_solved,
