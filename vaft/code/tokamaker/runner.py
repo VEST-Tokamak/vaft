@@ -35,22 +35,86 @@ _log = logging.getLogger(__name__)
 SIDECAR_NAME = "tokamaker_result.json"
 
 
-def _json_safe(value: Any) -> Any:
+def _json_safe(value: Any, *, finite_only: bool = False) -> Any:
     if isinstance(value, dict):
-        return {str(k): _json_safe(v) for k, v in value.items()}
+        return {str(k): _json_safe(v, finite_only=finite_only) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [_json_safe(v) for v in value]
+        return [_json_safe(v, finite_only=finite_only) for v in value]
     if isinstance(value, np.ndarray):
-        return [_json_safe(v) for v in value.tolist()]
+        return _json_safe(value.tolist(), finite_only=finite_only)
     if isinstance(value, (np.floating, np.integer, np.bool_)):
-        return value.item()
+        value = value.item()
+    if finite_only and isinstance(value, (float, np.floating)):
+        return _finite_scalar(value)
     return value
 
 
 def _write_sidecar(workdir: Path, payload: dict[str, Any]) -> Path:
     path = workdir / SIDECAR_NAME
-    path.write_text(json.dumps(_json_safe(payload), indent=2, sort_keys=True), encoding="utf-8")
+    # Legacy fields retain NaN and infinities, even for values also in diagnostics.
+    data = {key: _json_safe(value, finite_only=(key == "target_diagnostics"))
+            for key, value in payload.items()}
+    path.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
     return path
+
+
+def _finite_scalar(value: Any) -> float | None:
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
+        return None
+    try:
+        value = float(value)
+    except OverflowError:
+        return None
+    return value if np.isfinite(value) else None
+
+
+def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: bool) -> dict[str, Any]:
+    """Compare post-solve observations with the non-seed set_targets kwargs."""
+    stats = sidecar.get("stats")
+    axis = sidecar.get("o_point")
+    ip = stats.get("Ip") if isinstance(stats, dict) else None
+    r = axis[0] if isinstance(axis, list) and axis else None
+    z = axis[1] if isinstance(axis, list) and len(axis) > 1 else None
+    # OFT 26.9 samples P_ax at psi_N=0.001, not the axis. q_95 does not
+    # measure the FF'/P' current split. Neither supports a target residual.
+    observations = {
+        "Ip": ("A", "stats.Ip", ip),
+        "R0": ("m", "o_point[0]", r),
+        "V0": ("m", "o_point[1]", z),
+        "Z0": ("m", "o_point[1]", z),
+        "pax": ("Pa", None, None),
+        "Ip_ratio": ("1", None, None),
+    }
+    evidence = {}
+    for name in requested.keys() | (prescribed or {}).keys():
+        unit, source, value = observations.get(name, (None, None, None))
+        entry = {"unit": unit, "source": source, "status": "unavailable",
+                 "achieved": None, "residual": None}
+        evidence[name] = entry
+        if prescribed is None:
+            entry["reason"] = "setter_failed" if setter_attempted else "setter_not_reached"
+        elif name not in prescribed:
+            entry["reason"] = "not_prescribed"
+        elif name == "Z0" and prescribed.get("V0") is not None:
+            # OFT replaces Z0 with V0 even when V0 is zero.
+            entry["reason"] = "overridden_by_V0"
+        elif not sidecar["converged"]:
+            entry["reason"] = "solve_failed"
+        elif source is None:
+            entry["reason"] = "unsupported_observation"
+        elif (target := _finite_scalar(prescribed[name])) is None:
+            entry["reason"] = "invalid_prescription"
+        elif (achieved := _finite_scalar(value)) is None:
+            entry["reason"] = "missing_or_nonfinite_observation"
+        elif not np.isfinite(achieved - target):
+            entry["reason"] = "nonfinite_residual"
+        else:
+            entry.update(status="available", achieved=achieved, residual=achieved - target)
+    return {
+        "requested": requested, "prescribed": prescribed, "evidence": evidence,
+        "residual_convention": "achieved - prescribed",
+        "native_enforcement": "unassessed", "tolerance": "unassessed", "acceptance": "unassessed",
+    }
 
 
 # --------------------------------------------------------------------------- #
@@ -413,11 +477,14 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     error = ""
     verified_error = None
     verified_dir = inputs.workdir / "verified_free"
+    requested = dict(inputs.targets)
+    setter_attempted = False
+    prescribed = None
     sidecar: dict[str, Any] = {
         "converged": False,
         "shot": shot,
         "time_s": inputs.time,
-        "targets": dict(inputs.targets),
+        "targets": requested,
         "coil_currents_A": dict(inputs.coil_currents),
         "f0": inputs.f0,
         "cocos": config.eqdsk_cocos,
@@ -440,7 +507,9 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         from .profiles import profiles_for_config, profile_targets
         profiles = profiles_for_config(config)
         effective_targets = profile_targets(profiles, inputs.targets)
+        setter_attempted = True
         mygs.set_targets(**effective_targets)
+        prescribed = dict(effective_targets)
         _apply_profiles(oft, mygs, config, profiles)
         sidecar["targets"] = effective_targets
         sidecar["profile_mode"] = config.profile_mode
@@ -470,16 +539,17 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         mygs.solve()
 
         sidecar["converged"] = True
-        sidecar["stats"] = mygs.get_stats()
+        # Native views can change in place during frozen verification or reset.
+        sidecar["stats"] = _json_safe(mygs.get_stats())
         if profiles is not None:
             from .profiles import source_profile_diagnostics
-            sidecar["source_profiles"] = source_profile_diagnostics(mygs, profiles)
+            sidecar["source_profiles"] = _json_safe(source_profile_diagnostics(mygs, profiles))
         # vessel regions run as 1 A coils; their real currents are vessel_currents_A
         sidecar["coil_currents_A"] = {
             name: value for name, value in dict(mygs.get_coil_currents()[0]).items()
             if name not in inputs.vessel_loop_currents
         }
-        sidecar["o_point"] = mygs.o_point
+        sidecar["o_point"] = _json_safe(mygs.o_point)
         sidecar.update(_boundary_state(mygs))
         sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
         _save_eqdsk(mygs, gpath, config, f"# {shot} {ctime}ms")
@@ -509,7 +579,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 ):
                     raise RuntimeError("PF currents changed during frozen verification")
                 verified_sidecar.update(converged=True, coil_currents_A=realized,
-                                        stats=mygs.get_stats(), o_point=mygs.o_point)
+                                        stats=_json_safe(mygs.get_stats()), o_point=_json_safe(mygs.o_point))
                 verified_sidecar.update(_boundary_state(mygs))
                 verified_sidecar.update(_native_active_x_points(mygs))
                 verified_sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
@@ -517,6 +587,8 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             except Exception as exc:
                 verified_error = str(exc)
                 verified_sidecar["error"] = verified_error
+            verified_sidecar["target_diagnostics"] = _target_diagnostics(
+                verified_sidecar, requested, prescribed, setter_attempted=setter_attempted)
             _write_sidecar(verified_dir, verified_sidecar)
     except Exception as exc:
         error = str(exc)
@@ -528,6 +600,8 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         except Exception:  # pragma: no cover - defensive
             _log.warning("TokaMaker reset failed; the kernel may need a restart", exc_info=True)
 
+    sidecar["target_diagnostics"] = _target_diagnostics(
+        sidecar, requested, prescribed, setter_attempted=setter_attempted)
     _write_sidecar(inputs.workdir, sidecar)
 
     result = collect_tokamaker_outputs(inputs.workdir, config)
