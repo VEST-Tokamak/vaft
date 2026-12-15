@@ -98,6 +98,7 @@ def test_require_five_return_values(profiles, solver, result):
         (np.ones(4, dtype=complex), "real numeric"),
         (np.ones(4, dtype=bool), "real numeric"),
         (["1"] * 4, "real numeric"),
+        (np.ma.array([0.0, 0.125, 0.7, 1.0], mask=[True, False, False, False]), "masked"),
         ([1.0, 2.0, 3.0, np.nan], "finite"),
         ([1.0, 2.0, np.inf, 0.0], "finite"),
         ([-np.inf, 2.0, 3.0, 0.0], "finite"),
@@ -109,10 +110,35 @@ def test_reject_invalid_vector_before_arithmetic(profiles, solver, index, name, 
         source_profile_diagnostics(solver, profiles)
 
 
+def test_accept_unmasked_vectors(profiles, solver):
+    values = solver.get_profiles.return_value
+    values[:] = [np.ma.array(v, mask=False) for v in values]
+    diagnostics = source_profile_diagnostics(solver, profiles)
+    np.testing.assert_array_equal(diagnostics["realized_native_pprime"], [8.0, 6.0, 2.0, 0.0])
+
+
 def test_reject_overflow_from_finite_f_and_fprime(profiles, solver):
     solver.get_profiles.return_value[1][1] = np.finfo(float).max
     with np.errstate(over="raise"), pytest.raises(ValueError, match=r"F\*Fprime.*finite"):
         source_profile_diagnostics(solver, profiles)
+
+
+def test_reject_product_underflow_to_zero(profiles, solver):
+    values = solver.get_profiles.return_value
+    values[1][1], values[2][1] = 1e-200, 1e-180
+    with np.errstate(all="raise"), pytest.raises(ValueError, match=r"F\*Fprime.*underflow"):
+        source_profile_diagnostics(solver, profiles)
+
+
+def test_preserve_signed_zeros_and_subnormal_product(profiles, solver):
+    solver.get_profiles.return_value[1:3] = [
+        np.array([-0.0, 1e-150, 2.0, -2.0]),
+        np.array([1.0, 1e-167, 0.0, -0.0]),
+    ]
+    with np.errstate(all="raise"):
+        product = source_profile_diagnostics(solver, profiles)["realized_native_ffprime"]
+    np.testing.assert_array_equal(product, [-0.0, 1e-317, 0.0, 0.0])
+    np.testing.assert_array_equal(np.signbit(product), [True, False, False, False])
 
 
 def test_integer_vectors_multiply_without_wraparound(profiles, solver):

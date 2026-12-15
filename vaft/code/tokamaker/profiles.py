@@ -148,6 +148,8 @@ def profile_targets(profiles: TokaMakerProfiles | None, targets: Mapping[str, fl
 
 def _diagnostic_vector(name, values, shape):
     """Validate and detach a returned profile from solver-owned storage."""
+    if np.ma.is_masked(values):
+        raise ValueError(f"get_profiles {name} must not contain masked values")
     try:
         vector = np.array(values, copy=True)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -180,10 +182,13 @@ def source_profile_diagnostics(solver, profiles: TokaMakerProfiles) -> dict[str,
 
     # Integer multiplication can wrap to a finite but incorrect value.
     dtype = np.float64 if np.result_type(f, fp).kind in "iu" else None
-    with np.errstate(over="ignore", invalid="ignore"):
+    with np.errstate(over="ignore", invalid="ignore", under="ignore"):
         ffp = np.multiply(f, fp, dtype=dtype)
     if not np.isfinite(ffp).all():
         raise ValueError("get_profiles F*Fprime must be finite on the requested grid")
+    # Inexact subnormal products can also signal underflow. Keep them if nonzero.
+    if np.any((ffp == 0) & (f != 0) & (fp != 0)):
+        raise ValueError("get_profiles F*Fprime underflowed to zero on the requested grid")
 
     return {"psi_n": x, "requested_native_pprime": profiles.pprime.copy(),
             "requested_native_ffprime": profiles.ffprime.copy(),
