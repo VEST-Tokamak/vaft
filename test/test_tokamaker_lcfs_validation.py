@@ -777,6 +777,33 @@ def test_checked_scan_reruns_only_case_with_invalid_gfile_name(tmp_path, monkeyp
     assert eqdsk.read_geqdsk(resumed.gfile)["CURRENT"] == 15000
 
 
+@pytest.mark.parametrize("output", [None, b""], ids=["missing", "empty"])
+def test_fresh_unchecked_scan_requires_nonempty_gfile(tmp_path, monkeypatch, output):
+    fake = _fake_exports(monkeypatch, -12)
+    save = fake.save_eqdsk
+    paths = []
+
+    def export(self, filename, **kwargs):
+        paths.append(Path(filename))
+        if len(paths) > 1:
+            save(self, filename, **kwargs)
+        elif output is not None:
+            paths[0].write_bytes(output)
+
+    fake.save_eqdsk = export
+    scan = _scan(tmp_path, monkeypatch, TokaMakerConfig())
+    failed, following = scan.run().cases
+    record = json.loads(failed.manifest.read_text())
+    assert record["status"] == "failed" and not failed.ok
+    assert failed.gfile is None and record["gfile"] is None
+    assert record["gs_converged"] is True
+    assert failed.achieved["Ip"] == record["achieved"]["Ip"] == 51000
+    assert (paths[0].read_bytes() if paths[0].exists() else None) == output
+    assert following.ok and following.gfile == paths[1]
+    assert following.gfile.stat().st_size > 0
+    assert not outputs._lcfs_record(following.gfile).exists()
+
+
 def test_unchecked_scan_preview_skips_lcfs_validation(tmp_path, monkeypatch):
     make_fake_oft(monkeypatch)
     scan = _scan(tmp_path, monkeypatch, TokaMakerConfig())

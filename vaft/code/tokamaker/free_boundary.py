@@ -742,6 +742,8 @@ class FreeBoundaryScan:
                 result.solver_diverted = None if diverted is None else bool(diverted)
                 gfile = case.workdir / f"g{shot:06d}.{ctime:05d}"
                 digest = _save_eqdsk(mygs, gfile, self.config, f"# {shot} {ctime}ms")
+                if not gfile.is_file() or gfile.stat().st_size == 0:
+                    raise RuntimeError(f"OFT did not write a nonempty g-file at {gfile}")
                 report = classify_boundary(gfile, **self.classify_kwargs)
                 result.gfile = gfile
                 result.topology = report.to_dict()
