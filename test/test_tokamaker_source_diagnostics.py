@@ -1,0 +1,129 @@
+"""Offline contracts for the adapter's source profile diagnostics."""
+
+from unittest.mock import Mock
+
+import numpy as np
+import pytest
+
+from vaft.code.tokamaker.profiles import TokaMakerProfiles, source_profile_diagnostics
+
+
+@pytest.fixture
+def profiles():
+    return TokaMakerProfiles(
+        psi_n=np.array([0.0, 0.125, 0.7, 1.0]),
+        pprime=np.array([1.0, 0.75, 0.25, 0.0]),
+        ffprime=np.array([0.0, -1.0, 0.5, 0.0]),
+        axis_pressure_Pa=24.0,
+        edge_pressure_Pa=3.0,
+        ip_A=12000.0,
+    )
+
+
+@pytest.fixture
+def solver(profiles):
+    solver = Mock()
+    solver.get_profiles.return_value = [
+        profiles.psi_n.copy(),
+        np.array([-2.0, -3.0, -4.0, -5.0]),
+        np.array([0.0, 2.0, -0.75, 0.0]),
+        np.array([24.0, 18.0, 7.0, 0.0]),
+        np.array([8.0, 6.0, 2.0, 0.0]),
+    ]
+    return solver
+
+
+def test_nonuniform_grid_native_values_and_snapshot_lifetime(profiles, solver):
+    diagnostics = source_profile_diagnostics(solver, profiles)
+    solver.get_profiles.assert_called_once()
+    (request,) = solver.get_profiles.call_args.args
+    np.testing.assert_array_equal(request, profiles.psi_n)
+    assert not np.shares_memory(request, profiles.psi_n)
+
+    request.fill(-1)
+    for buffer in solver.get_profiles.return_value:
+        buffer.fill(-2)
+    for table in (profiles.psi_n, profiles.pprime, profiles.ffprime):
+        table.fill(-3)
+
+    expected = {
+        "psi_n": [0.0, 0.125, 0.7, 1.0],
+        "requested_native_pprime": [1.0, 0.75, 0.25, 0.0],
+        "requested_native_ffprime": [0.0, -1.0, 0.5, 0.0],
+        "realized_native_pprime": [8.0, 6.0, 2.0, 0.0],
+        "realized_native_ffprime": [0.0, -6.0, 3.0, 0.0],
+        "realized_pressure_Pa": [24.0, 18.0, 7.0, 0.0],
+        "target_relative_axis_pressure_Pa": 24.0,
+        "target_edge_pressure_Pa": 3.0,
+        "target_Ip_A": 12000.0,
+    }
+    assert diagnostics.keys() == expected.keys()
+    for name, value in expected.items():
+        np.testing.assert_array_equal(diagnostics[name], value)
+
+
+@pytest.mark.parametrize("alias", [False, True])
+def test_reject_changed_grid_even_if_solver_mutates_and_echoes_request(profiles, solver, alias):
+    original = profiles.psi_n.copy()
+    values = solver.get_profiles.return_value
+
+    def changed_grid(request):
+        grid = request if alias else request.copy()
+        grid[1] = np.nextafter(grid[1], 1.0)
+        return grid, *values[1:]
+
+    solver.get_profiles.side_effect = changed_grid
+    with pytest.raises(ValueError, match="psi_n.*exactly"):
+        source_profile_diagnostics(solver, profiles)
+    np.testing.assert_array_equal(profiles.psi_n, original)
+
+
+@pytest.mark.parametrize("result", [None, (0,) * 4, (0,) * 6])
+def test_require_five_return_values(profiles, solver, result):
+    solver.get_profiles.return_value = result
+    with pytest.raises(ValueError, match="get_profiles.*5 vectors"):
+        source_profile_diagnostics(solver, profiles)
+
+
+@pytest.mark.parametrize(
+    "index,name", list(enumerate(("psi_n", "F", "Fprime", "pressure", "pprime")))
+)
+@pytest.mark.parametrize(
+    "bad,reason",
+    [
+        (1.0, "shape"),
+        (np.ones(1), "shape"),
+        (np.ones((4, 1)), "shape"),
+        (np.ones(5), "shape"),
+        (np.ones(4, dtype=complex), "real numeric"),
+        (np.ones(4, dtype=bool), "real numeric"),
+        (["1"] * 4, "real numeric"),
+        ([1.0, 2.0, 3.0, np.nan], "finite"),
+        ([1.0, 2.0, np.inf, 0.0], "finite"),
+        ([-np.inf, 2.0, 3.0, 0.0], "finite"),
+    ],
+)
+def test_reject_invalid_vector_before_arithmetic(profiles, solver, index, name, bad, reason):
+    solver.get_profiles.return_value[index] = bad
+    with pytest.raises(ValueError, match=rf"get_profiles {name} .*{reason}"):
+        source_profile_diagnostics(solver, profiles)
+
+
+def test_reject_overflow_from_finite_f_and_fprime(profiles, solver):
+    solver.get_profiles.return_value[1][1] = np.finfo(float).max
+    with np.errstate(over="raise"), pytest.raises(ValueError, match=r"F\*Fprime.*finite"):
+        source_profile_diagnostics(solver, profiles)
+
+
+def test_integer_vectors_multiply_without_wraparound(profiles, solver):
+    solver.get_profiles.return_value[1:3] = [np.full(4, 100, dtype=np.int8)] * 2
+    diagnostics = source_profile_diagnostics(solver, profiles)
+    np.testing.assert_array_equal(diagnostics["realized_native_ffprime"], [10000] * 4)
+
+
+def test_preserve_backend_exception(profiles, solver):
+    error = ValueError("backend failed while sampling")
+    solver.get_profiles.side_effect = error
+    with pytest.raises(ValueError) as caught:
+        source_profile_diagnostics(solver, profiles)
+    assert caught.value is error

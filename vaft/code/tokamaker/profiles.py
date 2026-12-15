@@ -146,12 +146,48 @@ def profile_targets(profiles: TokaMakerProfiles | None, targets: Mapping[str, fl
     return result
 
 
+def _diagnostic_vector(name, values, shape):
+    """Validate and detach a returned profile from solver-owned storage."""
+    try:
+        vector = np.array(values, copy=True)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"get_profiles {name} must be a real numeric vector of shape {shape}") from exc
+    if vector.ndim != 1 or vector.shape != shape:
+        raise ValueError(f"get_profiles {name} must be 1D with shape {shape}, got {vector.shape}")
+    if vector.dtype.kind not in "iuf":
+        raise ValueError(f"get_profiles {name} must be real numeric, got {vector.dtype}")
+    if not np.isfinite(vector).all():
+        raise ValueError(f"get_profiles {name} must contain only finite values")
+    return vector
+
+
 def source_profile_diagnostics(solver, profiles: TokaMakerProfiles) -> dict[str, Any]:
-    """Record requested shape and actual native derivatives after the solve."""
-    x, f, fp, pressure, pp = solver.get_profiles(profiles.psi_n)
-    return {"psi_n": x, "requested_native_pprime": profiles.pprime,
-            "requested_native_ffprime": profiles.ffprime,
-            "realized_native_pprime": pp, "realized_native_ffprime": f * fp,
+    """Snapshot requested shapes and realized sources on the exact requested grid."""
+    grid = profiles.psi_n
+    result = solver.get_profiles(grid.copy())
+    try:
+        x, f, fp, pressure, pp = result
+    except (TypeError, ValueError) as exc:
+        raise ValueError("get_profiles must return 5 vectors (psi_n, F, Fprime, pressure, pprime)") from exc
+
+    x = _diagnostic_vector("psi_n", x, grid.shape)
+    if not np.array_equal(x, grid):
+        raise ValueError("get_profiles psi_n must exactly match the requested grid")
+    f = _diagnostic_vector("F", f, grid.shape)
+    fp = _diagnostic_vector("Fprime", fp, grid.shape)
+    pressure = _diagnostic_vector("pressure", pressure, grid.shape)
+    pp = _diagnostic_vector("pprime", pp, grid.shape)
+
+    # Integer multiplication can wrap to a finite but incorrect value.
+    dtype = np.float64 if np.result_type(f, fp).kind in "iu" else None
+    with np.errstate(over="ignore", invalid="ignore"):
+        ffp = np.multiply(f, fp, dtype=dtype)
+    if not np.isfinite(ffp).all():
+        raise ValueError("get_profiles F*Fprime must be finite on the requested grid")
+
+    return {"psi_n": x, "requested_native_pprime": profiles.pprime.copy(),
+            "requested_native_ffprime": profiles.ffprime.copy(),
+            "realized_native_pprime": pp, "realized_native_ffprime": ffp,
             "realized_pressure_Pa": pressure,
             "target_relative_axis_pressure_Pa": profiles.axis_pressure_Pa,
             "target_edge_pressure_Pa": profiles.edge_pressure_Pa,
