@@ -85,32 +85,101 @@ def parsed(monkeypatch):
 
 @pytest.mark.parametrize("cocos,sign", [(2, -1), (7, 1)])
 @pytest.mark.parametrize("convention,edge", [(0, 1.0), (1, 0.0)])
-def test_save_checks_exact_active_edge_after_untruncated_write(tmp_path, cocos, sign, convention, edge):
-    solver = _solver()
+@pytest.mark.parametrize("pp,fp,file_pp,file_ffp", [
+    (12.0, 3.0, 12.0000005, -5.9999998),  # distinguish the file values from the live sample
+    (0.0, 0.0, 0.0, 0.0),
+])
+def test_save_checks_exact_active_edge_after_untruncated_write(
+    tmp_path, monkeypatch, cocos, sign, convention, edge, pp, fp, file_pp, file_ffp
+):
+    monkeypatch.setitem(sys.modules, "OpenFUSIONToolkit", SimpleNamespace(__version__="26.9.dev412"))
+    config = replace(CHECK, eqdsk_cocos=np.int64(cocos), eqdsk_lcfs_pad=np.float32(0.03125),
+                     eqdsk_nr=np.int64(4), eqdsk_nz=np.int64(3))
+    solver = _solver(pp=pp, fp=fp)
     solver.psi_convention = 1 - convention  # stale parent setting
-    solver._tMaker_equil = SimpleNamespace(psi_convention=convention)
+    solver._tMaker_equil = SimpleNamespace(psi_convention=np.int64(convention))
     path = tmp_path / "g"
     calls = []
 
     def save(filename, **kwargs):
         assert kwargs["truncate_eq"] is False and kwargs["cocos"] == cocos
-        _write(filename, sign * 12, sign * -6, SIMAG=sign * 0.75, SIBRY=sign * 0.25)
+        assert (kwargs["nr"], kwargs["nz"], kwargs["lcfs_pad"]) == (4, 3, 0.03125)
+        _write(filename, sign * file_pp, sign * file_ffp, SIMAG=sign * 0.75000001, SIBRY=sign * 0.24999999)
         calls.append(path.read_bytes())
+
+    sample = solver.get_profiles
 
     def profiles(psi):
         np.testing.assert_array_equal(psi, [edge])
         calls.append("profiles")
-        return _solver().get_profiles(psi)
+        return sample(psi)
 
     solver.save_eqdsk, solver.get_profiles = save, profiles
-    _save_eqdsk(solver, path, replace(CHECK, eqdsk_cocos=cocos), "test")
+    digest = _save_eqdsk(solver, path, config, "test")
     assert calls == [path.read_bytes(), "profiles"]
+    assert digest == hashlib.sha256(calls[0]).hexdigest()
+    verdict = json.loads(outputs._lcfs_record(path).read_text())
+    assert verdict == {
+        "accepted": True,
+        "sha256": digest,
+        "validation": {
+            "oft_version": "26.9.dev412",
+            "psi_convention": convention,
+            "sample_psi_n": edge,
+            "writer_cocos": cocos,
+            "truncate_eq": False,
+            "nr": 4,
+            "nz": 3,
+            "lcfs_pad": 0.03125,
+            "rtol": 2**-24 + 5e-9,
+            "atol": 0.0,
+            "comparisons": {
+                "SIMAG": {"expected": sign * 0.75, "observed": sign * 0.75000001, "unit": "Wb/rad"},
+                "SIBRY": {"expected": sign * 0.25, "observed": sign * 0.24999999, "unit": "Wb/rad"},
+                "PPRIME": {"expected": sign * pp, "observed": sign * file_pp, "unit": "Pa/(Wb/rad)"},
+                "FFPRIM": {"expected": sign * -2 * fp, "observed": sign * file_ffp, "unit": "(T m)^2/(Wb/rad)"},
+            },
+        },
+    }
+
+
+def test_identical_overwrite_refreshes_evidence_and_invalidates_on_failure(tmp_path, monkeypatch):
+    monkeypatch.delitem(sys.modules, "OpenFUSIONToolkit", raising=False)
+    path = tmp_path / "g"
+    record = outputs._lcfs_record(path)
+    solver = _solver()
+    solver.save_eqdsk = lambda filename, **kw: _write(filename)
+    digest = _save_eqdsk(solver, path, CHECK, "first")
+    first = json.loads(record.read_text())["validation"]
+    assert first["oft_version"] == "unknown" and "OpenFUSIONToolkit" not in sys.modules
+    assert first["psi_convention"] == 0 and first["sample_psi_n"] == 1.0
+
+    solver.psi_convention = 1
+    assert _save_eqdsk(solver, path, CHECK, "second") == digest
+    assert json.loads(record.read_text())["validation"] == {
+        **first, "psi_convention": 1, "sample_psi_n": 0.0,
+    }
+    solver.get_profiles = _solver(pp=0).get_profiles
+    with pytest.raises(_LCFSValidationError, match="PPRIME"):
+        _save_eqdsk(solver, path, CHECK, "rejected")
+    assert hashlib.sha256(path.read_bytes()).hexdigest() == digest
+    assert json.loads(record.read_text()) == {"accepted": False}
+
+
+def test_nonfinite_evidence_cannot_produce_an_accepted_record(tmp_path):
+    path = tmp_path / "g"
+    solver = _solver()
+    solver.save_eqdsk = lambda filename, **kw: _write(filename)
+    with pytest.raises(ValueError):
+        _save_eqdsk(solver, path, replace(CHECK, eqdsk_lcfs_pad=np.nan), "test")
+    assert json.loads(outputs._lcfs_record(path).read_text()) == {"accepted": False}
 
 
 def test_disabled_save_needs_no_solver_metadata_or_parsing(tmp_path):
     solver = SimpleNamespace(save_eqdsk=lambda path, **kw: Path(path).write_bytes(b"raw"))
     _save_eqdsk(solver, tmp_path / "g", TokaMakerConfig(), "legacy")
     assert (tmp_path / "g").read_bytes() == b"raw"
+    assert not outputs._lcfs_record(tmp_path / "g").exists()
 
 
 @pytest.mark.parametrize("pp,ffp,bad", [
@@ -293,6 +362,7 @@ def test_reused_directory_tracks_exact_export_and_same_name_rewrites(tmp_path, m
 
     # An unchecked overwrite is usable in legacy mode only.
     assert run_tokamaker(inputs, TokaMakerConfig()).gfile == path
+    assert not outputs._lcfs_record(path).exists()
     assert collect_tokamaker_outputs(tmp_path).gfile == path
     assert collect_tokamaker_outputs(tmp_path, CHECK).gfile is None
     parsed.clear()
@@ -347,7 +417,16 @@ def test_accepted_verdict_cannot_cover_a_replaced_file_or_noop_write(tmp_path, m
     failed = run_tokamaker(inputs, CHECK)
     assert not failed.ok and failed.scalars["converged"]
     assert path.read_bytes() == raw and not parsed
+    assert json.loads(outputs._lcfs_record(path).read_text()) == {"accepted": False}
     assert collect_tokamaker_outputs(tmp_path).gfile is None
+
+
+def test_legacy_accepted_verdict_still_requires_matching_run_digest(tmp_path):
+    path = _write(tmp_path / "g")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    outputs._lcfs_record(path).write_text(json.dumps({"accepted": True, "sha256": digest}))
+    assert outputs._usable_gfile(path, require_validation=True, run={"gfile_sha256": digest})
+    assert not outputs._usable_gfile(path, require_validation=True, run={"gfile_sha256": "0" * 64})
 
 
 @pytest.mark.parametrize("stability_first", [False, True])

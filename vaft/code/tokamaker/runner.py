@@ -296,6 +296,7 @@ class _LCFSValidationError(ValueError):
 # OFT 26.9 rounds to REAL4 and then writes E16.9. Use file units and no
 # absolute tolerance: even a tiny nonzero derivative lost to zero must fail.
 _EQDSK_RTOL = 2**-24 + 5e-9
+_EQDSK_TRUNCATE = False
 
 
 def _finite_array(name, value, shape):
@@ -327,14 +328,17 @@ def _check_eqdsk_records(path: Path, nr: int) -> None:
                     raise ValueError(f"{name} record expected {expected} numbers, observed {count}")
 
 
-def _validate_eqdsk_lcfs(mygs, path: Path, config: TokaMakerConfig) -> None:
-    """Compare the untruncated OFT export with the live solver before reset.
+def _validate_eqdsk_lcfs(mygs, path: Path, config: TokaMakerConfig) -> dict[str, Any]:
+    """Return the comparisons of the untruncated export with the live solver before reset.
 
     This checks only the writer's flux and derivative signs for cocos=2/7.
     It cannot establish the COCOS convention of the entire file.
     """
     cocos = config.eqdsk_cocos
     convention = None
+    version = getattr(sys.modules.get("OpenFUSIONToolkit"), "__version__", None)
+    if not isinstance(version, str) or not version.strip() or version.startswith("@CMAKE_PROJECT_VERSION@"):
+        version = "unknown"
     try:
         from vaft.data.eqdsk import read_geqdsk
 
@@ -380,19 +384,34 @@ def _validate_eqdsk_lcfs(mygs, path: Path, config: TokaMakerConfig) -> None:
             raise ValueError(f"unrepresentable F*Fprime from F={f}, Fprime={fp}")
 
         mismatches = []
-        for name, native, observed in (
-            ("SIMAG", axis, simag),
-            ("SIBRY", boundary, sibry),
-            ("PPRIME", pp, _finite_array("PPRIME", data["PPRIME"], (nr,))[-1]),
-            ("FFPRIM", ffp, _finite_array("FFPRIM", data["FFPRIM"], (nr,))[-1]),
+        comparisons = {}
+        for name, native, observed, unit in (
+            ("SIMAG", axis, simag, "Wb/rad"),
+            ("SIBRY", boundary, sibry, "Wb/rad"),
+            ("PPRIME", pp, _finite_array("PPRIME", data["PPRIME"], (nr,))[-1], "Pa/(Wb/rad)"),
+            ("FFPRIM", ffp, _finite_array("FFPRIM", data["FFPRIM"], (nr,))[-1], "(T m)^2/(Wb/rad)"),
         ):
             expected = sign * float(native)
-            if abs(float(observed) - expected) > _EQDSK_RTOL * abs(expected):
-                mismatches.append(f"{name} expected {expected}, observed {float(observed)}")
+            observed = float(observed)
+            comparisons[name] = {"expected": expected, "observed": observed, "unit": unit}
+            if abs(observed - expected) > _EQDSK_RTOL * abs(expected):
+                mismatches.append(f"{name} expected {expected}, observed {observed}")
         if mismatches:
             raise ValueError(", ".join(mismatches))
+        return {
+            "oft_version": version,
+            "psi_convention": int(convention),
+            "sample_psi_n": edge,
+            "writer_cocos": int(cocos),
+            "truncate_eq": _EQDSK_TRUNCATE,
+            "nr": int(nr),
+            "nz": int(nz),
+            "lcfs_pad": float(config.eqdsk_lcfs_pad),
+            "rtol": _EQDSK_RTOL,
+            "atol": 0.0,
+            "comparisons": comparisons,
+        }
     except Exception as exc:
-        version = getattr(sys.modules.get("OpenFUSIONToolkit"), "__version__", "unknown")
         raise _LCFSValidationError(
             f"LCFS validation failed after GS convergence for {path} (OFT {version}, cocos={cocos}, "
             f"active psi_convention={convention}, truncate_eq=False): {exc}"
@@ -413,7 +432,7 @@ def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> str
             nr=config.eqdsk_nr,
             nz=config.eqdsk_nz,
             lcfs_pad=config.eqdsk_lcfs_pad,
-            truncate_eq=False,
+            truncate_eq=_EQDSK_TRUNCATE,
             run_info=run_info,
             cocos=config.eqdsk_cocos,
         )
@@ -439,9 +458,10 @@ def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> str
     else:
         write(path)
     if config.eqdsk_validate_lcfs:
-        _validate_eqdsk_lcfs(mygs, path, config)
+        validation = _validate_eqdsk_lcfs(mygs, path, config)
         digest = hashlib.sha256(path.read_bytes()).hexdigest()
-        record.write_text(json.dumps({"accepted": True, "sha256": digest}), encoding="utf-8")
+        verdict = {"accepted": True, "sha256": digest, "validation": validation}
+        record.write_text(json.dumps(verdict, allow_nan=False), encoding="utf-8")
         return digest
     record.unlink()  # successful unchecked replacement
     return None
