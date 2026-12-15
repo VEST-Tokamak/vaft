@@ -58,6 +58,15 @@ def _parser() -> argparse.ArgumentParser:
         ),
     )
 
+    diagnostics.add_argument(
+        "--barometry-pig-root",
+        default="",
+        help=(
+            "FileDB legacy/barometry_pig tree; a shot archived there also gets the "
+            "in-situ Penning gauge as barometry.gauge.1."
+        ),
+    )
+
     eddy = subparsers.add_parser("eddy", help="build eddy-current ODS")
     eddy.add_argument("--shot", required=True, type=int)
     eddy.add_argument("--diagnostics-ods", required=True, type=Path)
@@ -98,6 +107,7 @@ def main(argv: Iterable[str] | None = None) -> int:
                 if args.time_policies_json.strip()
                 else None
             ),
+            barometry_pig_root=args.barometry_pig_root.strip() or None,
         )
     else:
         ods, manifest = build_eddy_ods(

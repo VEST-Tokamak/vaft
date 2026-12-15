@@ -11,6 +11,7 @@
 
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -19,7 +20,7 @@ import pytest
 
 from vaft.code import gpec
 from vaft.code.stage_status import StageStatus, executable_ready, format_stage_table
-from vaft.data.resources import data_path, mhd_stability_manifest, mhd_stability_sample
+from vaft.data.resources import data_path, mhd_stability_manifest, mhd_stability_sample, sample_file
 
 SAMPLE_DIR = data_path("samples/39915/mhd_stability")
 
@@ -53,8 +54,9 @@ def test_found_is_not_ready(tmp_path):
     assert executable_ready(None) == (False, "not found")
     plain = tmp_path / "dcon"
     plain.write_text("")
-    plain.chmod(0o644)
-    assert executable_ready(plain)[0] is False
+    if os.name == "posix":  # Windows has no executable bit: os.access(X_OK) holds for any file
+        plain.chmod(0o644)
+        assert executable_ready(plain)[0] is False
     plain.chmod(0o755)
     assert executable_ready(plain) == (True, str(plain))
     assert executable_ready(tmp_path)[0] is False
@@ -111,7 +113,7 @@ def test_the_manifest_is_complete_and_matches_the_files(manifest):
     assert manifest["status"] == "validated"
     assert manifest["parent_manifest"] == "../manifest.yaml"
     assert manifest["inputs"]["source_sample_sha256"] == hashlib.sha256(
-        data_path("samples/39915/omas.json.gz").read_bytes()).hexdigest()
+        sample_file(39915, "omas.json.gz").read_bytes()).hexdigest()
     assert manifest["inputs"]["source_time_ms"] == manifest["time_ms"]
     for key in ("gpec", "chease", "configuration", "script_sha256"):
         assert manifest["inputs"][key], key

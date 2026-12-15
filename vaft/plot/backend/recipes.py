@@ -845,7 +845,7 @@ EQUILIBRIUM_FIELD_NAMES = tuple(EQUILIBRIUM_FIELDS)
 
 #: What a poloidal map may draw over the field: the machine's parts, plus the
 #: boundary and axis that belong to the equilibrium itself.
-POLOIDAL_OVERLAYS = ("coils", "passive", "wall", "boundary", "axis", "x_points")
+POLOIDAL_OVERLAYS = ("coils", "passive", "wall", "boundary", "axis", "x_points", "d_r_sep")
 
 #: The machine context every poloidal map carries unless the caller says
 #: otherwise; an equilibrium field adds its own boundary and axis to it.
@@ -1188,6 +1188,174 @@ def _nbi_profile_builder(**spec):
         return _build_nbi_profile(ods, **spec, **options)
 
     return builder
+
+
+_NBI_SCOPE_READS = ("nbi.code.name", "nbi.code.parameters")
+_NBI_SCOPE_FIELDS = {
+    "extracted_power": ("extracted_electrical_power_W", "Extracted electrical power", "W", "kW"),
+    "extraction_voltage": ("extraction_voltage_V", "Extraction voltage", "V", "kV"),
+    "beam_current": ("beam_current_A", "Beam current", "A", "A"),
+    "suppression_current": ("suppression_current_A", "Suppression current", "A", "A"),
+    "trigger": ("trigger_V", "Scope trigger", "V", "V"),
+    "ch5": ("ch5_scope_V", "CH5 raw scope input", "V", "V"),
+    "ch8": ("ch8_scope_V", "CH8 raw scope input", "V", "V"),
+}
+
+
+def _nbi_scope_provenance(ods: Any) -> dict[str, Any]:
+    if _get(ods, "nbi.code.name") == "vaft.machine_mapping.nbi":
+        try:
+            source = json.loads(_get(ods, "nbi.code.parameters", ""))
+        except (TypeError, ValueError):
+            return {}
+        if isinstance(source, dict) and isinstance(source.get("shot"), int) and source.get("sha256"):
+            return source
+    return {}
+
+
+def _nbi_scope_available(ods: Any) -> str | None:
+    if not _nbi_scope_provenance(ods):
+        return "no audited scope provenance; map a VEST NBI shot with vaft.machine_mapping.nbi"
+    return None
+
+
+def _build_nbi_scope(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    from vaft.machine_mapping.nbi import load_nbi_scope
+
+    key, heading, unit, default_unit = _NBI_SCOPE_FIELDS[options.get("field") or "extracted_power"]
+    window = _range_option(options, "time_range")
+    smooth = _smooth_option(options, Abscissa("time"))
+    x_display = resolve_display("s", unit=options.get("xunit") or "ms")
+    y_display = resolve_display(unit, unit=options.get("yunit") or default_unit)
+    traces = []
+    clocks = set()
+    for index, (entry_label, ods) in enumerate(entries):
+        source = _nbi_scope_provenance(ods)
+        if not source:
+            raise ValueError(_nbi_scope_available(ods))
+        shot = source["shot"]
+        reference = options.get("time_reference") or (
+            "archive" if source.get("time_reference") == "scope_trigger" else "nominal"
+        )
+        scope = load_nbi_scope(shot, filedb_root=options.get("filedb_root"), time_reference=reference)
+        if scope["provenance"]["sha256"] != source["sha256"]:
+            raise ValueError(f"NBI scope provenance differs from the mapped archive for shot {shot}")
+        trace_label = f"#{shot}" if not entry_label or entry_label == str(index) else entry_label
+        trace = Series(x=scope["time_s"], y=scope[key], label=trace_label)
+        if smooth is not None:
+            trace = _smoothed_trace(trace, smooth)
+        trace = _windowed(trace, window)
+        if trace is not None and np.isfinite(trace.y).any():
+            clocks.add(reference)
+            traces.append(_apply_display(trace, x_scale=x_display.scale, y_scale=y_display.scale))
+    if not traces:
+        raise ValueError("No finite NBI scope samples in the requested time range")
+    if len(clocks) != 1:
+        raise ValueError("NBI scope traces use different clocks; choose one time_reference for the overlay")
+    clock_label = "Scope-trigger time" if "archive" in clocks else "Nominal discharge time"
+    return LineSeries(
+        series=tuple(traces), x_label=clock_label, x_unit=x_display.unit,
+        y_label=heading, y_unit=y_display.unit, title=options.get("title") or f"NBI {heading.lower()}",
+        x_limits=options.get("x_limits"), display=y_display,
+    )
+
+
+_NBI_DAQ_READS = (
+    *_NBI_SCOPE_READS, "dataset_description.data_entry.pulse", "dataset_description.data_entry.machine",
+)
+
+
+def _nbi_daq_shot(ods: Any) -> int | None:
+    if _get(ods, "nbi.code.name") == "vaft.machine_mapping.nbi.legacy_daq":
+        try:
+            shot = json.loads(_get(ods, "nbi.code.parameters", "")).get("shot")
+        except (TypeError, ValueError, AttributeError):
+            shot = None
+        if isinstance(shot, int) and shot > 0:
+            pulse = _pulse_number(ods)
+            if pulse is not None and pulse != shot:
+                raise ValueError(f"NBI DAQ provenance shot {shot} differs from the ODS pulse {pulse}")
+            return shot
+    machine = _get(ods, "dataset_description.data_entry.machine")
+    return _pulse_number(ods) if not machine or str(machine).strip().casefold() == "vest" else None
+
+
+def _nbi_daq_available(ods: Any) -> str | None:
+    from vaft.machine_mapping.nbi import nbi_daq_channels
+
+    try:
+        shot = _nbi_daq_shot(ods)
+    except ValueError as exc:
+        return str(exc)
+    if shot is None or not nbi_daq_channels(shot):
+        return "no audited legacy NBI DAQ mapping for this VEST pulse"
+    return None
+
+
+def _build_nbi_daq(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    from vaft.formula.constants import PA_PER_TORR
+    from vaft.machine_mapping.nbi import load_nbi_daq
+
+    requested = options.get("channel")
+    selection = None if requested is None else str(requested).strip().casefold()
+    x_display = resolve_display("s", unit=options.get("xunit") or "ms")
+    window = _range_option(options, "time_range")
+    smooth = _smooth_option(options, Abscissa("time"))
+    traces = []
+    code_and_name = None
+    unit = None
+    for index, (entry_label, ods) in enumerate(entries):
+        shot = _nbi_daq_shot(ods)
+        if shot is None:
+            raise ValueError("NBI DAQ needs a mapped VEST NBI ODS or its data-entry pulse number")
+        channels = load_nbi_daq(shot, filedb_root=options.get("filedb_root"))["channels"]
+        if selection is None:
+            preferred = 138 if 138 in channels else next(iter(channels), None)
+            selection = str(preferred) if preferred is not None else None
+        matched = next((
+            (code, item) for code, item in channels.items()
+            if selection in (str(code), item["name"])
+        ), None)
+        if matched is None:
+            choices = ", ".join(f"{code} ({item['name']})" for code, item in channels.items())
+            raise ValueError(f"NBI DAQ channel {selection!r} is unavailable for #{shot}; available: {choices or 'none'}")
+        code, item = matched
+        code_and_name = (code, item["name"])
+        calibrated = item.get("calibrated")
+        native_unit = calibrated["unit"] if calibrated else "raw"
+        y = calibrated["data"] if calibrated else item["raw_data"]
+        label = f"#{shot}" if not entry_label or entry_label == str(index) else entry_label
+        trace = Series(x=item["time_s"], y=y, label=label)
+        if smooth is not None:
+            trace = _smoothed_trace(trace, smooth)
+        trace = _windowed(trace, window)
+        if trace is None or not np.isfinite(trace.y).any():
+            continue
+        if unit is not None and native_unit != unit:
+            raise ValueError("NBI DAQ cannot overlay raw and calibrated traces on one axis; plot those shots separately")
+        unit = native_unit
+        traces.append(trace)
+    if not traces:
+        raise ValueError("No finite NBI DAQ samples in the requested time range")
+
+    storage_unit, storage_scale = ("Pa", PA_PER_TORR) if unit == "Torr" else (unit, 1.0)
+    y_display = resolve_display(
+        storage_unit,
+        unit=options.get("yunit") or unit,
+        data=np.concatenate([trace.y for trace in traces]) * storage_scale
+        if options.get("yunit") == "auto" else None,
+    )
+    code, name = code_and_name
+    heading = name.replace("_", " ").capitalize()
+    return LineSeries(
+        series=tuple(
+            _apply_display(trace, x_scale=x_display.scale, y_scale=y_display.scale * storage_scale)
+            for trace in traces
+        ),
+        x_label="VEST time", x_unit=x_display.unit, y_label=heading, y_unit=y_display.unit,
+        title=options.get("title") or f"NBI {heading.lower()} (DAQ {code})",
+        x_limits=options.get("x_limits"), display=y_display,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -1772,6 +1940,27 @@ RECIPES: dict[str, Any] = {
         y_unit="W",
         label_path="ec_launchers.beam.{i}.name",
         title="EC Launched Power",
+    ),
+    "nbi_time_energy": LineRecipe(
+        y_path="nbi.unit.{i}.energy.data",
+        index="channel",
+        x_paths=("nbi.unit.{i}.energy.time", "nbi.time"),
+        y_label="Full beam energy",
+        y_unit="eV",
+        label_path="nbi.unit.{i}.name",
+        title="NBI Full Beam Energy",
+    ),
+    "nbi_time_scope": CallableRecipe(
+        builder=_build_nbi_scope, reads=_NBI_SCOPE_READS, backend=NEUTRAL,
+        available=_nbi_scope_available, multi_entry=True, windowed=True,
+        choices={
+            "field": ChoiceDeclaration("extracted_power", tuple(_NBI_SCOPE_FIELDS)),
+            "time_reference": ChoiceDeclaration(None, ("nominal", "archive")),
+        },
+    ),
+    "nbi_time_daq": CallableRecipe(
+        builder=_build_nbi_daq, reads=_NBI_DAQ_READS, backend=NEUTRAL,
+        available=_nbi_daq_available, multi_entry=True, windowed=True,
     ),
     "rogowski_coil_time_current": LineRecipe(
         y_path="magnetics.rogowski_coil.{i}.current.data",
@@ -3887,6 +4076,67 @@ def _build_machine_topview(
         y_label="y [m]",
         title=_machine_view_title("Machine Top View", shared),
     )
+
+
+_NBI_TOPVIEW_GROUP = "nbi.unit.{i}.beamlets_group.{j}"
+_NBI_TOPVIEW_READS = (
+    "nbi.unit.{i}.name",
+    *(f"{_NBI_TOPVIEW_GROUP}.{leaf}" for leaf in (
+        "position.r", "position.phi", "tangency_radius", "direction",
+    )),
+    *_WALL_LIMITER_READS, *_WALL_VESSEL_READS,
+)
+
+
+def _build_nbi_topview(ods: Any, **options: Any) -> GeometryLayers:
+    axis_length = options.get("axis_length")
+    if axis_length is not None and (not np.isfinite(axis_length) or axis_length <= 0):
+        raise ValueError("axis_length must be finite and positive")
+    radii, wall_label = _wall_radii(ods)
+    radii = [radius for radius in radii if np.isfinite(radius) and radius > 0]
+    layers = []
+    for radius in sorted({min(radii), max(radii)} if radii else ()):
+        x, y = _ring(radius)
+        layers.append(GeometryLayer(x, y, label=f"{wall_label} R={radius:.3g} m",
+                                    style={"color": "feature:wall"}))
+    found = False
+    for unit in range(_count(ods, "nbi.unit")):
+        name = _get(ods, f"nbi.unit.{unit}.name") or f"NBI unit {unit}"
+        for group in range(_count(ods, f"nbi.unit.{unit}.beamlets_group")):
+            base = _NBI_TOPVIEW_GROUP.format(i=unit, j=group)
+            r, phi = (_get(ods, f"{base}.position.{x}") for x in ("r", "phi"))
+            if r is None or phi is None or not np.isfinite([r, phi]).all() or r <= 0:
+                continue
+            found = True
+            label = f"{name} group {group + 1}"
+            radial = np.array([np.cos(phi), np.sin(phi)])
+            source = r * radial
+            color = palette(unit)
+            layers.append(GeometryLayer([source[0]], [source[1]], kind="points",
+                                        label=f"{label} source", style={"color": color}))
+            tangency = _get(ods, f"{base}.tangency_radius")
+            sense = _get(ods, f"{base}.direction")
+            if tangency is None or not 0 <= tangency < r or sense not in (-1, 1):
+                continue
+            toroidal = np.array([-radial[1], radial[0]])
+            to_tangent = np.sqrt(r**2 - tangency**2)
+            direction = (-to_tangent * radial + sense * tangency * toroidal) / r
+            outboard = max(radii, default=tangency)
+            # Extend to the far wall crossing if a wall is provided.
+            length = axis_length if axis_length is not None else (
+                to_tangent + np.sqrt(max(0.0, outboard**2 - tangency**2))
+            )
+            end = source + length * direction
+            layers.append(GeometryLayer([source[0], end[0]], [source[1], end[1]],
+                                        label=f"{label} beam axis", style={"color": color}))
+            if length >= to_tangent:
+                closest = source + to_tangent * direction
+                layers.append(GeometryLayer([closest[0]], [closest[1]], kind="points",
+                                            label=f"{label} tangency", style={"color": color, "marker": "x"}))
+    if not found:
+        raise ValueError("NBI top view requires a mapped beamlet group source radius and angle")
+    return GeometryLayers(tuple(layers), x_label="X [m]", y_label="Y [m]",
+                          title=options.get("title") or "NBI Top View")
 
 
 def _isolated_copy(ods: Any, roots: Sequence[str]) -> Any:
@@ -6579,6 +6829,9 @@ RECIPES["machine_geometry_topview"] = CallableRecipe(
     description="Plasma extent plus launcher and antenna positions in the top view.",
     reads=(*_WALL_LIMITER_READS, *_WALL_VESSEL_READS, *_COIL_3D_READS, "equilibrium.time_slice.{i}.boundary.outline.r", "lh_antennas.antenna.{i}.position.r.data", "lh_antennas.antenna.{i}.position.phi.data", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.r", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.phi", *_topview_reads()),
     backend=NEUTRAL,
+)
+RECIPES["nbi_geometry_topview"] = CallableRecipe(
+    builder=_build_nbi_topview, reads=_NBI_TOPVIEW_READS, backend=NEUTRAL,
 )
 RECIPES["equilibrium_field_psi_vacuum"] = CallableRecipe(
     builder=_build_vacuum_psi,
@@ -10162,6 +10415,8 @@ def rational_surface_reads(name: str) -> tuple[str, ...]:
 
 def declares_option(name: str, option: str) -> bool:
     """Whether plot ``name`` declares the declared-only ``option``."""
+    if option == "filedb_root":
+        return name in {"nbi_time_scope", "nbi_time_daq"}
     if option in RATIONAL_SURFACE_OPTIONS:
         return name in RATIONAL_SURFACE_PLOTS
     if option in MODE_OVERLAY_OPTIONS:
@@ -10176,6 +10431,8 @@ def declares_option(name: str, option: str) -> bool:
         return name in VACUUM_BENCHMARK_PLOTS
     if option in KINETIC_STATE_OPTIONS:
         return name in KINETIC_STATE_PLOTS
+    if option in SEPARATRIX_BALANCE_OPTIONS:
+        return name in SEPARATRIX_BALANCE_PLOTS
     if sequence_declaration_for(name, option) is not None:
         return True
     return choice_options_for(name, option) is not None
@@ -11410,6 +11667,8 @@ def _poloidal_overlays(
             ))
     if "x_points" in names:
         layers.extend(_x_point_layers(ods, time_slice))
+    if "d_r_sep" in names:
+        layers.extend(_d_r_sep_layers(ods, time_slice))
     return layers
 
 
@@ -11452,6 +11711,32 @@ def _x_point_layers(ods: Any, time_slice: int) -> list[GeometryLayer]:
                 r=np.array([point.r for point in points]), z=np.array([point.z for point in points]),
                 kind="points", label=label, style=style, role=EQUILIBRIUM_ROLE,
             ))
+    return layers
+
+
+def _d_r_sep_layers(ods: Any, time_slice: int) -> list[GeometryLayer]:
+    """The separatrices, X-point roles and midplane crossings of the slice's dRsep.
+
+    Drawn by :func:`vaft.plot.equilibrium_section.separatrix_balance_layers`
+    from :func:`vaft.process.equilibrium.derive_boundary_representation`; the
+    plot adds no analysis of its own (#2270).
+    """
+    try:
+        from vaft.plot.equilibrium_section import separatrix_balance_layers
+        from vaft.process.equilibrium import as_equilibrium, derive_boundary_representation
+
+        equilibrium = as_equilibrium(ods, time_index=time_slice)
+        representation = derive_boundary_representation(equilibrium)
+    except Exception as exc:  # noqa: BLE001 -- the map is still worth drawing
+        warnings.warn(f"d_r_sep overlay: the slice could not be analysed ({exc})", stacklevel=3)
+        return []
+    layers = list(separatrix_balance_layers(representation, equilibrium))
+    if not layers:
+        warnings.warn(
+            f"d_r_sep overlay: no separatrix X-point on this slice ({representation.topology.value}; "
+            f"{representation.d_r_sep.reason or 'no reason recorded'})",
+            stacklevel=3,
+        )
     return layers
 
 
@@ -18162,6 +18447,235 @@ for _name in EDGE_Q_VIEWS:
             "start_configuration": ChoiceDeclaration(None, START_CONFIGURATIONS),
         },
     )
+
+# ---------------------------------------------------------------------------
+# Separatrix balance: signed dRsep against time (#2325)
+# ---------------------------------------------------------------------------
+
+#: The plots that read the separatrix-balance history, and the options only
+#: they declare: ``dn_tolerance`` (metres, an explicitly requested DN band)
+#: and ``native_overlay`` (the source code's own value beside the derived one).
+SEPARATRIX_BALANCE_PLOTS = frozenset({"equilibrium_time_d_r_sep"})
+SEPARATRIX_BALANCE_OPTIONS = frozenset({"dn_tolerance", "native_overlay"})
+
+#: Legend names of the traces, kept apart so a confirmed limited slice can
+#: never be read as a balanced double null at zero.
+D_R_SEP_CHANNEL = "dRsep"
+D_R_SEP_LIMITED_CHANNEL = "limited (no dRsep)"
+D_R_SEP_NATIVE_CHANNEL = "EFIT DRSEP (native)"
+
+#: What :func:`vaft.process.equilibrium.separatrix_balance_series` reads: one
+#: boundary analysis per slice (:func:`as_equilibrium`) and the a-file scalars.
+_D_R_SEP_READS = (
+    "equilibrium.time", "equilibrium.time_slice.{i}.time",
+    "equilibrium.time_slice.{i}.profiles_2d.0.grid.dim1",
+    "equilibrium.time_slice.{i}.profiles_2d.0.grid.dim2",
+    "equilibrium.time_slice.{i}.profiles_2d.0.psi",
+    "equilibrium.time_slice.{i}.global_quantities.psi_axis",
+    "equilibrium.time_slice.{i}.global_quantities.psi_boundary",
+    "equilibrium.time_slice.{i}.global_quantities.ip",
+    "equilibrium.time_slice.{i}.global_quantities.magnetic_axis.r",
+    "equilibrium.time_slice.{i}.global_quantities.magnetic_axis.z",
+    "equilibrium.time_slice.{i}.boundary.outline.r",
+    "equilibrium.time_slice.{i}.boundary.outline.z",
+    # as_equilibrium carries the flux functions along with the map.
+    "equilibrium.time_slice.{i}.profiles_1d.psi", "equilibrium.time_slice.{i}.profiles_1d.q",
+    "equilibrium.time_slice.{i}.profiles_1d.f", "equilibrium.time_slice.{i}.profiles_1d.pressure",
+    "equilibrium.time_slice.{i}.profiles_1d.dpressure_dpsi",
+    "equilibrium.time_slice.{i}.profiles_1d.f_df_dpsi",
+    "equilibrium.ids_properties.cocos",
+    "equilibrium.vacuum_toroidal_field.r0", "equilibrium.vacuum_toroidal_field.b0",
+    "wall.description_2d.0.limiter.unit.0.outline.r",
+    "wall.description_2d.0.limiter.unit.0.outline.z",
+    "equilibrium.code.parameters",
+    "dataset_description.data_entry.pulse",
+)
+
+
+def _d_r_sep_available(ods: Any) -> str | None:
+    """Why ``ods`` holds no equilibrium slice with a psi map to analyse."""
+    if not _count(ods, "equilibrium.time_slice"):
+        return "needs equilibrium.time_slice entries"
+    for index in range(_count(ods, "equilibrium.time_slice")):
+        if _array(ods, f"equilibrium.time_slice.{index}.profiles_2d.0.psi") is not None:
+            return None
+    return "needs an equilibrium slice with profiles_2d.0.psi"
+
+
+#: ``dn_tolerance=`` value that draws each slice's declared eps_DN
+#: (:attr:`SeparatrixBalanceSeries.double_null_tolerance`) instead of one width.
+DN_TOLERANCE_DECLARED = "declared"
+
+
+def _dn_tolerance_option(options: Mapping[str, Any]) -> float | str | None:
+    """The requested DN band: a half-width in metres, ``"declared"``, or ``None``."""
+    value = options.get("dn_tolerance")
+    if value is None:
+        return None
+    if isinstance(value, str):
+        if value != DN_TOLERANCE_DECLARED:
+            raise ValueError(
+                f"dn_tolerance must be a distance in metres or {DN_TOLERANCE_DECLARED!r}; got {value!r}")
+        return value
+    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
+        raise ValueError(f"dn_tolerance must be a distance in metres; got {value!r}")
+    tolerance = float(value)
+    if not (np.isfinite(tolerance) and tolerance > 0.0):
+        raise ValueError(f"dn_tolerance must be a positive distance in metres; got {value!r}")
+    return tolerance
+
+
+#: Half-width [s] given to the reference lines when every drawn slice sits at
+#: one time, so the zero line still has a length to be drawn over.
+_D_R_SEP_POINT_SPAN_S = 1e-3
+
+
+def _d_r_sep_slices(record: Any, window: tuple[float, float] | None) -> tuple[np.ndarray, ...]:
+    """``(time, state, d_r_sep, native, eps_DN)`` of one record, in drawing order.
+
+    Slices stay in stored order when their finite times already increase, so
+    a slice without a time remains in the trace as a NaN sample and still
+    breaks the line where it sits.  An unordered history is sorted by time,
+    and a slice without a time then has no place: it is dropped with a
+    warning.  Only a valid slice keeps a number.
+    """
+    time = np.asarray(record.time, dtype=float)
+    state = np.asarray(record.state, dtype=object)
+    finite = np.isfinite(time)
+    inside = np.ones(time.shape, dtype=bool) if window is None else (
+        ~finite | ((time >= window[0]) & (time <= window[1])))
+    if np.all(np.diff(time[finite]) >= 0.0):
+        order = np.flatnonzero(inside)
+    else:
+        if (~finite).any():
+            warnings.warn(
+                f"equilibrium_time_d_r_sep: {int((~finite).sum())} slice(s) without a time are dropped "
+                "from an unordered history", stacklevel=3)
+        kept = np.flatnonzero(inside & finite)
+        order = kept[np.argsort(time[kept], kind="stable")]
+    state = state[order]
+    # The record already holds NaN for every state but valid; the plot does
+    # not rely on that staying so.
+    values = np.where(state == "valid", np.asarray(record.d_r_sep, dtype=float)[order], np.nan)
+    return (time[order], state, values, np.asarray(record.native_d_r_sep, dtype=float)[order],
+            np.asarray(record.double_null_tolerance, dtype=float)[order])
+
+
+def _build_d_r_sep_time(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    """Signed dRsep against time, every entry overlaid on its own time base.
+
+    Every number comes from :func:`vaft.process.equilibrium.separatrix_balance_series`;
+    nothing here locates a saddle or inverts a flux map (#2270), and the input
+    is never written.  A valid slice is drawn as its signed value; a confirmed
+    limited slice is an ``x`` at zero under its own legend entry -- a category
+    on the axis, not a sample, and absent from the dRsep trace itself; every
+    other state is a NaN in the trace, so no line joins across it.  The zero
+    line is drawn whenever there is a time to draw it over.
+    ``native_overlay=True`` adds the aligned EFIT ``DRSEP``; ``dn_tolerance=``
+    draws the band's limits about zero only when asked for: one half-width in
+    metres, or ``"declared"`` for each slice's own eps_DN = 0.005 a (the
+    width the topology classification uses).
+    """
+    from vaft.process.equilibrium import separatrix_balance_series
+
+    if options.get("smooth") is not None:
+        raise ValueError("equilibrium_time_d_r_sep takes no smooth=: a rolling window would bridge its gaps")
+    window = _range_option(options, "time_range")
+    tolerance = _dn_tolerance_option(options)
+    native = options.get("native_overlay", False)
+    if not isinstance(native, (bool, np.bool_)):
+        raise ValueError(f"native_overlay must be True or False; got {native!r}")
+    records = [(str(label), *_d_r_sep_slices(separatrix_balance_series(ods), window)) for label, ods in entries]
+    x_display = _resolve_axis_display(
+        "s", unit=options.get("xunit"), subject="equilibrium",
+        series_values=[time[np.isfinite(time)] for _, time, *_ in records],
+    )
+    y_display = _resolve_axis_display(
+        "m", unit=options.get("yunit"), subject="equilibrium",
+        series_values=[values[np.isfinite(values)] for _, _, _, values, *_ in records],
+    )
+    xs, ys = x_display.scale, y_display.scale
+    series: list[Series] = []
+    for position, (label, time, state, values, native_values, declared) in enumerate(records):
+        color = palette(position)
+        if np.isfinite(values).any():
+            series.append(Series(
+                x=time * xs, y=values * ys, entry=label, channel=D_R_SEP_CHANNEL,
+                # A marker on every sample: a valid slice between two gaps has
+                # no neighbour to draw a line to and would otherwise vanish.
+                style={"color": color, "marker": ".", "linewidth": 1.4},
+            ))
+        limited = state == "limited"
+        if limited.any():
+            series.append(Series(
+                x=time[limited] * xs, y=np.zeros(int(limited.sum())), entry=label,
+                channel=D_R_SEP_LIMITED_CHANNEL,
+                style={"color": color, "marker": "x", "linestyle": "none", "markersize": 7,
+                       "markeredgewidth": 1.5},
+            ))
+        if native and np.isfinite(native_values).any():
+            series.append(Series(
+                x=time * xs, y=native_values * ys, entry=label, channel=D_R_SEP_NATIVE_CHANNEL,
+                style={"color": color, "linestyle": "--", "marker": "+", "linewidth": 1.0, "alpha": 0.8},
+            ))
+        if tolerance == DN_TOLERANCE_DECLARED and np.isfinite(declared).any():
+            # eps_DN = 0.005 a changes with the minor radius, so the declared
+            # band follows its slices and has a gap where none was declared.
+            half = declared * ys
+            series.append(Series(
+                x=np.r_[time, np.nan, time] * xs, y=np.r_[half, np.nan, -half],
+                entry=label, channel="DN tolerance ±eps_DN (declared)",
+                # A tick at every slice keeps a lone declared value visible.
+                style={"color": color, "linestyle": ":", "linewidth": 1.0, "marker": "_", "markersize": 8},
+            ))
+    if window is not None:
+        span = (window[0], window[1])
+    else:
+        finite = np.concatenate([time[np.isfinite(time)] for _, time, *_ in records])
+        span = None if finite.size == 0 else (float(finite.min()), float(finite.max()))
+        if span is not None and span[1] == span[0]:
+            span = (span[0] - _D_R_SEP_POINT_SPAN_S, span[1] + _D_R_SEP_POINT_SPAN_S)
+    references: list[Series] = []
+    if span is not None:
+        span = (span[0] * xs, span[1] * xs)
+        if tolerance is not None and tolerance != DN_TOLERANCE_DECLARED:
+            # The limits of the band as lines, not a fill: a fill drawn
+            # through the uncertainty machinery would follow uncertainty=.
+            half = tolerance * ys
+            references.append(Series(
+                x=np.array([span[0], span[1], np.nan, span[0], span[1]]),
+                y=np.array([half, half, np.nan, -half, -half]),
+                label=f"DN tolerance ±{half:g} {y_display.unit}",
+                style={"color": "emphasis:medium", "linestyle": ":", "linewidth": 1.0},
+            ))
+        # The zero of the signed axis: balanced double null.
+        references.append(Series(x=np.array(span), y=np.zeros(2),
+                                 style={"color": "emphasis:strong", "linewidth": 0.8}))
+    heading = "Separatrix balance dRsep"
+    return LineSeries(
+        series=tuple(references + series),
+        x_label="Time", x_unit=x_display.unit,
+        y_label="dRsep = R_L - R_U", y_unit=y_display.unit,
+        title=options.get("title") or _decorated_title(heading, y_display.unit, entries),
+        x_limits=options.get("x_limits") or span,
+        display=y_display,
+    )
+
+
+RECIPES["equilibrium_time_d_r_sep"] = CallableRecipe(
+    builder=_build_d_r_sep_time,
+    description=(
+        "Signed outboard-midplane separatrix separation dRsep = R_L - R_U against time "
+        "(vaft.process.equilibrium.separatrix_balance_series): limited slices as categorical "
+        "markers, every other non-diverted slice a gap."
+    ),
+    available=_d_r_sep_available,
+    reads=_D_R_SEP_READS,
+    backend=OMAS_BOUND,
+    reason="vaft.process.equilibrium.separatrix_balance_series subscripts the equilibrium IDS",
+    multi_entry=True,
+    windowed=True,
+)
 
 # The non-graphical views (tables and text summaries) keep their builders in
 # their own module and register into RECIPES here, once every helper they share is defined.

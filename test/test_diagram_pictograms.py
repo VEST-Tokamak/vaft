@@ -14,6 +14,7 @@ from vaft.diagram import _animation, _lucide, _platform, _vaft_concepts, build
 from vaft.diagram import pictograms as P
 from vaft.diagram._render import Diagram, tikz_document
 from vaft.diagram._scene import Image, Label, Polyline, Scene
+from _diagram_docs import guide_text
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -310,7 +311,7 @@ def test_the_symbol_helpers_are_not_gallery_builders():
 
 
 def test_documentation_lists_every_symbol():
-    text = (ROOT / "docs" / "_guide" / "Diagrams.md").read_text(encoding="utf-8")
+    text = guide_text()
     section = text.split("## Semantic pictograms", 1)[1].split("\n## ", 1)[0]
     for name in P.names():
         assert f"`{name}`" in section, name

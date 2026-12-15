@@ -176,7 +176,7 @@ def _figure(rows: Sequence[dict[str, str]], out: Path, figsize: tuple[float, flo
                Line2D([], [], ls="", marker="s", color="0.4", label="kinetic fit admissible"),
                Line2D([], [], ls="", marker="x", color="0.4", label="kinetic fit not admissible")]
     notes.legend(handles=handles, loc="upper left", frameon=False, fontsize="small", borderaxespad=0.0)
-    caption = ("#1331 Tier A, statistical_891. Colour is the criteria-v2 fit quality of the magnetics slice "
+    caption = ("#1331 Tier A, vest_standard. Colour is the criteria-v2 fit quality of the magnetics slice "
                "at that (shot, t); electron-kinetic rows inherit it. The shaded band is the physical-consistency "
                "check, not a selection. Square/x apply to the paired panel only.")
     # Below the whole canvas, wrapped to its width (an average glyph is ~0.55 em

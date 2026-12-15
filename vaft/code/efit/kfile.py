@@ -497,6 +497,15 @@ def generate_constraints_ods(
     if missing_inputs:
         raise MissingConstraintInputError(missing_inputs)
 
+    # The packaged vaft/data/efit holds the inputs EFIT reads beside the Green
+    # tables but not the tables themselves (#2331): point TABLE_DIR at the
+    # verified table resolved for its mhdin.dat. A directory that holds its
+    # own tables, or names none, is written as given.
+    if efit_table_dir:
+        from .tables import green_table_dir
+
+        efit_table_dir = green_table_dir(efit_table_dir, strict=False)
+
     # coilset_opt
     # "16_coils" : PF1 - 8 segments + PF5, 6, 9, 10 Upper and Lower Segments
     # "26_coils" : PF1 - 8 segments + PF2-10 Upper and Lower Segments
@@ -825,7 +834,7 @@ def _warn_positional_basis() -> None:
     warnings.warn(
         "generate_kfile(ods, shot, npprime, nffprime) is deprecated: the positional "
         "basis swaps only KPPCUR/KFFCUR on the default configuration (preset "
-        "'statistical_891'); pass config=EFITScientificConfig(profile=EFITProfileConfig("
+        "'vest_standard'); pass config=EFITScientificConfig(profile=EFITProfileConfig("
         "kppcur=..., kffcur=...)) for that, or config=routine_scientific_config("
         "profile=routine_profile_config(kppcur=..., kffcur=...)) / preset 'routine' "
         "for the legacy routine configuration with a basis",
@@ -848,7 +857,7 @@ def generate_kfile(
     Generate k-files under ``save_dir/kfile`` for the requested shot.
 
     Without ``config`` the k-file is written from the default configuration,
-    the working setting (preset ``statistical_891``).  A positional
+    the working setting (preset ``vest_standard``).  A positional
     ``npprime``/``nffprime`` is the deprecated spelling of a basis override:
     it swaps only KPPCUR/KFFCUR on that default, exactly as
     ``EFITConfig(npprime=..., nffprime=...)`` does, and warns once.  The
@@ -881,7 +890,7 @@ def generate_kfile(
                 "argument or make the values equal"
             )
     elif config is None:
-        # The default: the working setting (statistical_891).
+        # The default: the working setting (vest_standard).
         scientific = EFITScientificConfig()
         if npprime is not None or nffprime is not None:
             # The positional basis means the same thing as EFITConfig's
@@ -938,11 +947,20 @@ def generate_kfile(
     # EFIT drops a statistical row whose sigma is at or below this without a
     # word (data_input.F90), so an enabled row must clear it.
     efit_minimum_sigma = 1.0e-10
-    TABLE_DIR = "TABLE_DIR = '{}' \n".format(PM["time_slice.0.IN1.INPUT_DIR"])
-    INPUT_DIR = "INPUT_DIR = '{}' \n".format(PM["time_slice.0.IN1.INPUT_DIR"])
+    # A constraints product written before #2331 stores the packaged
+    # vaft/data/efit, which no longer holds the Green tables: resolve it here
+    # too, so a k-file from such a product names the verified view. An
+    # explicit table, a placeholder or an empty value is written as stored.
+    table_dir = PM["time_slice.0.IN1.INPUT_DIR"]
+    if table_dir:
+        from .tables import green_table_dir
+
+        table_dir = green_table_dir(table_dir, strict=False)
+    TABLE_DIR = "TABLE_DIR = '{}' \n".format(table_dir)
+    INPUT_DIR = "INPUT_DIR = '{}' \n".format(table_dir)
 
     def _machine_count(name, default):
-        mhdin = Path(PM["time_slice.0.IN1.INPUT_DIR"]).expanduser() / "mhdin.dat"
+        mhdin = Path(table_dir).expanduser() / "mhdin.dat"
         if not mhdin.exists():
             return default
         match = re.search(

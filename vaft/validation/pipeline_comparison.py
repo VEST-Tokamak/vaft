@@ -2,7 +2,7 @@
 
 The legacy archive is the shot-first FileDB ``public/<shot>/`` that held
 pre-VAFT reconstructions (EFIT with legacy weights, CHEASE, DCON/RDCON). The
-current pipeline is HSDS ``main`` with the ``statistical_891`` EFIT preset and
+current pipeline is HSDS ``main`` with the ``vest_standard`` EFIT preset and
 the stability atlas. Both are scored by the same validation kernels. This
 module only decides which slices are comparable and how to summarise the
 differences; it computes no physics.

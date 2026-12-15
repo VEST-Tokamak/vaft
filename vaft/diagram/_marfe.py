@@ -219,3 +219,17 @@ def marfe(equilibrium=None, *, localization: str = "hfs", poloidal_width_deg: fl
     model = {k: v for k, v in m.items() if k != "equilibrium"}
     model["chart"] = chart
     return Diagram("marfe", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "marfe",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "marfe.svg": ("marfe", {}),
+    "marfe_xpoint.svg": ("marfe", {"localization": "xpoint"}),
+}

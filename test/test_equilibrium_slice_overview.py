@@ -30,17 +30,17 @@ from vaft.omas._plot_recipes import (
 from vaft.plot.models import Field2D, Panels, Profile1D, TextPanel
 
 
-def _load(rel):
+def _load(shot, rel):
     with contextlib.redirect_stderr(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return vaft.omas.load(str(vaft.data.data_path(rel)))
+        return vaft.omas.load(str(vaft.data.sample_file(shot, rel)))
 
 
 @pytest.fixture(scope="module")
 def shots():
     return {
-        39915: _load("samples/39915/omas.json.gz"),
-        41524: _load("samples/41524/imas.nc"),
+        39915: _load(39915, "omas.json.gz"),
+        41524: _load(41524, "imas.nc"),
     }
 
 
@@ -60,7 +60,7 @@ def test_no_sample_stores_a_volume_so_the_middle_usable_slice_is_representative(
 
 
 def test_the_largest_volume_wins_when_volumes_are_stored():
-    ods = _with_volumes(_load("samples/39915/omas.json.gz"), [0.1, 0.4, 0.9, 0.9, 0.2, 0.1, 0.1, 0.1, 0.1])
+    ods = _with_volumes(_load(39915, "omas.json.gz"), [0.1, 0.4, 0.9, 0.9, 0.2, 0.1, 0.1, 0.1, 0.1])
     # Ties go to the earlier slice; NaN volumes are ignored, not chosen.
     assert representative_slice(ods) == (2, "largest plasma volume")
     ods["equilibrium.time_slice.2.global_quantities.volume"] = np.nan
@@ -146,14 +146,14 @@ def test_global_quantities_follow_the_display_policy_and_say_what_is_missing(sho
     assert abs(float(lines["volume"].split()[0]) - 0.5377) < 1e-3
     assert "not stored" not in "\n".join(model.models[-1].lines)
     # A stored value wins over a derived one.
-    ods = _with_volumes(_load("samples/39915/omas.json.gz"), [0.0] * 4 + [0.25] + [0.0] * 4)
+    ods = _with_volumes(_load(39915, "omas.json.gz"), [0.0] * 4 + [0.25] + [0.0] * 4)
     model = build_model("equilibrium_overview", normalize_entries(ods))
     assert "largest plasma volume" in model.suptitle
     assert any(line.startswith("volume") and "0.25 m^3" in line for line in model.models[-1].lines)
 
 
 def test_derivation_never_writes_the_callers_ods():
-    ods = _load("samples/39915/omas.json.gz")
+    ods = _load(39915, "omas.json.gz")
     before = len(ods.flat())
     model = build_model("equilibrium_overview", normalize_entries(ods))  # representative slice: 4
     assert "beta_pol" not in ods["equilibrium.time_slice.4.global_quantities"]
@@ -194,7 +194,7 @@ def test_discovery_states_the_contents_and_the_interaction_mode(shots):
 # ---------------------------------------------------------------------------
 
 def test_a_slice_the_solver_disowned_is_not_usable():
-    ods = _with_volumes(_load("samples/39915/omas.json.gz"), [0.0, 0.0, 0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
+    ods = _with_volumes(_load(39915, "omas.json.gz"), [0.0, 0.0, 0.9, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0])
     flags = np.zeros(9)
     flags[2] = -1  # IMAS: negative output_flag means "shall not be used"
     ods["equilibrium.code.output_flag"] = flags

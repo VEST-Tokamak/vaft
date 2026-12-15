@@ -511,3 +511,10 @@ class DiagramRow:
 def side_by_side(*diagrams, gap_pt: float = 18.0) -> DiagramRow:
     """Lay rendered diagrams out in one row: ``side_by_side(a, b, c)`` shows them as one figure."""
     return DiagramRow(diagrams, gap_pt=gap_pt)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "Diagram", "DiagramRow", "DiagramToolchainError",
+)

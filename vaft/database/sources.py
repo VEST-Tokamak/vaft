@@ -996,6 +996,13 @@ STAGE_REPLICATION: Mapping[str, StageReplication] = {
         produced_by="corrective",
         note="sparse optional diagnostic; an ineligible product is recorded, not raised",
     ),
+    "lh_antennas": StageReplication(
+        source=DEFAULT_SOURCE,
+        ids=("lh_antennas",),
+        optional=True,
+        produced_by="corrective",
+        note="explicit ingest of qualified antenna-feed power",
+    ),
     "camera_visible": StageReplication(
         source=DEFAULT_SOURCE,
         ids=("camera_visible",),

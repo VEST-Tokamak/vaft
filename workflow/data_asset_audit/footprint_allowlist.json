@@ -1,0 +1,36 @@
+{
+  "_comment": [
+    "Reviewed exceptions to the 5 MB rule of storage_policy.md \u00a72, enforced by footprint_guard.py (#207).",
+    "files: a blob at this exact path may be added or regenerated up to max_bytes. directories: net growth of the subtree may reach max_growth_bytes.",
+    "Seeded 2026-12-05 with the exceptions storage_policy.md \u00a72 names; max_bytes is the size at seeding, so any growth is reviewed again.",
+    "An entry is requested in the PR that needs it: path, max bytes, reason, issue. See docs/architecture/data_assets/footprint_guard.md."
+  ],
+  "files": [
+    {
+      "path": "vaft/data/wheel_samples/39915/imas.nc",
+      "max_bytes": 10699347,
+      "reason": "39915 wheel sample, IMAS representation (ships in the wheel)",
+      "issue": "#2304"
+    },
+    {
+      "path": "vaft/data/wheel_samples/39915/omas.json.gz",
+      "max_bytes": 10071144,
+      "reason": "39915 wheel sample, OMAS representation (ships in the wheel)",
+      "issue": "#2304"
+    },
+    {
+      "path": "vaft/data/samples/vest_tier_a/equilibrium_quality/constraint_points.csv",
+      "max_bytes": 6091113,
+      "reason": "Tier A snapshot constraint points, sha256-pinned by snapshot_manifest.json",
+      "issue": "#2304"
+    }
+  ],
+  "directories": [
+    {
+      "path": "vaft/data/kineticEfit/",
+      "max_growth_bytes": 6938220,
+      "reason": "48224 kinetic sample k-/g-files and equilibria, sha256-pinned by the 48224 manifest",
+      "issue": "#2304"
+    }
+  ]
+}

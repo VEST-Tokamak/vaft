@@ -319,7 +319,18 @@ def _packaged_inventory(samples_root: Path) -> dict[int, dict]:
             "equilibria": sorted(manifest.get("equilibria", {}).get("entries", {})),
         }
         sample_path = manifest_path.parent / omas.get("path", "omas.json.gz")
-        if sample_path.is_file():
+        if not sample_path.is_file():
+            # A released reference file absent from this checkout: the verified
+            # cache copy, if `vaft data fetch` put one there (#2331). No download.
+            from vaft.data import reference_resolver
+
+            try:
+                sample_path = reference_resolver.resolve(
+                    shot, omas.get("path", "omas.json.gz"), download=False
+                ).path
+            except (reference_resolver.ReferenceUnavailableError, ValueError):
+                sample_path = None  # unknown here, unpublished, or not the registered bytes
+        if sample_path is not None:
             entry["ids"] = _packaged_ids(sample_path)
         inventory[shot] = entry
     return inventory

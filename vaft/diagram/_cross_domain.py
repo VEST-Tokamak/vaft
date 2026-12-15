@@ -591,3 +591,16 @@ def cross_domain_markdown() -> str:
     for keys in ALTERNATIVES:
         lines.append(f"| {', '.join(f'`{k}`' for k in keys)} | | {CONNECTION_LABEL['alternative']} |")
     return "\n".join(lines)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "cross_domain_scientific_workflows",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "cross_domain_scientific_workflows.svg": ("cross_domain_scientific_workflows", {}),
+}

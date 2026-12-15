@@ -39,7 +39,7 @@ import numpy as np
 
 HERE = Path(__file__).resolve().parent
 QUANTITIES = ("wmhd", "betap", "li", "q95")
-#: The working setting (sigma-calibration stage 4; the library's default EFIT preset, ``statistical_891``).
+#: The working setting (sigma-calibration stage 4; the library's default EFIT preset, ``vest_standard``).
 WORKING = {"basis": (2, 1), "dia": 16.0, "probe": 3.62, "loop": 2.15}
 NAME = re.compile(r"^p(?P<p>\d)f(?P<f>\d)_probe_x(?P<probe>[\d.]+)_loop_x(?P<loop>[\d.]+)_dia_(?P<dia>off|x[\d.]+)")
 

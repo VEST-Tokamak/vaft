@@ -211,6 +211,8 @@ PIPELINE = frozenset({
     "synthetic_island_soft_x_rays",
     # profile (V4/D-05): window, fit, accept-or-fall-back
     "pedestal_top",
+    # profile (#2335): mask, multi-start fit, descriptors + covariance, qualify, status
+    "characterize_pedestal",
     # profile: grid -> shapes -> normalization -> closure -> residuals
     "generate_synthetic_kinetic_profiles",
     # magnetics / electromagnetics / fluctuation
@@ -219,6 +221,7 @@ PIPELINE = frozenset({
     "flux_loop_flux",
     "mirnov_preprocess_signal",
     "rogowski_coil_ip",
+    "rogowski_coil_quench_step_removal",
     "toroidal_mode_analysis",
     "toroidal_phase_fit_at_time",
     "vest_equilibrium_magnetics_detailed",
@@ -516,6 +519,9 @@ CONVENTION_SENSITIVE = frozenset({
     # profile (V4/D-05): the position is in the declared radial coordinate
     # and is never converted
     "pedestal_top",
+    # profile (#2335): Groebner full width, top = x_c - Delta/2, foot = x_c + Delta/2,
+    # positions in the declared coordinate with the LCFS at one
+    "characterize_pedestal",
     # profile: analytic plasma states are defined in psi_norm with
     # full-width barriers, and the projection relies on the COCOS-free ratio
     "analytic_hmode_itb_state",
@@ -557,6 +563,8 @@ CONVENTION_SENSITIVE = frozenset({
     "mirnov_preprocess_signal",
     "mirnov_spectrogram",
     "rogowski_coil_ip",
+    "rogowski_coil_leak_inverse",
+    "rogowski_coil_quench_step_removal",
     "solve_eddy_currents",
     "toroidal_mode_analysis",
     "toroidal_phase_fit_at_time",
@@ -658,6 +666,8 @@ CONVENTION_SENSITIVE = frozenset({
     "current_covariance",
     "current_moment",
     "derive_current_moments",
+    "discrete_current_moments",
+    "filament_flux_and_field",
     "evaluate_mxh_chebyshev",
     "fit_mxh_chebyshev",
     "fit_solovev",
@@ -702,6 +712,13 @@ CONVENTION_SENSITIVE = frozenset({
     "zero_phase_lowpass",
     "line_average_density",
     "smooth",
+    # barometry: the shrink-not-pad end rule and NaN omission decide the edge
+    # values; the window count rounds width/(2 dt); a non-positive current is
+    # NaN, not a floor; full scale is a lower bound, not a value.
+    "moving_mean_omitnan",
+    "odd_window_span",
+    "penning_pressure_from_current",
+    "screen_clipping_mask",
     "butterworth_lowpass",
     "butterworth_highpass",
     "butterworth_bandpass",

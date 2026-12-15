@@ -113,6 +113,8 @@ def _specs() -> tuple[OptionSpec, ...]:
         OptionSpec("geometry_families", "any", description="machine geometry families included in every view"),
         OptionSpec("section_phi", "float", description="IMAS toroidal angle [rad] of an equilibrium R-Z section; default 6MR"),
         OptionSpec("axis_length", "float", description="display extent of a directed axis in metres"),
+        OptionSpec("filedb_root", description="FileDB root holding verified NBI scope or DAQ inputs"),
+        OptionSpec("time_reference", "choice", description="clock used for NBI scope traces"),
         OptionSpec("projection", "any", description="camera projection method"),
         OptionSpec("theta_deg_range", "range",
                    description="toroidal sweep of a camera overlay, in degrees"),
@@ -180,6 +182,8 @@ def _specs() -> tuple[OptionSpec, ...]:
         OptionSpec("frame_index", "int"), OptionSpec("frame_indices"), OptionSpec("intrinsics_path"),
         OptionSpec("log_y", "bool"), OptionSpec("marker_frequencies"), OptionSpec("max_frequency", "float"),
         OptionSpec("max_harmonics", "int"), OptionSpec("max_length_m", "float"), OptionSpec("n_tor", "int"),
+        # Which resistive stability record (RDCON or STRIDE) a Delta-prime view draws.
+        OptionSpec("solver", "str", description="resistive stability solver whose record is drawn: 'rdcon' or 'stride'"),
         OptionSpec("ncols", "int"), OptionSpec("noverlap", "int"), OptionSpec("nperseg", "int"),
         # A channel count per family: the eddy-stage vacuum figures read it as
         # int(per_family) (default 2), the vacuum benchmark views as a positive
@@ -276,6 +280,13 @@ def _specs() -> tuple[OptionSpec, ...]:
         # Linear gyrokinetic spectra: an initial-value eigenmode that
         # reached no growth-rate tolerance is left out unless asked for.  Only
         # the plots in recipes.UNCONVERGED_MODE_PLOTS take it (DECLARED_ONLY_OPTIONS).
+        OptionSpec("dn_tolerance", "any",
+                   description="separatrix balance: an explicitly requested double-null band about "
+                               "dRsep = 0, a half-width in metres or 'declared' for each slice's "
+                               "eps_DN; none is drawn by default"),
+        OptionSpec("native_overlay", "bool",
+                   description="separatrix balance: overlay the source code's own value (EFIT DRSEP, "
+                               "aligned to metres and the VAFT sign) beside the derived dRsep"),
         OptionSpec("include_unconverged", "bool",
                    description="gyrokinetic linear spectra: also draw initial-value eigenmodes "
                                "that reached no growth_rate_tolerance (a last-step value, not an eigenvalue)"),
@@ -304,6 +315,8 @@ DECLARED_ONLY_OPTIONS: frozenset[str] = frozenset({
     "equilibrium_occurrence",
     # The kinetic state's inference stages.
     "stage", "stages",
+    "dn_tolerance", "native_overlay",
+    "filedb_root", "time_reference",
 })
 
 #: Options an adapter passes on internally (besides leading-underscore keys);

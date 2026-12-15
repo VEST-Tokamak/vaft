@@ -112,12 +112,7 @@ def _real_shot(shot: int):
     import vaft.machine_mapping.em_coupling as em
     from vaft.data import resources
 
-    try:
-        source = resources.data_path(f"samples/{shot}/source/pipeline-until-efit.json.gz")
-    except Exception:  # pragma: no cover
-        pytest.skip("packaged pipeline sample unavailable")
-    if not Path(source).is_file():
-        pytest.skip("packaged pipeline sample is repository-only")
+    source = resources.sample_file(shot, "source/pipeline-until-efit.json.gz")
     with gzip.open(source, "rt") as handle, tempfile.NamedTemporaryFile(
         "w", suffix=".json", delete=False
     ) as plain:

@@ -58,17 +58,35 @@ CONDA    = config.get("conda")                   # Conda environment to use
 RAW_CONFIG = config.get("raw", {})
 RAW_PREFLIGHT_CONFIG = RAW_CONFIG.get("preflight", {})
 DIAGNOSTICS_CONFIG = config.get("diagnostics", {})
+# FileDB legacy/barometry_pig: the in-situ Penning gauge archive (barometry.gauge.1).
+# Only the canonical FileDB layout has a legacy/ tree; `diagnostics.barometry_pig_root`
+# overrides it, and an empty value maps gauge.0 only.
+# Handed to rule generate_diagnostics_ods through the environment, not as a
+# param or input: a param would rerun every diagnostics product (and all that
+# depends on it) on the first run after this setting appeared or the root
+# moved.  A PIG upload is applied by pipeline 2's barometry update, and a
+# routine rebuild then keeps it.
+BAROMETRY_PIG_ROOT = str(
+    DIAGNOSTICS_CONFIG.get("barometry_pig_root")
+    or (f"{BASE_DIR}/legacy/barometry_pig" if PATHS.layout == FILEDB else "")
+)
+os.environ["VAFT_BAROMETRY_PIG_ROOT"] = BAROMETRY_PIG_ROOT
 IMPA_CONFIG = config.get("impa", {}) or {}
 EDDY_CONFIG = config.get("eddy", {})
 CONSTRAINTS_CONFIG = config.get("constraints", {})
 EFIT_CONFIG = config.get("efit", {})
 # Named EFIT configuration (vaft.code.efit.PRESETS). Empty is the library
-# default (statistical_891 since 2026-10-01); `routine` is the legacy one.
+# default (vest_standard since 2026-10-01); `routine` is the legacy one.
 # Checked here so a typo fails the DAG, not every shot's k-file job.
 EFIT_PRESET = EFIT_CONFIG.get("preset") or None
 if EFIT_PRESET:
     from vaft.code.efit import efit_preset as _efit_preset
     _efit_preset(EFIT_PRESET)
+# Ramp-up ladder (#2582/#2583): choose each slice's current model by the
+# time-monotone two-phase rule over the RAMPUP_LADDER presets and the default,
+# and record which built each.
+# Applies only when the primary configuration is the default.
+EFIT_RAMPUP_LADDER = bool(EFIT_CONFIG.get("rampup_ladder", False))
 # Per-era Green tables. `efit.table_dir` is the base table, and a shot of its
 # own era uses it exactly as configured. A shot of another era gets a table the
 # pipeline builds once per era (rule generate_efit_table) with the base table's
@@ -770,9 +788,10 @@ rule generate_kfile:
         PATHS.shot_pattern("log", "generate_kfile")
     params:
         # A named preset (efit.preset) carries its own profile basis, sigma
-        # and termination. Empty is the library default (statistical_891), which generate_kfile.py
+        # and termination. Empty is the library default (vest_standard), which generate_kfile.py
         # records like any named preset; `routine` is the legacy opt-out.
-        configuration=f"--preset {EFIT_PRESET}" if EFIT_PRESET else ""
+        configuration=(f"--preset {EFIT_PRESET}" if EFIT_PRESET else "")
+        + (" --rampup-ladder" if EFIT_RAMPUP_LADDER else "")
     conda:
         CONDA if CONDA else None
     shell:
@@ -799,7 +818,8 @@ rule run_efit_reconstruction:
         run=bool_text(EFIT_CONFIG.get("run", False)),
         executable=EFIT_CONFIG.get("executable", ""),
         args=EFIT_CONFIG.get("args", "65"),
-        timeout=EFIT_CONFIG.get("timeout", "")
+        timeout=EFIT_CONFIG.get("timeout", ""),
+        rampup_ladder=bool_text(EFIT_RAMPUP_LADDER)
     conda:
         CONDA if CONDA else None
     shell:
@@ -815,6 +835,7 @@ rule run_efit_reconstruction:
             --executable "{params.executable}" \
             --args "{params.args}" \
             --timeout "{params.timeout}" \
+            --rampup-ladder {params.rampup_ladder} \
             > {log} 2>&1
         """
 

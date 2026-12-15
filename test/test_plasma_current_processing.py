@@ -11,6 +11,7 @@ import json
 import numpy as np
 import pytest
 
+from vaft.machine_mapping import magnetics as magnetics_mapping
 from vaft.machine_mapping.magnetics import (
     _apply_fl10_windowed_compensation,
     vfit_plasma_current,
@@ -18,6 +19,14 @@ from vaft.machine_mapping.magnetics import (
 
 PLASMA_CURRENT_FIELD = 109
 FLUX_REFERENCE_FIELD = 25
+
+
+@pytest.fixture
+def without_integrator_correction(monkeypatch):
+    """Isolate the FL10 stage: these shots are in the integrator-correction
+    era (#2516), which is tested on its own in
+    test_rogowski_integrator_correction.py."""
+    monkeypatch.setattr(magnetics_mapping, "_plasma_integrator_for_shot", lambda shot: None)
 
 
 def _write_raw_dump(path, shot, fields, *, fast_fields=()):
@@ -106,7 +115,7 @@ def test_baseline_subtraction_matches_the_documented_algorithm(
     np.testing.assert_allclose(ip, expected)
 
 
-def test_fl10_disabled_mode_ignores_the_flux_reference_entirely(tmp_path):
+def test_fl10_disabled_mode_ignores_the_flux_reference_entirely(tmp_path, without_integrator_correction):
     """Shot >= 47117: Ip == Ip_shot after sign only. The mapper must
     not even require a flux-reference field to be present."""
     shot = 47117
@@ -131,7 +140,9 @@ def test_fl10_disabled_mode_ignores_the_flux_reference_entirely(tmp_path):
     np.testing.assert_allclose(ip, expected)
 
 
-def test_fl10_windowed_mode_subtracts_only_inside_the_compensation_window(tmp_path):
+def test_fl10_windowed_mode_subtracts_only_inside_the_compensation_window(
+    tmp_path, without_integrator_correction
+):
     """Shots 46403-47116: compensation must not leak outside
     0.26 <= t <= 0.36 s. Compare against a zero-FL10-reference control,
     which is mathematically equivalent to no compensation at all (mode

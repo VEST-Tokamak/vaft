@@ -587,3 +587,32 @@ def plasma_wall_interaction_surface_response(projectile="D", target="W", *, labe
     return Diagram("plasma_wall_interaction_surface_response", Scene(tuple(items)),
                    model={"projectile": p, "target": t, "inputs": inputs, "coefficients": ("R_N", "R_E", "Y_sput"),
                           "outputs": outputs, "backend": None, "imas": IMAS_WALL_PATHS})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "plasma_wall_interaction_processes", "plasma_wall_interaction_reflection",
+    "plasma_wall_interaction_sputtering", "plasma_wall_interaction_recycling",
+    "plasma_wall_interaction_energy_partition", "plasma_wall_interaction_reflection_energy",
+    "plasma_wall_interaction_angle_dependence", "plasma_wall_interaction_sputtering_threshold",
+    "plasma_wall_interaction_particle_balance", "plasma_wall_interaction_surface_response",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "plasma_wall_interaction_processes", "plasma_wall_interaction_reflection",
+        "plasma_wall_interaction_recycling", "plasma_wall_interaction_energy_partition",
+    )},
+    # E_s = 8.68 eV: the sublimation energy of W, the usual surface binding energy (Behrisch & Eckstein,
+    # "Sputtering by Particle Bombardment", Springer 2007, tables) -- an input, shown on the figure
+    "plasma_wall_interaction_sputtering.svg": ("plasma_wall_interaction_sputtering", {"surface_binding_energy": 8.68}),
+    "plasma_wall_interaction_sputtering_threshold.svg": ("plasma_wall_interaction_sputtering_threshold",
+                                                         {"surface_binding_energy": 8.68}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "plasma_wall_interaction_reflection_energy", "plasma_wall_interaction_angle_dependence",
+        "plasma_wall_interaction_particle_balance", "plasma_wall_interaction_surface_response",
+    )},
+}

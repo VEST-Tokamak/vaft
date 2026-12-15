@@ -45,7 +45,7 @@ The project defines fifteen extras (thirteen optional-dependency groups, the emp
 | --- | --- | --- |
 | `sklearn` | scikit-learn | `fit_profile(fitting_function='gp_sklearn')`; the default `'gp'` mode runs on SciPy alone |
 | `surrogate` | onnxruntime | running a TGLF neural-network surrogate (`vaft.code.gacode.tglf.surrogate`); resolving a model and auditing an input need no extra |
-| `tokamaker` | openfusiontoolkit | `vaft.code.tokamaker`, the one external code VAFT drives in-process |
+| `tokamaker` | openfusiontoolkit >= 26.9 | `vaft.code.tokamaker`, the one external code VAFT drives in-process; 26.9 is the first release with correct F, q and B_T for B_T < 0 |
 | `ml` | torch, onnx, onnxruntime, scikit-learn, skl2onnx | the `torch` and `sklearn` backends of `vaft.process.ml` and ONNX export; datasets, splits, the `numpy` backend and resolving a published model need no extra |
 | `tracking` | mlflow | explicitly selected local SQLite experiment indexing; JSON and immutable model artifacts remain canonical |
 | `vtk` | pyvista (VTK) | `vaft.plot.pyvista.to_pyvista` / `write_vtk`: 3-D scenes as PyVista multiblocks and `.vtm`/`.vtp` files for ParaView |
@@ -54,7 +54,7 @@ The project defines fifteen extras (thirteen optional-dependency groups, the emp
 | `public` | pyarrow | `vaft.data.public.load_public_equilibrium` for DIII-D (Fusion Equilibrium Challenge parquet) and MAST (FAIR-MAST Zarr chunks, zstd before Python 3.14); TCV, STEP, SPARC and VEST need no extra |
 | `accel` | numba | nothing yet: no VAFT module imports it. Reserved for acceleration that measurements justify (Open: #1013) |
 | `optimize` | optuna | nothing yet: reserved for domain-owned adaptive optimization in `vaft.process.*` / `vaft.code.*` (Open: #1875); a method that adopts it imports Optuna only when that strategy runs, and SciPy remains the default optimizer |
-| `mcp` | mcp (the Model Context Protocol SDK) | `python -m vaft.mcp` / `vaft mcp`: the local, read-only MCP server for agent clients ([MCP server]({{ site.baseurl }}/reference/mcp/)); `import vaft` never needs it |
+| `mcp` | mcp (the Model Context Protocol SDK) | `python -m vaft.mcp` / `vaft mcp`: the local MCP server for agent clients (read tools; workflow execution on opt-in) ([MCP server]({{ site.baseurl }}/reference/mcp/)); `import vaft` never needs it |
 | `gui` | nothing | kept so that `vaft[gui]` still installs: Panel, which `vaft gui` ([Browser GUI]({{ site.baseurl }}/workflows/gui/)) needs, is a core dependency |
 | `architecture` | grimp | `python -m vaft._dependency_graph`: generating the import graph behind the [dependency explorer]({{ site.baseurl }}/reference/dependency-graph/); documentation tooling, never needed by `import vaft` |
 | `dev` | pytest, pytest-xdist, pre-commit, the two runtimes above, PyAV, the MCP SDK, grimp and pyarrow | running the test suite and contributing |
@@ -87,7 +87,9 @@ used to recover.
 
 The packaged sample follows the same OMAS/IMAS paths as a VEST shot. A `pip install vaft` ships
 shot 39915 in its OMAS form only (`omas.json.gz`, read by both `vaft.omas.load` and `vaft.imas.load`);
-its IMAS netCDF twin, `vaft.data.sample(39915, representation="imas")`, needs a repository checkout.
+its IMAS netCDF twin, `vaft.data.sample(39915, representation="imas")`, needs a repository checkout,
+where it comes from the published Release into the shared cache if its bytes are absent
+(`vaft data fetch` does it ahead of time).
 
 ```python
 import matplotlib.pyplot as plt
@@ -103,6 +105,16 @@ plt.show()
 Seeing the plasma-current trace completes the credential-free first workflow. Continue with
 [experimental interpretation]({{ site.baseurl }}/workflows/experimental-interpretation/) or configure
 the public database below.
+
+### Find your way around
+
+`vaft help` (or `vaft.help()` in Python) is the capability map: the topics, how they fit together,
+the defaults and the setup status, with `vaft help <topic>` for one topic. `vaft --help` lists the
+commands in four groups — scientific analysis; data access and interoperability; research
+interfaces and environment; VEST infrastructure and operations — and `vaft <command> --help`
+gives one command's syntax. VEST is the reference implementation: the database, export and
+summary commands read the VEST HSDS database, and the last group handles VEST's own raw-data
+archives and pipelines.
 
 ## 3. Configure read-only public HSDS access
 
@@ -166,11 +178,12 @@ Open FUSION Toolkit, publishes wheels, so pip can express it — and it stays an
 the wheel carries compiled libraries and every other workflow works without it:
 
 ```bash
-pip install 'vaft[tokamaker]'     # or: pip install openfusiontoolkit
+pip install 'vaft[tokamaker]'     # or: pip install 'openfusiontoolkit>=26.9'
 ```
 
 Nothing needs to be exported afterwards. `vaft.code.tokamaker` raises an actionable `ImportError` when
-the toolkit is absent, and `OFT_ROOTPATH` is only for pointing at a source build instead of the wheel.
+the toolkit is absent, and `OFT_ROOTPATH` is only for pointing at a source build (its `make install`
+prefix) instead of the wheel.
 
 EFIT is licensed software that VAFT neither bundles nor fetches: obtain authorized access to the
 source through the EFIT-AI channel and agree to its users agreement first, then build it from your

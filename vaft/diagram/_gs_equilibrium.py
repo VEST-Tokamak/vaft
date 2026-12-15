@@ -474,3 +474,21 @@ def poloidal_flux_source_decomposition(*, labels: bool = True) -> Diagram:
                            "(eddy currents) not drawn. Only the sum has the X-point and LCFS", 6.6 + _S * 0.65, -_S * 0.92 - 0.5))
     return Diagram("poloidal_flux_source_decomposition", Scene(tuple(items)),
                    model={"axis": model["axis"], "x_point": model["x_point"]})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "grad_shafranov_domain_decomposition", "fixed_vs_free_boundary_equilibrium",
+    "limiter_and_diverted_topologies", "equilibrium_problem_taxonomy", "poloidal_flux_source_decomposition",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "grad_shafranov_domain_decomposition", "fixed_vs_free_boundary_equilibrium",
+        "limiter_and_diverted_topologies", "equilibrium_problem_taxonomy",
+        "poloidal_flux_source_decomposition",
+    )},
+}

@@ -1456,3 +1456,24 @@ def scientific_ownership_architecture(*, labels: bool = True) -> Diagram:
              "studies": OWNERSHIP_STUDIES, "graduation": OWNERSHIP_GRADUATION, "triggers": OWNERSHIP_TRIGGERS,
              "policy": OWNERSHIP_POLICY, "nodes": tuple(nodes), "edges": tuple(edges)}
     return Diagram("scientific_ownership_architecture", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "scientific_representation", "experimental_research_infrastructure", "scientific_credibility",
+    "research_modality_architecture", "fusion_research_ecosystem", "scientific_ownership_architecture",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    # each pair: the integrated organization and its fragmented counterpart
+    **{f"{name}{suffix}.svg": (name, kwargs)
+       for name in ("scientific_representation", "experimental_research_infrastructure", "scientific_credibility",
+                    "research_modality_architecture")
+       for suffix, kwargs in (("", {}), ("_fragmented", {"organization": "fragmented"}))},
+    "fusion_research_ecosystem.svg": ("fusion_research_ecosystem", {}),
+    "fusion_research_ecosystem_presentation.svg": ("fusion_research_ecosystem", {"detail": "presentation"}),
+    "scientific_ownership_architecture.svg": ("scientific_ownership_architecture", {}),
+}

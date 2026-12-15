@@ -9,6 +9,7 @@ import vaft.diagram
 from vaft.diagram import _render
 from vaft.diagram import _vaft_concepts as vc
 from vaft.diagram._scene import Arrow, Label, Polyline
+from _diagram_docs import guide_text
 
 #: every builder the module registers, read from the registry so a new one cannot be skipped here
 BUILDERS = tuple(name for name, where in vaft.diagram._LOCATIONS.items() if where == "._vaft_concepts")
@@ -146,7 +147,7 @@ def test_the_provenance_chain_records_every_step_and_traces_back():
 
 def test_the_four_pillars_remain_documented_and_vest_is_not_the_foundation():
     d = vaft.diagram.vaft_four_pillars()
-    gallery = (Path(__file__).resolve().parents[1] / "docs/_guide/Diagrams.md").read_text(encoding="utf-8")
+    gallery = guide_text()
     for title in d.model["titles"]:
         assert title in gallery
     assert "edges" not in d.model  # an architecture figure: the research process is the cycle's job
