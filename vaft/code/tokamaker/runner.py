@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,73 @@ from .outputs import _parse_gfile, collect_tokamaker_outputs
 _log = logging.getLogger(__name__)
 
 SIDECAR_NAME = "tokamaker_result.json"
+_PF_CURRENT_ATOL_A = 1e-6
+
+
+def _pf_snapshot(currents) -> dict:
+    """Copy native or collected evidence without coercing invalid values."""
+    from collections.abc import Mapping
+
+    return dict(currents) if isinstance(currents, Mapping) else {}
+
+
+def _measured_pf_currents(mygs) -> dict:
+    """Require a current mapping in the first slot for frozen verification."""
+    reading = mygs.get_coil_currents()
+    if not isinstance(reading, (tuple, list)) or not reading:
+        return {}
+    return _pf_snapshot(reading[0])
+
+
+def _finite_pf_current(value) -> bool:
+    from numbers import Real
+
+    if not isinstance(value, Real) or isinstance(value, (bool, np.timedelta64)):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+def _valid_pf_currents(currents, required=()) -> bool:
+    """Require the prescribed circuits and validate every native current."""
+    from collections.abc import Mapping
+
+    return (isinstance(currents, Mapping) and bool(currents)
+            and set(required).issubset(currents)
+            and all(isinstance(name, str) and name.strip() and _finite_pf_current(value)
+                    for name, value in currents.items()))
+
+
+def _pf_json_currents(currents) -> dict:
+    """Keep invalid PF evidence invalid after JSON round-trip."""
+    # Stringifying circuit keys could alias a real circuit or hide a bad one.
+    if any(not isinstance(name, str) for name in currents):
+        return {}
+
+    def encode(value):
+        if isinstance(value, (np.ndarray, complex, np.complexfloating)):
+            # Even a zero-dimensional array must remain distinguishable from a scalar.
+            return repr(value)
+        if isinstance(value, (str, bool, np.bool_)):
+            return value
+        if not _finite_pf_current(value):
+            return None
+        return value if isinstance(value, (int, np.integer)) else float(value)
+
+    return {name: encode(value) for name, value in currents.items()}
+
+
+def _pf_current_delta(expected, actual, *, allow_zero_defaults=False) -> float | None:
+    """Maximum absolute change in A, or None for invalid or incomplete data."""
+    if not _valid_pf_currents(expected) or not _valid_pf_currents(actual, expected):
+        return None
+    # Only an initial prescription can omit native coil sets (default 0 A).
+    # Once measured, all circuits must remain present in both snapshots.
+    if not allow_zero_defaults and len(actual) != len(expected):
+        return None
+    return max(abs(float(value) - float(expected.get(name, 0.0))) for name, value in actual.items())
 
 
 def _json_safe(value: Any) -> Any:
@@ -48,6 +116,8 @@ def _json_safe(value: Any) -> Any:
 
 
 def _write_sidecar(workdir: Path, payload: dict[str, Any]) -> Path:
+    if "coil_currents_A" in payload:
+        payload = {**payload, "coil_currents_A": _pf_json_currents(payload["coil_currents_A"])}
     path = workdir / SIDECAR_NAME
     path.write_text(json.dumps(_json_safe(payload), indent=2, sort_keys=True), encoding="utf-8")
     return path
@@ -392,10 +462,8 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     if verify_refinement and refinement is None:
         raise ValueError("frozen verification requires shape refinement")
     if refinement is not None:
-        if set(refinement.reference_currents_A) != set(inputs.coil_currents) or any(
-            abs(refinement.reference_currents_A[n] - inputs.coil_currents[n]) > 1e-6
-            for n in inputs.coil_currents
-        ):
+        delta = _pf_current_delta(refinement.reference_currents_A, inputs.coil_currents)
+        if delta is None or delta > _PF_CURRENT_ATOL_A:
             raise ValueError("refinement reference currents must match prescribed initial PF circuits")
         if config.vsc_coil or inputs.vessel_loop_currents:
             raise ValueError("shape refinement requires no VSC or imposed vessel currents")
@@ -475,8 +543,9 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             from .profiles import source_profile_diagnostics
             sidecar["source_profiles"] = source_profile_diagnostics(mygs, profiles)
         # vessel regions run as 1 A coils; their real currents are vessel_currents_A
+        measured = _measured_pf_currents(mygs) if verify_refinement else dict(mygs.get_coil_currents()[0])
         sidecar["coil_currents_A"] = {
-            name: value for name, value in dict(mygs.get_coil_currents()[0]).items()
+            name: value for name, value in measured.items()
             if name not in inputs.vessel_loop_currents
         }
         sidecar["o_point"] = mygs.o_point
@@ -493,6 +562,10 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             verified_sidecar.update(converged=False, free_boundary=True,
                                     shape_constraints_cleared=True, coil_currents_A=currents)
             try:
+                cleared = False
+                if not _valid_pf_currents(currents, inputs.coil_currents):
+                    raise RuntimeError("Missing or invalid refined PF currents for frozen verification "
+                                       "(expected finite real scalars for every circuit)")
                 isoflux = getattr(mygs, "set_isoflux_constraints", None)
                 if isoflux is None:
                     isoflux = mygs.set_isoflux
@@ -501,13 +574,16 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                     saddles = mygs.set_saddles
                 isoflux(None)
                 saddles(None)
-                mygs.set_coil_currents(currents)
+                cleared = True
+                mygs.set_coil_currents(dict(currents))
                 mygs.solve()
-                realized = dict(mygs.get_coil_currents()[0])
-                if set(realized) != set(currents) or any(
-                    abs(realized[name] - current) > 1e-6 for name, current in currents.items()
-                ):
-                    raise RuntimeError("PF currents changed during frozen verification")
+                realized = _measured_pf_currents(mygs)
+                delta = _pf_current_delta(currents, realized)
+                if delta is None or delta > _PF_CURRENT_ATOL_A:
+                    verified_sidecar["coil_currents_A"] = realized
+                    if delta is None:
+                        raise RuntimeError("Invalid PF currents or inconsistent circuits during frozen verification")
+                    raise RuntimeError(f"PF currents changed during frozen verification (max change {delta:g} A)")
                 verified_sidecar.update(converged=True, coil_currents_A=realized,
                                         stats=mygs.get_stats(), o_point=mygs.o_point)
                 verified_sidecar.update(_boundary_state(mygs))
@@ -515,7 +591,8 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 verified_sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
                 _save_eqdsk(mygs, verified_dir / gpath.name, config, f"# {shot} {ctime}ms frozen")
             except Exception as exc:
-                verified_error = str(exc)
+                verified_sidecar["shape_constraints_cleared"] = cleared
+                verified_error = str(exc) or type(exc).__name__
                 verified_sidecar["error"] = verified_error
             _write_sidecar(verified_dir, verified_sidecar)
     except Exception as exc:
