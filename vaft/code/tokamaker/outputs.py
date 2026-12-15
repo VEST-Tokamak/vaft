@@ -78,6 +78,9 @@ def _collect_gfile(
         if not isinstance(name, str) or not name or Path(name).name != name:
             return None
         gfile = base / name
+    elif not stability and (record.get("converged") is False or record.get("error")):
+        # A failed legacy static run may have left an older export in place.
+        return None
     elif required or any(base.glob(".g*.lcfs.json")):
         # No run-specific selection. A glob could pick another run's export.
         return None

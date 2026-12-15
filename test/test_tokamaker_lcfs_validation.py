@@ -296,9 +296,31 @@ def test_reused_directory_tracks_exact_export_and_same_name_rewrites(tmp_path, m
     assert collect_tokamaker_outputs(tmp_path).gfile is None and not parsed
 
 
-def test_legacy_discovery_and_unrecorded_validation(tmp_path, parsed):
+@pytest.mark.parametrize("record", [
+    {"converged": True, "error": "source diagnostic unavailable"},
+    {"converged": False},
+])
+def test_failed_legacy_static_run_skips_stale_gfile(tmp_path, parsed, record):
     path = _write(tmp_path / "g039915.00325")
-    assert collect_tokamaker_outputs(tmp_path).gfile == path
+    raw = path.read_bytes()
+    sidecar = tmp_path / "tokamaker_result.json"
+    sidecar.write_text(json.dumps({**record, "stats": {"Ip": 51000}}))
+
+    result = collect_tokamaker_outputs(tmp_path)
+
+    assert not parsed
+    assert result.gfile is None and result.geqdsk == () and result.ods is None
+    assert result.scalars == {**record, "Ip": 51000}
+    assert path.read_bytes() == raw
+
+
+@pytest.mark.parametrize("record", [None, {"converged": True, "error": ""}])
+def test_legacy_discovery_and_unrecorded_validation(tmp_path, parsed, record):
+    path = _write(tmp_path / "g039915.00325")
+    if record is not None:
+        (tmp_path / "tokamaker_result.json").write_text(json.dumps(record))
+    result = collect_tokamaker_outputs(tmp_path)
+    assert result.gfile == path and len(result.geqdsk) == 1 and result.ods is not None
     assert collect_tokamaker_outputs(tmp_path, CHECK).gfile is None
     assert parsed == [path]
 
