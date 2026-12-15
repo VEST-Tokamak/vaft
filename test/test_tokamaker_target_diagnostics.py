@@ -199,6 +199,8 @@ def test_invalid_pax_sample_is_unavailable(tmp_path, monkeypatch, sample):
     {"ip": 1.}, {"V_0": 0.}, {"q_95": 1.}, {"P_ax": 1.}, {"Pax": 1.}, {1: 0.},
     {"Ip": -1.}, {"Ip": np.nan}, {"Ip": np.inf}, {"Ip": -np.inf},
     {"Ip": True}, {"Ip": np.bool_(False)}, {"Ip": None}, {"Ip": "1"},
+    {"Ip": np.timedelta64(1, "ns")}, {"Ip": np.timedelta64(1, "s")},
+    {"Ip": np.timedelta64("NaT", "ns")},
 ])
 def test_invalid_target_atol_rejected_before_setup(tmp_path, monkeypatch, invalid):
     calls, _ = make_fake_oft(monkeypatch)

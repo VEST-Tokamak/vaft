@@ -61,7 +61,8 @@ def _write_sidecar(workdir: Path, payload: dict[str, Any]) -> Path:
 
 
 def _finite_scalar(value: Any) -> float | None:
-    if isinstance(value, (bool, np.bool_)) or not isinstance(value, (int, float, np.integer, np.floating)):
+    if (isinstance(value, (bool, np.bool_, np.timedelta64))
+            or not isinstance(value, (int, float, np.integer, np.floating))):
         return None
     try:
         value = float(value)
