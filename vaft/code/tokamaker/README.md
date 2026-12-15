@@ -107,3 +107,26 @@ These synthetic regression limits are mesh-specific. The tests do not qualify
 simultaneous `Ip + pax + R0` or `Ip + pax + Z0`, arbitrary profiles, frozen
 PF currents beyond the #2716 fixture, other OFT versions or any device data,
 including MAST-U.
+
+## Comparison with one upstream `main` build (26.9.dev126)
+
+Local runs used the [macOS arm64 wheel](https://github.com/OpenFUSIONToolkit/OpenFUSIONToolkit/actions/runs/49536534756/job/152514195221)
+from [OFT commit `40872333539979a24e74dcb52c0f393fe60246aa`](https://github.com/OpenFUSIONToolkit/OpenFUSIONToolkit/commit/40872333539979a24e74dcb52c0f393fe60246aa).
+Record the full `OpenFUSIONToolkit.__version__` (`26.9.dev126` here, `26.9` for
+the baseline). The runner's `_oft.oft_version()` reports `(26, 9)` for both.
+These observations cover only this build and the synthetic cases below.
+
+- **Fixed boundary (#2717).** All five target pairs passed on the same fixture
+  as in 26.9.
+- **Free boundary (#2721).** The 26.9-only test skips other builds, so a
+  separate local driver used its 15 mm setup. Forward solves with VSC met
+  both ±5 mm targets within 1 µm. Both inverse isoflux solves warned that
+  `Z0` was ignored and converged at Z = +2.71 µm in 25 iterations, missing
+  both requested heights.
+- **Runner pressure (#2716).** The dev run used the [pressure test at VAFT `8a86bfe`](https://github.com/VEST-Tokamak/vaft/blob/8a86bfe31962a8460b19d51b09aac865c9025843/test/test_tokamaker_native_runner_pressure.py).
+  At 500 and 600 Pa, both primary and frozen solves passed the original
+  0.05 A and 0.001 Pa limits. Additional local trials changed only the
+  pressure tolerance to 5e-6 Pa. All four solves converged with unchanged
+  measurements, but both primary solves failed pressure acceptance while
+  both frozen solves passed. This threshold was chosen from the observed
+  residuals to exercise that distinction and is not a recommended tolerance.
