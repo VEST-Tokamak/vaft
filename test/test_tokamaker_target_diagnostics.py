@@ -381,6 +381,41 @@ def test_missing_or_unsupported_observations(tmp_path, monkeypatch, stats, axis,
         _unavailable(diagnostics["evidence"][target], reason)
 
 
+@pytest.mark.parametrize("axis,selected", [
+    ([.4], "R0"), ([.4, np.nan], "R0"), ([.4, False], "R0"),
+    ([.4, [0.]], "R0"), ([.4, 0., 1.], "R0"),
+    ([0., 0.], "V0"), ([-.4, 0.], "V0"), ([np.nan, 0.], "V0"),
+    ([True, 0.], "V0"), (["0.4", 0.], "Z0"), ([np.inf, 0.], "Z0"),
+    ([.4, 0., 1.], "Z0"), ([.4, None], None),
+])
+def test_invalid_axis_pair_preserves_current_evidence(tmp_path, monkeypatch, axis, selected):
+    make_fake_oft(monkeypatch)
+
+    def get_stats(self):
+        self.o_point = axis
+        return {"Ip": 51000.}
+
+    monkeypatch.setattr(import_oft().TokaMaker, "get_stats", get_stats)
+    vertical = "Z0" if selected == "Z0" else "V0"
+    targets = {"Ip": 51000., "R0": .4, vertical: 0.}
+    atol = {"Ip": 0.}
+    if selected:
+        atol[selected] = 0.
+    inputs = make_inputs(tmp_path, targets=targets.copy())
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path), target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok and data["converged"] and data["coil_currents_A"] == inputs.coil_currents
+    assert json.dumps(data["o_point"]) == json.dumps(axis)
+    assert diagnostics["requested"] == diagnostics["prescribed"] == data["targets"] == targets
+    assert diagnostics["evidence"]["Ip"]["residual"] == 0.
+    for name in ("R0", vertical):
+        _unavailable(diagnostics["evidence"][name], "missing_or_nonfinite_observation")
+    assert diagnostics["checks"]["Ip"] == "within"
+    if selected:
+        assert diagnostics["checks"][selected] == "unavailable"
+    assert diagnostics["acceptance"] == ("unavailable" if selected else "pass")
+
+
 @pytest.mark.parametrize("atol", [None, {"Ip": 1.e6}])
 def test_failed_solve_has_no_achieved_values(tmp_path, monkeypatch, atol):
     make_fake_oft(monkeypatch, solve_error="no convergence")
@@ -562,3 +597,61 @@ def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail, targ
         assert second["evidence"]["Ip"]["residual"] == 2000.
         if "R0" in targets:
             assert second["evidence"]["R0"]["residual"] == pytest.approx(.02)
+
+
+@pytest.mark.parametrize("vertical", ["V0", "Z0"])
+@pytest.mark.parametrize("z", [0., -.01])
+def test_valid_vertical_observation_without_refinement(tmp_path, monkeypatch, vertical, z):
+    make_fake_oft(monkeypatch)
+
+    def get_stats(self):
+        self.o_point[:] = [.4, z]
+        return {"Ip": 51000.}
+
+    monkeypatch.setattr(import_oft().TokaMaker, "get_stats", get_stats)
+    inputs = make_inputs(tmp_path, targets={"Ip": 51000., vertical: z})
+    atol = {vertical: 0.}
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path), target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok and data["o_point"] == [.4, z]
+    assert diagnostics["evidence"][vertical] == {
+        "unit": "m", "source": "o_point[1]", "status": "available", "achieved": z, "residual": 0.}
+    assert diagnostics["checks"] == {vertical: "within"}
+
+
+@pytest.mark.parametrize("valid_z,invalid_first", [(0., False), (-.01, True)])
+def test_axis_pair_validated_per_solve(tmp_path, monkeypatch, valid_z, invalid_first):
+    make_fake_oft(monkeypatch)
+    cls = import_oft().TokaMaker
+    for name in ("set_isoflux", "set_saddles", "set_coil_bounds"):
+        monkeypatch.setattr(cls, name, lambda self, *args, **kwargs: None, raising=False)
+
+    valid_axis, invalid_axis = [.4, valid_z], [.4, np.nan]
+    primary, frozen = (invalid_axis, valid_axis) if invalid_first else (valid_axis, invalid_axis)
+
+    def get_stats(self):
+        self.o_point[:] = primary if self._solve_count == 1 else frozen
+        return {"Ip": 51000.}
+
+    monkeypatch.setattr(cls, "get_stats", get_stats)
+    targets = {"Ip": 51000., "R0": .4}
+    atol = dict.fromkeys(targets, 0.)
+    inputs = make_inputs(tmp_path, targets=targets)
+    refinement = ShapeRefinement(
+        [[.3, 0.], [.4, .1], [.5, 0.], [.4, -.1]], np.empty((0, 2)),
+        inputs.coil_currents, {name: (-1000., 1000.) for name in inputs.coil_currents})
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path),
+                           refinement=refinement, verify_refinement=True, target_atol=atol)
+    assert result.ok and result.verified_free.ok
+    main, first = _sidecar(tmp_path, atol)
+    verified, second = _sidecar(tmp_path / "verified_free", atol)
+    np.testing.assert_equal(main["o_point"], primary)
+    np.testing.assert_equal(verified["o_point"], frozen)
+    valid, invalid = (second, first) if invalid_first else (first, second)
+    assert valid["evidence"]["R0"] == {
+        "unit": "m", "source": "o_point[0]", "status": "available", "achieved": .4, "residual": 0.}
+    assert valid["checks"] == dict.fromkeys(atol, "within")
+    assert valid["acceptance"] == "pass"
+    assert invalid["checks"] == {"Ip": "within", "R0": "unavailable"}
+    assert invalid["acceptance"] == "unavailable"
+    _unavailable(invalid["evidence"]["R0"], "missing_or_nonfinite_observation")

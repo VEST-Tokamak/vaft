@@ -133,8 +133,12 @@ def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: boo
     stats = sidecar.get("stats")
     axis = sidecar.get("o_point")
     ip = stats.get("Ip") if isinstance(stats, dict) else None
-    r = axis[0] if isinstance(axis, list) and axis else None
-    z = axis[1] if isinstance(axis, list) and len(axis) > 1 else None
+    # Both coordinates must describe a single valid O-point, even for one selected target.
+    r = z = None
+    if isinstance(axis, list) and len(axis) == 2:
+        r, z = _finite_scalar(axis[0]), _finite_scalar(axis[1])
+        if r is None or r <= 0 or z is None:
+            r = z = None
     # P_ax is padded in OFT 26.9. q_95 does not measure the FF'/P' current split.
     psi_n, pax = axis_pressure or (None, None)
     observations = {
