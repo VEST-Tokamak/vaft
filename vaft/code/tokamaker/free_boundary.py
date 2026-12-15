@@ -41,6 +41,7 @@ import re
 import tempfile
 from dataclasses import asdict, dataclass, field, replace
 from enum import Enum
+from numbers import Real
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -225,13 +226,19 @@ def _status_for_error(exc: Exception) -> CaseStatus:
     return CaseStatus.FAILED
 
 
-def _axis_of(stats: Mapping[str, Any]) -> Optional[tuple[float, float]]:
-    centroid = stats.get("Ip_centroid")
-    if centroid is not None:
-        try:
-            return float(centroid[0]), float(centroid[1])
-        except Exception:
-            pass
+def _valid_o_point(point: Any) -> Optional[tuple[float, float]]:
+    """Snapshot the achieved magnetic axis (R, Z) in metres, if available."""
+    if not isinstance(point, (list, tuple, np.ndarray)):
+        return None
+    try:
+        r, z = point
+        if any(isinstance(v, bool) or not isinstance(v, Real) for v in (r, z)):
+            return None
+        r, z = float(r), float(z)
+    except (TypeError, ValueError, OverflowError):
+        return None
+    if r > 0 and np.isfinite(r) and np.isfinite(z):
+        return r, z
     return None
 
 
@@ -685,6 +692,16 @@ class FreeBoundaryScan:
             try:
                 stats = dict(mygs.get_stats())
                 stats.update(_wall_check(mygs, self.base_inputs.geometry["limiter"]))
+                # OFT reuses the O-point array across solves. Ip_centroid is
+                # a separate current moment and cannot supply a missing axis.
+                try:
+                    axis = _valid_o_point(mygs.o_point)
+                except Exception:
+                    axis = None
+                if axis is not None:
+                    stats["o_point"] = axis
+                else:
+                    stats.pop("o_point", None)
                 materialized = dict(mygs.get_coil_currents()[0])
                 try:
                     xp_array, diverted = mygs.get_xpoints()
@@ -779,8 +796,8 @@ class FreeBoundaryScan:
             return {"reference": None, "flagged": False}
         info: dict[str, Any] = {"reference": previous.case_id, "flagged": False}
 
-        prev_axis = _axis_of(previous.achieved)
-        curr_axis = _axis_of(current.achieved)
+        prev_axis = _valid_o_point(previous.achieved.get("o_point"))
+        curr_axis = _valid_o_point(current.achieved.get("o_point"))
         if prev_axis and curr_axis:
             jump = float(np.hypot(curr_axis[0] - prev_axis[0], curr_axis[1] - prev_axis[1]))
             info["axis_jump_m"] = jump
