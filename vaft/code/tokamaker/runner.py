@@ -96,7 +96,7 @@ def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: boo
         elif name not in prescribed:
             entry["reason"] = "not_prescribed"
         elif name == "Z0" and prescribed.get("V0") is not None:
-            # OFT replaces Z0 with V0 even when V0 is zero.
+            # OFT replaces Z0 with V0 even when V0 disables the target.
             entry["reason"] = "overridden_by_V0"
         elif not sidecar["converged"]:
             entry["reason"] = "solve_failed"
@@ -104,6 +104,10 @@ def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: boo
             entry["reason"] = "unsupported_observation"
         elif (target := _finite_scalar(prescribed[name])) is None:
             entry["reason"] = "invalid_prescription"
+        elif ((name in ("Ip", "R0") and target <= 0.)
+              or (name in ("Z0", "V0") and target <= -1.e98)):
+            # OFT 26.9 gs_solve (grad_shaf.F90) uses strict lower bounds.
+            entry["reason"] = "inactive_prescription"
         elif (achieved := _finite_scalar(value)) is None:
             entry["reason"] = "missing_or_nonfinite_observation"
         elif not np.isfinite(achieved - target):

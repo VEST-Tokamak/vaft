@@ -60,6 +60,44 @@ def test_zero_v0_overrides_z0_without_changing_setter_arguments(tmp_path, monkey
     _unavailable(diagnostics["evidence"]["Z0"], "overridden_by_V0")
 
 
+@pytest.mark.parametrize("value", [-1.e99, -1., 0.])
+def test_inactive_current_and_radius_have_no_residual(tmp_path, monkeypatch, value):
+    calls, _ = make_fake_oft(monkeypatch)
+    targets = {"Ip": value, "R0": value, "Z0": 0.}
+    result = run_tokamaker(make_inputs(tmp_path, targets=targets.copy()), TokaMakerConfig(workdir=tmp_path))
+    data, diagnostics = _sidecar(tmp_path)
+    assert result.ok and data["converged"]
+    assert [c[1] for c in calls if c[0] == "set_targets"] == [targets]
+    assert diagnostics["requested"] == diagnostics["prescribed"] == data["targets"] == targets
+    for name in ("Ip", "R0"):
+        _unavailable(diagnostics["evidence"][name], "inactive_prescription")
+    assert diagnostics["evidence"]["Z0"]["residual"] == 0.
+
+
+@pytest.mark.parametrize("vertical", ["V0", "Z0"])
+@pytest.mark.parametrize("value,active", [
+    (-1.e99, False), (-1.e98, False), (np.nextafter(-1.e98, 0.), True), (-.02, True),
+])
+def test_vertical_activation_after_alias_resolution(tmp_path, monkeypatch, vertical, value, active):
+    calls, _ = make_fake_oft(monkeypatch)
+    targets = {"Ip": 51000., vertical: value}
+    if vertical == "V0":
+        targets["Z0"] = .02
+    result = run_tokamaker(make_inputs(tmp_path, targets=targets.copy()), TokaMakerConfig(workdir=tmp_path))
+    data, diagnostics = _sidecar(tmp_path)
+    assert result.ok and data["converged"]
+    assert [c for c in calls if c[0] in ("set_targets", "solve")] == [("set_targets", targets), ("solve", 1)]
+    assert diagnostics["requested"] == diagnostics["prescribed"] == data["targets"] == targets
+    if vertical == "V0":
+        _unavailable(diagnostics["evidence"]["Z0"], "overridden_by_V0")
+    entry = diagnostics["evidence"][vertical]
+    if active:
+        assert entry == dict(unit="m", source="o_point[1]", status="available",
+                             achieved=0., residual=-value)
+    else:
+        _unavailable(entry, "inactive_prescription")
+
+
 @pytest.mark.parametrize("name,value", [("R0", .4), ("pax", 40.), ("Ip_ratio", 2.)])
 @pytest.mark.parametrize("stats,axis", [
     ({"P_ax": 40., "q_95": 2.}, None),
@@ -88,7 +126,7 @@ def test_missing_or_unsupported_observations(tmp_path, monkeypatch, stats, axis,
 
 def test_failed_solve_has_no_achieved_values(tmp_path, monkeypatch):
     make_fake_oft(monkeypatch, solve_error="no convergence")
-    targets = {"Ip": 51000., "R0": .4}
+    targets = {"Ip": 51000., "R0": .4, "Z0": -1.e98}
     result = run_tokamaker(make_inputs(tmp_path, targets=targets), TokaMakerConfig(workdir=tmp_path))
     data, diagnostics = _sidecar(tmp_path)
     assert not result.ok and not data["converged"] and data["error"] == "no convergence"
