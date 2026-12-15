@@ -302,6 +302,55 @@ def test_equilibrium_shape_matches_converted_explicit_tables(tmp_path):
 # --------------------------------------------------------------------------- #
 #  Execution
 # --------------------------------------------------------------------------- #
+@pytest.mark.parametrize("source", ["array", "list", "equilibrium"])
+@pytest.mark.parametrize("hold", [("ip",), ("ip", "profile_shape")])
+def test_scan_snapshots_profile_tables_for_execution_and_resume(tmp_path, monkeypatch, source, hold):
+    def original_config():
+        if source == "equilibrium":
+            return _config(tmp_path, profile_mode="equilibrium",
+                           profile_equilibrium=solovev_example(resolution=33, convention=12))
+        pprime = [1., .8, 0.]
+        return _explicit(tmp_path, pprime=np.array(pprime) if source == "array" else pprime)
+
+    def plan(config):
+        return _scan(tmp_path, config=config, hold=hold, controls={"PF2": {"offset_A": [0.]}})
+
+    calls, _ = make_fake_oft(monkeypatch)
+    set_profiles = Mock()
+    monkeypatch.setattr(fb.import_oft().TokaMaker, "set_profiles", set_profiles)
+
+    def check_run(scan, expected, *, resume, solves):
+        calls.clear()
+        set_profiles.reset_mock()
+        assert len(scan.run(resume=resume).succeeded) == 1
+        assert sum(call[0] == "solve" for call in calls) == solves
+        set_profiles.assert_called_once()
+        for name, table in expected.solver_tables().items():
+            sent = set_profiles.call_args.kwargs[name]
+            assert sent["type"] == table["type"]
+            np.testing.assert_array_equal(sent["x"], table["x"])
+            np.testing.assert_array_equal(sent["y"], table["y"])
+
+    cfg = original_config()
+    original = profiles_for_config(cfg)
+    scan = plan(cfg)
+    if source == "equilibrium":
+        cfg.profile_equilibrium.pprime[1] *= .5
+    else:
+        cfg.profile_tables["pprime"][1] = .5
+    changed = profiles_for_config(cfg)
+    assert not np.array_equal(original.pprime, changed.pprime)
+
+    for _ in range(2):
+        check_run(scan, original, resume=False, solves=1)
+    restored = plan(original_config())
+    assert restored.held == scan.held
+    check_run(restored, original, resume=True, solves=0)
+    updated = plan(cfg)
+    assert updated.cases[0].config_sha != scan.cases[0].config_sha
+    check_run(updated, changed, resume=True, solves=1)
+
+
 def test_run_lifecycle_and_manifests(tmp_path, monkeypatch):
     calls, _ = make_fake_oft(monkeypatch)
     scan = _scan(tmp_path)

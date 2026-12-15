@@ -45,7 +45,7 @@ from dataclasses import asdict, dataclass, field, replace
 from enum import Enum
 from numbers import Integral, Real
 from pathlib import Path
-from typing import Any, Callable, Mapping, Optional, Sequence
+from typing import TYPE_CHECKING, Any, Callable, Mapping, Optional, Sequence
 
 import numpy as np
 
@@ -62,6 +62,9 @@ from .runner import (
     _wall_check,
 )
 from .topology import ScanTopology, TopologyReport, classify_boundary
+
+if TYPE_CHECKING:
+    from .profiles import TokaMakerProfiles
 
 _log = logging.getLogger(__name__)
 
@@ -290,11 +293,10 @@ def _valid_result_fields(payload: Mapping[str, Any], commanded: Mapping[str, flo
     )
 
 
-def _profile_shape(config: TokaMakerConfig) -> dict[str, Any]:
+def _profile_shape(
+    config: TokaMakerConfig, profiles: Optional[TokaMakerProfiles]
+) -> dict[str, Any]:
     """Identify the prescribed shape independently of the amplitude targets."""
-    from .profiles import profiles_for_config
-
-    profiles = profiles_for_config(config)
     if profiles is None:
         return {
             "alpha_f_a": config.alpha_f_a, "alpha_f_b": config.alpha_f_b,
@@ -427,6 +429,11 @@ class FreeBoundaryScan:
                     "machine model. Available sets: "
                     + ", ".join(sorted(self.baseline_currents))
                 )
+        from .profiles import profiles_for_config
+
+        # The config still references caller-owned tables or equilibrium data.
+        # Keep the detached native tables for every run, even without a shape hold.
+        self._profiles = profiles_for_config(config)
         self.held: dict[str, Any] = self._resolve_hold(config)
         self.config = replace(config, mesh_file=self.base_inputs.mesh_file)
         self.cases: tuple[ScanCase, ...] = self._materialize_cases()
@@ -471,7 +478,7 @@ class FreeBoundaryScan:
                 )
             held[name] = value
         if "profile_shape" in self.hold:
-            held["profile_shape"] = _profile_shape(config)
+            held["profile_shape"] = _profile_shape(config, self._profiles)
         if "axis_position" in self.hold:
             if "R0" not in targets and "V0" not in targets:
                 raise ValueError(
@@ -781,7 +788,7 @@ class FreeBoundaryScan:
         try:
             _configure_tokamaker(oft, mygs, base, self.config)
             _apply_vsc(mygs, self.config)
-            _apply_profiles(oft, mygs, self.config)
+            _apply_profiles(oft, mygs, self.config, profiles=self._profiles)
 
             # A case remains the discontinuity reference even if its flux is lost.
             psi_good: Any = None
