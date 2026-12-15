@@ -210,16 +210,27 @@ def _valid_checked_gfile_name(name: object) -> bool:
     )
 
 
-def _checked_export_usable(manifest: Path) -> bool:
+def _gs_allows_success(record: Mapping[str, Any]) -> bool:
+    """Legacy manifests omit the flag. An explicit value must be JSON true."""
+    return record.get("gs_converged", True) is True
+
+
+def _checked_export_usable(manifest: Path, record: dict[str, Any]) -> bool:
     """Verify a successful case's own export without restoring solver state."""
+    name = record.get("gfile")
+    if not _valid_checked_gfile_name(name):
+        return False
+    return _usable_gfile(manifest.parent / name, require_validation=True, run=record)
+
+
+def _preview_success_usable(manifest: Path, validate_lcfs: bool) -> bool:
     try:
         record = json.loads(manifest.read_text(encoding="utf-8"))
         if not isinstance(record, dict) or record.get("status") != CaseStatus.SUCCEEDED.value:
             return False
-        name = record.get("gfile")
-        if not _valid_checked_gfile_name(name):
+        if not _gs_allows_success(record):
             return False
-        return _usable_gfile(manifest.parent / name, require_validation=True, run=record)
+        return not validate_lcfs or _checked_export_usable(manifest, record)
     except (OSError, ValueError):
         return False
 
@@ -450,8 +461,7 @@ class FreeBoundaryScan:
                 )
             if (
                 status is CaseStatus.SUCCEEDED
-                and self.config.eqdsk_validate_lcfs
-                and not _checked_export_usable(manifest)
+                and not _preview_success_usable(manifest, self.config.eqdsk_validate_lcfs)
             ):
                 # Keep the original evidence on disk for resume and diagnostics.
                 status = CaseStatus.PENDING
@@ -492,6 +502,8 @@ class FreeBoundaryScan:
         if payload.get("config_sha256") != case.config_sha:
             return None
         gfile_name = payload.get("gfile")
+        if not _gs_allows_success(payload):
+            return None
         if self.config.eqdsk_validate_lcfs and not _valid_checked_gfile_name(gfile_name):
             return None
         gfile = case.workdir / gfile_name if gfile_name else None

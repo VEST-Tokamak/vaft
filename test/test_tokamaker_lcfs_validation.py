@@ -765,6 +765,43 @@ def _assert_preview(scan, monkeypatch, expected):
     assert [record["status"] for record in records] == [status for status, _ in expected]
 
 
+@pytest.mark.parametrize("checked", [False, True])
+@pytest.mark.parametrize("converged", [False, None, 1, "true"])
+def test_scan_retries_only_inconsistent_success(tmp_path, monkeypatch, checked, converged):
+    _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000)
+    scan = _scan(tmp_path, monkeypatch, replace(CHECK, eqdsk_validate_lcfs=checked))
+    first, second = scan.run().cases
+    assert first.ok and second.ok
+    record = json.loads(first.manifest.read_text())
+    record["gs_converged"] = converged
+    first.manifest.write_text(json.dumps(record))
+    legacy = json.loads(second.manifest.read_text())
+    del legacy["gs_converged"]
+    second.manifest.write_text(json.dumps(legacy))
+
+    _assert_preview(scan, monkeypatch, [("pending", None), ("succeeded", second.manifest)])
+    repaired, resumed = scan.run(resume=True).cases
+    assert repaired.ok and resumed.ok
+    assert json.loads(repaired.manifest.read_text())["gs_converged"] is True
+    assert eqdsk.read_geqdsk(repaired.gfile)["CURRENT"] == 20000
+    assert eqdsk.read_geqdsk(resumed.gfile)["CURRENT"] == 15000
+    _assert_preview(scan, monkeypatch, [
+        ("succeeded", repaired.manifest), ("succeeded", resumed.manifest),
+    ])
+    assert all(case.ok for case in scan.run(resume=True).cases)
+
+
+@pytest.mark.parametrize("checked", [False, True])
+def test_scan_preview_preserves_nonconvergence(tmp_path, monkeypatch, checked):
+    _fake_exports(monkeypatch, -12, solve_error="maxits", solve_error_at=1)
+    scan = _scan(tmp_path, monkeypatch, replace(CHECK, eqdsk_validate_lcfs=checked))
+    failed, following = scan.run().cases
+    assert json.loads(failed.manifest.read_text())["gs_converged"] is False
+    _assert_preview(scan, monkeypatch, [
+        ("not_converged", failed.manifest), ("succeeded", following.manifest),
+    ])
+
+
 def test_checked_scan_repairs_only_contradictory_validation(tmp_path, monkeypatch):
     _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000)
     scan = _scan(tmp_path, monkeypatch)
@@ -913,6 +950,9 @@ def test_fresh_unchecked_scan_requires_nonempty_gfile(tmp_path, monkeypatch, out
     assert following.ok and following.gfile == paths[1]
     assert following.gfile.stat().st_size > 0
     assert not outputs._lcfs_record(following.gfile).exists()
+    _assert_preview(scan, monkeypatch, [
+        ("failed", failed.manifest), ("succeeded", following.manifest),
+    ])
 
 
 def test_unchecked_scan_retries_noop_but_accepts_identical_rewrite(tmp_path, monkeypatch):
