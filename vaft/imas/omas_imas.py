@@ -476,6 +476,20 @@ def imas_set(
                 debug_path += "[%d]" % p
                 out = out[p]
 
+    # OMAS represents an explicitly empty AoS as an empty ODS. AL5 requires
+    # resizing the existing IDSStructArray, rather than assigning that ODS to
+    # a structure-array field (which raises TypeError). Primitive empty values
+    # still follow the ordinary assignment path.
+    if isinstance(value, (ODS, dict, list, tuple)) and len(value) == 0:
+        try:
+            from imas.ids_struct_array import IDSStructArray
+        except ImportError:  # legacy AL bindings have their own assignment API
+            IDSStructArray = ()
+        leaf = getattr(out, path[-1], None)
+        if isinstance(leaf, IDSStructArray):
+            leaf.resize(0)
+            return [ds] + path
+
     # if we are allocating data, simply stop here
     if done and only_allocate:
         return [ds] + path

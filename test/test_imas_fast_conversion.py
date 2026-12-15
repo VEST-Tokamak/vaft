@@ -87,3 +87,48 @@ def test_al5_fast_converter_includes_selected_uncertainty_companion():
 
     assert ods["equilibrium.time_slice.0.global_quantities.ip"] == 42.0
     assert ods["equilibrium.time_slice.0.global_quantities.ip_error_upper"] == 0.5
+
+
+def test_al5_writer_preserves_explicitly_empty_struct_array():
+    from omas import ODS
+    native = imas.IDSFactory("3.41.0").new("core_profiles")
+    native.profiles_1d.resize(1)
+    native.profiles_1d[0].ion.resize(1)
+    holder = SimpleNamespace(core_profiles=native)
+    path=["core_profiles", "profiles_1d", 0, "ion"]
+    omas_imas.imas_set(holder, path, ODS(), allocate=True)
+    omas_imas.imas_set(holder, path, ODS())
+    assert len(native.profiles_1d[0].ion)==0
+
+
+def test_al5_writer_does_not_confuse_empty_primitives_with_struct_arrays():
+    native=imas.IDSFactory("3.41.0").new("dataset_description")
+    holder=SimpleNamespace(dataset_description=native)
+    omas_imas.imas_set(holder,["dataset_description","pulse_time_begin"],"")
+    assert native.pulse_time_begin.value==""
+
+
+def test_electron_only_stage_json_roundtrip_remains_publishable(tmp_path):
+    from omas import ODS
+    import omas
+    from vaft.omas import save, load
+    from vaft.omas.vest_upstream import _prepare_core_profiles_export
+    ods=ODS(consistency_check=False)
+    base='core_profiles.profiles_1d.0'
+    ods[f'{base}.grid.rho_tor_norm']=np.array([0.,1.])
+    ods[f'{base}.electrons.density_thermal']=np.array([1e18,2e18])
+    ods[f'{base}.electrons.temperature']=np.array([20.,10.])
+    omas.omas_physics.core_profiles_pressures(ods,update=True)
+    expected=ods[f'{base}.electrons.pressure'].copy()
+    _prepare_core_profiles_export(ods)
+    save(ods,tmp_path/'stage.json.gz');restored=load(tmp_path/'stage.json.gz')
+    assert f'{base}.ion' not in restored
+    assert f'{base}.pressure_electron_total' not in restored
+    np.testing.assert_array_equal(restored[f'{base}.electrons.pressure'],expected)
+    native=imas.IDSFactory('3.41.0').new('core_profiles')
+    native.profiles_1d.resize(1)
+    holder=SimpleNamespace(core_profiles=native)
+    for path,value in restored.flat().items():
+        omas_imas.imas_set(holder,path,value)
+    np.testing.assert_array_equal(native.profiles_1d[0].electrons.pressure.value,expected)
+    assert len(native.profiles_1d[0].ion)==0

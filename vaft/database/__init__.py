@@ -42,6 +42,22 @@ __all__ = [
     "open",
     "save",
     "summary",
+    "shot_inventory",
+    "patch_acquisition_time",
+    "verify_acquisition_time_patch",
+    "collect_history",
+    "build_history_tables",
+    "analyze_history_tables",
+    "acquisition_time_audit",
+    "select_history_states",
+    "acquisition_calendar",
+    "backfill_candidates",
+    "summary_coverage",
+    "inventory_join",
+    "history_records",
+    "history_gaps",
+    "write_history_snapshot",
+    "read_history_snapshot",
     "summary_from_ods",
     "equilibrium_summary",
     "export_summary",
@@ -139,7 +155,10 @@ def _infer_remote_imas_version(
                         if isinstance(value, bytes):
                             value = value.decode("utf-8", errors="replace")
                         return str(value)
-        except Exception:
+        except Exception as exc:
+            from .history import _fatal
+            if _fatal(exc):
+                raise
             continue
     warnings.warn(
         f"Could not infer IMAS DD version for HSDS source '{source}' shot {shot}; "
@@ -295,6 +314,7 @@ def save(
     imas_version: str | None = None,
     derived_cache: Literal["auto", "none", "imas-images", "omas", "both"] = "auto",
     finalize_master: Callable[[Path], None] | None = None,
+    preserve_acquisition_time: bool = False,
 ):
     """Write an OMAS ODS or native IDS to remote HSDS storage.
 
@@ -319,6 +339,8 @@ def save(
             f"representation={representation!r} does not match the supplied object"
         )
     if inferred == "imas":
+        if preserve_acquisition_time:
+            raise TypeError("preserve_acquisition_time applies to the OMAS pipeline write path only")
         if finalize_master is not None:
             raise TypeError(
                 "finalize_master applies to the OMAS write path only; the native "
@@ -343,6 +365,7 @@ def save(
         data,
         shot,
         finalize_master=finalize_master,
+        **({"preserve_acquisition_time": True} if preserve_acquisition_time else {}),
         source=source,
         occurrence=mapped,
         imas_version=imas_version,
@@ -359,7 +382,7 @@ def _is_imas_ids(obj) -> bool:
 
 
 def summary(shot_range=None, *, preset="equilibrium_global", source=None, directory=None,
-            odss=None, provenance=False):
+            odss=None, provenance=False, shots=None):
     """Return a canonical preset summary for a range or all available shots.
 
     ``source`` names the HSDS namespace and defaults to ``main``; ``directory``
@@ -379,7 +402,7 @@ def summary(shot_range=None, *, preset="equilibrium_global", source=None, direct
     columns that depend on them); ``.code`` holds the vaft version and commit.
     """
     if odss is not None:
-        if shot_range is not None or directory is not None:
+        if shot_range is not None or directory is not None or shots is not None:
             raise TypeError("odss= builds the table offline; omit shot_range and directory")
         return summary_from_ods(odss, preset=preset, source="local" if source is None else source,
                                 provenance=provenance)
@@ -389,7 +412,7 @@ def summary(shot_range=None, *, preset="equilibrium_global", source=None, direct
     # Resolve here so a deprecated alias is reported against the caller's frame
     # rather than this wrapper.
     return _summary(shot_range, preset=preset, source=resolve(source, directory=directory),
-                    provenance=provenance)
+                    provenance=provenance, shots=shots)
 
 
 def summary_from_ods(odss, *, preset="equilibrium_global", source="local", provenance=False):
@@ -493,6 +516,14 @@ def __getattr__(name: str):
     # optional `impa` source is not mistaken for an incomplete baseline. The
     # helper is exposed here so asking for it is as
     # easy as asking for one source, not so that anything does it implicitly.
+    if name in {"patch_acquisition_time", "verify_acquisition_time_patch"}:
+        value = getattr(import_module(".metadata", __name__), name)
+        globals()[name] = value
+        return value
+    if name in {"analyze_history_tables", "acquisition_time_audit", "build_history_tables", "collect_history", "select_history_states", "acquisition_calendar", "backfill_candidates", "shot_inventory", "summary_coverage", "inventory_join", "history_records", "history_gaps", "write_history_snapshot", "read_history_snapshot"}:
+        value = getattr(import_module(".history", __name__), name)
+        globals()[name] = value
+        return value
     if name == "compose":
         value = getattr(import_module(".composition", __name__), "compose")
         globals()[name] = value

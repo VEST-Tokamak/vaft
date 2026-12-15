@@ -51,6 +51,7 @@ def build_raw_manifest(shot: int, output: Path, source_kind: str, sample_name: s
         "source": {"kind": source_kind, "name": sample_name},
         "inventory": {"field_count": len(field_codes), "field_codes": field_codes},
         "pulse_datetime": dump_payload.get("pulse_datetime"),
+        "pulse_timezone": dump_payload.get("pulse_timezone"),
         "quality_summary": {
             "flagged_field_count": len(field_quality),
             "all_zero": sorted(

@@ -188,6 +188,7 @@ def check_plot(snapshot: dict) -> list[str]:
 
     import vaft.plot as plot
     from vaft.plot import registry
+    from vaft.plot.docs_catalog import HISTORY_ENTRY_POINTS
 
     problems: list[str] = []
     registered = {spec.name: spec for spec in registry.specs(status=None)}
@@ -205,7 +206,7 @@ def check_plot(snapshot: dict) -> list[str]:
             if renderers[id(obj)] not in catalog:
                 problems.append(f"plot: vaft.plot.{name} renders registered plot {renderers[id(obj)]}, "
                                 f"which is not in plot_catalog.yml")
-        elif name.startswith("plot_"):
+        elif name.startswith("plot_") or name in HISTORY_ENTRY_POINTS:
             expected_entry_points[name] = "support"
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)   # a warning name is not offered as API

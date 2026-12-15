@@ -1514,6 +1514,7 @@ def dump_all_raw_signals_for_shot(
     # 1) Retrieve field codes, from the archive when one is given
     sample_path = _resolve_sample_path(shot, sample_opt)
     pulse_datetime: str | None = None
+    pulse_timezone: str | None = None
     archived_field_types: dict[str, str] = {}
     if sample_path is not None:
         archive_payload = _archive_payload(shot, sample_path)
@@ -1529,6 +1530,7 @@ def dump_all_raw_signals_for_shot(
         archived_pulse_datetime = archive_payload.get("pulse_datetime")
         if isinstance(archived_pulse_datetime, str):
             pulse_datetime = archived_pulse_datetime
+            pulse_timezone = archive_payload.get("pulse_timezone")
     else:
         field_codes = get_all_field_codes_for_shot(shot, max_retries=max_retries)
         try:
@@ -1553,6 +1555,8 @@ def dump_all_raw_signals_for_shot(
     }
     if pulse_datetime is not None:
         shot_data["pulse_datetime"] = pulse_datetime
+        from vaft.machine_mapping.machine_history import pulse_datetime_timezone
+        shot_data["pulse_timezone"] = pulse_timezone or pulse_datetime_timezone()
 
     # Collect one panel model per field when plotting is requested; rendering
     # happens once at the end through vaft.plot.

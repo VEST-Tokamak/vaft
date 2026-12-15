@@ -1,0 +1,11 @@
+source,shot,preset,reason,status
+main,58,equilibrium_global,required IDS absent; raw availability unknown,missing_ids
+main,58,core_profiles,required IDS absent; raw availability unknown,missing_ids
+main,39915,core_profiles,required IDS absent; raw availability unknown,missing_ids
+main,41524,core_profiles,required IDS absent; raw availability unknown,missing_ids
+main,43017,equilibrium_global,required IDS absent; raw availability unknown,missing_ids
+main,43017,core_profiles,required IDS absent; raw availability unknown,missing_ids
+main,45968,equilibrium_global,required IDS absent; raw availability unknown,missing_ids
+main,45968,core_profiles,required IDS absent; raw availability unknown,missing_ids
+main,111961,equilibrium_global,required IDS absent; raw availability unknown,missing_ids
+main,111961,core_profiles,required IDS absent; raw availability unknown,missing_ids

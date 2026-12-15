@@ -263,7 +263,8 @@ def test_the_two_equilibrium_owners_are_kept_apart_by_source():
     efit = sources.replication_for_stage("efit")
     chease = sources.replication_for_stage("chease")
 
-    assert efit.ids == chease.ids == ("equilibrium",)
+    assert efit.ids == ("equilibrium", "summary")
+    assert chease.ids == ("equilibrium",)
     assert efit.source != chease.source
 
 

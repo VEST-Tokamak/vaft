@@ -844,6 +844,7 @@ rule generate_efit_ods:
         gfiles=PATHS.shot_pattern("gfile_manifest"),
         status=PATHS.shot_pattern("efit_status"),
         constraints=PATHS.shot_pattern("constraints_ods"),
+        diagnostics=PATHS.shot_pattern("diagnostics_ods"),
         kfiles=PATHS.shot_pattern("kfile_manifest"),
         artifacts=PATHS.shot_pattern("efit_artifact_manifest")
     output:
@@ -863,6 +864,7 @@ rule generate_efit_ods:
             --gfile-manifest {input.gfiles} \
             --status {input.status} \
             --constraints-ods {input.constraints} \
+            --diagnostics-ods {input.diagnostics} \
             --kfile-manifest {input.kfiles} \
             --artifact-manifest {input.artifacts} \
             --output {output.ods} \
@@ -1305,7 +1307,8 @@ rule generate_chease_ods:
     input:
         refined=PATHS.shot_pattern("chease_refined"),
         status=PATHS.shot_pattern("chease_status"),
-        runs=PATHS.shot_pattern("chease_runs")
+        runs=PATHS.shot_pattern("chease_runs"),
+        upstream=PATHS.shot_pattern("efit_ods")
     output:
         ods=PATHS.shot_pattern("chease_ods"),
         manifest=PATHS.shot_pattern("chease_manifest")
@@ -1323,6 +1326,7 @@ rule generate_chease_ods:
             --refined-gfile-manifest {input.refined} \
             --status {input.status} \
             --runs-summary {input.runs} \
+            --upstream-ods {input.upstream} \
             --output {output.ods} \
             --metadata {output.manifest} \
             --run {params.run} \

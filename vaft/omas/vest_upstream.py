@@ -25,7 +25,7 @@ from vaft.database._local import load_ods
 from vaft.machine_mapping.barometry import barometry
 from vaft.machine_mapping.ec_launchers import ec_launchers
 from vaft.machine_mapping.gas_injection import gas_injection_static
-from vaft.machine_mapping.dataset_description import dataset_description
+from vaft.machine_mapping.dataset_description import dataset_description, inherit_pulse_time_begin
 from vaft.machine_mapping.em_coupling import DEFAULT_VERSIONED_COUPLING, em_coupling
 from vaft.machine_mapping.effective_config import vest_configuration_record
 from vaft.machine_mapping.impa import (
@@ -149,12 +149,27 @@ def _archived_pulse_datetime(path: Path) -> datetime | None:
     for older dumps written before that field existed, which is not an error.
     """
     raw_value = _read_raw_payload(path).get("pulse_datetime")
-    if not isinstance(raw_value, str):
+    if not isinstance(raw_value, str) or ("T" not in raw_value and " " not in raw_value):
         return None
     try:
-        return datetime.fromisoformat(raw_value)
+        return datetime.fromisoformat(raw_value.replace("Z", "+00:00"))
     except ValueError:
         return None
+
+
+def _archived_pulse_timezone(path: Path) -> str:
+    from vaft.machine_mapping.machine_history import pulse_datetime_timezone
+    return _read_raw_payload(path).get('pulse_timezone') or pulse_datetime_timezone()
+
+
+def _acquisition_time_record(path: Path, ods: ODS) -> dict[str, Any]:
+    raw = _read_raw_payload(path).get('pulse_datetime')
+    key = 'dataset_description.pulse_time_begin'
+    value = ods[key] if key in ods else None
+    return {'source': 'raw_dump.pulse_datetime', 'raw_value': raw,
+            'source_timezone': _archived_pulse_timezone(path),
+            'pulse_time_begin': value,
+            'status': 'resolved' if value is not None else ('missing' if raw is None else 'invalid')}
 
 
 def _write_raw_payload(path: Path, payload: dict[str, Any]) -> None:
@@ -288,6 +303,8 @@ def _copy_ids(target: ODS, source: ODS, ids_names: tuple[str, ...]) -> None:
     for ids_name in ids_names:
         if ids_name in source:
             target[ids_name] = copy.deepcopy(source[ids_name])
+    if 'dataset_description' in ids_names:
+        inherit_pulse_time_begin(target, source)
 
 
 def _canonical_diagnostics_time(tstart: float, tend: float, dt: float) -> np.ndarray:
@@ -1065,6 +1082,7 @@ def build_diagnostics_ods(
             "user": "vaft",
             "description": f"VEST diagnostics; machine era {era.name}",
             "pulse_datetime": _archived_pulse_datetime(raw_path),
+            "pulse_timezone": _archived_pulse_timezone(raw_path),
         },
     )
     statuses: dict[str, Any] = {}
@@ -1409,6 +1427,7 @@ def build_diagnostics_ods(
     manifest = {
         "schema_version": 1,
         "stage": "diagnostics",
+        "acquisition_time": _acquisition_time_record(raw_path, ods),
         "shot": shot,
         "machine_version": era.name,
         "status": "success" if successes == len(statuses) else "partial",
@@ -1552,6 +1571,7 @@ def build_impa_ods(
             "user": "vaft",
             "description": f"VEST IMPA; machine era {era.name}",
             "pulse_datetime": _archived_pulse_datetime(raw_path),
+            "pulse_timezone": _archived_pulse_timezone(raw_path),
         },
     )
 
@@ -1567,6 +1587,7 @@ def build_impa_ods(
     manifest: dict[str, Any] = {
         "schema_version": 1,
         "stage": "impa",
+        "acquisition_time": _acquisition_time_record(raw_path, ods),
         "shot": shot,
         "machine_version": era.name,
         "status": "unavailable",
@@ -2294,6 +2315,27 @@ EQUILIBRIUM_TIME_TOLERANCE_MS = 0.5
 GEQDSK_NAME_TEMPLATE = "g0{shot}.{time_ms:05d}"
 
 
+def _prepare_core_profiles_export(ods):
+    """Keep DD pressure leaves; omit OMAS aliases and empty ion placeholders.
+
+    OMAS's pressure helper emits non-DD cache aliases with consistency disabled.
+    It also materializes an empty ion ODS on electron-only slices. Its JSON
+    serializer turns that empty container into NaN, which is not an IMAS AoS.
+    Missing measured ions must stay absent across the stage-product roundtrip.
+    """
+    if 'core_profiles.profiles_1d' not in ods:
+        return
+    for index in range(len(ods['core_profiles.profiles_1d'])):
+        profile = ods[f'core_profiles.profiles_1d.{index}']
+        for alias in ('pressure', 'pressure_electron_total', 'pressure_fast'):
+            if alias in profile:
+                del profile[alias]
+        if 'ion' in profile.keys():
+            ion = profile['ion']
+            if isinstance(ion, ODS) and len(ion) == 0:
+                del profile['ion']
+
+
 def build_core_profiles_ods(
     *,
     shot: int,
@@ -2377,6 +2419,7 @@ def build_core_profiles_ods(
             manifest["error"] = f"the efit product is missing: {efit_product}"
             return ods, manifest
         solution, _ = load_ods(Path(efit_product))
+        inherit_pulse_time_begin(ods, solution)
         eq_times_ms = _time_array_ms(solution, "equilibrium.time")
         if eq_times_ms is None:
             # Present but unusable is not the same as absent, and it is the
@@ -2478,6 +2521,8 @@ def build_core_profiles_ods(
         _omas.omas_physics.core_profiles_pressures(ods, update=True)
     except Exception:  # noqa: BLE001 - pressures are derived, not measured
         pass
+
+    _prepare_core_profiles_export(ods)
 
     _profile.strip_electron_only_pressure(ods)
 
@@ -3951,6 +3996,7 @@ def build_kinetic_efit_ods(
             return unavailable(f"the {label} product is missing: {path}")
 
     ods, _ = load_ods(Path(core_profiles_product))
+    inherit_pulse_time_begin(out, ods)
     # What decides the lineage is whether a slice was actually built with a
     # measured ion temperature, not whether the product happens to carry a
     # `charge_exchange` IDS. On 48226 it carries one and has no kinetic slice
@@ -3977,6 +4023,7 @@ def build_kinetic_efit_ods(
     # products (before the COCOS index survived replication) it is a flat
     # string rather than a tree.
     constraints, _ = load_ods(Path(constraints_product))
+    inherit_pulse_time_begin(out, constraints)
     if "equilibrium" not in constraints:
         return unavailable("the constraints product carries no equilibrium")
     ods["equilibrium"] = constraints["equilibrium"]
@@ -3985,6 +4032,7 @@ def build_kinetic_efit_ods(
     # merging it would overwrite the constraints the kfile is built from. It
     # only has to reach `geq`, which is a separate argument.
     solution, _ = load_ods(Path(efit_product))
+    inherit_pulse_time_begin(out, solution)
     if (
         "equilibrium.time_slice" not in solution
         or not len(solution["equilibrium.time_slice"])
@@ -4304,6 +4352,7 @@ def build_neoclassical_ods(
             ),
         },
     )
+    inherit_pulse_time_begin(ods, source_state)
     profiles = core_profiles_from_neo(
         ods, native, time=slice_time, time_index=0, b0=b0
     )

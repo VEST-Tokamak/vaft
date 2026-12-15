@@ -387,7 +387,10 @@ class SummaryPreset:
 def _safe_get(container, key: str, default=np.nan):
     try:
         return container[key]
-    except Exception:
+    except Exception as exc:
+        from .history import _fatal
+        if _fatal(exc):
+            raise
         return default
 
 
@@ -512,7 +515,7 @@ def _value_at(value, index: int) -> float:
 
 
 
-def _beta_pol_circumference(eq_slice) -> float:
+def _beta_pol_circumference(eq_slice, *, pressure_volume=None) -> float:
     """The EFIT/OMFIT poloidal beta, for continuity with the old summaries.
 
     ``2 mu0 <p>_V / (mu0 Ip / L_pol)^2`` -- not the DD's ``beta_pol``, and not an
@@ -526,24 +529,26 @@ def _beta_pol_circumference(eq_slice) -> float:
     from vaft.formula.equilibrium import beta_poloidal_from_circumference
 
     try:
-        pressure = np.asarray(eq_slice["profiles_1d.pressure"], float).reshape(-1)
-        volume = np.asarray(eq_slice["profiles_1d.volume"], float).reshape(-1)
         length_pol = float(eq_slice["global_quantities.length_pol"])
         ip = float(eq_slice["global_quantities.ip"])
+        if pressure_volume is None:
+            pressure = np.asarray(eq_slice["profiles_1d.pressure"], float).reshape(-1)
+            volume = np.asarray(eq_slice["profiles_1d.volume"], float).reshape(-1)
+            if pressure.size != volume.size or pressure.size < 2:
+                return float("nan")
+            pressure_volume = float(trapz_compat(pressure, x=volume)), float(volume[-1])
     except Exception:
         return float("nan")
-    if pressure.size != volume.size or pressure.size < 2:
-        return float("nan")
-    plasma_volume = float(volume[-1])
+    pressure_integral, plasma_volume = pressure_volume
     if not np.isfinite(plasma_volume) or plasma_volume <= 0.0:
         return float("nan")
     if not np.isfinite(length_pol) or length_pol <= 0.0 or not np.isfinite(ip) or ip == 0.0:
         return float("nan")
-    p_average = float(trapz_compat(pressure, x=volume)) / plasma_volume
+    p_average = pressure_integral / plasma_volume
     return float(beta_poloidal_from_circumference(p_average, ip, length_pol))
 
 
-def _beta_volume(ods, index: int, eq_slice, minor_radius: float, b0: float) -> tuple[float, float]:
+def _beta_volume(ods, index: int, eq_slice, minor_radius: float, b0: float, *, pressure_volume=None) -> tuple[float, float]:
     """The volume beta and its normalized form, or NaNs where they cannot be formed.
 
     ``beta_B = 2 mu0 int p dV / int B^2 dV``: the pressure integral from the 1-D
@@ -567,13 +572,18 @@ def _beta_volume(ods, index: int, eq_slice, minor_radius: float, b0: float) -> t
 
     nan = (float("nan"), float("nan"))
     # tested with `in` first: reading a missing OMAS path creates it in the caller's ODS
-    needed = ("profiles_1d.pressure", "profiles_1d.volume", "global_quantities.ip", "boundary.outline.r",
-              "boundary.outline.z")
+    needed = ("global_quantities.ip", "boundary.outline.r", "boundary.outline.z")
+    if pressure_volume is None:
+        needed += ("profiles_1d.pressure", "profiles_1d.volume")
     if not all(name in eq_slice for name in needed):
         return nan
     try:
-        pressure = np.asarray(eq_slice["profiles_1d.pressure"], float).reshape(-1)
-        volume = np.asarray(eq_slice["profiles_1d.volume"], float).reshape(-1)
+        if pressure_volume is None:
+            pressure = np.asarray(eq_slice["profiles_1d.pressure"], float).reshape(-1)
+            volume = np.asarray(eq_slice["profiles_1d.volume"], float).reshape(-1)
+            if pressure.size != volume.size or pressure.size < 2:
+                return nan
+            pressure_volume = float(trapz_compat(pressure, x=volume)), float(volume[-1])
         ip = float(eq_slice["global_quantities.ip"])
         if np.count_nonzero(np.isfinite(np.asarray(eq_slice["boundary.outline.r"], float))) < 3:
             return nan
@@ -585,12 +595,10 @@ def _beta_volume(ods, index: int, eq_slice, minor_radius: float, b0: float) -> t
             recorder.note(index, ("beta_volume_B2", "beta_normal_B2"),
                           f"volume beta raised {type(exc).__name__}: {exc}")
         return nan
-    if pressure.size != volume.size or pressure.size < 2:
-        return nan
-    plasma_volume = float(volume[-1])
+    pressure_integral, plasma_volume = pressure_volume
     if not (np.isfinite(plasma_volume) and plasma_volume > 0 and np.isfinite(energy) and energy > 0):
         return nan
-    p_average = float(trapz_compat(pressure, x=volume)) / plasma_volume
+    p_average = pressure_integral / plasma_volume
     b2_average = 2.0 * MU0 * energy / plasma_volume
     beta_volume = float(beta_volume_from_p_B2(p_average, b2_average))
     if not (np.isfinite(minor_radius) and np.isfinite(b0) and b0 != 0 and np.isfinite(ip) and ip != 0):
@@ -706,9 +714,14 @@ def _normalize_vacuum_field(ods, shot: int) -> str | None:
 def extract_equilibrium_global(ods, shot: int) -> list[dict]:
     """Extract the legacy equilibrium-global history schema from one lazy ODS."""
     from vaft.formula.equilibrium import normalized_plasma_current
+    from ._equilibrium_scalars import stored_equilibrium_scalars
 
     if "equilibrium.time_slice" not in ods or not len(ods["equilibrium.time_slice"]):
         return []
+    slices = ods["equilibrium.time_slice"]
+    eq_times = np.asarray(ods["equilibrium.time"], dtype=float) if "equilibrium.time" in ods else None
+    times = [_extract_time(slices[index], eq_times, index) for index in range(len(slices))]
+    stored_scalars = stored_equilibrium_scalars(ods, times)
 
     # Only when summary(..., provenance=True) asked for it; None otherwise, and
     # then nothing below differs from a run without the record.
@@ -741,35 +754,43 @@ def extract_equilibrium_global(ods, shot: int) -> list[dict]:
     # stored-energy columns below are empty no matter what runs after. Its trace
     # is the expensive step and is handed to the beta updater rather than repeated
     # -- over a shot range that doubling is the whole equilibrium cost.
+    required = (
+        "beta_li_bundle", "volume_m3", "area_m2", "energy_mhd_J",
+        "elongation", "triangularity", "triangularity_upper", "triangularity_lower",
+    )
+    stored_geometry = set.intersection(*(stored_scalars.get(name, set()) for name in required))
+    missing_geometry = [index for index in range(len(slices)) if index not in stored_geometry]
     surfaces = _run_step(
         recorder, ods, shot, vaft.omas.update_equilibrium_profiles_1d_geometry,
-        time_slice=None, return_surfaces=True,
-    )
+        time_slice=missing_geometry if stored_geometry else None, return_surfaces=True,
+    ) if missing_geometry else None
 
-    for updater in (
-        vaft.omas.update_equilibrium_boundary,
-        vaft.omas.update_equilibrium_global_quantities_q_min,
-        vaft.omas.update_equilibrium_global_quantities_volume,
-        vaft.omas.update_equilibrium_global_quantities_area,
-        vaft.omas.update_equilibrium_stored_energy,
+    _run_step(recorder, ods, shot, vaft.omas.update_equilibrium_boundary, time_slice=None)
+    reused = {}
+    for column, updater in (
+        ("q_min", vaft.omas.update_equilibrium_global_quantities_q_min),
+        ("volume_m3", vaft.omas.update_equilibrium_global_quantities_volume),
+        ("area_m2", vaft.omas.update_equilibrium_global_quantities_area),
+        ("energy_mhd_J", vaft.omas.update_equilibrium_stored_energy),
     ):
-        _run_step(recorder, ods, shot, updater, time_slice=None)
+        reused[column] = stored_scalars.get(column, set())
+        pending = [index for index in range(len(slices)) if index not in reused[column]]
+        if pending:
+            _run_step(recorder, ods, shot, updater, time_slice=pending if reused[column] else None)
 
     # beta_normal reads boundary.minor_radius, so this follows the boundary updater.
-    _run_step(
-        recorder, ods, shot, vaft.omas.update_equilibrium_global_quantities_beta_li,
-        time_slice=None, surfaces=surfaces,
-    )
+    reused_beta_li = stored_scalars.get("beta_li_bundle", set())
+    pending_beta_li = [index for index in range(len(slices)) if index not in reused_beta_li]
+    if pending_beta_li:
+        _run_step(
+            recorder, ods, shot, vaft.omas.update_equilibrium_global_quantities_beta_li,
+            time_slice=pending_beta_li if reused_beta_li else None, surfaces=surfaces,
+        )
     _run_step(recorder, ods, shot, vaft.omas.update_equilibrium_constraints_diamagnetic_flux,
               time_slice=None)
     virial_outputs = _run_step(
         recorder, ods, shot, vaft.omas.compute_virial_equilibrium_quantities_ods, time_slice=None,
     ) or {}
-    eq_times = (
-        np.asarray(ods["equilibrium.time"], dtype=float)
-        if "equilibrium.time" in ods
-        else None
-    )
     b0_source = _safe_get(ods, "equilibrium.vacuum_toroidal_field.b0")
     r0_source = _as_float(_safe_get(ods, "equilibrium.vacuum_toroidal_field.r0"))
     rows: list[dict] = []
@@ -797,7 +818,16 @@ def extract_equilibrium_global(ods, shot: int) -> list[dict]:
             if np.isfinite(source_b0) and np.isfinite(reference_r0)
             else np.nan
         )
-        beta_volume, beta_normal_volume = _beta_volume(ods, index, eq_slice, minor_radius, source_b0)
+        pressure_volume = None
+        if index in stored_geometry:
+            # energy_mhd = (3/2) integral(p dV), under the same DD convention.
+            pressure_volume = (
+                float(eq_slice["global_quantities.energy_mhd"]) / 1.5,
+                float(eq_slice["global_quantities.volume"]),
+            )
+        beta_volume, beta_normal_volume = _beta_volume(
+            ods, index, eq_slice, minor_radius, source_b0, pressure_volume=pressure_volume,
+        )
         ip_value = _as_float(_safe_get(eq_slice, "global_quantities.ip"))
         # on magnitudes, like beta_normal: I_N is the x axis the Troyon line runs through the origin on
         normalized_current = (
@@ -820,7 +850,7 @@ def extract_equilibrium_global(ods, shot: int) -> list[dict]:
             "q_95": _as_float(_safe_get(eq_slice, "global_quantities.q_95")),
             "q_min": _extract_q_min(eq_slice),
             "beta_pol": _as_float(_safe_get(eq_slice, "global_quantities.beta_pol")),
-            "beta_pol_circumference": _beta_pol_circumference(eq_slice),
+            "beta_pol_circumference": _beta_pol_circumference(eq_slice, pressure_volume=pressure_volume),
             "beta_tor": _as_float(_safe_get(eq_slice, "global_quantities.beta_tor")),
             "beta_normal": _as_float(
                 _safe_get(eq_slice, "global_quantities.beta_normal")
@@ -870,6 +900,12 @@ def extract_equilibrium_global(ods, shot: int) -> list[dict]:
             recorder, rows, [_time_source(ods["equilibrium.time_slice"][i], eq_times, i)
                              for i in range(len(rows))],
         )
+        for column, indices in reused.items():
+            for index in indices:
+                recorder.set(index, column, "copied", reason="verified EFIT scalar projection")
+        for index in reused_beta_li:
+            for column in ("beta_pol", "beta_tor", "beta_normal", "li_3"):
+                recorder.set(index, column, "copied", reason="verified EFIT scalar projection")
     return rows
 
 
@@ -2008,33 +2044,81 @@ def extract_shot_overview(ods, shot: int) -> list[dict]:
     current showed no pulse, so the optical window and its duration are
     reported and the peak current is NaN.
     """
-    timing = _plasma_timing(ods)
-    found = bool(timing.found)
+    from .history import _fatal
+
+    recorder = _provenance.active()
+
+    def record(columns, status, reason="", inputs=""):
+        if recorder is not None:
+            for column in columns:
+                recorder.set(0, column, status, step="shot_overview", reason=reason, inputs=inputs)
+
+    timing_columns = ("plasma_onset_time_s", "plasma_onset_source", "pulse_duration_s", "pulse_duty_cycle")
+    try:
+        timing = _plasma_timing(ods)
+        found = bool(timing.found)
+        record(timing_columns, "computed" if found else "missing",
+               "" if found else str(getattr(timing, "fallback_reason", "no plasma timing evidence")))
+    except Exception as exc:
+        if _fatal(exc):
+            raise
+        found = False
+        timing = None
+        timing_failure = f"plasma timing failed: {type(exc).__name__}: {exc}"
+        record(timing_columns, "failed", f"{type(exc).__name__}: {exc}")
     onset, offset = (float(timing.onset), float(timing.offset)) if found else (float("nan"),) * 2
-    ip = _ip_peak(ods, timing)
-    max_ip = float(ip.value) if ip.found else float("nan")
-    shot_class = str(_shot_class(ods, timing).label)
-    tf_time = np.asarray(ods["tf.time"], dtype=float)
-    field = np.asarray(ods["tf.b_field_tor_vacuum_r.data"], dtype=float)
-    tf_r0 = _as_float(ods["tf.r0"])
-    if field.size != tf_time.size or not np.isfinite(tf_r0) or tf_r0 == 0:
-        raise ValueError("invalid tf time, field, or reference radius")
-    field_at_reference = field / tf_r0
-    in_pulse = (tf_time >= onset) & (tf_time <= offset)
-    if found and not np.any(in_pulse):
-        raise ValueError("no toroidal-field samples fall inside the plasma pulse")
-    return [
-        {
-            "shot": int(shot),
-            "plasma_onset_time_s": onset,
-            "plasma_onset_source": str(timing.source) if found else "none",
-            "pulse_duration_s": offset - onset,
-            "pulse_duty_cycle": timing.duty_cycle if found else float("nan"),
-            "max_ip_kA": max_ip / 1e3,
-            "mean_b_t_T": float(np.nanmean(field_at_reference[in_pulse])) if found else float("nan"),
-            "shot_class": shot_class,
-        }
-    ]
+    max_ip = float("nan")
+    try:
+        if timing is None:
+            raise ValueError(timing_failure)
+        ip = _ip_peak(ods, timing)
+        if ip.found:
+            max_ip = float(ip.value)
+        record(("max_ip_kA",), "computed" if ip.found else "missing",
+               "" if ip.found else str(getattr(ip, "reason", "no qualified current peak")),
+               json.dumps({"path": "magnetics.ip", "peak_time_s": getattr(ip, "time", None),
+                           "timing_source": getattr(timing, "source", None)}))
+    except Exception as exc:
+        if _fatal(exc):
+            raise
+        record(("max_ip_kA",), "failed", f"{type(exc).__name__}: {exc}", "magnetics.ip")
+    shot_class = "Unassessed"
+    try:
+        if timing is None:
+            raise ValueError(timing_failure)
+        shot_class = str(_shot_class(ods, timing).label)
+        record(("shot_class",), "computed")
+    except Exception as exc:
+        if _fatal(exc):
+            raise
+        record(("shot_class",), "failed", f"{type(exc).__name__}: {exc}")
+    mean_field = float("nan")
+    if not found:
+        record(("mean_b_t_T",), "missing", "no qualified plasma window", "tf; plasma timing")
+    else:
+        try:
+            tf_time = np.asarray(ods["tf.time"], dtype=float)
+            field = np.asarray(ods["tf.b_field_tor_vacuum_r.data"], dtype=float)
+            tf_r0 = _as_float(ods["tf.r0"])
+            if tf_time.ndim != 1 or field.ndim != 1 or field.size != tf_time.size or not np.isfinite(tf_r0) or tf_r0 <= 0:
+                raise ValueError("invalid tf time, field, or reference radius")
+            in_pulse = np.isfinite(tf_time) & (tf_time >= onset) & (tf_time <= offset) & np.isfinite(field)
+            if not np.any(in_pulse):
+                raise ValueError("no valid toroidal-field samples fall inside the plasma pulse")
+            mean_field = float(np.mean(field[in_pulse] / tf_r0))
+            record(("mean_b_t_T",), "computed", inputs="tf.b_field_tor_vacuum_r.data; tf.r0; tf.time; plasma timing")
+        except Exception as exc:
+            if _fatal(exc):
+                raise
+            record(("mean_b_t_T",), "missing" if isinstance(exc, (KeyError, FileNotFoundError)) or (isinstance(exc, OSError) and exc.args and exc.args[0] in (404, 410)) else "failed",
+                   f"{type(exc).__name__}: {exc}", "tf")
+    return [{
+        "shot": int(shot), "plasma_onset_time_s": onset,
+        "plasma_onset_source": str(timing.source) if found else "none",
+        "pulse_duration_s": offset - onset,
+        "pulse_duty_cycle": getattr(timing, "duty_cycle", np.nan) if found else float("nan"),
+        "max_ip_kA": max_ip / 1e3, "mean_b_t_T": mean_field, "shot_class": shot_class,
+    }]
 
 
 def _summary_columns(columns: tuple[str, ...]) -> tuple[str, ...]:
@@ -2298,6 +2382,7 @@ def summary(
     source: str | None = None,
     directory: str | None = None,
     provenance: bool = False,
+    shots: Sequence[int] | None = None,
 ) -> pd.DataFrame:
     """Return a canonical preset summary for a range or every available shot.
 
@@ -2308,7 +2393,13 @@ def summary(
     from .sources import resolve
 
     source = resolve(source, directory=directory)
-    if shot_range is None:
+    if shots is not None:
+        if shot_range is not None:
+            raise ValueError("pass shots or shot_range, not both")
+        if any(isinstance(s, bool) or not isinstance(s, (int, np.integer)) or s < 0 for s in shots):
+            raise TypeError("shots must contain non-negative integers")
+        shots = sorted(set(int(s) for s in shots))
+    elif shot_range is None:
         from .utils import exist_shot
 
         # strict: an unreachable server must not read as "no shots" and return
@@ -2360,11 +2451,14 @@ def summary(
                 if record is not None:
                     records.append(record)
         except Exception as exc:
+            from .history import _fatal
             if _is_connection_error(exc):
                 raise ConnectionError(
                     f"Shot {shot}: source {source!r} is unreachable while summarising "
                     f"preset {preset}; stopped before trying the remaining shots"
                 ) from exc
+            if _fatal(exc):
+                raise
             _skip(skipped, shot, preset, exc)
 
     return _assemble(frames, definition, skipped, records if provenance else None)
@@ -2418,7 +2512,7 @@ def _shot_record(recorder, frame: pd.DataFrame, definition: SummaryPreset,
             if "pulse_time_begin" in definition.columns:
                 if pulse_time_begin is not None:
                     recorder.set(position, "pulse_time_begin", "copied",
-                                 reason="dataset_description.data_entry.pulse_time_begin")
+                                 reason="dataset_description.pulse_time_begin")
                 else:
                     recorder.set(position, "pulse_time_begin", "missing",
                                  reason="no pulse_time_begin in dataset_description")

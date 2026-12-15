@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -185,8 +186,12 @@ def test_kfile_manifest_marker_is_not_a_path():
 
 
 def _script(name, *args):
+    env = dict(os.environ)
+    env['PYTHONPATH'] = os.pathsep.join(filter(None, (
+        str(WORKFLOW.parents[1]), env.get('PYTHONPATH'),
+    )))
     result = subprocess.run([sys.executable, str(WORKFLOW / f"{name}.py"), *map(str, args)],
-                            capture_output=True, text=True)
+                            capture_output=True, text=True, env=env)
     assert result.returncode == 0, result.stdout[-2000:] + result.stderr[-3000:]
 
 
@@ -196,7 +201,9 @@ def test_the_verdict_runs_through_kfile_efit_and_replication(tmp_path):
     root = tmp_path / "efit" / "magnetic" / str(shot)
     constraints = root / "constraints" / "constraints.json"
     constraints.parent.mkdir(parents=True)
-    save_omas_json(not_applicable_constraints("Vacuum shot (no light); all 65 below CUTIP"), str(constraints))
+    upstream = not_applicable_constraints("Vacuum shot (no light); all 65 below CUTIP")
+    upstream["dataset_description.pulse_time_begin"] = "2023-10-28T00:26:21"
+    save_omas_json(upstream, str(constraints))
     kfiles = root / "kfile" / "manifest.txt"
     _script("generate_kfile", "--shot", shot, "--constraints-ods", constraints, "--output", kfiles)
     assert not list(kfiles.parent.glob("k0*"))
@@ -214,6 +221,9 @@ def test_the_verdict_runs_through_kfile_efit_and_replication(tmp_path):
             "--artifact-manifest", artifacts, "--output", product, "--metadata", manifest_path)
     manifest = json.loads(manifest_path.read_text())
     assert manifest["status"] == "no_output" and manifest["slice_statuses"] == []
+    from vaft.omas import load
+    assert load(product)["dataset_description.pulse_time_begin"] == "2023-10-27T15:26:21Z"
+    assert manifest["acquisition_time"]["pulse_time_begin"] == "2023-10-27T15:26:21Z"
     assert "not applicable" in _nothing_to_replicate(manifest, "efit")
 
 

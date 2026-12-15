@@ -1,4 +1,8 @@
 notebooks:
+  vest-operational-history:
+    title: VEST operational history from HSDS
+    path: notebooks/vest_operational_history.ipynb
+    maturity: runnable
   scientific-ml:
     title: Scientific ML lifecycle and architecture graphs
     path: notebooks/scientific_ml_lifecycle.ipynb

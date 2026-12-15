@@ -42,6 +42,8 @@ __all__ = [
     "main",
 ]
 
+HISTORY_ENTRY_POINTS = frozenset({"campaign_history", "history_availability", "campaign_activity"})
+
 SCHEMA_VERSION = 1
 _GENERATOR = "python -m vaft.plot.docs_catalog --output docs/_data/plot_catalog.yml"
 _PACKAGE = Path(__file__).resolve().parent
@@ -110,7 +112,7 @@ def entry_point_names() -> list[tuple[str, str]]:
     names = [
         (name, "support")
         for name in sorted(plot.__all__)
-        if name.startswith("plot_")
+        if (name.startswith("plot_") or name in HISTORY_ENTRY_POINTS)
         and inspect.isfunction(getattr(plot, name))
         and id(getattr(plot, name)) not in renderers
     ]

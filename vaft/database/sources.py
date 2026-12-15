@@ -823,7 +823,7 @@ STAGE_REPLICATION: Mapping[str, StageReplication] = {
             "product is exactly this projection"
         ),
     ),
-    "efit": StageReplication(source=DEFAULT_SOURCE, ids=("equilibrium",)),
+    "efit": StageReplication(source=DEFAULT_SOURCE, ids=("equilibrium", "summary")),
     # Owns `magnetics` too, but in its own source: the split is what keeps an
     # optional, campaign-dependent diagnostic out of the baseline product it
     # would otherwise be appended to.
