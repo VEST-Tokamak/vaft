@@ -85,15 +85,28 @@ def _root_ids(paths: list[str] | None) -> list[str] | None:
 
 
 def _occurrence_map(occurrence: int | Mapping[str, int] | None) -> dict[str, int]:
+    from numbers import Integral
+    from operator import index
+
     if occurrence is None:
         return {}
-    if isinstance(occurrence, int):
-        if occurrence < 0:
+
+    mapped = isinstance(occurrence, Mapping)
+    items = occurrence.items() if mapped else (("*", occurrence),)
+    result = {}
+    for name, value in items:
+        if isinstance(value, bool) or not isinstance(value, Integral):
+            raise TypeError("occurrence must be an integer or a mapping of IDS names to integers")
+        try:
+            # NumPy timedelta64 is Integral but is not an integer index.
+            number = index(value)
+        except TypeError as exc:
+            raise TypeError("occurrence must be an integer index") from exc
+        if number < 0:
+            if mapped:
+                raise ValueError("occurrence values must be non-negative")
             raise ValueError("occurrence must be non-negative")
-        return {"*": occurrence}
-    result = {str(name): int(value) for name, value in occurrence.items()}
-    if any(value < 0 for value in result.values()):
-        raise ValueError("occurrence values must be non-negative")
+        result[str(name)] = number
     return result
 
 
