@@ -133,6 +133,9 @@ def test_dry_run_writes_pending_manifests(tmp_path):
     case_payload = json.loads(result.cases[0].manifest.read_text(encoding="utf-8"))
     assert case_payload["status"] == "pending"
     assert case_payload["config_sha256"] == scan.cases[0].config_sha
+    assert case_payload["shot"] == payload["shot"] == 39915
+    assert case_payload["time"] == payload["time"] == 0.32
+    assert case_payload["F0_T_m"] == payload["F0_T_m"] == 0.06
 
 
 def test_power_law_holds_keep_exponents_and_only_requested_targets(tmp_path):
@@ -555,6 +558,207 @@ def test_unheld_ods_ip_controls_dry_run_and_resume(tmp_path, monkeypatch, scale,
         assert payload["prescribed_targets"] == scan.base_inputs.targets
         assert payload["held"] == scan.held
         assert payload["achieved"]["Ip"] == pytest.approx(51000.)
+
+
+def test_signed_ods_f0_controls_dry_run_and_resume(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    monkeypatch.setattr("OpenFUSIONToolkit.__version__", "26.9", raising=False)
+    ods = _build_ods()
+    original = _scan(tmp_path, ods=ods)
+    targets = {"Ip": 32000.}
+    before = {}
+    for f0, solves in [
+        (0.06, 3), (0.06, 0), (0.12, 3), (0.12, 0), (0.06, 3),
+        (-0.06, 3), (-0.06, 0),
+    ]:
+        ods["tf.b_field_tor_vacuum_r.data"] = np.full(2, f0)
+        scan = _scan(tmp_path, ods=ods)
+        assert [c.config_sha for c in scan.cases] == [c.config_sha for c in original.cases]
+        assert scan.held == original.held
+        assert scan.base_inputs.targets == targets
+        calls.clear()
+        dry = scan.dry_run()
+        expected = "pending" if solves else "succeeded"
+        assert [case.status.value for case in dry.cases] == [expected] * 3
+        assert {path: path.read_bytes() for path in before} == before
+        preview = json.loads(dry.manifest.read_text())
+        assert preview["F0_T_m"] == f0
+        assert [case["status"] for case in preview["cases"]] == [expected] * 3
+
+        result = scan.run(resume=True)
+        assert len(result.succeeded) == 3
+        assert [entry[0] for entry in calls].count("solve") == solves
+        assert [entry[1] for entry in calls if entry[0] == "set_targets"] == [targets] * solves
+        paths = [result.manifest, *(case.manifest for case in result.cases)]
+        before = {path: path.read_bytes() for path in paths}
+        for data in before.values():
+            payload = json.loads(data)
+            assert payload["F0_T_m"] == f0
+            assert payload["prescribed_targets"] == targets
+            assert payload["held"] == original.held
+
+
+@pytest.mark.parametrize("overrides, reusable", [
+    ({}, False),
+    ({"f0": 0.25, "bt0": 0.5, "major_r": 1.0}, True),
+    ({"bt0": 0.5, "major_r": 0.5}, True),
+])
+def test_legacy_f0_requires_explicit_config(tmp_path, monkeypatch, overrides, reusable):
+    calls, _ = make_fake_oft(monkeypatch)
+    ods = _build_ods()
+    cfg = _config(tmp_path, **overrides)
+    first = _scan(tmp_path, ods=ods, config=cfg).run()
+    for case in first.cases:
+        payload = json.loads(case.manifest.read_text())
+        assert payload.pop("F0_T_m") == (0.25 if reusable else 0.06)
+        case.manifest.write_text(json.dumps(payload))
+
+    # Even a matching scan manifest cannot prove an individual ODS case's F0.
+    if reusable:
+        ods["tf.b_field_tor_vacuum_r.data"] *= 2
+    scan = _scan(tmp_path, ods=ods, config=cfg)
+    calls.clear()
+    assert all(case.ok == reusable for case in scan.dry_run().cases)
+    scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == (0 if reusable else 3)
+
+
+@pytest.mark.parametrize("explicit", [False, True])
+@pytest.mark.parametrize("values", [
+    (True, False, None), ("1.0", [1.0], {"value": 1.0}), (0., np.nan, np.inf),
+])
+def test_malformed_f0_never_falls_back_to_config(tmp_path, monkeypatch, explicit, values):
+    calls, _ = make_fake_oft(monkeypatch)
+    ods = _build_ods()
+    ods["tf.b_field_tor_vacuum_r.data"] = np.ones(2)  # True == 1.0
+    scan = _scan(tmp_path, ods=ods, config=_config(tmp_path, f0=1.0 if explicit else None))
+    first = scan.run()
+    for case, value in zip(first.cases, values):
+        payload = json.loads(case.manifest.read_text())
+        payload["F0_T_m"] = value
+        case.manifest.write_text(json.dumps(payload))
+    calls.clear()
+    dry = scan.dry_run()
+    assert all(case.status is fb.CaseStatus.PENDING and case.manifest is None for case in dry.cases)
+    scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == 3
+
+
+@pytest.mark.parametrize("f0", [0., np.inf])
+def test_matching_invalid_f0_cannot_resume(tmp_path, monkeypatch, f0):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, config=_config(tmp_path, f0=f0))
+    scan.run()
+    calls.clear()
+    assert all(case.status is fb.CaseStatus.PENDING for case in scan.dry_run().cases)
+    scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == 3
+
+
+def test_resolved_ods_shot_and_time_control_preview_and_resume(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    ods = _build_ods()
+    # Keep all currents constant as the selected magnetics slice moves.
+    for i in range(2):
+        current = ods[f"pf_active.coil.{i}.current.data"]
+        current[0] = current[1]
+    ods["magnetics.ip.0.data"] = np.full(2, 32000.)
+    cfg = _config(tmp_path, shot=None, time_index=1)
+    baseline = _scan(tmp_path, ods=ods, config=cfg)
+    before = {}
+    for shot, time, name in [
+        (39915, 0.32, "g039915.00320"),
+        (39916, 0.32, "g039916.00320"),
+        (39916, 0.3201, "g039916.00320"),
+        (39916, 0.41, "g039916.00410"),
+    ]:
+        ods["dataset_description.data_entry.pulse"] = shot
+        ods["magnetics.ip.0.time"] = np.array([0., time])
+        for repeat in (False, True):
+            scan = _scan(tmp_path, ods=ods, config=cfg)
+            assert [c.config_sha for c in scan.cases] == [c.config_sha for c in baseline.cases]
+            assert [c.commanded for c in scan.cases] == [c.commanded for c in baseline.cases]
+            assert scan.held == baseline.held
+            assert scan.base_inputs.targets == baseline.base_inputs.targets
+            assert scan.base_inputs.f0 == baseline.base_inputs.f0
+            calls.clear()
+            dry = scan.dry_run()
+            expected = "succeeded" if repeat else "pending"
+            assert [case.status.value for case in dry.cases] == [expected] * 3
+            if before and not repeat:
+                assert all(case.manifest is None for case in dry.cases)
+            assert {path: path.read_bytes() for path in before} == before
+            assert not calls
+
+            result = scan.run(resume=True)
+            assert [entry[0] for entry in calls].count("solve") == (0 if repeat else 3)
+            assert len(result.succeeded) == 3
+            for case in result.cases:
+                payload = json.loads(case.manifest.read_text())
+                assert (payload["shot"], payload["time"]) == (shot, time)
+                assert payload["gfile"] == case.gfile.name == name
+            paths = [result.manifest, *(case.manifest for case in result.cases)]
+            before = {path: path.read_bytes() for path in paths}
+
+
+@pytest.mark.parametrize("overrides, reusable", [
+    ({}, [True, True, True]),
+    ({"shot": None}, [False, True, False]),
+    ({"time_index": 1}, [True, False, False]),
+])
+def test_legacy_case_requires_each_missing_value_to_be_pinned(
+    tmp_path, monkeypatch, overrides, reusable,
+):
+    calls, _ = make_fake_oft(monkeypatch)
+    ods = _build_ods()
+    ods["magnetics.ip.0.time"] = np.array([0., 0.32])
+    ods["magnetics.ip.0.data"] = np.full(2, 32000.)
+    cfg = _config(tmp_path, **overrides)
+    first = _scan(tmp_path, ods=ods, config=cfg).run()
+    for case, missing in zip(first.cases, [("shot",), ("time",), ("shot", "time")]):
+        payload = json.loads(case.manifest.read_text())
+        for key in missing:
+            del payload[key]
+        case.manifest.write_text(json.dumps(payload))
+
+    # Explicit overrides win even when the ODS metadata changes. An index
+    # cannot prove the time even when config.time happens to match the slice.
+    if cfg.shot is not None:
+        ods["dataset_description.data_entry.pulse"] = 39916
+    if cfg.time_index is None:
+        ods["magnetics.ip.0.time"] = np.array([0., 0.41])
+    scan = _scan(tmp_path, ods=ods, config=cfg)
+    calls.clear()
+    assert [case.ok for case in scan.dry_run().cases] == reusable
+    result = scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == reusable.count(False)
+    assert all(case.gfile.name == "g039915.00320" for case in result.cases)
+
+
+@pytest.mark.parametrize("field, values", [
+    ("shot", [True, 1.0, "1"]),
+    ("shot", [None, np.nan, np.inf]),
+    ("time", [True, "1.0", [1.0]]),
+    ("time", [None, np.nan, -np.inf]),
+    ("gfile", ["g000002.01000", "g000001.01001", "./g000001.01000"]),
+])
+def test_invalid_case_identity_overrides_explicit_config(tmp_path, monkeypatch, field, values):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, config=_config(tmp_path, shot=1, time=1.0))
+    first = scan.run()
+    for case, value in zip(first.cases, values):
+        payload = json.loads(case.manifest.read_text())
+        if field == "gfile":
+            # A readable file, even a different spelling of the same path, is insufficient.
+            (case.gfile.parent / value).write_bytes(case.gfile.read_bytes())
+        payload[field] = value
+        case.manifest.write_text(json.dumps(payload))
+    calls.clear()
+    dry = scan.dry_run()
+    assert all(case.status is fb.CaseStatus.PENDING and case.manifest is None for case in dry.cases)
+    result = scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == 3
+    assert all(case.gfile.name == "g000001.01000" for case in result.cases)
 
 
 def test_resume_compares_entire_target_mapping(tmp_path, monkeypatch):

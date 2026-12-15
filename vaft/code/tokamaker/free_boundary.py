@@ -180,6 +180,13 @@ def _config_sha(config: TokaMakerConfig) -> str:
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
 
+def _valid_f0(value: Any) -> bool:
+    # JSON booleans compare equal to 0 and 1 in Python.
+    if isinstance(value, (int, np.integer)):
+        return not isinstance(value, bool) and value != 0
+    return isinstance(value, (float, np.floating)) and np.isfinite(value) and value != 0
+
+
 def _profile_shape(config: TokaMakerConfig) -> dict[str, Any]:
     """Identify the prescribed shape independently of the amplitude targets."""
     from .profiles import profiles_for_config
@@ -438,6 +445,7 @@ class FreeBoundaryScan:
             "hold": list(self.hold),
             "held": self.held,
             "prescribed_targets": self.base_inputs.targets,
+            "F0_T_m": self.base_inputs.f0,
             "continuation": self.continuation,
             "refine_on_failure": self.refine_on_failure,
             "jump_thresholds": self.jump_thresholds,
@@ -458,9 +466,42 @@ class FreeBoundaryScan:
         }
 
     def _matches_case(self, case: ScanCase, payload: Mapping[str, Any]) -> bool:
-        # The config hash omits the hold selection and ODS-derived targets.
+        # The config hash omits the hold selection and ODS-derived inputs.
         if payload.get("config_sha256") != case.config_sha or payload.get("held") != self.held:
             return False
+
+        # Only pinned values in the hashed config can fill legacy gaps.
+        # A slice index takes precedence over time and depends on the ODS.
+        base = self.base_inputs
+        shot = payload.get("shot", case.config.shot)
+        pinned_time = case.config.time if case.config.time_index is None else None
+        time = payload.get("time", pinned_time)
+        if isinstance(shot, bool) or not isinstance(shot, (int, np.integer)) or shot != base.shot:
+            return False
+        if isinstance(time, bool) or not isinstance(time, (int, float, np.integer, np.floating)):
+            return False
+        # Compare full seconds before checking the millisecond-rounded basename.
+        if not np.isfinite(base.time) or time != base.time:
+            return False
+        if payload.get("status") == CaseStatus.SUCCEEDED.value:
+            expected = f"g{base.shot:06d}.{round(base.time * 1000):05d}"
+            if payload.get("gfile") != expected:
+                return False
+
+        # F0 is a signed setup input. Only a missing legacy field can fall
+        # back to the explicit prescription covered by the matched config hash.
+        if "F0_T_m" in payload:
+            recorded_f0 = payload["F0_T_m"]
+        elif case.config.f0 is not None:
+            recorded_f0 = case.config.f0
+        elif _valid_f0(case.config.bt0) and _valid_f0(case.config.major_r):
+            recorded_f0 = float(case.config.bt0) * float(case.config.major_r)
+        else:
+            return False
+        f0 = self.base_inputs.f0
+        if not _valid_f0(recorded_f0) or not _valid_f0(f0) or recorded_f0 != f0:
+            return False
+
         if "prescribed_targets" in payload:
             return payload["prescribed_targets"] == self.base_inputs.targets
 
@@ -477,8 +518,8 @@ class FreeBoundaryScan:
     def dry_run(self) -> FreeBoundaryScanResult:
         """Materialize case directories and manifests without solving.
 
-        Report recorded status only for matching configurations, holds and
-        prescribed targets. Preserve existing scan and case manifests, writing
+        Report recorded status only for matching configurations, shot, time,
+        holds, prescribed targets and F0. Preserve existing scan and case manifests, writing
         a separate preview when the scan manifest already exists.
         """
         results = []
@@ -517,11 +558,14 @@ class FreeBoundaryScan:
             "case_id": case.case_id,
             "index": case.index,
             "status": status.value,
+            "shot": self.base_inputs.shot,
+            "time": self.base_inputs.time,
             "config_sha256": case.config_sha,
             "requested": case.requested,
             "commanded_currents_A": case.commanded,
             "held": self.held,
             "prescribed_targets": self.base_inputs.targets,
+            "F0_T_m": self.base_inputs.f0,
         }
 
     def _resumable(self, case: ScanCase) -> Optional[FreeBoundaryCaseResult]:
@@ -917,8 +961,8 @@ def scan(
     ``hold`` selects prescribed quantities to record. It does not change the
     solver targets. For a pure-pressure table (zero FF'), use e.g.
     ``hold=("pax", "profile_shape")`` because Ip is not prescribed. Resume
-    requires matching case configuration, holds and all prescribed targets,
-    including targets omitted from ``hold``.
+    requires matching case configuration, resolved shot and time, F0, holds
+    and all prescribed targets, including targets omitted from ``hold``.
     """
     if config is None:
         raise ValueError(
