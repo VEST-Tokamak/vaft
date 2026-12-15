@@ -23,6 +23,10 @@ single-null / double-null / ambiguous, X-points, dRsep, limiter contact), and
 discontinuity flags relative to the previous converged case. Failed and
 non-converged cases stay visible in the manifests; nothing is bridged.
 
+Resume requires the full resolved limiter digest for both the LCFS wall check
+and optional neck points. Legacy cases without it are solved again once.
+Matching mesh and limiter digests does not verify mesh compatibility with the wall.
+
 Continuation warm-starts each case from the previous converged case's flux
 state inside ONE TokaMaker instance. After a failure the solver restores the
 last converged state. If capture or restoration fails, the next case records
@@ -201,6 +205,17 @@ def _mesh_sha256(path: Path) -> str:
         while chunk := mesh.read(1024 * 1024):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def _limiter_sha256(limiter: Any) -> str | None:
+    """Hash every ordered (R, Z) pair as little-endian float64 without rounding."""
+    points = np.array(limiter, dtype="<f8", copy=True)
+    if points.ndim != 2 or points.shape[1] != 2 or len(points) < 3:
+        return None
+    if not np.isfinite(points).all():
+        return None
+    points[points == 0] = 0.0  # Normalize signed zero only on the copy.
+    return hashlib.sha256(points.tobytes()).hexdigest()
 
 
 def _valid_f0(value: Any) -> bool:
@@ -596,6 +611,10 @@ class FreeBoundaryScan:
         # The config pins only the mesh path. A missing mesh or digest proves nothing.
         if mesh_sha256 is None or payload.get("mesh_sha256") != mesh_sha256:
             return False
+        # An explicit mesh can stay byte-identical while the ODS wall changes.
+        limiter_sha256 = _limiter_sha256(self.base_inputs.geometry["limiter"])
+        if limiter_sha256 is None or payload.get("limiter_sha256") != limiter_sha256:
+            return False
 
         # Legacy records may omit these fields, but cannot contradict the scan.
         index = payload.get("index", case.index)
@@ -670,7 +689,7 @@ class FreeBoundaryScan:
         """Materialize case directories and manifests without solving.
 
         Report recorded status only for matching configurations, mesh content,
-        shot, time, holds, prescribed targets and F0. Preserve existing scan and
+        resolved limiter, shot, time, holds, prescribed targets and F0. Preserve scan and
         case manifests, writing a separate preview when the scan manifest exists.
         """
         mesh = self.base_inputs.mesh_file
@@ -717,6 +736,7 @@ class FreeBoundaryScan:
             "time": self.base_inputs.time,
             "config_sha256": case.config_sha,
             "mesh_sha256": mesh_sha256,
+            "limiter_sha256": _limiter_sha256(self.base_inputs.geometry["limiter"]),
             "requested": case.requested,
             "commanded_currents_A": case.commanded,
             "held": self.held,

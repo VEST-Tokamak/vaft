@@ -975,6 +975,74 @@ def test_same_scan_resumes_only_matching_mesh_bytes(tmp_path, monkeypatch):
             assert json.loads(case.manifest.read_text())["mesh_sha256"] == expected_digest
 
 
+@pytest.mark.parametrize("neck_zmax", [None, 0.45])
+def test_resolved_limiter_controls_preview_and_resume_with_fixed_mesh(
+    tmp_path, monkeypatch, neck_zmax
+):
+    calls, _ = make_fake_oft(monkeypatch)
+    config = _config(tmp_path, lim_zmax=0.3, neck_limiter_zmax=neck_zmax)
+    config.mesh_file.write_bytes(b"fixed mesh")
+    controls = {"PF2": {"offset_A": [0.0]}}
+    workdir = tmp_path / "scan"
+    first = fb.scan(_build_ods(), controls=controls, config=config, workdir=workdir).run()
+    original = first.cases[0]
+    assert original.achieved["lcfs_inside_wall"] is True
+    assert original.achieved["lcfs_wall_excursion_m"] == 0.0
+    before = json.loads(original.manifest.read_text())
+    points = workdir / "limiter_points.dat"
+    if neck_zmax is not None:
+        assert np.loadtxt(points, skiprows=1)[:, 0].max() == pytest.approx(0.6)
+
+    ods = _build_ods()
+    ods["wall.description_2d.0.limiter.unit.0.outline.r"] = np.array([0.2, 0.42, 0.42, 0.2])
+    changed = fb.scan(ods, controls=controls, config=config, workdir=workdir)
+    dry = _preview_preserving_artifacts(changed, first)
+    assert dry.cases[0].status is fb.CaseStatus.PENDING
+    assert dry.cases[0].manifest is None
+    assert json.loads(dry.manifest.read_text())["cases"][0]["status"] == "pending"
+
+    for solves in (1, 0):
+        calls.clear()
+        result = changed.run(resume=True)
+        assert [entry[0] for entry in calls].count("solve") == solves
+        case = result.cases[0]
+        assert case.ok and case.achieved["lcfs_inside_wall"] is False
+        assert case.achieved["lcfs_wall_excursion_m"] == pytest.approx(0.03)
+        after = json.loads(case.manifest.read_text())
+        assert after["config_sha256"] == before["config_sha256"]
+        assert after["mesh_sha256"] == before["mesh_sha256"]
+        assert after["limiter_sha256"] != before["limiter_sha256"]
+        assert _preview_preserving_artifacts(changed, result).cases[0].ok
+    if neck_zmax is None:
+        assert not points.exists()
+    else:
+        assert np.loadtxt(points, skiprows=1)[:, 0].max() == pytest.approx(0.42)
+
+
+def test_missing_and_malformed_limiter_digests_rerun_once(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    pending = scan.dry_run()
+    digest = json.loads(pending.cases[0].manifest.read_text())["limiter_sha256"]
+    first = scan.run()
+    for index, case in enumerate(first.cases[:2]):
+        payload = json.loads(case.manifest.read_text())
+        assert payload.pop("limiter_sha256") == digest
+        if index == 1:
+            payload["limiter_sha256"] = [digest]
+        case.manifest.write_text(json.dumps(payload))
+
+    dry = _preview_preserving_artifacts(scan, first)
+    assert [case.ok for case in dry.cases] == [False, False, True]
+    for solves in (2, 0):
+        calls.clear()
+        result = scan.run(resume=True)
+        assert [entry[0] for entry in calls].count("solve") == solves
+        assert len(result.succeeded) == 3
+        for case in result.cases:
+            assert json.loads(case.manifest.read_text())["limiter_sha256"] == digest
+
+
 def test_missing_mesh_stays_pending_until_run_builds_it(tmp_path, monkeypatch):
     calls, _ = make_fake_oft(monkeypatch)
     scan = _scan(tmp_path)
