@@ -330,6 +330,15 @@ class FreeBoundaryScan:
                 f"Holdable: {', '.join(HOLDABLE)}"
             )
         targets = self.base_inputs.targets
+
+        def active_target(key: str) -> Optional[float]:
+            # OFT 26.9 gs_solve permits zero and negative vertical positions.
+            lower_bound = -1e98 if key == "V0" else 0.0
+            value = targets.get(key)
+            if value is not None and np.isfinite(value) and value > lower_bound:
+                return value
+            return None
+
         held: dict[str, Any] = {}
         for name, key in (("ip", "Ip"), ("pax", "pax")):
             if name not in self.hold:
@@ -340,7 +349,13 @@ class FreeBoundaryScan:
                     f"absent after profile resolution (profile_mode={config.profile_mode!r}). "
                     f"Remove {name!r} from hold or choose a prescription that targets {key}."
                 )
-            held[name] = targets[key]
+            value = active_target(key)
+            if value is None:
+                raise ValueError(
+                    f"hold {name!r} requires a finite {key} target > 0, "
+                    f"got {targets[key]!r}. Remove {name!r} from hold or set a positive target."
+                )
+            held[name] = value
         if "profile_shape" in self.hold:
             held["profile_shape"] = _profile_shape(config)
         if "axis_position" in self.hold:
@@ -349,7 +364,21 @@ class FreeBoundaryScan:
                     "hold 'axis_position' requires r0_target and/or v0_target "
                     "to prescribe R0 or V0"
                 )
-            held["axis_position"] = {"r0": targets.get("R0"), "v0": targets.get("V0")}
+            for key in ("R0", "V0"):
+                value = targets.get(key)
+                if value is not None and not np.isfinite(value):
+                    raise ValueError(
+                        f"hold 'axis_position' requires a finite {key} when provided, "
+                        f"got {value!r}. Set {key.lower()}_target to a finite value "
+                        "or remove 'axis_position' from hold."
+                    )
+            r0, v0 = active_target("R0"), active_target("V0")
+            if r0 is None and v0 is None:
+                raise ValueError(
+                    "hold 'axis_position' requires a finite R0 > 0 or V0 > -1e98. "
+                    "Set r0_target or v0_target accordingly, or remove 'axis_position' from hold."
+                )
+            held["axis_position"] = {"r0": r0, "v0": v0}
         return held
 
     def _materialize_cases(self) -> tuple[ScanCase, ...]:

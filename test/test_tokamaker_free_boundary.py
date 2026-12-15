@@ -146,6 +146,65 @@ def test_power_law_holds_keep_exponents_and_only_requested_targets(tmp_path):
         _scan(tmp_path, hold=("axis_position",))
 
 
+@pytest.mark.parametrize("value", [0., -1e99, np.nan, np.inf, -np.inf])
+def test_inactive_pax_only_rejected_when_requested(tmp_path, value):
+    cfg = _config(tmp_path, pax=value)
+    with pytest.raises(ValueError, match="hold 'pax'.*finite pax.*Remove 'pax'"):
+        _scan(tmp_path, config=cfg, hold=("pax",))
+    scan = _scan(tmp_path, config=cfg, hold=("ip",))
+    assert scan.held == {"ip": 32000.}
+    np.testing.assert_equal(scan.base_inputs.targets["pax"], value)
+
+
+@pytest.mark.parametrize("value", [0., -1., np.nan, np.inf])
+def test_ip_hold_checks_resolved_target(tmp_path, monkeypatch, value):
+    # Input preparation normally rejects invalid Ip before hold resolution.
+    cfg = _config(tmp_path)
+    inputs = fb.prepare_tokamaker_inputs(_build_ods(), cfg)
+    resolved = replace(inputs, targets={"Ip": value})
+    monkeypatch.setattr(fb, "prepare_tokamaker_inputs", lambda ods, config: resolved)
+    with pytest.raises(ValueError, match="hold 'ip'.*finite Ip.*Remove 'ip'"):
+        _scan(tmp_path, config=cfg, hold=("ip",))
+
+
+@pytest.mark.parametrize("r0, v0", [
+    (None, -1e98), (None, -1e99), (-1e99, None), (0., -1e98),
+])
+def test_axis_hold_requires_an_active_coordinate(tmp_path, r0, v0):
+    cfg = _config(tmp_path, r0_target=r0, v0_target=v0)
+    with pytest.raises(ValueError, match="hold 'axis_position'.*R0 > 0 or V0 > -1e98"):
+        _scan(tmp_path, config=cfg, hold=("axis_position",))
+
+
+@pytest.mark.parametrize("r0, v0, key", [
+    (np.nan, -0.02, "R0"), (np.inf, -0.02, "R0"), (-np.inf, -0.02, "R0"),
+    (0.4, np.nan, "V0"), (0.4, np.inf, "V0"), (0.4, -np.inf, "V0"),
+    (np.nan, np.inf, "R0"), (np.inf, np.nan, "R0"),
+])
+def test_nonfinite_axis_rejected_only_when_requested(tmp_path, r0, v0, key):
+    cfg = _config(tmp_path, r0_target=r0, v0_target=v0)
+    with pytest.raises(ValueError, match=f"hold 'axis_position'.*finite {key}.*{key.lower()}_target"):
+        _scan(tmp_path, config=cfg, hold=("axis_position",))
+    scan = _scan(tmp_path, config=cfg, hold=("ip",))
+    assert scan.held == {"ip": 32000.}
+    np.testing.assert_equal(scan.base_inputs.targets["R0"], r0)
+    np.testing.assert_equal(scan.base_inputs.targets["V0"], v0)
+
+
+@pytest.mark.parametrize("r0, v0, expected", [
+    (-1e99, 0., {"r0": None, "v0": 0.}),
+    (None, -0.02, {"r0": None, "v0": -0.02}),
+    (0., np.nextafter(-1e98, 0.), {"r0": None, "v0": np.nextafter(-1e98, 0.)}),
+    (0.4, -1e98, {"r0": 0.4, "v0": None}),
+    (0.4, None, {"r0": 0.4, "v0": None}),
+    (0.4, -0.02, {"r0": 0.4, "v0": -0.02}),
+])
+def test_axis_hold_records_only_active_coordinates(tmp_path, r0, v0, expected):
+    cfg = _config(tmp_path, r0_target=r0, v0_target=v0)
+    scan = _scan(tmp_path, config=cfg, hold=("axis_position",))
+    assert scan.held == {"axis_position": expected}
+
+
 def test_pure_pressure_requires_omitting_ip_even_with_explicit_ip(tmp_path, monkeypatch):
     cfg = replace(_explicit(tmp_path, ffprime=[0., 0., 0.]), ip=42000.)
     with pytest.raises(ValueError, match="hold 'ip'.*Ip.*Remove 'ip' from hold"):
@@ -541,6 +600,37 @@ def test_legacy_resume_requires_evidence_for_targets(tmp_path, monkeypatch, hold
     assert all(case.ok == reusable for case in dry.cases)
     scan.run(resume=True)
     assert [entry[0] for entry in calls].count("solve") == (0 if reusable else 3)
+
+
+def test_inactive_axis_target_stays_in_solver_and_resume_evidence(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    cfg = _config(tmp_path, r0_target=-1e99, v0_target=-0.02)
+    scan = _scan(tmp_path, config=cfg, hold=("ip", "axis_position"))
+    targets = {"Ip": 32000., "R0": -1e99, "V0": -0.02}
+    held = {"ip": 32000., "axis_position": {"r0": None, "v0": -0.02}}
+    first = scan.run()
+    assert [entry[1] for entry in calls if entry[0] == "set_targets"] == [targets] * 3
+    assert json.loads(first.manifest.read_text())["prescribed_targets"] == targets
+    for case in first.cases:
+        payload = json.loads(case.manifest.read_text())
+        assert payload["prescribed_targets"] == targets
+        assert payload["held"] == held
+        if case.index == 0:
+            payload["held"]["axis_position"]["r0"] = -1e99  # previously mislabeled
+        elif case.index == 1:
+            payload.pop("prescribed_targets")  # held alone cannot prove the disabled R0
+        else:
+            continue
+        case.manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    assert [case.ok for case in scan.dry_run().cases] == [False, False, True]
+    resumed = scan.run(resume=True)
+    assert [entry[0] for entry in calls].count("solve") == 2
+    for case in resumed.cases:
+        payload = json.loads(case.manifest.read_text())
+        assert payload["held"] == held
+        assert payload["prescribed_targets"] == targets
 
 
 def test_stale_holds_are_not_reused_or_relabelled(tmp_path, monkeypatch):
