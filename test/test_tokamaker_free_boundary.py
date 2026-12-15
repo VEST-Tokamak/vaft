@@ -647,6 +647,11 @@ def test_malformed_case_reruns_only_once(tmp_path, monkeypatch, field, value):
             payload[field] = value
         middle.manifest.write_text(json.dumps(payload))
 
+    _assert_middle_reruns_once(scan, first, calls)
+
+
+def _assert_middle_reruns_once(scan, first, calls):
+    middle = first.cases[1]
     calls.clear()
     dry = _preview_preserving_artifacts(scan, first)
     expected = ["succeeded", "pending", "succeeded"]
@@ -1066,6 +1071,56 @@ def test_invalid_case_identity_overrides_explicit_config(tmp_path, monkeypatch, 
     result = scan.run(resume=True)
     assert [entry[0] for entry in calls].count("solve") == 3
     assert all(case.gfile.name == "g000001.01000" for case in result.cases)
+
+
+@pytest.mark.parametrize("path, value, hold, legacy", [
+    ("prescribed_targets.V0", False, ("ip", "axis_position"), False),
+    ("prescribed_targets.R0", True, ("ip", "axis_position"), False),
+    ("prescribed_targets.V0", False, ("ip",), False),
+    ("held.axis_position.v0", False, ("ip", "axis_position"), False),
+    ("held.axis_position.r0", True, ("ip", "axis_position"), False),
+    ("held.axis_position.v0", False, ("ip", "axis_position"), True),
+    ("held.axis_position.r0", True, ("ip", "axis_position"), True),
+    ("held.profile_shape.alpha_p_b", True, ("profile_shape",), False),
+])
+def test_boolean_prescription_reruns_only_once(tmp_path, monkeypatch, path, value, hold, legacy):
+    calls, _ = make_fake_oft(monkeypatch)
+    cfg = _config(tmp_path, r0_target=1., v0_target=0.)
+    scan = _scan(tmp_path, config=cfg, hold=hold)
+    first = scan.run()
+    manifest = first.cases[1].manifest
+    payload = json.loads(manifest.read_text())
+    if legacy:
+        del payload["prescribed_targets"]
+    *parents, key = path.split(".")
+    record = payload
+    for parent in parents:
+        record = record[parent]
+    assert type(record[key]) in (int, float) and record[key] == value
+    record[key] = value
+    manifest.write_text(json.dumps(payload))
+
+    _assert_middle_reruns_once(scan, first, calls)
+
+
+def test_equivalent_numeric_prescriptions_resume(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    cfg = replace(_explicit(tmp_path), pax=1., v0_target=0.)
+    scan = _scan(tmp_path, config=cfg, hold=("pax", "axis_position", "profile_shape"))
+    first = scan.run()
+    manifest = first.cases[1].manifest
+    payload = json.loads(manifest.read_text())
+    payload["prescribed_targets"].update(pax=1, V0=0)
+    payload["held"]["pax"] = 1
+    payload["held"]["axis_position"]["v0"] = -0.0
+    original = json.dumps(payload)
+    manifest.write_text(original)
+
+    calls.clear()
+    assert len(_preview_preserving_artifacts(scan, first).succeeded) == 3
+    assert len(scan.run(resume=True).succeeded) == 3
+    assert not any(call[0] == "solve" for call in calls)
+    assert manifest.read_text() == original
 
 
 def test_resume_compares_entire_target_mapping(tmp_path, monkeypatch):

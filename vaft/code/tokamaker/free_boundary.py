@@ -211,6 +211,19 @@ def _finite_json_number(value: Any) -> bool:
         return False
 
 
+def _matches_prescription(recorded: Any, expected: Any) -> bool:
+    """Compare nested holds and targets without treating JSON booleans as numbers."""
+    if isinstance(expected, dict):
+        return (
+            isinstance(recorded, dict)
+            and recorded.keys() == expected.keys()
+            and all(_matches_prescription(recorded[k], v) for k, v in expected.items())
+        )
+    if isinstance(recorded, bool) or isinstance(expected, bool):
+        return recorded is expected
+    return recorded == expected
+
+
 def _valid_result_fields(payload: Mapping[str, Any]) -> bool:
     """Check the structures used by reload and discontinuity refresh."""
     for key in ("achieved", "materialized_currents_A", "discontinuity"):
@@ -527,7 +540,9 @@ class FreeBoundaryScan:
             return False
 
         # The config hash omits the hold selection and ODS-derived inputs.
-        if payload.get("config_sha256") != case.config_sha or payload.get("held") != self.held:
+        if payload.get("config_sha256") != case.config_sha:
+            return False
+        if not _matches_prescription(payload.get("held"), self.held):
             return False
         # The config pins only the mesh path. A missing mesh or digest proves nothing.
         if mesh_sha256 is None or payload.get("mesh_sha256") != mesh_sha256:
@@ -584,7 +599,7 @@ class FreeBoundaryScan:
             return False
 
         if "prescribed_targets" in payload:
-            return payload["prescribed_targets"] == self.base_inputs.targets
+            return _matches_prescription(payload["prescribed_targets"], self.base_inputs.targets)
 
         # Legacy cases can prove only the targets recorded in their holds.
         # Achieved values are solver outputs and cannot fill gaps here.
