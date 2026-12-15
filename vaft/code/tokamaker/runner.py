@@ -25,7 +25,13 @@ import numpy as np
 
 from vaft.formula.constants import MU0
 
-from ._oft import get_oft_env, import_oft, require_negative_f0_support, setup_model
+from ._oft import (
+    get_oft_env,
+    import_oft,
+    oft_version,
+    require_negative_f0_support,
+    setup_model,
+)
 from .config import TokaMakerConfig, TokaMakerInputs, TokaMakerResult
 from .mesh import build_tokamaker_mesh
 from .outputs import _parse_gfile, collect_tokamaker_outputs
@@ -366,16 +372,33 @@ def _initial_current_density(equilibrium, points):
 
 
 def _seed_rhs_source(equilibrium, points):
-    """Native ``vac_solve`` source [mu0 A/m^2] for the physical Jphi seed.
+    """Supply nodal Jphi so exactly one mu0 reaches OFT's source assembly.
 
-    OFT stores every current in mu0-scaled units: ``set_coil_currents``
-    multiplies the amperes by mu0 before the vacuum solve, but the optional
-    ``rhs_source`` of ``vac_solve`` is integrated as given. Passing the
-    physical density in A/m^2 therefore made the seed flux 1/mu0 (~8e5)
-    times too large, which put the seeded axis and limiting point in the
-    wrong place and ended VEST solves with "Matrix solve failed for targets".
+    OFT 36e5578c (#212, first released in v26.6) added rhs_vec%scale(mu0),
+    the native set_vcoil symbol and two coil arguments to set_psi_dt together.
+    Both sides of that change can report 1.0.0-beta7.dev builds or no version.
+    Check the loaded library against the Python binding before choosing units.
     """
-    return MU0 * _initial_current_density(equilibrium, points)
+    try:
+        from OpenFUSIONToolkit.TokaMaker._interface import (
+            oftpy_lib,
+            tokamaker_set_psi_dt,
+        )
+    except ImportError as exc:
+        raise RuntimeError("Cannot determine vac_solve(rhs_source) units from this OFT binding.") from exc
+
+    nargs = len(getattr(tokamaker_set_psi_dt, "argtypes", None) or ())
+    has_vcoil = hasattr(oftpy_lib, "tokamaker_set_vcoil")
+    if has_vcoil and nargs == 6:
+        return _initial_current_density(equilibrium, points)
+    version = oft_version()
+    if not has_vcoil and nargs == 4 and version in (None, (1, 0)):
+        return MU0 * _initial_current_density(equilibrium, points)
+    raise RuntimeError(
+        "Cannot determine vac_solve(rhs_source) units. Check that the OpenFUSIONToolkit "
+        f"Python bindings and library match (version={version}, set_psi_dt arguments={nargs}, "
+        f"set_vcoil={has_vcoil})."
+    )
 
 
 def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinement=None,
@@ -452,8 +475,6 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             mygs.set_targets(Ip=seed_ip)
         if config.init_equilibrium is not None:
             # curr_source in init_psi is an assembled FE load, not nodal J.
-            # vac_solve(rhs_source=...) integrates a nodal source natively, in
-            # the solver's mu0-scaled current units (see _seed_rhs_source).
             seed = mygs.vac_solve(rhs_source=_seed_rhs_source(config.init_equilibrium, mygs.r[:, :2]))
             psi = seed.get_psi(normalized=False) if hasattr(seed, "get_psi") else seed
             mygs.set_psi(psi, update_bounds=True)
