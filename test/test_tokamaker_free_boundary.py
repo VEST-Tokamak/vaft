@@ -612,6 +612,75 @@ def test_resume_reclassifies_when_thresholds_change(tmp_path, monkeypatch):
         assert payload["topology"]["active_tolerance"] == pytest.approx(1.0e-2)
 
 
+def test_resume_restores_automatic_contact_tolerance(tmp_path, monkeypatch):
+    from test_parametric_equilibrium import _analytic_equilibrium
+
+    from vaft.data.equilibrium import Contour
+
+    # Give the real classifier a 7 cm gap in place of the fake solver's g-file.
+    eq = _analytic_equilibrium("limited")
+    r0, z0 = eq.magnetic_axis
+    wall = Contour(r0 + 1.2 * (eq.limiter.r - r0), z0 + 1.2 * (eq.limiter.z - z0))
+    source = replace(eq, limiter=wall)
+    classify = fb.classify_boundary
+    classifier = Mock(side_effect=lambda path, **kwargs: classify(source, **kwargs))
+    monkeypatch.setattr(fb, "classify_boundary", classifier)
+    calls, _ = make_fake_oft(monkeypatch)
+    controls = {"PF2": {"offset_A": [0.0]}}
+    first = _scan(tmp_path, controls=controls, contact_tolerance=0.1).run().cases[0]
+    assert first.topology["topology"] == "limited"
+    assert first.report.limiter_contact.distance == pytest.approx(0.07, abs=1e-4)
+    original = json.loads(first.manifest.read_text())
+
+    calls.clear()
+    scan = _scan(tmp_path, controls=controls, contact_tolerance=None)
+    case = scan.run(resume=True).cases[0]
+    assert case.topology["topology"] == "ambiguous"
+    assert case.report.contact_tolerance == pytest.approx(1 / 120)
+    payload = json.loads(case.manifest.read_text())
+    assert payload["topology"] == case.topology == case.report.to_dict()
+    assert original["requested_contact_tolerance"] == 0.1
+    assert payload["requested_contact_tolerance"] is None
+
+    assert scan.run(resume=True).cases[0].topology == case.topology
+    assert classifier.call_count == 2
+    assert not any(call[0] == "solve" for call in calls)
+
+
+@pytest.mark.parametrize("legacy", [False, True])
+def test_resume_retries_automatic_contact_after_unknown(tmp_path, monkeypatch, legacy):
+    calls, _ = make_fake_oft(monkeypatch)
+    controls = {"PF2": {"offset_A": [0.0]}}
+    limited = fb.TopologyReport(fb.ScanTopology.LIMITED, contact_tolerance=0.1,
+                                active_tolerance=0.002, near_null_band=0.05)
+    automatic = replace(limited, topology=fb.ScanTopology.AMBIGUOUS, contact_tolerance=0.008)
+    classifier = Mock(side_effect=[limited, fb.TopologyReport(fb.ScanTopology.UNKNOWN), automatic])
+    monkeypatch.setattr(fb, "classify_boundary", classifier)
+    first = _scan(tmp_path, controls=controls, contact_tolerance=0.1).run().cases[0]
+    payload = json.loads(first.manifest.read_text())
+    if legacy:
+        del payload["requested_contact_tolerance"]
+    # Force a discontinuity rewrite even when classification fails.
+    payload["discontinuity"] = {}
+    first.manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    scan = _scan(tmp_path, controls=controls)
+    failed = scan.run(resume=True).cases[0]
+    assert failed.topology == first.topology
+    payload["discontinuity"] = first.discontinuity
+    assert json.loads(first.manifest.read_text()) == payload
+
+    retried = scan.run(resume=True).cases[0]
+    assert retried.topology == automatic.to_dict()
+    saved = json.loads(retried.manifest.read_text())
+    assert saved["topology"] == retried.topology
+    assert saved["requested_contact_tolerance"] is None
+    assert scan.run(resume=True).cases[0].topology == retried.topology
+    assert classifier.call_count == 3
+    assert not any(call[0] == "solve" for call in calls)
+
+
 def test_resume_reclassification_failure_keeps_the_stored_topology(tmp_path, monkeypatch):
     from vaft.code.tokamaker.topology import ScanTopology, TopologyReport
 

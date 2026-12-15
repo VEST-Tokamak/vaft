@@ -717,7 +717,9 @@ class FreeBoundaryScan:
             "F0_T_m": self.base_inputs.f0,
         }
 
-    def _resumable(self, case: ScanCase, mesh_sha256: str) -> Optional[FreeBoundaryCaseResult]:
+    def _resumable(
+        self, case: ScanCase, mesh_sha256: str
+    ) -> tuple[FreeBoundaryCaseResult, dict[str, Any]] | None:
         manifest = case.workdir / CASE_MANIFEST_NAME
         if not manifest.is_file():
             return None
@@ -733,7 +735,7 @@ class FreeBoundaryScan:
         gfile = case.workdir / gfile_name if gfile_name else None
         if gfile is None or not gfile.is_file():
             return None
-        return FreeBoundaryCaseResult(
+        result = FreeBoundaryCaseResult(
             case_id=case.case_id,
             index=case.index,
             status=CaseStatus.SUCCEEDED,
@@ -754,6 +756,7 @@ class FreeBoundaryScan:
             gfile=gfile,
             manifest=manifest,
         )
+        return result, payload
 
     # ----------------------------------------------------------------- #
     def run(
@@ -786,10 +789,11 @@ class FreeBoundaryScan:
 
             for case in self.cases:
                 if resume:
-                    reloaded = self._resumable(case, mesh_sha256)
-                    if reloaded is not None:
+                    resumed = self._resumable(case, mesh_sha256)
+                    if resumed is not None:
+                        reloaded, payload = resumed
                         # resumed cases do not warm the live solver chain
-                        self._refresh_resumed(reloaded, last_good)
+                        self._refresh_resumed(reloaded, last_good, payload)
                         results.append(reloaded)
                         statuses[case.case_id] = reloaded.status.value
                         last_good = reloaded
@@ -842,6 +846,7 @@ class FreeBoundaryScan:
         self,
         reloaded: FreeBoundaryCaseResult,
         previous: Optional[FreeBoundaryCaseResult],
+        payload: dict[str, Any],
     ) -> None:
         """Reconcile a disk-reloaded case with the CURRENT scan thresholds.
 
@@ -855,13 +860,20 @@ class FreeBoundaryScan:
         changed = False
         stored = dict(reloaded.topology or {})
         contact_tolerance = self.classify_kwargs.get("contact_tolerance")
+        # A legacy effective value can confirm an explicit threshold, but
+        # cannot establish that the classifier chose it automatically.
+        request_changed = (
+            payload["requested_contact_tolerance"] != contact_tolerance
+            if "requested_contact_tolerance" in payload
+            else contact_tolerance is None
+        )
         if (
             stored.get("active_tolerance"),
             stored.get("near_null_band"),
         ) != (
             self.classify_kwargs.get("active_tolerance"),
             self.classify_kwargs.get("near_null_band"),
-        ) or (
+        ) or request_changed or (
             # reports written before limiter-contact detection called a
             # contact-free boundary LIMITED and carry no contact tolerance
             stored and "contact_tolerance" not in stored
@@ -883,6 +895,8 @@ class FreeBoundaryScan:
                 )
             else:
                 reloaded._set_topology(report)
+                if report.topology is not ScanTopology.UNKNOWN:
+                    payload["requested_contact_tolerance"] = contact_tolerance
                 changed = True
 
         discontinuity = self._discontinuity(previous, reloaded)
@@ -891,10 +905,6 @@ class FreeBoundaryScan:
             changed = True
 
         if changed and reloaded.manifest is not None:
-            try:
-                payload = json.loads(reloaded.manifest.read_text(encoding="utf-8"))
-            except Exception:  # pragma: no cover - manifest was readable just now
-                return
             payload["topology"] = reloaded.topology
             payload["discontinuity"] = reloaded.discontinuity
             _write_json_atomic(reloaded.manifest, payload)
@@ -995,6 +1005,8 @@ class FreeBoundaryScan:
                 _log.warning("Scan case %s: %s", case.case_id, result.error)
 
         payload = self._case_payload_base(case, status, mesh_sha256)
+        if result.report is not None:
+            payload["requested_contact_tolerance"] = self.classify_kwargs.get("contact_tolerance")
         payload.update({
             "materialized_currents_A": result.materialized_currents,
             "achieved": result.achieved,
