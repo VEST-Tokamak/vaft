@@ -192,6 +192,8 @@ def _coerce_scan_scalar(raw: Any, label: str) -> float:
         raw = raw[()]
     if isinstance(raw, (bool, np.bool_)):
         raise ValueError(f"{label} must not be a boolean")  # noqa: TRY004
+    if isinstance(raw, (np.datetime64, np.timedelta64)):
+        raise ValueError(f"{label} must not be a datetime or timedelta")  # noqa: TRY004
     if isinstance(raw, (complex, np.complexfloating)):
         raise ValueError(f"{label} must be real")  # noqa: TRY004
     try:

@@ -10,6 +10,11 @@ from tokamaker_fakes import make_fake_oft, make_inputs
 from vaft.code.tokamaker import TokaMakerConfig
 from vaft.code.tokamaker import free_boundary as fb
 
+_TEMPORAL_VALUES = (
+    np.datetime64(5, "ns"), np.timedelta64(5, "ns"),
+    np.array(5, dtype="datetime64[ns]"), np.array(5, dtype="timedelta64[ns]"),
+)
+
 
 @pytest.fixture
 def build_scan(tmp_path, monkeypatch):
@@ -51,7 +56,7 @@ def test_boolean_control(build_scan, value):
 @pytest.mark.filterwarnings("error")
 @pytest.mark.parametrize("value", [
     3 + 4j, np.complex128(3 + 4j), np.complex64(3), np.array(3 + 4j),
-    np.ma.masked, np.ma.array(3, mask=True), np.array([3]),
+    np.ma.masked, np.ma.array(3, mask=True), np.array([3]), *_TEMPORAL_VALUES,
 ])
 def test_reject_lossy_control_before_float(build_scan, value):
     with pytest.raises(ValueError, match="PF2"):
@@ -111,7 +116,7 @@ def _explicit_scan(tmp_path, config):
 @pytest.mark.parametrize("value", [
     True, np.bool_(True), np.array(False), 3 + 4j, np.complex128(3 + 4j),
     np.array(3 + 0j), np.ma.masked, np.ma.array(3, mask=True), np.array([3]),
-    None, "bad", 10**400,
+    None, "bad", 10**400, *_TEMPORAL_VALUES,
 ])
 def test_invalid_explicit_baseline_before_preparation(tmp_path, value):
     config = TokaMakerConfig(time=0.32, coil_currents={"pf1": value, "PF2": 2.0})
