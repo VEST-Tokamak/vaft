@@ -52,6 +52,9 @@ def _check_export(case):
 
     version = getattr(oft, "__version__", "unknown")
     print(f"OFT {version} {case}")
+    truncation = case == "taper-ffprime-trunc"
+    if truncation:
+        case = "taper-ffprime"
     case, _, offset = case.partition("+")
     gs = TokaMaker(oft.OFT_env(nthreads=1, unique_tempfiles="local_dir", quiet=True))
     gs.psi_convention = 0
@@ -82,8 +85,11 @@ def _check_export(case):
 
     grid = np.linspace(0.0, 1.0, N)
 
-    def record(solved, stem, shift, iterations=None):
-        psi_n, f, fp, p, pp = (a.copy() for a in solved.get_profiles(psi=grid.copy()))
+    def record(solved, stem, shift, iterations=None, *, pad=0.01, truncate=False):
+        # Sample before file rounding. Only truncation shortens the source
+        # grid in native axis-to-LCFS coordinates. Otherwise pad affects q.
+        sample = grid * (1.0 - pad) if truncate else grid.copy()
+        psi_n, f, fp, p, pp = (a.copy() for a in solved.get_profiles(psi=sample))
         ffp = f * fp
         ip = float(solved.get_globals()[0])
         state = dict(
@@ -97,20 +103,37 @@ def _check_export(case):
         print(f"Native Ip={ip} A, P'={pp[-2:].tolist()}, FF'={ffp[-2:].tolist()}")
         if offset:
             np.savez(f"{stem}.npz", **state, shift=shift, version=str(version))
+        if truncation:
+            print(f"{stem} lcfs_pad={pad} truncate_eq={truncate} cocos=2 "
+                  f"native psi_n={psi_n[-2:].tolist()}")
+            np.savez(f"{stem}.npz", **state, version=str(version),
+                     lcfs_pad=pad, truncate_eq=truncate, cocos=2)
 
-        # With truncate_eq=False the q tracing pad leaves the source grid intact.
         path = f"{stem}.geqdsk"
         solved.save_eqdsk(
             path, nr=N, nz=N, rbounds=np.array([0.7, 1.23]), zbounds=np.array([-0.26, 0.26]),
-            rcentr=1.0, lcfs_pad=0.01, truncate_eq=False, cocos=2,
+            rcentr=1.0, lcfs_pad=pad, truncate_eq=truncate, cocos=2,
         )
         raw = read_eqdsk(path)  # OFT fixed-width reader, independent of VAFT
         print(f"COCOS 2 CURRENT={raw['ip']} A, PPRIME={raw['pprime'][-2:].tolist()}, "
               f"FFPRIM={raw['ffprim'][-2:].tolist()}")
+        if truncation:
+            print(f"SIMAG={raw['psimag']} SIBRY={raw['psibry']} Wb/rad "
+                  f"CURRENT - native total Ip={raw['ip'] - ip} A")
         return state, raw, read_geqdsk(path)
 
-    before, raw, g = record(eq, "lcfs", 0.0)
-    records = [(before, raw, g)]
+    if truncation:
+        # Keep all four raw files and native samples from one solve, even
+        # when one of the derivative comparisons below fails.
+        exports = {
+            (pad, truncate): record(eq, f"pad-{pad:g}-truncate-{truncate}", 0.0,
+                                    pad=pad, truncate=truncate)
+            for pad in (0.01, 0.20) for truncate in (False, True)
+        }
+        records = list(exports.values())
+    else:
+        before, raw, g = record(eq, "lcfs", 0.0)
+        records = [(before, raw, g)]
     if offset:
         shift = float(offset)
         gs.set_psi(before["psi"] + shift, update_bounds=True)
@@ -129,6 +152,10 @@ def _check_export(case):
         assert g["CURRENT"] == raw["ip"]
         for key in ("pprime", "ffprim"):
             np.testing.assert_array_equal(g[key.upper()], raw[key])
+
+    if truncation:
+        _check_truncation(exports, grid)
+        return
 
     if offset:
         assert 0 < its <= gs.settings.maxits
@@ -168,11 +195,127 @@ def _check_export(case):
         )
 
 
+def _enclosed_current(g, order):
+    """Integrate the file's COCOS 2 j_phi over its convex R,Z polygon in A."""
+    import numpy as np
+    from scipy.interpolate import RegularGridInterpolator
+
+    for key in ("RLEFT", "RDIM", "ZMID", "ZDIM", "RMAXIS", "ZMAXIS", "RBBBS", "ZBBBS",
+                "SIMAG", "SIBRY", "PSIRZ", "PPRIME", "FFPRIM"):
+        assert np.isfinite(g[key]).all(), key
+    r = g["RLEFT"] + np.linspace(0, g["RDIM"], g["NW"])
+    z = g["ZMID"] + np.linspace(-0.5, 0.5, g["NH"]) * g["ZDIM"]
+    assert 0 < r[0] < r[-1] and z[0] < z[-1]
+    psi = RegularGridInterpolator((r, z), g["PSIRZ"], bounds_error=True)
+    axis = np.array([g["RMAXIS"], g["ZMAXIS"]])
+    vertices = np.column_stack((g["RBBBS"], g["ZBBBS"]))
+    assert len(vertices) == g["NBBBS"] >= 3
+    assert (([r[0], z[0]] <= vertices) & (vertices <= [r[-1], z[-1]])).all()
+
+    # Fan from the magnetic axis. Either winding is valid, and a repeated
+    # closing vertex contributes zero area.
+    a = vertices - axis
+    b = np.roll(a, -1, axis=0)
+    det = a[:, 0] * b[:, 1] - a[:, 1] * b[:, 0]
+    assert (det >= 0).all() or (det <= 0).all()
+    assert np.abs(det).sum() > 0
+
+    # Gauss-Legendre on [0,1]^2. At radius u along each ray to edge
+    # point (1-v)*a + v*b, dR dZ = u*|det(a,b)| du dv (no 2*pi).
+    x, w = np.polynomial.legendre.leggauss(order)
+    x, w = (x + 1) / 2, w / 2
+    v = x[:, None]
+    rays = (1 - v) * a[:, None, :] + v * b[:, None, :]
+    points = axis + x[:, None, None] * rays[:, None, :, :]
+    psi_n = (psi(points) - g["SIMAG"]) / (g["SIBRY"] - g["SIMAG"])
+    # Bilinear flux interpolation near the axis and edge has errors of
+    # order (8.3 mm grid spacing / 0.25 m minor radius)^2. Allow twice
+    # that scale before np.interp holds a profile at its endpoint.
+    assert np.isfinite(psi_n).all()
+    assert psi_n.min() >= -0.0023 and psi_n.max() <= 1.0023, (psi_n.min(), psi_n.max())
+    s = np.linspace(0, 1, g["NW"])
+    radius = points[..., 0]
+    j_phi = (-radius * np.interp(psi_n, s, g["PPRIME"])
+             - np.interp(psi_n, s, g["FFPRIM"]) / (MU0 * radius))
+    assert np.isfinite(j_phi).all()
+    current = np.abs(det) @ (j_phi @ w) @ (x * w)
+    assert math.isfinite(current) and current > 0
+    return current
+
+
+def _check_truncation(exports, grid):
+    import numpy as np
+
+    reference, _, _ = next(iter(exports.values()))
+    edge, axis = reference["bounds"]
+    assert axis > edge
+    currents = {}
+    for (pad, truncate), (state, raw, g) in exports.items():
+        label = f"lcfs_pad={pad} truncate_eq={truncate}"
+        for key, values in state.items():
+            assert np.isfinite(values).all(), (label, key)
+        for key in ("psi", "bounds", "ip"):
+            np.testing.assert_array_equal(state[key], reference[key], err_msg=label)
+        for key in ("psimag", "psibry", "ip", "pprime", "ffprim"):
+            assert np.isfinite(raw[key]).all(), (label, key)
+        assert (raw["nr"], raw["nz"]) == (N, N)
+        assert (g["SIMAG"], g["SIBRY"]) == (raw["psimag"], raw["psibry"])
+
+        # COCOS 2 reverses flux and both derivatives. Check the physical
+        # boundary independently of the profile samples and q tracing.
+        boundary = edge + pad * (axis - edge) if truncate else edge
+        np.testing.assert_allclose(
+            [g["SIMAG"], g["SIBRY"]], [-axis, -boundary],
+            rtol=FILE_RTOL, atol=0, equal_nan=False, err_msg=label,
+        )
+        # get_globals() measures the full equilibrium, not the current
+        # enclosed by an interior surface. Log both headers against it.
+        assert raw["ip"] > 0 and state["ip"] > 0
+        if not truncate:
+            assert math.isclose(raw["ip"], state["ip"], rel_tol=FILE_RTOL), label
+
+        psi_n = grid * ((axis - boundary) / (axis - edge))
+        np.testing.assert_allclose(state["psi_n"], psi_n, rtol=1e-14, atol=0)
+        np.testing.assert_allclose(MU0 * state["pp"][-2:], 1.0, rtol=1e-12, atol=0)
+        np.testing.assert_allclose(state["ffp"][-2:], 1.0 - psi_n[-2:], rtol=1e-12, atol=0)
+        for index, point in ((-2, "penultimate"), (-1, "final")):
+            for field, native in (("pprime", "pp"), ("ffprim", "ffp")):
+                actual, expected = raw[field][index], -state[native][index]
+                assert math.isclose(actual, expected, rel_tol=FILE_RTOL, abs_tol=0), (
+                    label, point, field, psi_n[index], actual, expected,
+                )
+        # The tapered source is nonzero at the cut, zero only at the LCFS.
+        if truncate:
+            assert raw["ffprim"][-1] < 0
+        else:
+            assert raw["ffprim"][-1] == 0.0
+
+        coarse, fine = (_enclosed_current(g, order) for order in (32, 64))
+        print(f"{label} enclosed I32={coarse:.3f} A I64={fine:.3f} A "
+              f"CURRENT={g['CURRENT']} A I64-CURRENT={fine - g['CURRENT']:+.3f} A")
+        # Bound quadrature change on the very same serialized grid.
+        assert math.isclose(coarse, fine, rel_tol=2e-5), label
+        currents[pad, truncate] = fine
+        if not truncate:
+            # The 65x65 flux grid and polygon give ~0.13% full-current
+            # error here. Allow 0.3%, below even the shallow cut's effect.
+            assert math.isclose(fine, g["CURRENT"], rel_tol=0.003), label
+
+    for key in ("PPRIME", "FFPRIM"):
+        np.testing.assert_array_equal(exports[0.01, False][2][key], exports[0.20, False][2][key])
+    # A cut removes positive current whether CURRENT reports full Ip
+    # (OFT 26.9) or a future exporter reports the enclosed current.
+    assert currents[0.20, True] < currents[0.01, True] < min(
+        currents[0.01, False], currents[0.20, False]
+    ), currents
+
+
 @pytest.mark.slow
 @pytest.mark.skipif(not ENABLED, reason="Set VAFT_RUN_OFT_LCFS=1 to run native OFT solves")
 @pytest.mark.parametrize("case", [
     "flat", "constant-linterp", "taper-ffprime",
     "constant-linterp+0.005", "constant-linterp+0.007", "constant-linterp+0.012",
+    "taper-ffprime-trunc",
 ])
 def test_native_lcfs_export(tmp_path, case):
     env = os.environ.copy()
