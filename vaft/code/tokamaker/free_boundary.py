@@ -50,6 +50,7 @@ from ._oft import get_oft_env, import_oft
 from .config import TokaMakerConfig, TokaMakerInputs
 from .inputs import prepare_tokamaker_inputs
 from .mesh import build_tokamaker_mesh
+from .outputs import _usable_gfile
 from .runner import (
     _apply_profiles,
     _apply_vsc,
@@ -174,8 +175,13 @@ def _config_sha(config: TokaMakerConfig) -> str:
     # workdir/mesh_file paths, so moving or renaming a scan directory (or
     # switching between relative and absolute workdir spellings) invalidates
     # resume and re-solves the affected cases.
+    fields = asdict(config)
+    # Preserve pre-validation scan keys, but never resume an unchecked case
+    # when the caller requires LCFS validation.
+    if not config.eqdsk_validate_lcfs:
+        del fields["eqdsk_validate_lcfs"]
     payload = json.dumps(
-        _json_safe(asdict(config)), sort_keys=True, separators=(",", ":"), default=str
+        _json_safe(fields), sort_keys=True, separators=(",", ":"), default=str
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -454,7 +460,7 @@ class FreeBoundaryScan:
             return None
         gfile_name = payload.get("gfile")
         gfile = case.workdir / gfile_name if gfile_name else None
-        if gfile is None or not gfile.is_file():
+        if not _usable_gfile(gfile, self.config.eqdsk_validate_lcfs):
             return None
         return FreeBoundaryCaseResult(
             case_id=case.case_id,
@@ -678,12 +684,14 @@ class FreeBoundaryScan:
             error=error,
         )
 
-        if status is CaseStatus.SUCCEEDED:
+        gs_converged = status is CaseStatus.SUCCEEDED
+        if gs_converged:
             # post-solve bookkeeping must not abort the scan: a case whose
             # results cannot be extracted/exported is recorded FAILED and the
             # chain continues (its manifest below stays visible either way)
             try:
                 stats = dict(mygs.get_stats())
+                result.achieved = stats
                 stats.update(_wall_check(mygs, self.base_inputs.geometry["limiter"]))
                 materialized = dict(mygs.get_coil_currents()[0])
                 try:
@@ -693,13 +701,12 @@ class FreeBoundaryScan:
                     ) if xp_array is not None and len(xp_array) else ()
                 except Exception:
                     solver_xp, diverted = (), None
-                gfile = case.workdir / f"g{shot:06d}.{ctime:05d}"
-                _save_eqdsk(mygs, gfile, self.config, f"# {shot} {ctime}ms")
-                report = classify_boundary(gfile, **self.classify_kwargs)
-                result.achieved = stats
                 result.materialized_currents = materialized
                 result.solver_x_points = solver_xp
                 result.solver_diverted = None if diverted is None else bool(diverted)
+                gfile = case.workdir / f"g{shot:06d}.{ctime:05d}"
+                _save_eqdsk(mygs, gfile, self.config, f"# {shot} {ctime}ms")
+                report = classify_boundary(gfile, **self.classify_kwargs)
                 result.gfile = gfile
                 result.topology = report.to_dict()
                 result.report = report
@@ -711,6 +718,7 @@ class FreeBoundaryScan:
 
         payload = self._case_payload_base(case, status)
         payload.update({
+            "gs_converged": gs_converged,
             "materialized_currents_A": result.materialized_currents,
             "achieved": result.achieved,
             "topology": result.topology,

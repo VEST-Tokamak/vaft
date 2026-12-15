@@ -1,0 +1,455 @@
+"""Offline checks of the opt-in native export guard using synthetic g-files."""
+
+import hashlib
+import json
+import sys
+from dataclasses import asdict, replace
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+import pytest
+
+from tokamaker_fakes import make_fake_oft, make_inputs
+from vaft.code.tokamaker import (
+    TokaMakerConfig,
+    collect_tokamaker_evolution_outputs,
+    collect_tokamaker_outputs,
+    collect_tokamaker_stability_outputs,
+    free_boundary,
+    outputs,
+    run_tokamaker,
+    run_tokamaker_evolution,
+    run_tokamaker_vertical_stability,
+)
+from vaft.code.tokamaker.config import TokaMakerEvolutionInputs
+from vaft.code.tokamaker.free_boundary import _config_sha
+from vaft.code.tokamaker.runner import (
+    _LCFSValidationError,
+    _save_eqdsk,
+    _validate_eqdsk_lcfs,
+)
+from vaft.data import eqdsk
+
+
+CHECK = TokaMakerConfig(eqdsk_validate_lcfs=True, eqdsk_nr=4, eqdsk_nz=3)
+
+
+def _write(path, pp=-12.0, ffp=6.0, **fields):
+    data = dict(NW=4, NH=3, SIMAG=-0.75, SIBRY=-0.25, PSIRZ=np.zeros((4, 3)),
+                RMAXIS=1.0, RDIM=1.0, ZDIM=1.0, RLEFT=0.5,
+                CURRENT=1.0, BCENTR=1.0, RCENTR=1.0, QPSI=np.ones(4), FPOL=np.ones(4),
+                PPRIME=[10, 20, 30, pp], FFPRIM=[40, 50, 60, ffp])
+    data.update(fields)
+    return eqdsk.write_geqdsk(data, path)
+
+
+def _solver(pp=12.0, f=-2.0, fp=3.0):
+    return SimpleNamespace(
+        psi_convention=0, psi_bounds=np.array([0.25, 0.75]),
+        get_profiles=lambda psi: (psi, [f], [fp], [0.0], [pp]),
+    )
+
+
+def _fake_exports(monkeypatch, *pressures, **options):
+    """Write parseable exports with the requested successive PPRIME endpoints."""
+    make_fake_oft(monkeypatch, **options)
+    fake = sys.modules["OpenFUSIONToolkit.TokaMaker"].TokaMaker
+    solver = _solver()
+    fake.psi_bounds, fake.psi_convention = solver.psi_bounds, solver.psi_convention
+    fake.get_profiles = staticmethod(solver.get_profiles)
+    endpoints = iter(pressures)
+    fake.save_eqdsk = lambda self, filename, **kw: _write(filename, next(endpoints))
+    return fake
+
+
+@pytest.fixture
+def parsed(monkeypatch):
+    # Count collection only. Live validation itself must read the raw file.
+    paths = []
+    parse = outputs._parse_gfile
+
+    def spy(path):
+        paths.append(path)
+        return parse(path)
+
+    monkeypatch.setattr(outputs, "_parse_gfile", spy)
+    return paths
+
+
+@pytest.mark.parametrize("cocos,sign", [(2, -1), (7, 1)])
+@pytest.mark.parametrize("convention,edge", [(0, 1.0), (1, 0.0)])
+def test_save_checks_exact_active_edge_after_untruncated_write(tmp_path, cocos, sign, convention, edge):
+    solver = _solver()
+    solver.psi_convention = 1 - convention  # stale parent setting
+    solver._tMaker_equil = SimpleNamespace(psi_convention=convention)
+    path = tmp_path / "g"
+    calls = []
+
+    def save(filename, **kwargs):
+        assert kwargs["truncate_eq"] is False and kwargs["cocos"] == cocos
+        _write(filename, sign * 12, sign * -6, SIMAG=sign * 0.75, SIBRY=sign * 0.25)
+        calls.append(path.read_bytes())
+
+    def profiles(psi):
+        np.testing.assert_array_equal(psi, [edge])
+        calls.append("profiles")
+        return _solver().get_profiles(psi)
+
+    solver.save_eqdsk, solver.get_profiles = save, profiles
+    _save_eqdsk(solver, path, replace(CHECK, eqdsk_cocos=cocos), "test")
+    assert calls == [path.read_bytes(), "profiles"]
+
+
+def test_disabled_save_needs_no_solver_metadata_or_parsing(tmp_path):
+    solver = SimpleNamespace(save_eqdsk=lambda path, **kw: Path(path).write_bytes(b"raw"))
+    _save_eqdsk(solver, tmp_path / "g", TokaMakerConfig(), "legacy")
+    assert (tmp_path / "g").read_bytes() == b"raw"
+
+
+@pytest.mark.parametrize("pp,ffp,bad", [
+    (0, 6, ("PPRIME",)), (-12, 0, ("FFPRIM",)), (12, -6, ("PPRIME", "FFPRIM")),
+])
+def test_rejected_export_reports_each_mismatch_and_keeps_evidence(tmp_path, pp, ffp, bad):
+    path = _write(tmp_path / "g", pp, ffp)
+    raw = path.read_bytes()
+    with pytest.raises(_LCFSValidationError) as caught:
+        _validate_eqdsk_lcfs(_solver(), path, CHECK)
+    message = str(caught.value)
+    for name, expected, observed in (("PPRIME", -12., pp), ("FFPRIM", 6., ffp)):
+        assert (f"{name} expected {expected}, observed {float(observed)}" in message) == (name in bad)
+    assert str(path) in message and "cocos=2" in message
+    assert path.read_bytes() == raw
+
+
+def test_zero_and_file_roundoff_have_no_absolute_floor(tmp_path):
+    path = _write(tmp_path / "g", 0, 0)
+    _validate_eqdsk_lcfs(_solver(pp=0, fp=0), path, CHECK)
+    with pytest.raises(_LCFSValidationError, match="PPRIME.*FFPRIM"):
+        _validate_eqdsk_lcfs(_solver(pp=1e-30, fp=1e-30), path, CHECK)
+    _write(path, -12 * (1 + 6.4e-8), 6 * (1 - 6.4e-8))
+    _validate_eqdsk_lcfs(_solver(), path, CHECK)
+    _write(path, -12 * (1 + 7e-8))
+    with pytest.raises(_LCFSValidationError, match="PPRIME"):
+        _validate_eqdsk_lcfs(_solver(), path, CHECK)
+
+
+@pytest.mark.parametrize("fields", [
+    {"SIMAG": -0.74}, {"SIBRY": -0.255},  # 1% truncated
+    {"SIMAG": -0.25}, {"SIBRY": np.inf},
+])
+def test_requires_full_axis_to_boundary_flux(tmp_path, fields):
+    with pytest.raises(_LCFSValidationError):
+        _validate_eqdsk_lcfs(_solver(), _write(tmp_path / "g", **fields), CHECK)
+
+
+@pytest.mark.parametrize("nr,nz", [(5, 3), (4, 4)])
+def test_rejects_wrong_grid(tmp_path, nr, nz):
+    with pytest.raises(_LCFSValidationError, match="NW/NH"):
+        _validate_eqdsk_lcfs(_solver(), _write(tmp_path / "g"),
+                             replace(CHECK, eqdsk_nr=nr, eqdsk_nz=nz))
+
+
+@pytest.mark.parametrize("field,value", [
+    ("FFPRIM", [6.0]), ("PPRIME", [[1., 2., 3., -12.]]), ("FFPRIM", [0, 0, 0, np.nan]),
+])
+def test_invalid_parsed_profile_shape_or_values(tmp_path, monkeypatch, field, value):
+    path = _write(tmp_path / "g")
+    data = eqdsk.read_geqdsk(path)
+    data[field] = value
+    monkeypatch.setattr(eqdsk, "read_geqdsk", lambda path: data)
+    with pytest.raises(_LCFSValidationError, match=field):
+        _validate_eqdsk_lcfs(_solver(), path, CHECK)
+
+
+@pytest.mark.parametrize("profile", [[1, 2, 3], [1, 2, 3, np.nan]])
+def test_missing_edge_cannot_borrow_zero_from_psirz(tmp_path, profile):
+    # The general reader tokenizes the whole body, so a short or NaN record
+    # can otherwise pull the first grid value into the last profile slot.
+    path = _write(tmp_path / "g", PPRIME=profile, RBBBS=[0.0], ZBBBS=[0.0])
+    with pytest.raises(_LCFSValidationError, match="PPRIME"):
+        _validate_eqdsk_lcfs(_solver(pp=0), path, CHECK)
+
+
+@pytest.mark.parametrize("overrides", [
+    {"psi_convention": 2}, {"_tMaker_equil": None},
+    {"_tMaker_equil": SimpleNamespace(psi_convention=-1)},
+    {"psi_bounds": [0.25]}, {"psi_bounds": [0.75, 0.75]}, {"psi_bounds": [np.nan, 0.75]},
+    {"get_profiles": None}, {"get_profiles": lambda psi: (psi,)},
+    {"get_profiles": lambda psi: ([0.999999999], [-2], [3], [0], [12])},
+    {"get_profiles": lambda psi: (psi, [-2], [3], [0], [[12]])},
+    {"get_profiles": lambda psi: (psi, [-2], [3], [np.nan], [12])},
+    {"get_profiles": lambda psi: (psi, [-2], [np.inf], [0], [12])},
+])
+def test_unavailable_or_malformed_live_state_fails_closed(tmp_path, overrides):
+    solver = _solver()
+    vars(solver).update(overrides)
+    with pytest.raises(_LCFSValidationError):
+        _validate_eqdsk_lcfs(solver, _write(tmp_path / "g"), CHECK)
+
+
+def test_unsupported_writer_and_unreadable_output(tmp_path):
+    path = tmp_path / "g"
+    with pytest.raises(_LCFSValidationError, match="unsupported OFT cocos"):
+        _validate_eqdsk_lcfs(_solver(), path, replace(CHECK, eqdsk_cocos=11))
+    path.write_bytes(b"incomplete")
+    with pytest.raises(_LCFSValidationError, match="LCFS validation failed"):
+        _validate_eqdsk_lcfs(_solver(), path, CHECK)
+
+
+@pytest.mark.parametrize("evolve", [False, True])
+def test_validation_failure_after_convergence_preserves_raw_file(tmp_path, monkeypatch, evolve):
+    calls, _ = make_fake_oft(monkeypatch)
+    fake = sys.modules["OpenFUSIONToolkit.TokaMaker"].TokaMaker
+    solver = _solver()
+    fake.psi_bounds, fake.psi_convention = solver.psi_bounds, solver.psi_convention
+    fake.get_profiles = staticmethod(solver.get_profiles)
+    raw = {}
+
+    def save(self, filename, **kwargs):
+        path = _write(filename, 0, 0)
+        raw[path] = path.read_bytes()
+
+    fake.save_eqdsk = save
+    inputs = make_inputs(tmp_path)
+    if evolve:
+        evolution = TokaMakerEvolutionInputs(inputs, (inputs.time,), {}, [51000.])
+        result = run_tokamaker_evolution(evolution, replace(CHECK, include_vessel=True))
+        assert result.steps[0].converged and result.gfiles == ()
+        assert result.steps[0].gfile is None and result.ods is None
+    else:
+        result = run_tokamaker(inputs, CHECK)
+        assert result.scalars["converged"] is True
+        assert result.gfile is None and result.geqdsk == () and result.ods is None
+    assert not result.ok and "PPRIME" in result.error and "FFPRIM" in result.error
+    assert calls[-1][0] == "reset"
+    assert len(raw) == 1 and all(path.read_bytes() == data for path, data in raw.items())
+
+
+def test_evolution_cannot_accept_a_failed_native_write(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    fake = sys.modules["OpenFUSIONToolkit.TokaMaker"].TokaMaker
+
+    def save(self, filename, **kwargs):
+        Path(filename).write_bytes(b"partial")
+        raise ValueError("native write failed")
+
+    fake.save_eqdsk = save
+    evolution = TokaMakerEvolutionInputs(make_inputs(tmp_path), (0.1, 0.2), {}, [1., 2.])
+    config = replace(CHECK, include_vessel=True, evolve_on_failure="stop")
+    result = run_tokamaker_evolution(evolution, config)
+    assert not result.ok and "native write failed" in result.error
+    assert len(result.steps) == 1 and result.steps[0].converged
+    assert result.gfiles == () and (tmp_path / "g039915.00100").read_bytes() == b"partial"
+    assert calls[-1][0] == "reset"
+
+
+def test_scan_key_preserves_legacy_hash_only_when_disabled(tmp_path):
+    config = TokaMakerConfig(workdir=tmp_path, coil_currents={"PF1": -5.0})
+    legacy = asdict(config)
+    assert legacy.pop("eqdsk_validate_lcfs") is False
+    payload = json.dumps(legacy, sort_keys=True, separators=(",", ":"), default=str)
+    old_hash = hashlib.sha256(payload.encode()).hexdigest()
+    assert _config_sha(config) == old_hash
+    assert _config_sha(replace(config, eqdsk_validate_lcfs=True)) != old_hash
+
+
+def test_rejected_file_never_reaches_parser_even_without_error_text(tmp_path, monkeypatch, parsed):
+    _fake_exports(monkeypatch, 0)
+    result = run_tokamaker(make_inputs(tmp_path), CHECK)
+    raw = tmp_path / "g039915.00325"
+    assert not result.ok and eqdsk.read_geqdsk(raw)["PPRIME"][-1] == 0
+    payload = json.loads(result.stats_file.read_text())
+    payload.pop("error")
+    result.stats_file.write_text(json.dumps(payload))
+    for config in (None, CHECK, TokaMakerConfig()):
+        loaded = collect_tokamaker_outputs(tmp_path, config)
+        assert loaded.scalars["converged"] and loaded.scalars["Ip"] == 51000
+        assert loaded.gfile is None and loaded.geqdsk == () and loaded.ods is None
+    assert not parsed
+
+
+def test_reused_directory_tracks_exact_export_and_same_name_rewrites(tmp_path, monkeypatch, parsed):
+    _fake_exports(monkeypatch, 0, -12, 0, -12, 0, 0)
+    inputs = make_inputs(tmp_path)
+    assert not run_tokamaker(replace(inputs, time=0.5), CHECK).ok
+    path = tmp_path / "g039915.00325"
+    for accepted in (True, False, True, False):
+        parsed.clear()
+        result = run_tokamaker(inputs, CHECK)
+        assert result.ok is accepted
+        for item in (result, collect_tokamaker_outputs(tmp_path), collect_tokamaker_outputs(tmp_path, CHECK)):
+            if accepted:
+                assert item.gfile == path and len(item.geqdsk) == 1 and item.ods is not None
+            else:
+                assert item.gfile is None and not item.geqdsk and item.ods is None
+        assert parsed == ([path] * 3 if accepted else [])
+
+    # An unchecked overwrite is usable in legacy mode only.
+    assert run_tokamaker(inputs, TokaMakerConfig()).gfile == path
+    assert collect_tokamaker_outputs(tmp_path).gfile == path
+    assert collect_tokamaker_outputs(tmp_path, CHECK).gfile is None
+    parsed.clear()
+    make_fake_oft(monkeypatch, solve_error="GS failed")
+    failed = run_tokamaker(inputs, CHECK)
+    assert not failed.ok and not failed.scalars["converged"]
+    assert collect_tokamaker_outputs(tmp_path).gfile is None and not parsed
+
+
+def test_legacy_discovery_and_unrecorded_validation(tmp_path, parsed):
+    path = _write(tmp_path / "g039915.00325")
+    assert collect_tokamaker_outputs(tmp_path).gfile == path
+    assert collect_tokamaker_outputs(tmp_path, CHECK).gfile is None
+    assert parsed == [path]
+
+
+def test_accepted_verdict_cannot_cover_a_replaced_file_or_noop_write(tmp_path, monkeypatch, parsed):
+    fake = _fake_exports(monkeypatch, -12)
+    inputs = make_inputs(tmp_path)
+    path = run_tokamaker(inputs, CHECK).gfile
+    parsed.clear()
+    _write(path, 0)
+    assert collect_tokamaker_outputs(tmp_path).gfile is None
+    assert collect_tokamaker_outputs(tmp_path, CHECK).gfile is None
+
+    # Even if the old bytes satisfy the next solver, it must actually export.
+    _write(path, -12)
+    raw = path.read_bytes()
+    fake.save_eqdsk = lambda *args, **kw: None
+    failed = run_tokamaker(inputs, CHECK)
+    assert not failed.ok and failed.scalars["converged"]
+    assert path.read_bytes() == raw and not parsed
+    assert collect_tokamaker_outputs(tmp_path).gfile is None
+
+
+def _frozen_case(tmp_path, monkeypatch, *pressures):
+    from vaft.code.tokamaker import refinement
+
+    fake = _fake_exports(monkeypatch, *pressures)
+    fake.set_isoflux = fake.set_saddles = lambda self, points: None
+    monkeypatch.setattr(refinement, "apply_shape_refinement", lambda *args: {})
+    inputs = make_inputs(tmp_path)
+    options = dict(refinement=SimpleNamespace(reference_currents_A=inputs.coil_currents),
+                   verify_refinement=True)
+    return fake, inputs, options
+
+
+def test_frozen_verdict_is_independent_and_not_reused(tmp_path, monkeypatch, parsed):
+    _, inputs, options = _frozen_case(tmp_path, monkeypatch, -12, 0, -12, -12, -12, 0)
+    primary = run_tokamaker(inputs, CHECK, **options)
+    frozen = primary.verified_free
+    assert primary.ok and not frozen.ok and frozen.scalars["converged"]
+    assert "PPRIME" in frozen.error and frozen.scalars["Ip"] == 51000
+    assert frozen.gfile is None and not frozen.geqdsk and frozen.ods is None
+    assert (frozen.workdir / primary.gfile.name).is_file()
+    for config in (None, CHECK):
+        assert collect_tokamaker_outputs(frozen.workdir, config).gfile is None
+    assert parsed == [primary.gfile]
+    evidence = {path: path.read_bytes() for path in frozen.workdir.iterdir()}
+    repeated = run_tokamaker(inputs, CHECK, **options)
+    assert repeated.ok and not repeated.verified_free.ok
+    assert repeated.verified_free.gfile is None and repeated.verified_free.ods is None
+    assert {path: path.read_bytes() for path in frozen.workdir.iterdir()} == evidence
+    fresh = tmp_path / "fresh"
+    fresh.mkdir()
+    rerun = run_tokamaker(replace(inputs, workdir=fresh), CHECK, **options)
+    assert rerun.verified_free.ok and rerun.verified_free.ods is not None
+    failed = run_tokamaker(inputs, CHECK, **options)
+    assert not failed.ok and failed.verified_free is None
+
+
+@pytest.mark.parametrize("enabled", [False, True])
+def test_frozen_directory_conflict_preserves_prior_evidence(tmp_path, monkeypatch, parsed, enabled):
+    _, inputs, options = _frozen_case(tmp_path, monkeypatch, -12, -12)
+    directory = tmp_path / "verified_free"
+    directory.mkdir()
+    prior = _write(directory / "g039915.00325", CURRENT=12345.)
+    (directory / "tokamaker_result.json").write_text(json.dumps(
+        {"converged": True, "gfile": prior.name, "stats": {"Ip": 12345.}}))
+    if enabled:
+        outputs._lcfs_record(prior).write_text(json.dumps(
+            {"accepted": True, "sha256": hashlib.sha256(prior.read_bytes()).hexdigest()}))
+    evidence = {path: path.read_bytes() for path in directory.iterdir()}
+
+    primary = run_tokamaker(inputs, replace(CHECK, eqdsk_validate_lcfs=enabled), **options)
+    assert primary.ok and not primary.error and primary.ods is not None
+    frozen = primary.verified_free
+    assert frozen.returncode == 1 and "verified_free" in frozen.error
+    assert frozen.stats_file is None and "Ip" not in frozen.scalars
+    assert frozen.gfile is None and not frozen.geqdsk and frozen.ods is None
+    assert parsed == [primary.gfile]
+    assert {path: path.read_bytes() for path in directory.iterdir()} == evidence
+
+
+def test_frozen_pf_drift_fails_before_export(tmp_path, monkeypatch, parsed):
+    fake, inputs, options = _frozen_case(tmp_path, monkeypatch, -12)
+    currents = iter([inputs.coil_currents, dict(inputs.coil_currents, PF1=-639.)])
+    fake.get_coil_currents = lambda self: (next(currents), np.zeros(4))
+    primary = run_tokamaker(inputs, CHECK, **options)
+    assert primary.ok and not primary.error and primary.ods is not None
+    frozen = primary.verified_free
+    assert not frozen.ok and "PF currents changed" in frozen.error
+    assert frozen.scalars["converged"] is False
+    assert frozen.gfile is None and not frozen.geqdsk and frozen.ods is None
+    assert not (frozen.workdir / primary.gfile.name).exists()
+    assert parsed == [primary.gfile]
+
+
+@pytest.mark.parametrize("failure", ["gs", "validation", "eigenvalue"])
+def test_stability_retains_gs_status_independently(tmp_path, monkeypatch, failure):
+    _fake_exports(monkeypatch, 0 if failure == "validation" else -12,
+                  solve_error="GS failed" if failure == "gs" else None,
+                  eig_td_vals=[[0., 0.]])
+    cfg = replace(CHECK, include_vessel=True)
+    result = run_tokamaker_vertical_stability(make_inputs(tmp_path), cfg)
+    assert not result.ok
+    vertical = json.loads(result.stats_file.read_text())["vertical"]
+    assert vertical["converged"] is False
+    for item in (result, collect_tokamaker_stability_outputs(tmp_path),
+                 collect_tokamaker_stability_outputs(tmp_path, cfg)):
+        assert item.scalars["gs_converged"] is (failure != "gs")
+        assert (item.gfile is not None) is (failure == "eigenvalue")
+
+
+def test_evolution_reload_skips_rejections_including_later_overwrite(tmp_path, monkeypatch, parsed):
+    _fake_exports(monkeypatch, -12, 0, 0)
+    base = make_inputs(tmp_path, time=0.1)
+    evolution = TokaMakerEvolutionInputs(base, (0.1, 0.2), {}, [1., 2.])
+    cfg = replace(CHECK, include_vessel=True)
+    result = run_tokamaker_evolution(evolution, cfg)
+    assert not result.ok
+    for item in (result, collect_tokamaker_evolution_outputs(tmp_path),
+                 collect_tokamaker_evolution_outputs(tmp_path, cfg)):
+        assert all(step.converged for step in item.steps)
+        assert item.gfiles == (tmp_path / "g039915.00100",)
+        assert item.steps[1].gfile is None
+    # A different producer overwrites the previously accepted slice.
+    assert not run_tokamaker_vertical_stability(base, cfg).ok
+    assert collect_tokamaker_evolution_outputs(tmp_path).gfiles == ()
+    assert collect_tokamaker_outputs(tmp_path).gfile is None and not parsed
+
+
+def test_failed_evolution_readback_preserves_gs_status(tmp_path, monkeypatch):
+    fake = _fake_exports(monkeypatch)
+
+    def fail_readback(self, normalized):
+        raise RuntimeError("no flux")
+
+    fake.get_psi = fail_readback
+    evolution = TokaMakerEvolutionInputs(make_inputs(tmp_path), (0.1,), {}, [1.])
+    result = run_tokamaker_evolution(evolution, replace(CHECK, include_vessel=True))
+    assert not result.ok and result.steps[0].converged and result.gfiles == ()
+    assert result.error == "no flux" and result.scalars["n_failed"] == 0
+
+
+def test_scan_preserves_gs_evidence_on_export_failure(tmp_path, monkeypatch, parsed):
+    _fake_exports(monkeypatch, 0)
+    inputs = make_inputs(tmp_path)
+    monkeypatch.setattr(free_boundary, "prepare_tokamaker_inputs", lambda *args: inputs)
+    scan = free_boundary.scan(None, controls={"PF1": {"offset_A": [0.]}},
+                              config=CHECK, workdir=tmp_path)
+    case, = scan.run().cases
+    assert not case.ok and case.gfile is None
+    assert case.achieved["Ip"] == 51000
+    assert json.loads(case.manifest.read_text())["gs_converged"] is True
+    assert collect_tokamaker_outputs(case.manifest.parent).gfile is None and not parsed

@@ -15,10 +15,13 @@ Python kernel.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
 
 import numpy as np
@@ -28,7 +31,7 @@ from vaft.formula.constants import MU0
 from ._oft import get_oft_env, import_oft, require_negative_f0_support, setup_model
 from .config import TokaMakerConfig, TokaMakerInputs, TokaMakerResult
 from .mesh import build_tokamaker_mesh
-from .outputs import _parse_gfile, collect_tokamaker_outputs
+from .outputs import _lcfs_record, collect_tokamaker_outputs
 
 _log = logging.getLogger(__name__)
 
@@ -286,6 +289,116 @@ def _apply_profiles(oft, mygs, config: TokaMakerConfig, profiles=None) -> None:
     )
 
 
+class _LCFSValidationError(ValueError):
+    """The GS solve converged but its raw g-file failed the LCFS check."""
+
+
+# OFT 26.9 rounds to REAL4 and then writes E16.9. Use file units and no
+# absolute tolerance: even a tiny nonzero derivative lost to zero must fail.
+_EQDSK_RTOL = 2**-24 + 5e-9
+
+
+def _finite_array(name, value, shape):
+    data = np.asarray(value)
+    if data.shape != shape or data.dtype.kind not in "iuf" or np.ma.is_masked(value):
+        raise ValueError(f"{name} expected finite real values of shape {shape}, "
+                         f"observed shape {data.shape} and dtype {data.dtype}")
+    if not np.isfinite(data).all():
+        raise ValueError(f"{name} contains nonfinite values")
+    return data
+
+
+def _check_eqdsk_records(path: Path, nr: int) -> None:
+    """Guard the native 5E16.9 records through the last source profile.
+
+    read_geqdsk tokenizes across lines and skips NaN/overflow markers. A
+    missing endpoint could otherwise be supplied by the following record.
+    """
+    from vaft.data.eqdsk import _numbers_from_text
+
+    with path.open(encoding="utf-8") as stream:
+        next(stream)  # case and dimensions
+        for name in ("header", "FPOL", "PRES", "FFPRIM", "PPRIME"):
+            size = 20 if name == "header" else nr
+            for start in range(0, size, 5):
+                count = len(_numbers_from_text(stream.readline()))
+                expected = min(5, size - start)
+                if count != expected:
+                    raise ValueError(f"{name} record expected {expected} numbers, observed {count}")
+
+
+def _validate_eqdsk_lcfs(mygs, path: Path, config: TokaMakerConfig) -> None:
+    """Compare the untruncated OFT export with the live solver before reset.
+
+    This checks only the writer's flux and derivative signs for cocos=2/7.
+    It cannot establish the COCOS convention of the entire file.
+    """
+    cocos = config.eqdsk_cocos
+    convention = None
+    try:
+        from vaft.data.eqdsk import read_geqdsk
+
+        if not isinstance(cocos, (int, np.integer)) or cocos not in (2, 7):
+            raise ValueError(f"unsupported OFT cocos={cocos!r}")
+        sign = -1.0 if cocos == 2 else 1.0
+        # OFT copies psi_convention at equilibrium creation. get_profiles
+        # delegates to that object, so the parent's setting can be stale.
+        active = getattr(mygs, "_tMaker_equil", mygs)
+        convention = active.psi_convention
+        if (isinstance(convention, bool) or not isinstance(convention, (int, np.integer))
+                or convention not in (0, 1)):
+            raise ValueError(f"unsupported active psi_convention={convention!r}")
+        edge = 1.0 if convention == 0 else 0.0
+        boundary, axis = _finite_array("psi_bounds", mygs.psi_bounds, (2,))
+        if boundary == axis:
+            raise ValueError("psi_bounds has zero axis-to-LCFS flux span")
+
+        data = read_geqdsk(path)
+        nr, nz = config.eqdsk_nr, config.eqdsk_nz
+        grid = (data["NW"], data["NH"])
+        if grid != (nr, nz) or min(nr, nz) < 2:
+            raise ValueError(f"NW/NH expected {(nr, nz)}, observed {grid}")
+        _check_eqdsk_records(path, nr)
+        simag = float(_finite_array("SIMAG", data["SIMAG"], ()))
+        sibry = float(_finite_array("SIBRY", data["SIBRY"], ()))
+        if simag == sibry:
+            raise ValueError("SIMAG and SIBRY have zero flux span")
+
+        sample = mygs.get_profiles(np.array([edge]))
+        names = ("psi", "F", "Fprime", "P", "Pprime")
+        if len(sample) != len(names):
+            raise ValueError("get_profiles must return psi, F, Fprime, P, Pprime")
+        psi, f, fp, _, pp = (
+            float(_finite_array(f"get_profiles {name}", values, (1,))[0])
+            for name, values in zip(names, sample)
+        )
+        if psi != edge:
+            raise ValueError(f"get_profiles LCFS psi expected {edge}, observed {psi}")
+        # get_profiles already returns P' in Pa/(Wb/rad).
+        ffp = f * fp
+        if not np.isfinite(ffp) or (ffp == 0 and f != 0 and fp != 0):
+            raise ValueError(f"unrepresentable F*Fprime from F={f}, Fprime={fp}")
+
+        mismatches = []
+        for name, native, observed in (
+            ("SIMAG", axis, simag),
+            ("SIBRY", boundary, sibry),
+            ("PPRIME", pp, _finite_array("PPRIME", data["PPRIME"], (nr,))[-1]),
+            ("FFPRIM", ffp, _finite_array("FFPRIM", data["FFPRIM"], (nr,))[-1]),
+        ):
+            expected = sign * float(native)
+            if abs(float(observed) - expected) > _EQDSK_RTOL * abs(expected):
+                mismatches.append(f"{name} expected {expected}, observed {float(observed)}")
+        if mismatches:
+            raise ValueError(", ".join(mismatches))
+    except Exception as exc:
+        version = getattr(sys.modules.get("OpenFUSIONToolkit"), "__version__", "unknown")
+        raise _LCFSValidationError(
+            f"LCFS validation failed after GS convergence for {path} (OFT {version}, cocos={cocos}, "
+            f"active psi_convention={convention}, truncate_eq=False): {exc}"
+        ) from exc
+
+
 def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> None:
     """Export the current equilibrium as a gEQDSK whose boundary is the LCFS.
 
@@ -294,15 +407,43 @@ def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> Non
     ``1 - lcfs_pad`` surface as RBBBS/ZBBBS and as the boundary flux, so a
     limited plasma never shows wall contact in the export.
     """
-    mygs.save_eqdsk(
-        str(path),
-        nr=config.eqdsk_nr,
-        nz=config.eqdsk_nz,
-        lcfs_pad=config.eqdsk_lcfs_pad,
-        truncate_eq=False,
-        run_info=run_info,
-        cocos=config.eqdsk_cocos,
-    )
+    def write(target: Path) -> None:
+        mygs.save_eqdsk(
+            str(target),
+            nr=config.eqdsk_nr,
+            nz=config.eqdsk_nz,
+            lcfs_pad=config.eqdsk_lcfs_pad,
+            truncate_eq=False,
+            run_info=run_info,
+            cocos=config.eqdsk_cocos,
+        )
+
+    record = _lcfs_record(path)
+    if not config.eqdsk_validate_lcfs and not record.exists():
+        write(path)
+        return
+
+    # Invalidate prior acceptance before a possible partial write. On reuse
+    # require a fresh output even if OFT silently returns without writing.
+    record.write_text(json.dumps({"accepted": False}), encoding="utf-8")
+    if path.is_file():
+        with TemporaryDirectory(dir=path.parent) as directory:
+            fresh = Path(directory) / path.name
+            try:
+                write(fresh)
+                if not fresh.is_file():
+                    raise RuntimeError(f"OFT did not write a new g-file for {path}")
+            finally:
+                if fresh.is_file():
+                    fresh.replace(path)  # retain even a partial native export
+    else:
+        write(path)
+    if config.eqdsk_validate_lcfs:
+        _validate_eqdsk_lcfs(mygs, path, config)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        record.write_text(json.dumps({"accepted": True, "sha256": digest}), encoding="utf-8")
+    else:
+        record.unlink()  # successful unchecked replacement
 
 
 def _boundary_state(mygs) -> dict[str, Any]:
@@ -412,9 +553,12 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     returncode = 1
     error = ""
     verified_error = None
+    verified_sidecar = None
     verified_dir = inputs.workdir / "verified_free"
     sidecar: dict[str, Any] = {
         "converged": False,
+        "gfile": None,
+        "eqdsk_validate_lcfs": config.eqdsk_validate_lcfs,
         "shot": shot,
         "time_s": inputs.time,
         "targets": dict(inputs.targets),
@@ -483,14 +627,20 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         sidecar.update(_boundary_state(mygs))
         sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
         _save_eqdsk(mygs, gpath, config, f"# {shot} {ctime}ms")
+        sidecar["gfile"] = gpath.name
         returncode = 0
         if verify_refinement:
+            try:
+                verified_dir.mkdir(parents=True, exist_ok=False)
+            except OSError as exc:
+                verified_error = str(exc)
+        if verify_refinement and verified_error is None:
             # Keep the converged native FE state. Reconstructing it from a
             # coarse g-file can select another free-boundary solution branch.
-            verified_dir.mkdir(parents=True, exist_ok=False)
             currents = dict(sidecar["coil_currents_A"])
             verified_sidecar = {key: sidecar[key] for key in ("shot", "time_s", "targets", "f0", "cocos")}
-            verified_sidecar.update(converged=False, free_boundary=True,
+            verified_sidecar.update(converged=False, free_boundary=True, gfile=None,
+                                    eqdsk_validate_lcfs=config.eqdsk_validate_lcfs,
                                     shape_constraints_cleared=True, coil_currents_A=currents)
             try:
                 isoflux = getattr(mygs, "set_isoflux_constraints", None)
@@ -514,6 +664,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 verified_sidecar.update(_native_active_x_points(mygs))
                 verified_sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
                 _save_eqdsk(mygs, verified_dir / gpath.name, config, f"# {shot} {ctime}ms frozen")
+                verified_sidecar["gfile"] = gpath.name
             except Exception as exc:
                 verified_error = str(exc)
                 verified_sidecar["error"] = verified_error
@@ -521,7 +672,8 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     except Exception as exc:
         error = str(exc)
         sidecar["error"] = error
-        _log.warning("TokaMaker solve failed for shot %s @ %s ms: %s", shot, ctime, exc)
+        stage = "post-solve" if sidecar["converged"] else "solve"
+        _log.warning("TokaMaker %s failed for shot %s @ %s ms: %s", stage, shot, ctime, exc)
     finally:
         try:
             mygs.reset()
@@ -534,33 +686,18 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     result.returncode = returncode
     result.error = error
     result.mesh_file = inputs.mesh_file if inputs.mesh_file.is_file() else None
-    # The collector globs the workdir, which in a reused directory can surface
-    # a g-file from an EARLIER run. This run's result must carry exactly the
-    # equilibrium it produced — the file written above on success, none at all
-    # on failure.
-    if returncode == 0:
-        if result.gfile != gpath:
-            result.gfile = gpath
-            result.geqdsk, result.ods, geqdsk_error = _parse_gfile(gpath)
-            if geqdsk_error:
-                result.scalars["_geqdsk_error"] = geqdsk_error
-            else:
-                result.scalars.pop("_geqdsk_error", None)
-    elif result.gfile is not None:
-        result.gfile = None
-        result.geqdsk = ()
-        result.ods = None
-        result.scalars.pop("_geqdsk_error", None)
-    if verify_refinement and verified_dir.is_dir():
+    if verified_sidecar is not None:
         verified = collect_tokamaker_outputs(verified_dir, config)
-        verified.returncode = 1 if verified_error else 0
+        verified.returncode = 1 if verified_error is not None else 0
         verified.error = verified_error or ""
         verified.mesh_file = result.mesh_file
-        if verified_error:
-            verified.gfile = None
-            verified.geqdsk = ()
-            verified.ods = None
         result.verified_free = verified
+    elif verified_error is not None:
+        # A pre-existing directory belongs to an earlier run. Never collect it.
+        result.verified_free = TokaMakerResult(
+            returncode=1, workdir=verified_dir,
+            error=f"Cannot create frozen verification directory: {verified_error}",
+        )
     return result
 
 
