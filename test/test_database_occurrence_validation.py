@@ -8,6 +8,7 @@ import numpy as np
 import pytest
 
 from vaft import database
+from vaft.database import plotting
 
 
 @pytest.fixture
@@ -96,3 +97,64 @@ def test_lazy_open_still_requires_zero(remote, representation):
     database.open(39915, representation=representation, occurrence=np.int64(0))
     adapter = remote.lazy_ods.open_ods if representation == "omas" else remote.lazy_imas.open_imas
     adapter.assert_called_once()
+
+
+@pytest.fixture
+def plot_io(monkeypatch):
+    io = Mock()
+    io.stored_ids.return_value = ("dataset_description", "magnetics")
+    monkeypatch.setattr(plotting, "stored_ids", io.stored_ids)
+    monkeypatch.setattr(database, "open", io.open)
+    monkeypatch.setattr(database, "load", io.load)
+    return io
+
+
+@pytest.mark.parametrize("adapter", ["plot_plasma_current_time", "extract_plasma_current_time"])
+@pytest.mark.parametrize(
+    "occurrence, error, message",
+    [
+        *((value, TypeError, "occurrence.*integer") for value in (-0.7, 0.9, False, "0")),
+        ({"magnetics": 1, "summary": False}, TypeError, "occurrence.*integer"),
+        ({"summary": -1}, ValueError, "occurrence values must be non-negative"),
+        (np.int64(1), ValueError, "occurrence is available with lazy=False only"),
+        (MappingProxyType({"magnetics": 1}), ValueError, "occurrence is available with lazy=False only"),
+    ],
+)
+def test_lazy_plot_occurrence_before_io(plot_io, adapter, occurrence, error, message):
+    with pytest.raises(error, match=message):
+        getattr(database, adapter)(39915, occurrence=occurrence)
+    assert plot_io.mock_calls == []
+
+
+@pytest.mark.parametrize(
+    "adapter, options",
+    [
+        ("plot_plasma_current_time", {"lazy": False}),
+        ("extract_plasma_current_time", {"lazy": False}),
+        ("plot_plasma_current_time", {"interactive": True}),
+        ("plot_plasma_current_time", {"animation": True}),
+        ("plot_equilibrium_interactive", {}),
+        ("plot_diagnostics_time_interactive", {}),
+        ("compose", {"composition": {"shape": (1, 1), "cells": [{"plot": "plasma_current_time"}]}}),
+    ],
+)
+def test_eager_plot_occurrence_before_io(plot_io, adapter, options):
+    with pytest.raises(TypeError, match="occurrence.*integer"):
+        getattr(plotting, adapter)(shot=39915, occurrence={"summary": 0.9}, **options)
+    assert plot_io.mock_calls == []
+
+
+@pytest.mark.parametrize("occurrence", [None, {}, np.int64(0), MappingProxyType({"magnetics": np.uint32(0)})])
+def test_lazy_plot_accepts_zero_occurrences(plot_io, monkeypatch, occurrence):
+    monkeypatch.setattr("vaft.omas.plotting.render", Mock())
+    database.plot_plasma_current_time(39915, occurrence=occurrence)
+    plot_io.open.assert_called_once()
+    plot_io.load.assert_not_called()
+
+
+def test_eager_plot_forwards_occurrence(plot_io, monkeypatch):
+    monkeypatch.setattr("vaft.omas.plotting.render", Mock())
+    occurrence = MappingProxyType({"magnetics": np.int64(2)})
+    database.plot_plasma_current_time(39915, lazy=False, occurrence=occurrence)
+    assert plot_io.load.call_args.kwargs["occurrence"] is occurrence
+    plot_io.open.assert_not_called()
