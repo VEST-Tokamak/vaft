@@ -114,6 +114,58 @@ def test_dbentry_projection_uses_same_occurrence_for_lazy_and_full_reads(monkeyp
     np.testing.assert_array_equal(ods["equilibrium.time"], native.time.value)
 
 
+@pytest.mark.parametrize("failure", [OSError("eager read failed"), None], ids=["oserror", "none"])
+def test_dbentry_retries_failed_eager_read_without_caching_partial_ods(monkeypatch, failure):
+    equilibrium = _equilibrium_fixture()
+    magnetics = imas.IDSFactory("3.41.0").new("magnetics")
+    magnetics.ids_properties.homogeneous_time = 1
+    magnetics.time = np.asarray([0.2])
+    eager = iter([failure, magnetics])
+    calls = []
+
+    def get(name, occurrence, *, lazy):
+        calls.append((name, occurrence, lazy))
+        if name == "core_profiles":
+            return None
+        if lazy:
+            return SimpleNamespace(_lazy=True)
+        if name == "equilibrium":
+            return equilibrium
+        result = next(eager)
+        if isinstance(result, OSError):
+            raise result
+        return result
+
+    source = SimpleNamespace(get=get)
+    monkeypatch.setattr(access, "is_native_entry", lambda obj: obj is source)
+    entry = access.IDSEntry(source, occurrence=2)
+    previous = entry.as_ods_for(["equilibrium"])
+    names = ["equilibrium", "core_profiles", "magnetics"]
+    if failure is None:
+        with pytest.raises(RuntimeError, match="magnetics.*occurrence 2"):
+            entry.as_ods_for(names)
+    else:
+        with pytest.raises(OSError) as exc:
+            entry.as_ods_for(names)
+        assert exc.value is failure
+
+    assert entry.as_ods_for(["equilibrium"]) is previous
+    ods = entry.as_ods_for(names)
+    assert entry.as_ods_for(reversed(names)) is ods
+    assert "core_profiles" not in ods
+    np.testing.assert_array_equal(ods["equilibrium.time"], equilibrium.time.value)
+    np.testing.assert_array_equal(ods["magnetics.time"], magnetics.time.value)
+    assert ods["magnetics.ids_properties.occurrence"] == 2
+    assert calls == [
+        ("equilibrium", 2, True),
+        ("equilibrium", 2, False),
+        ("core_profiles", 2, True),
+        ("magnetics", 2, True),
+        ("magnetics", 2, False),
+        ("magnetics", 2, False),
+    ]
+
+
 def test_preloaded_toplevels_keep_default_occurrence_without_retrieval():
     native = _equilibrium_fixture()
     mapping = {"equilibrium": native}

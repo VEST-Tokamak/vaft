@@ -173,7 +173,9 @@ class IDSEntry:
         """An OMAS ODS holding only ``ids_names``, converted from the native toplevels.
 
         Used solely for the OMAS-bound computed views whose builders take an ODS.
-        Cached per name set; IDS the source lacks are simply left out.
+        Results are cached per name set. IDS missing on first lookup are
+        omitted. If an eager reread of a lazy IDS fails, the error propagates
+        and the next call retries without using a partial ODS.
         """
         wanted = frozenset(str(n) for n in ids_names)
         if wanted in self._ods_cache:
@@ -221,10 +223,12 @@ class IDSEntry:
                     "lazily loaded handle cannot supply one; load the shot eagerly "
                     "(vaft.database.load / vaft.imas.load) for the code-backed plots"
                 )
-            try:
-                top = self._full_getter(name)
-            except Exception:
-                return None
+            top = self._full_getter(name)
+            if top is None:
+                raise RuntimeError(
+                    f"Eager read of IDS {name!r} at occurrence {self._occurrence} "
+                    "returned None after a successful lazy lookup"
+                )
             _validate_native_root(name, top)
         self._full[name] = top
         return top
