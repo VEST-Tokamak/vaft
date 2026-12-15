@@ -244,7 +244,7 @@ def test_a_pipeline_1_statistical_product_is_graded():
     """The preset stated `standard_deviation`; the reader used to answer "unknown"."""
     from vaft.validation.equilibrium import validate_magnetic_fit
 
-    ods, decoded = _pipeline1_product("statistical_891")
+    ods, decoded = _pipeline1_product("vest_standard")
     assert decoded["uncertainty_model"] == "standard_deviation"
     assert constraint_uncertainty_model(ods) == "standard_deviation"
     results = validate_magnetic_fit(ods, time_slice=0)
@@ -271,7 +271,7 @@ def test_a_pipeline_1_product_without_a_preset_record_stays_unknown():
 
 def test_a_product_written_before_the_key_existed_is_read_from_its_preset_record():
     """0.8.0-era payloads carry the preset record but no top-level key."""
-    ods, decoded = _pipeline1_product("statistical_891")
+    ods, decoded = _pipeline1_product("vest_standard")
     del decoded["uncertainty_model"]
     ods["equilibrium.code.parameters"] = json.dumps(decoded, sort_keys=True)
     assert constraint_uncertainty_model(ods) == "standard_deviation"
@@ -286,12 +286,12 @@ def test_a_pipeline_2_kinetic_product_states_its_uncertainty_model():
     """Pipeline 2 put the preset record in the manifest only; the product said nothing."""
     from vaft.omas.vest_upstream import kinetic_efit_parameters
 
-    # No preset named is the default, statistical_891, since 2026-10-01.
+    # No preset named is the default, vest_standard, since 2026-10-01.
     for preset, expected in ((None, "standard_deviation"), ("routine", "legacy_weight"),
-                             ("statistical_891", "standard_deviation")):
+                             ("vest_standard", "standard_deviation")):
         ods = _ods()
         ods["equilibrium.code.parameters"] = kinetic_efit_parameters("kinetic_efit", preset)
         assert constraint_uncertainty_model(ods) == expected, preset
         decoded = json.loads(ods["equilibrium.code.parameters"])
         assert decoded["kinetic_efit"]["stage"] == "kinetic_efit"
-        assert (decoded["kinetic_efit"]["efit_preset"] or {}).get("name") == (preset or "statistical_891")
+        assert (decoded["kinetic_efit"]["efit_preset"] or {}).get("name") == (preset or "vest_standard")

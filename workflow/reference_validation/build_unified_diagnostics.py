@@ -10,7 +10,7 @@ import copy
 import gzip
 import hashlib
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 import re
 from tempfile import TemporaryDirectory
 
@@ -34,14 +34,29 @@ OUTPUT = ROOT / "unified/vest_diagnostics"
 NOTICE = "Cross-shot composite fixture — not a physical VEST discharge"
 
 
+def _file(name: str) -> Path:
+    """``vaft/data``-relative file; registered sample files resolve via the cache.
+
+    ``samples/<shot>/...`` files are released reference files (#2328): the
+    checkout copy when present, else the verified cache or the published
+    Release (``vaft data fetch``; #2331).
+    """
+    parts = PurePosixPath(name).parts
+    if len(parts) > 2 and parts[0] == "samples" and parts[1].isdigit():
+        from vaft.data import sample_file
+
+        return sample_file(int(parts[1]), "/".join(parts[2:]))
+    return ROOT / name
+
+
 def _read(name: str) -> dict:
-    with gzip.open(ROOT / name, "rt", encoding="utf-8") as handle:
+    with gzip.open(_file(name), "rt", encoding="utf-8") as handle:
         return json.load(handle)
 
 
 def _hash(name: str) -> str:
     digest = hashlib.sha256()
-    with (ROOT / name).open("rb") as handle:
+    with _file(name).open("rb") as handle:
         for chunk in iter(lambda: handle.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()

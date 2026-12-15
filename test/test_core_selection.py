@@ -23,7 +23,7 @@ from pathlib import Path
 
 import pytest
 
-from core_selection import CORE_MODULES, TEST_ROOT, core_paths
+from core_selection import CORE_EXCLUDED, CORE_GLOBS, CORE_MODULES, TEST_ROOT, core_paths, globbed_modules
 
 REPO_ROOT = TEST_ROOT.parent
 
@@ -40,6 +40,28 @@ def test_every_declared_module_exists():
 def test_no_duplicate_entries():
     duplicates = sorted({name for name in CORE_MODULES if CORE_MODULES.count(name) > 1})
     assert not duplicates, f"declared twice in CORE_MODULES: {duplicates}"
+    also_globbed = sorted(set(CORE_MODULES) & set(globbed_modules()))
+    assert not also_globbed, f"listed in CORE_MODULES but already selected by CORE_GLOBS: {also_globbed}"
+    paths = core_paths()
+    assert len(paths) == len(set(paths))
+
+
+def test_every_glob_selects_something():
+    """A glob that matches nothing has quietly emptied part of the gate."""
+    for pattern in CORE_GLOBS:
+        assert sorted(TEST_ROOT.glob(pattern)), f"CORE_GLOBS entry {pattern!r} matches no test module"
+    assert "test_diagram_registry.py" in globbed_modules()
+
+
+def test_every_exclusion_exists_matches_a_glob_and_says_why():
+    """An exclusion that no longer matches anything is a dead line; one without a reason is unreviewable."""
+    for name, reason in CORE_EXCLUDED.items():
+        assert (TEST_ROOT / name).is_file(), f"CORE_EXCLUDED names {name}, which does not exist"
+        assert any(Path(name).match(pattern) for pattern in CORE_GLOBS), (
+            f"CORE_EXCLUDED names {name}, which no CORE_GLOBS pattern selects; drop the entry"
+        )
+        assert reason.strip(), f"CORE_EXCLUDED[{name!r}] needs a one-line reason"
+    assert not set(CORE_EXCLUDED) & set(globbed_modules())
 
 
 def test_every_entry_is_a_test_module():
@@ -116,8 +138,8 @@ def test_core_excludes_slow_modules():
     `perf` is different; see the gate-expression test below.
     """
     offenders = [
-        name
-        for name, path in zip(CORE_MODULES, core_paths())
+        str(path.relative_to(TEST_ROOT))
+        for path in core_paths()
         if path.is_file() and "slow" in _markers_applied_in(path)
     ]
     assert not offenders, (
@@ -179,8 +201,8 @@ def test_the_cluster_gate_runs_the_same_steps():
     not (WORKFLOW.is_file() and DEVELOP_RULESET.is_file()),
     reason="this branch has no Package CI workflow or develop ruleset",
 )
-def test_merge_gate_is_required_and_posted_only_after_both_jobs():
-    """The ruleset requires `merge-gate`; Actions posts it only after package + core-test."""
+def test_merge_gate_is_required_and_posted_only_after_all_gate_jobs():
+    """The ruleset requires `merge-gate`; Actions posts it only after package + core-test + footprint."""
     import json
 
     import yaml
@@ -202,7 +224,19 @@ def test_merge_gate_is_required_and_posted_only_after_both_jobs():
     assert posting == ["merge-gate"], posting
     job = jobs["merge-gate"]
     needs = job["needs"] if isinstance(job["needs"], list) else [job["needs"]]
-    assert set(needs) == {"package", "core-test"}, needs
+    assert set(needs) == {"package", "core-test", "footprint"}, needs
+    # The footprint guard (#207) must report on every run, or merge-gate would
+    # wait on a job that never ran: no `if:`, and a checkout deep enough for
+    # the merge commit's first parent.
+    footprint = jobs["footprint"]
+    assert "if" not in footprint, footprint.get("if")
+    checkout = next(step for step in footprint["steps"] if "actions/checkout" in str(step.get("uses", "")))
+    depth = int(checkout.get("with", {}).get("fetch-depth", 1))
+    assert depth == 0 or depth >= 2, depth
+    assert "footprint_guard.py --base HEAD^1 --head HEAD" in " ".join(str(st.get("run", "")) for st in footprint["steps"])
+    # The cluster route posts the same status, so it runs the same guard.
+    tdst = (REPO_ROOT / ".github" / "scripts" / "tdst_gate.sh").read_text(encoding="utf-8")
+    assert "footprint_guard.py --base HEAD^1 --head HEAD" in tdst
     # Without a status function, `if:` is ANDed with success(): a failed,
     # cancelled or skipped need skips the job. Any of these would post anyway.
     condition = str(job.get("if", ""))
@@ -221,15 +255,20 @@ def test_core_marker_is_registered():
 def test_dash_m_core_selects_the_declared_modules_and_nothing_else():
     """The gate is only real if the marker is applied before `-m` filters.
 
-    Collected over one core module and one non-core module rather than the
-    whole suite: importing 240 test modules a second time would cost the gate
+    Collected over a listed core module, a glob-selected one, a non-core
+    module and a glob-excluded one rather than the whole suite: importing 240
+    test modules a second time would cost the gate
     more than this check is worth, and the ordering question the test exists to
-    answer is answered just as well by two files.
+    answer is answered just as well by four files.
     """
     inside = "test_import.py"
+    globbed = "test_diagram_registry.py"
     outside = "test_aeqdsk.py"
+    excluded = "test_diagram_side_by_side.py"
     assert inside in CORE_MODULES, f"{inside} is the core control; pick another"
+    assert globbed in globbed_modules(), f"{globbed} is the glob-selected control; pick another"
     assert outside not in CORE_MODULES, f"{outside} is the non-core control; pick another"
+    assert excluded in CORE_EXCLUDED, f"{excluded} is the excluded-by-glob control; pick another"
     assert (TEST_ROOT / outside).is_file()
 
     completed = subprocess.run(
@@ -242,7 +281,9 @@ def test_dash_m_core_selects_the_declared_modules_and_nothing_else():
             "-m",
             GATE_EXPRESSION,
             f"test/{inside}",
+            f"test/{globbed}",
             f"test/{outside}",
+            f"test/{excluded}",
         ],
         cwd=REPO_ROOT,
         capture_output=True,
@@ -258,5 +299,7 @@ def test_dash_m_core_selects_the_declared_modules_and_nothing_else():
         "applied after `-m` filtering, so the develop gate would run an empty "
         f"suite:\n{completed.stdout}"
     )
-    strays = sorted({line.split("::")[0] for line in collected} - {f"test/{inside}"})
+    selected = {line.split("::")[0] for line in collected}
+    assert f"test/{globbed}" in selected, f"`-m core` missed the glob-selected {globbed}"
+    strays = sorted(selected - {f"test/{inside}", f"test/{globbed}"})
     assert not strays, f"`-m core` selected modules that are not declared core: {strays}"

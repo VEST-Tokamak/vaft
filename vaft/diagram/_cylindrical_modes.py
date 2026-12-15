@@ -367,3 +367,20 @@ def cylindrical_tearing_outer(m: int = 2, n: int = 1, *, labels: bool = True) ->
                   CHART_WIDTH / 2, -2.9),
         ]
     return Diagram("cylindrical_tearing_outer", Scene(tuple(items)), model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "current_to_q_profile", "cylindrical_rational_surfaces", "cylindrical_mode_morphology",
+    "internal_external_kink", "plasma_vacuum_wall", "cylindrical_tearing_outer",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "current_to_q_profile", "cylindrical_rational_surfaces", "cylindrical_mode_morphology",
+        "internal_external_kink", "plasma_vacuum_wall", "cylindrical_tearing_outer",
+    )},
+}

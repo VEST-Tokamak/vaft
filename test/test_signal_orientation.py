@@ -27,7 +27,7 @@ from vaft.process.signal_processing import SignalOrientation, infer_signal_orien
 def sample():
     with contextlib.redirect_stderr(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+        return vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
 
 
 def _pulse(sign: float, noise: float = 0.0, seed: int = 0):

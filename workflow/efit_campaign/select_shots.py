@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Choose the shots for the EFIT campaign (magnetics -> eddy -> EFIT -> kinetic EFIT with ``statistical_891``).
+"""Choose the shots for the EFIT campaign (magnetics -> eddy -> EFIT -> kinetic EFIT with ``vest_standard``).
 
 Joins three sources that answer different questions, per shot:
 

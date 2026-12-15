@@ -118,7 +118,7 @@ def test_only_shots_with_packaged_raw_are_accepted(capture, tmp_path):
     with pytest.raises(ValueError, match="no packaged raw dump"):
         capture.capture_shot(48224, tmp_path)
     for shot in capture.SHOTS_WITH_RAW:
-        assert (ROOT / "vaft/data/samples" / str(shot) / "source" / f"vest_{shot}_daq_raw.json.gz").is_file()
+        assert capture._raw_dump(shot).is_file()  # a released file: checkout or cache (#2331)
 
 
 def test_the_summary_keeps_arrays_groups_scalars_and_dedupes_static_copies(capture):

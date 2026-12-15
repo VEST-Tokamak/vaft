@@ -245,3 +245,18 @@ def sawtooth(equilibrium=None, stage: str = "precursor", *, amplitude: float = 0
                            "$(\\sqrt{\\psi_N}, \\theta^*)$ on the real surfaces",
                            x_mid + 2.0, -top - 1.6))
     return Diagram(f"sawtooth_{stage}", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "sawtooth",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "sawtooth_precursor.svg": ("sawtooth", {"stage": "precursor"}),
+    "sawtooth_reconnection.svg": ("sawtooth", {"stage": "reconnection"}),
+    "sawtooth_post_crash.svg": ("sawtooth", {"stage": "post_crash"}),
+}

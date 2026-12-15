@@ -256,6 +256,14 @@ def imas_open(
         _use_al5 = True
     except ModuleNotFoundError:
         pass
+    except ImportError as error:
+        # Installed but unloadable, e.g. libnsl.so.1 missing on EL10 (#2463).
+        from vaft.compat import explain_imas_core_import_error
+
+        explained = explain_imas_core_import_error(error)
+        if explained is None:
+            raise
+        raise explained from error
 
     if _use_al5:
         # ------- AL5 (IMAS-Python) path -------

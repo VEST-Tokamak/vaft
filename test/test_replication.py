@@ -134,6 +134,47 @@ def test_only_the_ids_the_stage_owns_are_sent(staged, monkeypatch):
     assert "dataset_description" in sent[0]["ids"]
 
 
+def test_ids_publishes_only_the_named_owned_ids(staged, monkeypatch):
+    """A corrective update of one IDS rewrites that IDS file and nothing else."""
+    sent = []
+    _patch_remote(monkeypatch, sent=sent)
+
+    record = replicate_stage("diagnostics", 39915, filedb=staged, ids=("barometry",))
+
+    assert sent[0]["ids"] == ["barometry", "dataset_description"]
+    assert record.ids == ("barometry",)
+
+
+def test_a_subset_replication_never_stands_for_the_whole_stage(staged, monkeypatch):
+    """Publishing only barometry must not make a later full replication a no-op."""
+    sent = []
+    _patch_remote(monkeypatch, sent=sent)
+
+    subset = replicate_stage("diagnostics", 39915, filedb=staged, ids=("barometry",))
+    assert subset.requested_ids == ("barometry",)
+    full = replicate_stage("diagnostics", 39915, filedb=staged)
+
+    assert len(sent) == 2
+    assert "magnetics" in sent[1]["ids"]
+    assert full.requested_ids is None
+
+
+def test_a_whole_stage_record_stands_for_a_subset_request(staged, monkeypatch):
+    sent = []
+    _patch_remote(monkeypatch, sent=sent)
+
+    replicate_stage("diagnostics", 39915, filedb=staged)
+    replicate_stage("diagnostics", 39915, filedb=staged, ids=("barometry",))
+
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize("ids", [(), ("equilibrium",), ("barometry", "wall")])
+def test_ids_must_name_ids_the_stage_owns(staged, ids):
+    with pytest.raises(ValueError, match="must name IDS the diagnostics stage owns"):
+        replicate_stage("diagnostics", 39915, filedb=staged, ids=ids)
+
+
 def test_a_product_carrying_none_of_its_owned_ids_is_refused(tmp_path, monkeypatch):
     from vaft.omas import save as save_local
 

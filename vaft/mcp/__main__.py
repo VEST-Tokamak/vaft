@@ -1,4 +1,4 @@
-"""``python -m vaft.mcp``: run the read-only VAFT MCP server on stdio."""
+"""``python -m vaft.mcp``: run the VAFT MCP server on stdio (read tools; execution tools on opt-in)."""
 
 from vaft.mcp.server import main
 

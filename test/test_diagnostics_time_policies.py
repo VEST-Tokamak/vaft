@@ -18,6 +18,7 @@ import json
 import numpy as np
 import pytest
 
+import vaft
 from vaft.machine_mapping.magnetics import (
     LIMITER_SHUNT_CHANNELS,
     TOROIDAL_MIRNOV_REFERENCE_CHANNELS,
@@ -325,7 +326,7 @@ def test_widening_the_window_does_not_change_the_analysis_interval():
     widening untouched -- otherwise every equilibrium reconstruction built on
     the old product would silently shift.
     """
-    raw = "vaft/data/samples/41672/source/vest_41672_daq_raw.json.gz"
+    raw = str(vaft.data.sample_file(41672, "source/vest_41672_daq_raw.json.gz"))
     shot = 41672
 
     short, full = {}, {}

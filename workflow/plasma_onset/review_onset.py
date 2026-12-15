@@ -42,7 +42,7 @@ def load_ods(shot: int):
 
     from vaft.data import resources
 
-    source = resources.data_path(f"samples/{shot}/source/pipeline-until-efit.json.gz")
+    source = resources.sample_file(shot, "source/pipeline-until-efit.json.gz")
     with gzip.open(source, "rt") as handle, tempfile.NamedTemporaryFile("w", suffix=".json", delete=False) as plain:
         shutil.copyfileobj(handle, plain)
         path = plain.name

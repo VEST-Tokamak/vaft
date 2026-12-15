@@ -90,7 +90,17 @@ def test_every_recorded_source_checksum_matches_the_tree(snapshots, kind):
     sources = snapshots[kind]["source"]
     assert sources
     for entry in sources:
-        assert hashlib.sha256((ROOT / entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+        assert hashlib.sha256(_tree_file(entry["path"]).read_bytes()).hexdigest() == entry["sha256"]
+
+
+def _tree_file(relative: str) -> Path:
+    """A recorded source; a released reference-sample file resolves via the cache (#2331)."""
+    parts = Path(relative).parts
+    if parts[:3] == ("vaft", "data", "samples") and len(parts) > 4 and parts[3].isdigit():
+        import vaft
+
+        return vaft.data.sample_file(int(parts[3]), "/".join(parts[4:]))
+    return ROOT / relative
 
 
 def test_the_sources_are_in_the_form_build_py_verifies(build, tmp_path):

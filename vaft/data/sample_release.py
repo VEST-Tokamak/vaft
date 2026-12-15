@@ -20,6 +20,13 @@ Manifests, small provenance records under ``source/`` and per-shot stage
 products stay in Git (``docs/architecture/data_assets/storage_policy.md``).
 Assets are published byte for byte as committed (gzip/netCDF; no re-encoding).
 
+Once a reference is ``published`` its bytes live on the Release, so a checkout
+may lack them (#2331, the prerequisite of the history purge #207): a released
+file of a published reference that is absent from the working tree keeps the
+size and SHA-256 the lock records, and the manifest pin must still agree with
+it. A file that *is* present is always hashed and must match. A pending
+reference needs every byte locally, since nothing else could publish it.
+
 Immutability
 ------------
 
@@ -247,13 +254,35 @@ def _pinned_sha256(manifest: Any) -> dict[str, str]:
     return pins
 
 
-def _hashed(directory: Path, paths: Iterable[str], manifest: dict[str, Any]) -> list[ReleaseFile]:
+def _hashed(
+    directory: Path,
+    paths: Iterable[str],
+    manifest: dict[str, Any],
+    released: dict[str, dict[str, Any]] | None = None,
+) -> list[ReleaseFile]:
+    """Size and SHA-256 of ``paths`` under ``directory``.
+
+    ``released`` maps the paths of a *published* reference to their lock
+    records; such a path absent from the working tree keeps its record (its
+    bytes are on the Release), after checking it against the manifest pin.
+    """
     listing = _listing(directory)
     pinned = _pinned_sha256(manifest)
+    released = released or {}
     files = []
     for path in sorted(set(paths)):
         if path not in listing:
-            raise ReferenceLockError(f"{directory.name}: manifest names {path}, which is not stored")
+            record = released.get(path)
+            if record is None:
+                raise ReferenceLockError(f"{directory.name}: manifest names {path}, which is not stored")
+            expected = pinned.get(path)
+            if expected is not None and expected != record["sha256"]:
+                raise ReferenceLockError(
+                    f"{directory.name}/{path} is absent and its published lock record "
+                    f"{record['sha256'][:12]} disagrees with the manifest pin {expected[:12]}"
+                )
+            files.append(ReleaseFile(path, int(record["size"]), str(record["sha256"])))
+            continue
         data = _read(directory / path)
         digest = hashlib.sha256(data).hexdigest()
         expected = pinned.get(path)
@@ -265,18 +294,32 @@ def _hashed(directory: Path, paths: Iterable[str], manifest: dict[str, Any]) -> 
     return files
 
 
-def release_files(sample_dir: Path, manifest: dict[str, Any]) -> list[ReleaseFile]:
-    """The files of one sample that are published (see the module docstring)."""
+def release_files(
+    sample_dir: Path,
+    manifest: dict[str, Any],
+    published: dict[str, Any] | None = None,
+) -> list[ReleaseFile]:
+    """The files of one sample that are published (see the module docstring).
+
+    ``published`` is the lock entry of the sample's reference when its status is
+    ``published``: its recorded files stand in for bytes absent from the
+    working tree.
+    """
+    released = {
+        str(asset["path"]): asset for asset in (published or {}).get("assets", [])
+    }
+    listing = _listing(sample_dir)
     wanted = [
         str(record["path"])
         for record in (manifest.get("representations") or {}).values()
         if isinstance(record, dict) and record.get("path")
     ]
     wanted += [
-        path for path, size in _listing(sample_dir).items()
+        path for path, size in listing.items()
         if path.startswith("source/") and size >= RELEASE_MIN_BYTES
     ]
-    return _hashed(sample_dir, wanted, manifest)
+    wanted += [path for path in released if path not in listing]
+    return _hashed(sample_dir, wanted, manifest, released)
 
 
 # -- the lock --------------------------------------------------------------
@@ -332,14 +375,14 @@ def build_lock(data_root: Path | None = None, previous: dict[str, Any] | None = 
             raise ReferenceLockError(f"{manifest_path} has no reference_id")
         if reference_id in current:
             raise ReferenceLockError(f"two registered samples share reference_id {reference_id!r}")
-        assets = [
-            {"path": f.path, "asset": asset_name(reference_id, f.path), "size": f.size, "sha256": f.sha256}
-            for f in release_files(manifest_path.parent, manifest)
-        ]
         old = before.get(reference_id, {})
         status = old.get("status", "pending")
         if status == "withdrawn":
             raise ReferenceLockError(f"{reference_id} was withdrawn; register the sample under a new id")
+        assets = [
+            {"path": f.path, "asset": asset_name(reference_id, f.path), "size": f.size, "sha256": f.sha256}
+            for f in release_files(manifest_path.parent, manifest, old if status == "published" else None)
+        ]
         _check_against(old, assets, reference_id, status == "published")
         current[reference_id] = {
             "reference_id": reference_id,

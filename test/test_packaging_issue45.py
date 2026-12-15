@@ -69,7 +69,8 @@ def test_runtime_configuration_is_declared_as_package_data():
     assert "data/legacy/*.mat" not in package_data
     assert "data/omas/*.json" not in package_data
     assert "data/samples/*/manifest.yaml" in package_data
-    assert "data/samples/39915/omas.json.gz" in package_data
+    # a Release asset (#2331): the build hook writes the wheel_samples projection there
+    assert "data/samples/39915/omas.json.gz" not in package_data
     # the IMAS netCDF twin of the same product is repository-only (0.8.0)
     assert "data/samples/39915/imas.nc" not in package_data
     assert "data/samples/39915/source/*" not in package_data
@@ -120,7 +121,7 @@ def test_sdist_manifest_uses_the_same_data_allowlist():
     assert "include vaft/data/legacy/*.yaml" in manifest
     assert "include vaft/data/legacy/langmuir_probe_positions.csv" in manifest
     assert "include vaft/data/samples/*/manifest.yaml" in manifest
-    assert "include vaft/data/samples/39915/omas.json.gz" in manifest
+    assert "include vaft/data/samples/39915/omas.json.gz" not in manifest  # #2331
     assert "include vaft/data/samples/39915/imas.nc" not in manifest
     assert "include vaft/data/wheel_samples/39915/manifest.yaml" in manifest
     assert "include vaft/data/wheel_samples/39915/omas.json.gz" in manifest
@@ -241,7 +242,8 @@ def test_verify_dist_requires_the_runtime_data_outside_vaft_data(tmp_path):
     def wheel(without: str) -> Path:
         path = tmp_path / f"vaft-0.0-{abs(hash(without))}-py3-none-any.whl"
         with zipfile.ZipFile(path, "w") as archive:
-            for name in sorted(verify_dist.REQUIRED_FILES - {without}):
+            # every real wheel also holds the 39915 projection the build hook writes (#2331)
+            for name in sorted((verify_dist.REQUIRED_FILES | {"vaft/data/samples/39915/omas.json.gz"}) - {without}):
                 archive.writestr(name, "x")
         return path
 

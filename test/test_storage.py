@@ -8,6 +8,7 @@ import os
 from pathlib import Path
 import sys
 import threading
+import time
 
 import pytest
 
@@ -171,6 +172,46 @@ def test_concurrent_publish_keeps_one_complete_entry(tmp_path):
     assert len(results) == 4  # every thread returned; none raised
     assert {str(p) for p in results} == {str(root / "same")}
     assert len(storage.entries("generated/efund", root)) == 1
+
+
+def test_concurrent_first_use_writes_the_marker_once(tmp_path, monkeypatch):
+    """Concurrent first users claim the namespace one at a time.
+
+    Each used to write its own marker temporary and ``os.replace`` it over the
+    marker; on Windows that replace fails while another thread reads or
+    replaces the marker ("Access is denied"), and the reader then took the
+    namespace for a foreign one. The marker must be written exactly once.
+    """
+    root = tmp_path / "gen"
+    replaced = []
+    real_replace = os.replace
+
+    def slow_replace(src, dst):
+        if Path(dst).name == storage.NAMESPACE_MARKER:
+            replaced.append(dst)
+            time.sleep(0.05)  # widen the window another claimant would race into
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(storage.os, "replace", slow_replace)
+    barrier = threading.Barrier(6)
+    errors = []
+
+    def worker() -> None:
+        barrier.wait()
+        try:
+            storage.ensure_namespace("generated/efund", override=root)
+        except Exception as exc:  # noqa: BLE001 - every failure is the finding
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker) for _ in range(6)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    assert errors == []
+    assert len(replaced) == 1
+    assert storage._owned(root, "generated/efund")
+    assert not [p.name for p in root.iterdir() if p.name.endswith(".part")]
 
 
 def test_removal_requires_marker_and_skips_unknown(tmp_path):

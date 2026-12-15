@@ -432,12 +432,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     from vaft.code.efit.config import routine_scientific_config
     from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     resolved = resolve_toolchain()
     if resolved.get("efit") is None:
         print("no efit executable: set EFITHOME", file=sys.stderr)
         return 2
-    tables = args.tables or str(Path(data_path("efit")).resolve()) + "/"
+    tables = args.tables or green_table_dir()
 
     reference = json.loads(REFERENCE_SET.read_text(encoding="utf-8"))
     products = {

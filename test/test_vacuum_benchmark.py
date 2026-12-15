@@ -710,10 +710,7 @@ def test_a_shot_the_legacy_detector_cut_before_its_solenoid_is_driven_now():
         plasma_free_interval,
     )
 
-    try:
-        path = vaft.data.sample(41524, "imas")
-    except (ValueError, FileNotFoundError):  # repository-only artifact
-        pytest.skip("sample 41524 is not available in this checkout")
+    path = vaft.data.sample(41524, "imas")
     ods = vaft.omas.load(path)
     interval = plasma_free_interval(ods)
     evidence = interval["plasma_free_evidence"]

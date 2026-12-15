@@ -980,6 +980,10 @@
       "shot": 39915,
       "status": "rendered"
     },
+    "nbi_geometry_topview": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
     "nbi_profile_current_drive": {
       "reason": "no packaged sample carries the data this plot needs",
       "status": "no_sample"
@@ -989,6 +993,18 @@
       "status": "no_sample"
     },
     "nbi_profile_ion_heating": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "nbi_time_daq": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "nbi_time_energy": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "nbi_time_scope": {
       "reason": "no packaged sample carries the data this plot needs",
       "status": "no_sample"
     },

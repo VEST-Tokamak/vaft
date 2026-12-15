@@ -352,3 +352,18 @@ def vest_data_platform_overview(*, labels: bool = True) -> Diagram:
         items = [it for it in items if not isinstance(it, Label)]
     return Diagram("vest_data_platform_overview", Scene(tuple(items)),
                    model={"edges": edges, "stages": OVERVIEW_STAGES, "machine_extent": machine})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "vest_data_platform", "vest_data_platform_overview",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "vest_data_platform", "vest_data_platform_overview",
+    )},
+}

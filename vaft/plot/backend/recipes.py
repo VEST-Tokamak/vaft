@@ -1190,6 +1190,174 @@ def _nbi_profile_builder(**spec):
     return builder
 
 
+_NBI_SCOPE_READS = ("nbi.code.name", "nbi.code.parameters")
+_NBI_SCOPE_FIELDS = {
+    "extracted_power": ("extracted_electrical_power_W", "Extracted electrical power", "W", "kW"),
+    "extraction_voltage": ("extraction_voltage_V", "Extraction voltage", "V", "kV"),
+    "beam_current": ("beam_current_A", "Beam current", "A", "A"),
+    "suppression_current": ("suppression_current_A", "Suppression current", "A", "A"),
+    "trigger": ("trigger_V", "Scope trigger", "V", "V"),
+    "ch5": ("ch5_scope_V", "CH5 raw scope input", "V", "V"),
+    "ch8": ("ch8_scope_V", "CH8 raw scope input", "V", "V"),
+}
+
+
+def _nbi_scope_provenance(ods: Any) -> dict[str, Any]:
+    if _get(ods, "nbi.code.name") == "vaft.machine_mapping.nbi":
+        try:
+            source = json.loads(_get(ods, "nbi.code.parameters", ""))
+        except (TypeError, ValueError):
+            return {}
+        if isinstance(source, dict) and isinstance(source.get("shot"), int) and source.get("sha256"):
+            return source
+    return {}
+
+
+def _nbi_scope_available(ods: Any) -> str | None:
+    if not _nbi_scope_provenance(ods):
+        return "no audited scope provenance; map a VEST NBI shot with vaft.machine_mapping.nbi"
+    return None
+
+
+def _build_nbi_scope(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    from vaft.machine_mapping.nbi import load_nbi_scope
+
+    key, heading, unit, default_unit = _NBI_SCOPE_FIELDS[options.get("field") or "extracted_power"]
+    window = _range_option(options, "time_range")
+    smooth = _smooth_option(options, Abscissa("time"))
+    x_display = resolve_display("s", unit=options.get("xunit") or "ms")
+    y_display = resolve_display(unit, unit=options.get("yunit") or default_unit)
+    traces = []
+    clocks = set()
+    for index, (entry_label, ods) in enumerate(entries):
+        source = _nbi_scope_provenance(ods)
+        if not source:
+            raise ValueError(_nbi_scope_available(ods))
+        shot = source["shot"]
+        reference = options.get("time_reference") or (
+            "archive" if source.get("time_reference") == "scope_trigger" else "nominal"
+        )
+        scope = load_nbi_scope(shot, filedb_root=options.get("filedb_root"), time_reference=reference)
+        if scope["provenance"]["sha256"] != source["sha256"]:
+            raise ValueError(f"NBI scope provenance differs from the mapped archive for shot {shot}")
+        trace_label = f"#{shot}" if not entry_label or entry_label == str(index) else entry_label
+        trace = Series(x=scope["time_s"], y=scope[key], label=trace_label)
+        if smooth is not None:
+            trace = _smoothed_trace(trace, smooth)
+        trace = _windowed(trace, window)
+        if trace is not None and np.isfinite(trace.y).any():
+            clocks.add(reference)
+            traces.append(_apply_display(trace, x_scale=x_display.scale, y_scale=y_display.scale))
+    if not traces:
+        raise ValueError("No finite NBI scope samples in the requested time range")
+    if len(clocks) != 1:
+        raise ValueError("NBI scope traces use different clocks; choose one time_reference for the overlay")
+    clock_label = "Scope-trigger time" if "archive" in clocks else "Nominal discharge time"
+    return LineSeries(
+        series=tuple(traces), x_label=clock_label, x_unit=x_display.unit,
+        y_label=heading, y_unit=y_display.unit, title=options.get("title") or f"NBI {heading.lower()}",
+        x_limits=options.get("x_limits"), display=y_display,
+    )
+
+
+_NBI_DAQ_READS = (
+    *_NBI_SCOPE_READS, "dataset_description.data_entry.pulse", "dataset_description.data_entry.machine",
+)
+
+
+def _nbi_daq_shot(ods: Any) -> int | None:
+    if _get(ods, "nbi.code.name") == "vaft.machine_mapping.nbi.legacy_daq":
+        try:
+            shot = json.loads(_get(ods, "nbi.code.parameters", "")).get("shot")
+        except (TypeError, ValueError, AttributeError):
+            shot = None
+        if isinstance(shot, int) and shot > 0:
+            pulse = _pulse_number(ods)
+            if pulse is not None and pulse != shot:
+                raise ValueError(f"NBI DAQ provenance shot {shot} differs from the ODS pulse {pulse}")
+            return shot
+    machine = _get(ods, "dataset_description.data_entry.machine")
+    return _pulse_number(ods) if not machine or str(machine).strip().casefold() == "vest" else None
+
+
+def _nbi_daq_available(ods: Any) -> str | None:
+    from vaft.machine_mapping.nbi import nbi_daq_channels
+
+    try:
+        shot = _nbi_daq_shot(ods)
+    except ValueError as exc:
+        return str(exc)
+    if shot is None or not nbi_daq_channels(shot):
+        return "no audited legacy NBI DAQ mapping for this VEST pulse"
+    return None
+
+
+def _build_nbi_daq(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    from vaft.formula.constants import PA_PER_TORR
+    from vaft.machine_mapping.nbi import load_nbi_daq
+
+    requested = options.get("channel")
+    selection = None if requested is None else str(requested).strip().casefold()
+    x_display = resolve_display("s", unit=options.get("xunit") or "ms")
+    window = _range_option(options, "time_range")
+    smooth = _smooth_option(options, Abscissa("time"))
+    traces = []
+    code_and_name = None
+    unit = None
+    for index, (entry_label, ods) in enumerate(entries):
+        shot = _nbi_daq_shot(ods)
+        if shot is None:
+            raise ValueError("NBI DAQ needs a mapped VEST NBI ODS or its data-entry pulse number")
+        channels = load_nbi_daq(shot, filedb_root=options.get("filedb_root"))["channels"]
+        if selection is None:
+            preferred = 138 if 138 in channels else next(iter(channels), None)
+            selection = str(preferred) if preferred is not None else None
+        matched = next((
+            (code, item) for code, item in channels.items()
+            if selection in (str(code), item["name"])
+        ), None)
+        if matched is None:
+            choices = ", ".join(f"{code} ({item['name']})" for code, item in channels.items())
+            raise ValueError(f"NBI DAQ channel {selection!r} is unavailable for #{shot}; available: {choices or 'none'}")
+        code, item = matched
+        code_and_name = (code, item["name"])
+        calibrated = item.get("calibrated")
+        native_unit = calibrated["unit"] if calibrated else "raw"
+        y = calibrated["data"] if calibrated else item["raw_data"]
+        label = f"#{shot}" if not entry_label or entry_label == str(index) else entry_label
+        trace = Series(x=item["time_s"], y=y, label=label)
+        if smooth is not None:
+            trace = _smoothed_trace(trace, smooth)
+        trace = _windowed(trace, window)
+        if trace is None or not np.isfinite(trace.y).any():
+            continue
+        if unit is not None and native_unit != unit:
+            raise ValueError("NBI DAQ cannot overlay raw and calibrated traces on one axis; plot those shots separately")
+        unit = native_unit
+        traces.append(trace)
+    if not traces:
+        raise ValueError("No finite NBI DAQ samples in the requested time range")
+
+    storage_unit, storage_scale = ("Pa", PA_PER_TORR) if unit == "Torr" else (unit, 1.0)
+    y_display = resolve_display(
+        storage_unit,
+        unit=options.get("yunit") or unit,
+        data=np.concatenate([trace.y for trace in traces]) * storage_scale
+        if options.get("yunit") == "auto" else None,
+    )
+    code, name = code_and_name
+    heading = name.replace("_", " ").capitalize()
+    return LineSeries(
+        series=tuple(
+            _apply_display(trace, x_scale=x_display.scale, y_scale=y_display.scale * storage_scale)
+            for trace in traces
+        ),
+        x_label="VEST time", x_unit=x_display.unit, y_label=heading, y_unit=y_display.unit,
+        title=options.get("title") or f"NBI {heading.lower()} (DAQ {code})",
+        x_limits=options.get("x_limits"), display=y_display,
+    )
+
+
 # ---------------------------------------------------------------------------
 # What the computed views read: the templates their builders and
 # helpers touch, shared where several builders share a helper.
@@ -1772,6 +1940,27 @@ RECIPES: dict[str, Any] = {
         y_unit="W",
         label_path="ec_launchers.beam.{i}.name",
         title="EC Launched Power",
+    ),
+    "nbi_time_energy": LineRecipe(
+        y_path="nbi.unit.{i}.energy.data",
+        index="channel",
+        x_paths=("nbi.unit.{i}.energy.time", "nbi.time"),
+        y_label="Full beam energy",
+        y_unit="eV",
+        label_path="nbi.unit.{i}.name",
+        title="NBI Full Beam Energy",
+    ),
+    "nbi_time_scope": CallableRecipe(
+        builder=_build_nbi_scope, reads=_NBI_SCOPE_READS, backend=NEUTRAL,
+        available=_nbi_scope_available, multi_entry=True, windowed=True,
+        choices={
+            "field": ChoiceDeclaration("extracted_power", tuple(_NBI_SCOPE_FIELDS)),
+            "time_reference": ChoiceDeclaration(None, ("nominal", "archive")),
+        },
+    ),
+    "nbi_time_daq": CallableRecipe(
+        builder=_build_nbi_daq, reads=_NBI_DAQ_READS, backend=NEUTRAL,
+        available=_nbi_daq_available, multi_entry=True, windowed=True,
     ),
     "rogowski_coil_time_current": LineRecipe(
         y_path="magnetics.rogowski_coil.{i}.current.data",
@@ -3873,6 +4062,67 @@ def _build_machine_topview(
         y_label="y [m]",
         title=_machine_view_title("Machine Top View", shared),
     )
+
+
+_NBI_TOPVIEW_GROUP = "nbi.unit.{i}.beamlets_group.{j}"
+_NBI_TOPVIEW_READS = (
+    "nbi.unit.{i}.name",
+    *(f"{_NBI_TOPVIEW_GROUP}.{leaf}" for leaf in (
+        "position.r", "position.phi", "tangency_radius", "direction",
+    )),
+    *_WALL_LIMITER_READS, *_WALL_VESSEL_READS,
+)
+
+
+def _build_nbi_topview(ods: Any, **options: Any) -> GeometryLayers:
+    axis_length = options.get("axis_length")
+    if axis_length is not None and (not np.isfinite(axis_length) or axis_length <= 0):
+        raise ValueError("axis_length must be finite and positive")
+    radii, wall_label = _wall_radii(ods)
+    radii = [radius for radius in radii if np.isfinite(radius) and radius > 0]
+    layers = []
+    for radius in sorted({min(radii), max(radii)} if radii else ()):
+        x, y = _ring(radius)
+        layers.append(GeometryLayer(x, y, label=f"{wall_label} R={radius:.3g} m",
+                                    style={"color": "feature:wall"}))
+    found = False
+    for unit in range(_count(ods, "nbi.unit")):
+        name = _get(ods, f"nbi.unit.{unit}.name") or f"NBI unit {unit}"
+        for group in range(_count(ods, f"nbi.unit.{unit}.beamlets_group")):
+            base = _NBI_TOPVIEW_GROUP.format(i=unit, j=group)
+            r, phi = (_get(ods, f"{base}.position.{x}") for x in ("r", "phi"))
+            if r is None or phi is None or not np.isfinite([r, phi]).all() or r <= 0:
+                continue
+            found = True
+            label = f"{name} group {group + 1}"
+            radial = np.array([np.cos(phi), np.sin(phi)])
+            source = r * radial
+            color = palette(unit)
+            layers.append(GeometryLayer([source[0]], [source[1]], kind="points",
+                                        label=f"{label} source", style={"color": color}))
+            tangency = _get(ods, f"{base}.tangency_radius")
+            sense = _get(ods, f"{base}.direction")
+            if tangency is None or not 0 <= tangency < r or sense not in (-1, 1):
+                continue
+            toroidal = np.array([-radial[1], radial[0]])
+            to_tangent = np.sqrt(r**2 - tangency**2)
+            direction = (-to_tangent * radial + sense * tangency * toroidal) / r
+            outboard = max(radii, default=tangency)
+            # Extend to the far wall crossing if a wall is provided.
+            length = axis_length if axis_length is not None else (
+                to_tangent + np.sqrt(max(0.0, outboard**2 - tangency**2))
+            )
+            end = source + length * direction
+            layers.append(GeometryLayer([source[0], end[0]], [source[1], end[1]],
+                                        label=f"{label} beam axis", style={"color": color}))
+            if length >= to_tangent:
+                closest = source + to_tangent * direction
+                layers.append(GeometryLayer([closest[0]], [closest[1]], kind="points",
+                                            label=f"{label} tangency", style={"color": color, "marker": "x"}))
+    if not found:
+        raise ValueError("NBI top view requires a mapped beamlet group source radius and angle")
+    return GeometryLayers(tuple(layers), x_label="X [m]", y_label="Y [m]",
+                          title=options.get("title") or "NBI Top View")
 
 
 def _isolated_copy(ods: Any, roots: Sequence[str]) -> Any:
@@ -6565,6 +6815,9 @@ RECIPES["machine_geometry_topview"] = CallableRecipe(
     description="Plasma extent plus launcher and antenna positions in the top view.",
     reads=(*_WALL_LIMITER_READS, *_WALL_VESSEL_READS, *_COIL_3D_READS, "equilibrium.time_slice.{i}.boundary.outline.r", "lh_antennas.antenna.{i}.position.r.data", "lh_antennas.antenna.{i}.position.phi.data", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.r", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.phi", *_topview_reads()),
     backend=NEUTRAL,
+)
+RECIPES["nbi_geometry_topview"] = CallableRecipe(
+    builder=_build_nbi_topview, reads=_NBI_TOPVIEW_READS, backend=NEUTRAL,
 )
 RECIPES["equilibrium_field_psi_vacuum"] = CallableRecipe(
     builder=_build_vacuum_psi,
@@ -10143,6 +10396,8 @@ def rational_surface_reads(name: str) -> tuple[str, ...]:
 
 def declares_option(name: str, option: str) -> bool:
     """Whether plot ``name`` declares the declared-only ``option``."""
+    if option == "filedb_root":
+        return name in {"nbi_time_scope", "nbi_time_daq"}
     if option in RATIONAL_SURFACE_OPTIONS:
         return name in RATIONAL_SURFACE_PLOTS
     if option in MODE_OVERLAY_OPTIONS:

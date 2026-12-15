@@ -29,6 +29,17 @@ LEGACY_FLUX_EXCLUSIONS = [65, 66, 67, 68, 72, 74]
 LEGACY_PROBE_COUNT = 64
 
 
+def _reference_source(shot):
+    """The stored pipeline-until-efit product of a packaged shot (EFIT reference).
+
+    A released reference file: the checkout copy, else the verified cache or the
+    published Release (:func:`vaft.data.sample_file`; ``vaft data fetch``).
+    """
+    from vaft.data import sample_file
+
+    return sample_file(int(shot), "source/pipeline-until-efit.json.gz")
+
+
 def collect_report(native, reports, repo):
     """Recollect immutable native runs after parser changes, without rerunning."""
     from . import collect_nice_outputs, compare_equilibria
@@ -44,10 +55,7 @@ def collect_report(native, reports, repo):
         if result.ods is not None:
             shot, time = provenance["shot"], provenance["time_s"]
             if shot not in references:
-                references[shot] = load(
-                    repo
-                    / f"vaft/data/samples/{shot}/source/pipeline-until-efit.json.gz"
-                )
+                references[shot] = load(_reference_source(shot))
             row["equilibrium_comparison"] = compare_equilibria(
                 result.ods, references[shot], time
             )
@@ -69,6 +77,7 @@ def condition(ods, shot, times, work, repo, table_dir=None):
 
     from vaft.code.efit import generate_constraints_ods
     from vaft.code.efit.recovery import gaussian_probe_recovery, probe_families
+    from vaft.code.efit.tables import green_table_dir
     from vaft.validation.efit_channels import decide_efit_channels, efit_probe_count
     from vaft.validation.magnetics import validate_magnetics_signals
     from vaft.validation.model import ValidationStatus
@@ -110,7 +119,7 @@ def condition(ods, shot, times, work, repo, table_dir=None):
         ods,
         shot,
         str(work),
-        str(table_dir or repo / "vaft/data/efit") + "/",
+        green_table_dir(table_dir or None),
         grid,
         [1e-4, 1e-4, 5e-2, 3e-2, 1e-2, 1e-1, 1e-2, 1e-1, 1e-2],
         [1, 1, 1, 0.1, 0.1, 0.1, 0.01, 0.01],
@@ -176,7 +185,7 @@ def main():
     from vaft.omas import load
 
     def load_case(shot):
-        source = repo / f"vaft/data/samples/{shot}/source/pipeline-until-efit.json.gz"
+        source = _reference_source(shot)
         return load(source), hashlib.sha256(source.read_bytes()).hexdigest()
 
     def config(shot, time, folder, digest):
