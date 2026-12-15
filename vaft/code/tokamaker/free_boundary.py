@@ -134,6 +134,13 @@ class FreeBoundaryCaseResult:
     def ok(self) -> bool:
         return self.status is CaseStatus.SUCCEEDED
 
+    def _set_topology(self, report: TopologyReport) -> None:
+        """Keep the live report and manifest consistent before computing jumps."""
+        if report.d_r_sep is not None and not np.isfinite(report.d_r_sep):
+            report = replace(report, d_r_sep=None)
+        self.report = report
+        self.topology = report.to_dict()
+
 
 @dataclass
 class FreeBoundaryScanResult:
@@ -195,6 +202,37 @@ def _valid_f0(value: Any) -> bool:
     if isinstance(value, (int, np.integer)):
         return not isinstance(value, bool) and value != 0
     return isinstance(value, (float, np.floating)) and np.isfinite(value) and value != 0
+
+
+def _finite_json_number(value: Any) -> bool:
+    try:
+        return type(value) in (int, float) and np.isfinite(float(value))
+    except OverflowError:
+        return False
+
+
+def _valid_result_fields(payload: Mapping[str, Any]) -> bool:
+    """Check the structures used by reload and discontinuity refresh."""
+    for key in ("achieved", "materialized_currents_A", "discontinuity"):
+        if not isinstance(payload.get(key, {}), dict):
+            return False
+
+    topology = payload.get("topology")
+    if topology is not None:
+        if not isinstance(topology, dict):
+            return False
+        drsep = topology.get("d_r_sep")
+        if drsep is not None and not _finite_json_number(drsep):
+            return False
+
+    history = payload.get("refinement_history", [])
+    if not isinstance(history, list) or not all(isinstance(step, dict) for step in history):
+        return False
+    points = payload.get("solver_x_points", [])
+    return isinstance(points, list) and all(
+        isinstance(point, list) and len(point) == 2 and all(map(_finite_json_number, point))
+        for point in points
+    )
 
 
 def _profile_shape(config: TokaMakerConfig) -> dict[str, Any]:
@@ -480,8 +518,10 @@ class FreeBoundaryScan:
         }
 
     def _matches_case(
-        self, case: ScanCase, payload: Mapping[str, Any], mesh_sha256: str | None
+        self, case: ScanCase, payload: Any, mesh_sha256: str | None
     ) -> bool:
+        if not isinstance(payload, dict):
+            return False
         # An interrupted export may have replaced the g-file under the old manifest.
         if (case.workdir / CASE_EXPORT_MARKER).exists():
             return False
@@ -491,6 +531,22 @@ class FreeBoundaryScan:
             return False
         # The config pins only the mesh path. A missing mesh or digest proves nothing.
         if mesh_sha256 is None or payload.get("mesh_sha256") != mesh_sha256:
+            return False
+
+        # Legacy records may omit these fields, but cannot contradict the scan.
+        index = payload.get("index", case.index)
+        if type(index) is not int or index != case.index:
+            return False
+        if payload.get("case_id", case.case_id) != case.case_id:
+            return False
+        requested = payload.get("requested", case.requested)
+        commanded = payload.get("commanded_currents_A", case.commanded)
+        if requested != case.requested or commanded != case.commanded:
+            return False
+        # JSON booleans can otherwise match zero or one in either mapping.
+        if any(isinstance(v, bool) for spec in requested.values() for v in spec.values()):
+            return False
+        if any(isinstance(v, bool) for v in commanded.values()):
             return False
 
         # Only pinned values in the hashed config can fill legacy gaps.
@@ -508,7 +564,9 @@ class FreeBoundaryScan:
             return False
         if payload.get("status") == CaseStatus.SUCCEEDED.value:
             expected = f"g{base.shot:06d}.{round(base.time * 1000):05d}"
-            if payload.get("gfile") != expected:
+            if payload.get("gfile") != expected or not (case.workdir / expected).is_file():
+                return False
+            if not _valid_result_fields(payload):
                 return False
 
         # F0 is a signed setup input. Only a missing legacy field can fall
@@ -604,9 +662,9 @@ class FreeBoundaryScan:
             payload = json.loads(manifest.read_text(encoding="utf-8"))
         except Exception:
             return None
-        if payload.get("status") != CaseStatus.SUCCEEDED.value:
-            return None
         if not self._matches_case(case, payload, mesh_sha256):
+            return None
+        if payload.get("status") != CaseStatus.SUCCEEDED.value:
             return None
         gfile_name = payload.get("gfile")
         gfile = case.workdir / gfile_name if gfile_name else None
@@ -759,8 +817,7 @@ class FreeBoundaryScan:
                     "keeping the stored topology", reloaded.case_id, report.reason,
                 )
             else:
-                reloaded.topology = report.to_dict()
-                reloaded.report = report
+                reloaded._set_topology(report)
                 changed = True
 
         discontinuity = self._discontinuity(previous, reloaded)
@@ -851,6 +908,8 @@ class FreeBoundaryScan:
                     solver_xp = tuple(
                         (float(p[0]), float(p[1])) for p in np.atleast_2d(xp_array)
                     ) if xp_array is not None and len(xp_array) else ()
+                    if not np.isfinite(solver_xp).all():
+                        solver_xp, diverted = (), None
                 except Exception:
                     solver_xp, diverted = (), None
                 gfile = case.workdir / f"g{shot:06d}.{ctime:05d}"
@@ -861,8 +920,7 @@ class FreeBoundaryScan:
                 result.solver_x_points = solver_xp
                 result.solver_diverted = None if diverted is None else bool(diverted)
                 result.gfile = gfile
-                result.topology = report.to_dict()
-                result.report = report
+                result._set_topology(report)
                 result.discontinuity = self._discontinuity(last_good, result)
             except Exception as exc:
                 status = result.status = CaseStatus.FAILED

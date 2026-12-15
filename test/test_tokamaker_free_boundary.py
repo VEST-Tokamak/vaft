@@ -446,6 +446,73 @@ def test_dry_run_preserves_completed_state(tmp_path, monkeypatch):
     assert all(case.ok for case in second.cases)
 
 
+@pytest.mark.parametrize("points", [
+    np.array([[0.45, np.nan]]),
+    [[np.inf, -0.35]],
+    [[0.45, 0.0], [0.45, -np.inf]],
+])
+def test_nonfinite_x_points_are_unavailable_on_repeat_resume(tmp_path, monkeypatch, points):
+    calls, _ = make_fake_oft(monkeypatch)
+    monkeypatch.setattr(fb.import_oft().TokaMaker, "get_xpoints", lambda self: (points, True))
+    scan = _scan(tmp_path)
+    for solves in (3, 0, 0):
+        calls.clear()
+        result = scan.run(resume=True)
+        assert [call[0] for call in calls].count("solve") == solves
+        assert len(result.succeeded) == 3
+        for case in result.cases:
+            assert case.solver_x_points == ()
+            assert case.solver_diverted is None
+            payload = json.loads(case.manifest.read_text())
+            assert payload["solver_x_points"] == []
+            assert payload["solver_diverted"] is None
+
+
+@pytest.mark.parametrize("bad_sep", [np.nan, np.inf])
+def test_nonfinite_separation_on_write_and_refresh(tmp_path, monkeypatch, bad_sep):
+    calls, _ = make_fake_oft(monkeypatch)
+    monkeypatch.setattr(
+        fb.import_oft().TokaMaker, "get_xpoints", lambda self: ([[0.45, 0.0]], True)
+    )
+    # Refresh moves the missing observation to the middle, invalidating both jumps.
+    separations = iter([0.0, 0.04, bad_sep, 0.0, bad_sep, 0.04])
+
+    def classify(gfile, **kwargs):
+        return fb.TopologyReport(
+            topology=fb.ScanTopology.LIMITED, d_r_sep=next(separations),
+            reason="test classification", **kwargs,
+        )
+
+    monkeypatch.setattr(fb, "classify_boundary", classify)
+    for tolerance, expected, solves in [
+        (0.002, [0.0, 0.04, None], 3),
+        (0.01, [0.0, None, 0.04], 0),
+    ]:
+        calls.clear()
+        scan = _scan(tmp_path, active_tolerance=tolerance)
+        result = scan.run()
+        assert [call[0] for call in calls].count("solve") == solves
+        assert len(result.succeeded) == 3
+        assert [case.report.d_r_sep for case in result.cases] == expected
+        for case in result.cases:
+            assert case.solver_x_points == ((0.45, 0.0),)
+            assert case.solver_diverted is True
+            assert case.report.reason == "test classification"
+            payload = json.loads(case.manifest.read_text())
+            assert payload["topology"] == case.topology == case.report.to_dict()
+            assert payload["discontinuity"] == case.discontinuity
+        if expected[1] is None:
+            assert "d_r_sep_jump_m" not in result.cases[1].discontinuity
+        else:
+            assert result.cases[1].discontinuity["d_r_sep_jump_m"] == 0.04
+        assert "d_r_sep_jump_m" not in result.cases[2].discontinuity
+
+        calls.clear()
+        resumed = scan.run(resume=True)
+        assert not any(call[0] == "solve" for call in calls)
+        assert [case.topology["d_r_sep"] for case in resumed.cases] == expected
+
+
 def test_resume_reclassifies_when_thresholds_change(tmp_path, monkeypatch):
     from vaft.code.tokamaker.topology import ScanTopology, TopologyReport
 
@@ -530,10 +597,93 @@ def _preview_preserving_artifacts(scan, previous):
     paths = [previous.manifest]
     for case in previous.cases:
         paths.extend([case.manifest, case.gfile])
-    before = {path: path.read_bytes() for path in paths}
+
+    def snapshot():
+        return {path: path.read_bytes() if path.exists() else None for path in paths}
+
+    before = snapshot()
     preview = scan.dry_run()
-    assert {path: path.read_bytes() for path in paths} == before
+    assert snapshot() == before
     return preview
+
+
+@pytest.mark.parametrize("field, value", [
+    ("root", []),
+    ("case_id", "another_case"),
+    ("index", True),
+    ("index", 0),
+    ("requested", {"PF2": {"offset_A": 1.0}}),
+    ("requested", {"PF2": {"offset_A": False}}),
+    ("commanded_currents_A", {"PF1": 99}),
+    ("commanded_currents_A", {"PF1": -640, "PF2": 321}),
+    ("materialized_currents_A", None),
+    ("achieved", None),
+    ("solver_x_points", None),
+    ("solver_x_points", [None]),
+    ("solver_x_points", [[0.45]]),
+    ("solver_x_points", [[0.45, "bad"]]),
+    ("solver_x_points", [[True, 0.0]]),
+    ("discontinuity", None),
+    ("topology", 2),
+    ("d_r_sep", "bad"),
+    ("refinement_history", None),
+    ("refinement_history", [None]),
+    ("missing_gfile", None),
+])
+def test_malformed_case_reruns_only_once(tmp_path, monkeypatch, field, value):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    first = scan.run()
+    middle = first.cases[1]
+    if field == "missing_gfile":
+        middle.gfile.unlink()
+    else:
+        payload = json.loads(middle.manifest.read_text())
+        if field == "root":
+            payload = value
+        elif field == "d_r_sep":
+            payload["topology"][field] = value
+        else:
+            payload[field] = value
+        middle.manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    dry = _preview_preserving_artifacts(scan, first)
+    expected = ["succeeded", "pending", "succeeded"]
+    assert [case.status.value for case in dry.cases] == expected
+    assert dry.cases[1].manifest is None
+    assert [c["status"] for c in json.loads(dry.manifest.read_text())["cases"]] == expected
+    assert not calls
+
+    for solves in (1, 0):
+        calls.clear()
+        result = scan.run(resume=True)
+        assert len(result.succeeded) == 3
+        assert result.cases[1].commanded_currents == {"PF1": -640, "PF2": 320}
+        assert [call[0] for call in calls].count("solve") == solves
+        assert [c[1] for c in calls if c[0] == "save_eqdsk"] == [str(middle.gfile)] * solves
+
+
+def test_resume_defaults_for_absent_legacy_case_fields(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    first = scan.run()
+    middle = first.cases[1]
+    payload = json.loads(middle.manifest.read_text())
+    for field in (
+        "case_id", "index", "requested", "commanded_currents_A", "materialized_currents_A",
+        "achieved", "solver_x_points", "discontinuity", "topology", "refinement_history",
+    ):
+        del payload[field]
+    middle.manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    assert len(_preview_preserving_artifacts(scan, first).succeeded) == 3
+    resumed = scan.run(resume=True).cases[1]
+    assert resumed.ok and resumed.requested == middle.requested
+    assert resumed.commanded_currents == middle.commanded_currents
+    assert resumed.achieved == {} and resumed.solver_x_points == ()
+    assert not any(call[0] == "solve" for call in calls)
 
 
 def test_same_scan_resumes_only_matching_mesh_bytes(tmp_path, monkeypatch):
