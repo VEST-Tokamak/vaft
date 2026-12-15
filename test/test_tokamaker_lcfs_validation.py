@@ -538,6 +538,50 @@ def test_checked_static_and_vertical_share_only_identical_bytes(
         assert not parsed and static.gfile is None and not static.geqdsk and static.ods is None
 
 
+@pytest.mark.parametrize("pp,ffp", [(-12.0, 6.0), (0.0, 0.0)])
+def test_gpec_preparation_preserves_reloaded_checked_export(tmp_path, monkeypatch, pp, ffp):
+    """Check input file consistency only. This predicts no response and validates no arbitrary paths."""
+    from vaft.code import gpec
+
+    monkeypatch.delenv(gpec.GPEC_HOME_ENV, raising=False)
+    fake = _fake_exports(monkeypatch, pp)
+    if pp == 0:
+        # Both the live sample and the export have genuinely flat edge profiles.
+        fake.get_profiles = staticmethod(_solver(pp=0, fp=0).get_profiles)
+        fake.save_eqdsk = lambda self, filename, **kw: _write(filename, 0, 0)
+
+    source = tmp_path / "tokamaker"
+    source.mkdir()
+    inputs = make_inputs(source)
+    run = run_tokamaker(inputs, CHECK)
+    assert run.ok and run.gfile is not None
+    raw = run.gfile.read_bytes()
+    digest = hashlib.sha256(raw).hexdigest()
+    assert run.scalars["gfile_sha256"] == digest
+    loaded = collect_tokamaker_outputs(source, CHECK)
+    assert loaded.gfile == run.gfile and len(loaded.geqdsk) == 1
+
+    case = gpec.GPECCaseInputs(
+        shot=inputs.shot, time_ms=round(inputs.time * 1000),
+        geqdsk=loaded.gfile, workdir=tmp_path / "gpec",
+    )
+    prepared = gpec.prepare_gpec_suite_case(
+        case, gpec.GPECSuiteConfig(modules=("dcon",), modes=(1,)),
+    )
+    assert prepared.ok and prepared.input_equilibrium_sha256 == digest
+    record, = prepared.records
+    assert (record.module, record.mode, record.status) == ("dcon", 1, "prepared")
+    assert loaded.gfile.read_bytes() == raw
+
+    staged = record.workdir / loaded.gfile.name
+    header, payload = staged.read_bytes().split(b"\n", 1)
+    assert header[26:40] == b"  39915  325ms"
+    assert header[52:60] == b"   4   3"
+    assert payload == raw.split(b"\n", 1)[1]
+    data = eqdsk.read_geqdsk(staged)
+    assert (data["PPRIME"][-1], data["FFPRIM"][-1], data["CURRENT"]) == (pp, ffp, 1.0)
+
+
 @pytest.mark.parametrize("digest", [None, 123, [], "broken", "0" * 64, "missing"])
 def test_checked_run_requires_its_own_digest(tmp_path, monkeypatch, parsed, digest):
     _fake_exports(monkeypatch, -12)
