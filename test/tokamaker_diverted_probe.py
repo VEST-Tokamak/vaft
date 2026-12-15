@@ -23,6 +23,11 @@ in ascending native psi. These probes are separate from the four --sauter contro
 With the same opt-in, --stats compares get_stats with direct calls in native
 psi and at fixed physical s. q_0 samples a padded interior surface.
 Pressure is in Pa. Only the direct calls return sampling coordinates.
+
+--profiles uses the same opt-in to check get_profiles against the prescribed
+linear GS sources, including the axis and separatrix. F is in T m, P in Pa
+and primes differentiate with respect to solver flux in Wb/rad. This check
+does not measure surface integral accuracy.
 """
 
 import json
@@ -496,7 +501,104 @@ def sample_stats(eq):
     }
 
 
+def _profile_reference(t, ffp_scale, p_scale, flux_span):
+    """Integrate from the edge (F0=1, P=0) to t=1-s on this fixture."""
+    # ffp_scale multiplies t in d(F²)/dpsi, twice F F'.
+    ffprime = ffp_scale * t / 2
+    f = np.sqrt(1 + ffprime * flux_span * t)
+    pp = p_scale * t / (4e-7 * np.pi)
+    return {
+        "F": f,
+        "Fprime": ffprime / f,
+        "F*Fprime": ffprime,
+        "P": pp * flux_span * t / 2,
+        "Pprime": pp,
+    }
+
+
+def _profile_sample(eq, requested, scales, *, padded=False):
+    """Compare at actual coordinates. A changed grid separately fails the request."""
+    args = {"psi_pad": 1 / 8, "npsi": len(requested)} if padded else {"psi": requested.copy()}
+    record = {
+        "requested": requested.tolist(),
+        "field_failed": {},
+        "field_nonfinite": {},
+        "relative_error": {},
+    }
+    errors = []
+    try:
+        result = tuple(eq.get_profiles(**args))
+    except Exception as exc:  # noqa: BLE001 - OFT raises plain Exception
+        result = ()
+        errors.append(repr(exc))
+
+    keys = ("returned", "F", "Fprime", "P", "Pprime")
+    if len(result) != len(keys):
+        errors.append(f"Expected five get_profiles outputs, got {len(result)}")
+    nonfinite = np.zeros(requested.shape, dtype=bool)
+    vectors = {}
+    for i, key in enumerate(keys):
+        raw = result[i] if i < len(result) else None
+        try:
+            values = np.asarray(raw, dtype=float)
+        except (TypeError, ValueError, OverflowError):
+            errors.append(f"Invalid {key}: {raw!r}")
+            values = np.asarray(np.nan)
+        record[key] = _json_values(values)
+        record["field_nonfinite"][key] = (~np.isfinite(values)).tolist() if raw is not None else None
+        if key == "returned":
+            record["s"] = _json_values(1 - values if eq.psi_convention else values)
+        if values.shape != requested.shape:
+            # Preserve truncated vectors without broadcasting or filling in native data.
+            errors.append(f"Unexpected {key} shape {values.shape}")
+            values = np.full_like(requested, np.nan)
+        else:
+            nonfinite |= ~np.isfinite(values)
+        vectors[key] = values
+
+    x = vectors["returned"]
+    mismatch = x != requested
+    failed = mismatch.copy()
+    t = np.where((x >= 0) & (x <= 1), x if eq.psi_convention else 1 - x, np.nan)
+    with np.errstate(invalid="ignore", divide="ignore", over="ignore"):
+        vectors["F*Fprime"] = vectors["F"] * vectors["Fprime"]
+        record["F*Fprime"] = _json_values(vectors["F*Fprime"])
+        reference = _profile_reference(t, **scales)
+        record["reference"] = {k: _json_values(v) for k, v in reference.items()}
+        for key, expected in reference.items():
+            raw = vectors[key]
+            # Edge zeros are exact. Relative error there is undefined (JSON null).
+            record["relative_error"][key] = _json_values(raw / expected - 1)
+            bad = ~np.isfinite(raw) | ~np.isclose(raw, expected, rtol=1e-12, atol=0)
+            record["field_failed"][key] = bad.tolist()
+            failed |= bad
+    if errors:
+        record["error"] = ", ".join(errors)
+    return dict(
+        record,
+        coordinate_mismatch=mismatch.tolist(),
+        nonfinite=nonfinite.tolist(),
+        failed=failed.tolist(),
+        qualified=not errors and not failed.any(),
+    )
+
+
+def sample_profiles(eq):
+    edge, core = eq.psi_bounds
+    scales = {"ffp_scale": eq.ffp_scale, "p_scale": eq.p_scale, "flux_span": core - edge}
+    if not (core > edge and np.isfinite(list(scales.values())).all()):
+        raise ValueError(f"Invalid GS source parameters: {scales}")
+    return {
+        **scales,
+        "interior": _profile_sample(eq, INTERIOR, scales),
+        "padded": _profile_sample(eq, INTERIOR, scales, padded=True),
+        "both": _profile_sample(eq, np.arange(9) / 8, scales),
+    }
+
+
 def _check_opt_in(case):
+    if case == "profiles" and os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1":
+        raise RuntimeError("Set VAFT_RUN_OFT_DIVERTED=1 to run get_profiles")
     if case == "stats" and os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1":
         raise RuntimeError("Set VAFT_RUN_OFT_DIVERTED=1 to run get_stats")
     if case in SAUTER_PROBES and os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1":
@@ -519,6 +621,8 @@ def _native(convention, case):
     }
     if case == "stats":
         report["get_stats"] = sample_stats(eq)
+    elif case == "profiles":
+        report["get_profiles"] = sample_profiles(eq)
     else:
         sauter = case in SAUTER_PROBES
         refs = _sauter_references(eq) if sauter else _references(eq)
@@ -584,4 +688,6 @@ if __name__ == "__main__":
         cases = SAUTER_CASES if sys.argv[1:] == ["--sauter"] else CASES
         if sys.argv[1:] == ["--stats"]:
             cases = ("stats",)
+        elif sys.argv[1:] == ["--profiles"]:
+            cases = ("profiles",)
         print(json.dumps([probe(c, case) for case in cases for c in (0, 1)], allow_nan=False))
