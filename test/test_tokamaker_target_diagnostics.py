@@ -2,6 +2,7 @@
 
 import json
 from dataclasses import replace
+from types import MappingProxyType
 
 import numpy as np
 import pytest
@@ -12,18 +13,112 @@ from vaft.code.tokamaker._oft import import_oft
 from vaft.code.tokamaker.refinement import ShapeRefinement
 
 
-def _sidecar(path):
+def _sidecar(path, target_atol=None):
     data = json.loads((path / "tokamaker_result.json").read_text())
     diagnostics = data["target_diagnostics"]
     json.dumps(diagnostics, allow_nan=False)
-    for key in ("native_enforcement", "tolerance", "acceptance"):
-        assert diagnostics[key] == "unassessed"
+    assert diagnostics["native_enforcement"] == "unassessed"
+    if target_atol:
+        assert diagnostics["tolerance"] == target_atol
+        assert diagnostics["acceptance_scope"] == "selected_targets_only"
+        assert diagnostics["checks"].keys() == target_atol.keys()
+    else:
+        assert diagnostics["tolerance"] == diagnostics["acceptance"] == "unassessed"
+        assert "checks" not in diagnostics and "acceptance_scope" not in diagnostics
     return data, diagnostics
 
 
 def _unavailable(entry, reason):
     assert entry["status"] == "unavailable" and entry["reason"] == reason
     assert entry["achieved"] is None and entry["residual"] is None
+
+
+@pytest.mark.parametrize("invalid", [
+    {"ip": 1.}, {"V_0": 0.}, {"q_95": 1.}, {"P_ax": 1.}, {1: 0.},
+    {"Ip": -1.}, {"Ip": np.nan}, {"Ip": np.inf}, {"Ip": -np.inf},
+    {"Ip": True}, {"Ip": np.bool_(False)}, {"Ip": None}, {"Ip": "1"},
+])
+def test_invalid_target_atol_rejected_before_setup(tmp_path, monkeypatch, invalid):
+    calls, _ = make_fake_oft(monkeypatch)
+    with pytest.raises(ValueError, match="target_atol"):
+        run_tokamaker(make_inputs(tmp_path), TokaMakerConfig(workdir=tmp_path), target_atol=invalid)
+    assert not calls
+    assert not (tmp_path / "tokamaker_result.json").exists()
+
+
+def test_target_atol_requires_mapping_even_when_empty(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    with pytest.raises(TypeError, match="target_atol"):
+        run_tokamaker(make_inputs(tmp_path), TokaMakerConfig(workdir=tmp_path), target_atol=[])
+    assert not calls
+
+
+@pytest.mark.parametrize("atol", [None, {}])
+def test_no_selected_checks_preserves_unassessed_schema(tmp_path, monkeypatch, atol):
+    make_fake_oft(monkeypatch)
+    result = run_tokamaker(make_inputs(tmp_path), TokaMakerConfig(workdir=tmp_path), target_atol=atol)
+    _, diagnostics = _sidecar(tmp_path)
+    assert result.ok and result.scalars["target_diagnostics"] == diagnostics
+    assert set(diagnostics) == {"requested", "prescribed", "evidence", "residual_convention",
+                                "native_enforcement", "tolerance", "acceptance"}
+
+
+@pytest.mark.parametrize("vertical", ["V0", "Z0"])
+def test_acceptance_includes_exact_threshold_and_only_selected_targets(tmp_path, monkeypatch, vertical):
+    calls, _ = make_fake_oft(monkeypatch)
+    targets = {"Ip": 51000., "R0": .5, vertical: .02}
+    tolerances = {"Ip": np.int64(0), vertical: np.float64(.02)}
+    inputs = make_inputs(tmp_path, targets=targets.copy())
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path),
+                           target_atol=MappingProxyType(tolerances))
+    data, diagnostics = _sidecar(tmp_path, tolerances)
+    assert result.ok and data["converged"] and result.scalars["target_diagnostics"] == diagnostics
+    assert inputs.targets == data["targets"] == targets
+    assert tolerances == {"Ip": 0, vertical: .02}
+    assert [c for c in calls if c[0] in ("set_targets", "solve")] == [("set_targets", targets), ("solve", 1)]
+    assert diagnostics["evidence"][vertical]["residual"] == -.02
+    assert diagnostics["evidence"]["R0"]["residual"] == pytest.approx(-.1)
+    assert diagnostics["checks"] == {"Ip": "within", vertical: "within"}
+    assert diagnostics["acceptance"] == "pass"
+
+
+@pytest.mark.parametrize("name,value", [("pax", 40.), ("Ip_ratio", 2.)])
+@pytest.mark.parametrize("ip_atol,ip_check,acceptance", [
+    (1000., "within", "unavailable"),
+    (np.nextafter(1000., 0.), "outside", "fail"),
+])
+def test_signed_miss_dominates_unavailable_checks(
+    tmp_path, monkeypatch, name, value, ip_atol, ip_check, acceptance
+):
+    make_fake_oft(monkeypatch)
+    stats = {"Ip": 51000., "P_ax": 40., "q_95": 2.}
+    monkeypatch.setattr(import_oft().TokaMaker, "get_stats", lambda self: stats)
+    targets = {"Ip": 52000., "R0": 0., "V0": 0., "Z0": 0., name: value}
+    atol = dict.fromkeys(targets, 0.)
+    atol["Ip"] = ip_atol
+    result = run_tokamaker(make_inputs(tmp_path, targets=targets), TokaMakerConfig(workdir=tmp_path),
+                           target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok and data["converged"] and data["stats"] == stats
+    assert diagnostics["evidence"]["Ip"]["residual"] == -1000.
+    _unavailable(diagnostics["evidence"][name], "unsupported_observation")
+    assert diagnostics["checks"] == {"Ip": ip_check, "R0": "unavailable", "V0": "within",
+                                     "Z0": "unavailable", name: "unavailable"}
+    assert diagnostics["acceptance"] == acceptance
+
+
+def test_missing_measurement_and_absent_alias_cannot_pass(tmp_path, monkeypatch):
+    make_fake_oft(monkeypatch)
+    monkeypatch.setattr(import_oft().TokaMaker, "get_stats", lambda self: {"Ip": np.nan})
+    inputs = make_inputs(tmp_path, targets={"Ip": 51000., "Z0": 0.})
+    atol = {"Ip": 1.e6, "V0": 0.}
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path), target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok and np.isnan(data["stats"]["Ip"])
+    assert "V0" not in diagnostics["evidence"]
+    assert diagnostics["evidence"]["Z0"]["residual"] == 0.
+    assert diagnostics["checks"] == {"Ip": "unavailable", "V0": "unavailable"}
+    assert diagnostics["acceptance"] == "unavailable"
 
 
 @pytest.mark.parametrize("vertical", ["V0", "Z0"])
@@ -124,11 +219,16 @@ def test_missing_or_unsupported_observations(tmp_path, monkeypatch, stats, axis,
         _unavailable(diagnostics["evidence"][target], reason)
 
 
-def test_failed_solve_has_no_achieved_values(tmp_path, monkeypatch):
+@pytest.mark.parametrize("atol", [None, {"Ip": 1.e6}])
+def test_failed_solve_has_no_achieved_values(tmp_path, monkeypatch, atol):
     make_fake_oft(monkeypatch, solve_error="no convergence")
     targets = {"Ip": 51000., "R0": .4, "Z0": -1.e98}
-    result = run_tokamaker(make_inputs(tmp_path, targets=targets), TokaMakerConfig(workdir=tmp_path))
-    data, diagnostics = _sidecar(tmp_path)
+    result = run_tokamaker(make_inputs(tmp_path, targets=targets), TokaMakerConfig(workdir=tmp_path),
+                           target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    if atol:
+        assert diagnostics["checks"] == {"Ip": "unavailable"}
+        assert diagnostics["acceptance"] == "unavailable"
     assert not result.ok and not data["converged"] and data["error"] == "no convergence"
     assert diagnostics["requested"] == diagnostics["prescribed"] == targets
     for name in targets:
@@ -146,7 +246,8 @@ def test_failure_before_setter_preserves_only_the_request(tmp_path, monkeypatch)
     _unavailable(diagnostics["evidence"]["Ip"], "setter_not_reached")
 
 
-def test_rejected_targets_preserve_only_the_request(tmp_path, monkeypatch):
+@pytest.mark.parametrize("atol", [None, {"Ip": 1.e6}])
+def test_rejected_targets_preserve_only_the_request(tmp_path, monkeypatch, atol):
     calls, _ = make_fake_oft(monkeypatch)
 
     def reject_targets(self, **kwargs):
@@ -155,8 +256,12 @@ def test_rejected_targets_preserve_only_the_request(tmp_path, monkeypatch):
 
     monkeypatch.setattr(import_oft().TokaMaker, "set_targets", reject_targets)
     targets = {"Ip": 51000., "R0": .4}
-    result = run_tokamaker(make_inputs(tmp_path, targets=targets), TokaMakerConfig(workdir=tmp_path))
-    data, diagnostics = _sidecar(tmp_path)
+    result = run_tokamaker(make_inputs(tmp_path, targets=targets), TokaMakerConfig(workdir=tmp_path),
+                           target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    if atol:
+        assert diagnostics["checks"] == {"Ip": "unavailable"}
+        assert diagnostics["acceptance"] == "unavailable"
     assert not result.ok and not data["converged"] and data["error"] == "targets rejected"
     assert [c for c in calls if c[0] in ("set_targets", "solve")] == [("set_targets", targets)]
     assert diagnostics["requested"] == data["targets"] == targets
@@ -187,7 +292,8 @@ def test_legacy_sidecar_without_target_diagnostics(tmp_path):
     assert parse_stats_sidecar(path) == {"Ip": 51000., "targets": {"Ip": 52000.}}
 
 
-def test_profile_normalization_excludes_seed_current(tmp_path, monkeypatch):
+@pytest.mark.parametrize("atol", [None, {"Ip": 1.e6}])
+def test_profile_normalization_excludes_seed_current(tmp_path, monkeypatch, atol):
     calls, _ = make_fake_oft(monkeypatch)
     config = TokaMakerConfig(workdir=tmp_path, profile_mode="explicit", profile_tables={
         "psi_n": [0., 1.], "pprime": [1., 0.], "ffprime": [0., 0.], "axis_pressure_Pa": 40.})
@@ -195,8 +301,11 @@ def test_profile_normalization_excludes_seed_current(tmp_path, monkeypatch):
     monkeypatch.setattr(profiles, "profiles_for_config", lambda config: profile)
     monkeypatch.setattr(import_oft().TokaMaker, "get_profiles", lambda self, x: (x,) * 5, raising=False)
     inputs = make_inputs(tmp_path, targets={"Ip": 52000.})
-    result = run_tokamaker(inputs, config)
-    data, diagnostics = _sidecar(tmp_path)
+    result = run_tokamaker(inputs, config, target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    if atol:
+        assert diagnostics["checks"] == {"Ip": "unavailable"}
+        assert diagnostics["acceptance"] == "unavailable"
     assert result.ok and data["stats"]["Ip"] == 51000.
     assert diagnostics["requested"] == {"Ip": 52000.}
     assert diagnostics["prescribed"] == data["targets"] == {"pax": 40.}
@@ -207,7 +316,8 @@ def test_profile_normalization_excludes_seed_current(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("fail", [False, True])
-def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail):
+@pytest.mark.parametrize("atol", [None, {"Ip": 1000., "R0": 0.}])
+def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail, atol):
     calls, _ = make_fake_oft(monkeypatch, solve_error="frozen failure" if fail else None, solve_error_at=2)
     cls = import_oft().TokaMaker
     for name in ("set_isoflux", "set_saddles", "set_coil_bounds"):
@@ -228,9 +338,14 @@ def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail):
         [[.3, 0.], [.4, .1], [.5, 0.], [.4, -.1]], np.empty((0, 2)),
         inputs.coil_currents, {name: (-1000., 1000.) for name in inputs.coil_currents})
     result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path),
-                           refinement=refinement, verify_refinement=True)
-    main, first = _sidecar(tmp_path)
-    frozen, second = _sidecar(tmp_path / "verified_free")
+                           refinement=refinement, verify_refinement=True, target_atol=atol)
+    main, first = _sidecar(tmp_path, atol)
+    frozen, second = _sidecar(tmp_path / "verified_free", atol)
+    if atol:
+        assert first["checks"] == {"Ip": "within", "R0": "within"}
+        assert first["acceptance"] == "pass"
+        assert second["checks"] == dict.fromkeys(inputs.targets, "unavailable" if fail else "outside")
+        assert second["acceptance"] == ("unavailable" if fail else "fail")
     assert result.ok and main["converged"]
     assert result.verified_free.ok is frozen["converged"] is (not fail)
     assert result.scalars["target_diagnostics"] == first

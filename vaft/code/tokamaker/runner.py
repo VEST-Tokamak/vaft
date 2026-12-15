@@ -20,6 +20,7 @@ import logging
 import os
 from pathlib import Path
 from typing import Any
+from collections.abc import Mapping
 
 import numpy as np
 
@@ -68,7 +69,25 @@ def _finite_scalar(value: Any) -> float | None:
     return value if np.isfinite(value) else None
 
 
-def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: bool) -> dict[str, Any]:
+def _validate_target_atol(target_atol: Mapping[str, float] | None) -> dict[str, float]:
+    """Snapshot explicit SI tolerances before any solver or mesh setup."""
+    if target_atol is None:
+        return {}
+    if not isinstance(target_atol, Mapping):
+        raise TypeError("target_atol must be a mapping")
+    selected = {}
+    for name, value in target_atol.items():
+        if name not in ("Ip", "R0", "V0", "Z0", "pax", "Ip_ratio"):
+            raise ValueError(f"unknown target_atol key: {name!r}")
+        atol = _finite_scalar(value)
+        if atol is None or atol < 0:
+            raise ValueError(f"target_atol[{name!r}] must be a finite nonnegative number")
+        selected[name] = atol
+    return selected
+
+
+def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: bool,
+                        target_atol: Mapping[str, float]) -> dict[str, Any]:
     """Compare post-solve observations with the non-seed set_targets kwargs."""
     stats = sidecar.get("stats")
     axis = sidecar.get("o_point")
@@ -114,11 +133,28 @@ def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: boo
             entry["reason"] = "nonfinite_residual"
         else:
             entry.update(status="available", achieved=achieved, residual=achieved - target)
-    return {
+    diagnostics = {
         "requested": requested, "prescribed": prescribed, "evidence": evidence,
         "residual_convention": "achieved - prescribed",
         "native_enforcement": "unassessed", "tolerance": "unassessed", "acceptance": "unassessed",
     }
+    if target_atol:
+        checks = {}
+        for name, atol in target_atol.items():
+            residual = evidence.get(name, {}).get("residual")
+            if residual is None:
+                checks[name] = "unavailable"
+            else:
+                checks[name] = "within" if abs(residual) <= atol else "outside"
+        if "outside" in checks.values():
+            acceptance = "fail"
+        elif "unavailable" in checks.values():
+            acceptance = "unavailable"
+        else:
+            acceptance = "pass"
+        diagnostics.update(tolerance=target_atol, checks=checks, acceptance=acceptance,
+                           acceptance_scope="selected_targets_only")
+    return diagnostics
 
 
 # --------------------------------------------------------------------------- #
@@ -447,8 +483,18 @@ def _seed_rhs_source(equilibrium, points):
 
 
 def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinement=None,
-                  verify_refinement: bool = False) -> TokaMakerResult:
+                  verify_refinement: bool = False,
+                  target_atol: Mapping[str, float] | None = None) -> TokaMakerResult:
     """Execute a forward solve and collect the produced outputs.
+
+    ``target_atol`` selects absolute residual checks by exact prescription
+    name (Ip in A, R0/V0/Z0 in m). Checks compare achieved values with
+    normalized prescriptions. Requested values alone and seed-only targets
+    cannot supply a prescription. Each solve reports acceptance only for
+    those keys in ``target_diagnostics``. A miss fails the selection, otherwise
+    every check must be available and within tolerance to pass. Missing
+    residuals, including pax and Ip_ratio, are unavailable. Omitting checks
+    leaves acceptance unassessed. Checks never affect the solve or result.ok.
 
     Builds the mesh on a cache miss, then runs the canonical TokaMaker
     sequence (mesh → regions → setup → coil currents → targets → profiles →
@@ -457,6 +503,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     solve is reported through ``result.ok``/``result.error`` rather than
     raised, mirroring the subprocess adapters.
     """
+    target_atol = _validate_target_atol(target_atol)
     if verify_refinement and refinement is None:
         raise ValueError("frozen verification requires shape refinement")
     if refinement is not None:
@@ -592,7 +639,8 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 verified_error = str(exc)
                 verified_sidecar["error"] = verified_error
             verified_sidecar["target_diagnostics"] = _target_diagnostics(
-                verified_sidecar, requested, prescribed, setter_attempted=setter_attempted)
+                verified_sidecar, requested, prescribed, setter_attempted=setter_attempted,
+                target_atol=target_atol)
             _write_sidecar(verified_dir, verified_sidecar)
     except Exception as exc:
         error = str(exc)
@@ -605,7 +653,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             _log.warning("TokaMaker reset failed; the kernel may need a restart", exc_info=True)
 
     sidecar["target_diagnostics"] = _target_diagnostics(
-        sidecar, requested, prescribed, setter_attempted=setter_attempted)
+        sidecar, requested, prescribed, setter_attempted=setter_attempted, target_atol=target_atol)
     _write_sidecar(inputs.workdir, sidecar)
 
     result = collect_tokamaker_outputs(inputs.workdir, config)
