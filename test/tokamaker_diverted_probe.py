@@ -6,6 +6,14 @@ Physical s runs from axis to separatrix. The axis and axis_reversed cases
 request the same axis and seven interior surfaces in opposite native orders.
 Only the interior surfaces have reference integrals. Both endpoints are raw
 diagnostics.
+
+VAFT_RUN_OFT_DIVERTED=1 python -B test/tokamaker_diverted_probe.py --sauter
+runs only calc_sauter_fc on the seven interior surfaces. B and B2 denote
+the surface means of |B| [T] and |B|² [T²]. Bmax is the sampled maximum
+on each reference contour. OFT does not return its internal maximum.
+The reference uses 32 projected subdivisions per chord. Relative errors
+are native / reference - 1, or 16x / 32x - 1 for refinement. Flux errors
+are normalized by the core-to-edge flux span.
 """
 
 import json
@@ -13,12 +21,16 @@ import os
 import subprocess
 import sys
 import tempfile
+from collections.abc import Mapping
 from pathlib import Path
 
 import numpy as np
 
 INTERIOR = np.arange(1, 8) / 8
 CASES = ("interior", "padded", "axis", "lcfs", "both", "axis_reversed")
+SAUTER_CASES = ("sauter_interior", "sauter_padded")
+# Qualification limits, including when the 26.9 regression reproduces a failure.
+SAUTER_RTOL = {"fc": 5e-5, "B": 1e-5, "B2": 1e-5, "<R>": 1e-5, "<1/R>": 1e-5, "<a>": 3e-5}
 FIELDS = ("q", "<R>", "<1/R>", "<1/R^2>", "dV/dPsi")
 SUCCESS = "OFT diverted probe finished"
 
@@ -135,10 +147,9 @@ def _qualify(eq, iterations, wall):
     }
 
 
-def _references(eq):
-    """Closed-contour trapezoids on trace_surf, independent of get_q's integrals."""
-    psi, grad, field = (eq.get_field_eval(key) for key in ("psi", "dpsi", "F"))
-    refs = {}
+def _contours(eq):
+    """Check closure, nesting and physical flux before either quadrature."""
+    psi = eq.get_field_eval("psi")
     previous_area = 0.0
     for s in INTERIOR:
         path = eq.trace_surf(1 - s if eq.psi_convention else s)
@@ -158,6 +169,15 @@ def _references(eq):
         ):
             raise ValueError(f"Unstable contour at s={s}: area={area}, gap={dl.max()}, error={error}")
         previous_area = area
+        yield s, path, dl, area, error
+
+
+def _references(eq):
+    """Closed-contour trapezoids on trace_surf, independent of get_q's integrals."""
+    grad, field = (eq.get_field_eval(key) for key in ("dpsi", "F"))
+    refs = {}
+    for s, path, dl, area, error in _contours(eq):
+        r, z = path.T
 
         # dV weights are proportional to R dl / |grad psi|. For this plasma
         # psi decreases outward, hence the negative sign of dV/dPsi.
@@ -244,28 +264,211 @@ def sample(eq, case, refs):
     return dict(record, failed=failed.tolist(), nonfinite=nonfinite.tolist())
 
 
+def _sauter_average(modb, weight):
+    """Sauter Eqs. 4, 7, 18–19, with b = |B| / max_contour |B|."""
+    if not (
+        np.isfinite(modb).all()
+        and modb.min() > 0
+        and np.ptp(modb) > 0
+        and np.isfinite(weight).all()
+        and weight.min() >= 0
+        and 0 < weight.sum() < np.inf
+    ):
+        raise ValueError("Invalid field strength or surface weights")
+
+    def kernel(u):
+        y = np.sqrt(1 - u)
+        return (2 + y) / (2 * (1 + y)**2)
+
+    b = modb / modb.max()
+    mean = np.average(b, weights=weight)
+    return np.average(b**2, weights=weight) * (
+        0.75 * kernel(mean) + 0.25 * np.average(kernel(b), weights=weight)
+    )
+
+
+def _sauter_surface(path, dl, axis, grad, f, field):
+    """Use physical psi [Wb/rad], F [T m] and (Br, Bphi, Bz) [T]."""
+    r = path[:, 0]
+    norm = np.linalg.norm(grad, axis=1)
+    # Both conventions use the same physical field. Check components
+    # before normalizing, since a uniform field scale error cancels in fc.
+    expected = np.column_stack((-grad[:, 1], f, grad[:, 0]))
+    if not (
+        np.isfinite(expected).all()
+        and np.isfinite(field).all()
+        and np.isfinite(norm).all()
+        and norm.min() > 0
+        and r.min() > 0
+        and np.all(np.abs(f - 1.0) < 0.02)  # F0 = 1 T m on this fixture
+        and np.allclose(field * r[:, None], expected, rtol=0, atol=5e-12)
+    ):
+        raise ValueError("Invalid physical field, radius or flux gradient")
+    modb = np.linalg.norm(field, axis=1)
+    density = r / norm
+    weight = density * (dl + np.roll(dl, -1)) / 2
+    fc = _sauter_average(modb, weight)
+    values = (modb, modb**2, r, 1 / r, np.linalg.norm(path - axis, axis=1))
+    means = np.average(values, weights=weight, axis=1)
+    moments = dict(zip(("B", "B2", "<R>", "<1/R>", "<a>"), means))
+    if not (0 < fc < 1 and modb.min() < moments["B"] < np.sqrt(moments["B2"]) < modb.max()):
+        raise ValueError("Unphysical circulating fraction or field moments")
+    return dict(moments, fc=fc, Bmin=modb.min(), Bmax=modb.max())
+
+
+def _project_chords(path, subdivisions, target, psi, grad):
+    """Subdivide every chord, including the closing one, then restore physical psi."""
+    delta = np.roll(path, -1, axis=0) - path
+    t = np.arange(subdivisions) / subdivisions
+    points = (path[:, None, :] + t[:, None] * delta[:, None, :]).reshape(-1, 2)
+    for _ in range(3):
+        g = grad.eval(points)
+        norm2 = (g**2).sum(axis=1)
+        residual = psi.eval(points).ravel() - target
+        if not (np.isfinite(residual).all() and np.isfinite(norm2).all() and norm2.min() > 0):
+            raise ValueError("Invalid flux or gradient during contour projection")
+        points -= (residual / norm2)[:, None] * g
+    return points
+
+
+def _sauter_references(eq):
+    psi, grad, f, field = (eq.get_field_eval(key) for key in ("psi", "dpsi", "F", "B"))
+    edge, core = eq.psi_bounds
+    refs = {}
+    for s, path, _, area, error in _contours(eq):
+        target = core + s * (edge - core)
+        levels = []
+        for n in (16, 32):
+            points = _project_chords(path, n, target, psi, grad)
+            flux_error = np.max(np.abs(psi.eval(points).ravel() - target)) / (core - edge)
+            if not flux_error < 1e-12:
+                raise ValueError(f"Off-surface quadrature at s={s}, n={n}: {flux_error}")
+            dl = np.linalg.norm(points - np.roll(points, 1, axis=0), axis=1)
+            ref = _sauter_surface(
+                points, dl, eq.o_point, grad.eval(points), f.eval(points).ravel(), field.eval(points)
+            )
+            levels.append(dict(ref, subdivisions=n, points=len(points), flux_error=flux_error))
+        coarse, fine = levels
+        change = {key: coarse[key] / fine[key] - 1 for key in (*SAUTER_RTOL, "Bmax")}
+        if not all(abs(value) < 5e-8 for value in change.values()):
+            raise ValueError(f"Unconverged Sauter reference at s={s}: {change}")
+        refs[s] = dict(
+            fine,
+            coarse=coarse,
+            refinement_relative_error=change,
+            area=area,
+            trace_points=len(path),
+            trace_flux_error=error,
+        )
+    return refs
+
+
+def sample_sauter(eq, case, refs):
+    """Retain call order and compare only at the actual returned physical s."""
+    args = {
+        "sauter_interior": {"psi": INTERIOR.copy()},
+        "sauter_padded": {"psi_pad": 1 / 8, "npsi": len(INTERIOR)},
+    }[case]
+    record = {"requested": INTERIOR.tolist(), "relative_error": {}, "field_failed": {}}
+    errors = []
+    try:
+        result = tuple(eq.calc_sauter_fc(**args))
+    except Exception as exc:  # noqa: BLE001 - native errors use plain Exception
+        errors.append(repr(exc))
+        result = ()
+    # A truncated return can still contain useful native vectors.
+    returned, fc, radii, moments = result[:4] + (None,) * (4 - len(result))
+    data = {"fc": fc}
+    if isinstance(radii, Mapping):
+        data.update({key: radii.get(key) for key in ("<R>", "<1/R>", "<a>")})
+    elif radii is not None:
+        record["raw_radii"] = _json_values(radii)
+    if moments is not None:
+        # Keep a surviving first row if the second is missing. Extra rows
+        # or a flat array do not establish the identity of either moment.
+        if np.isscalar(moments) or getattr(moments, "ndim", None) == 0 or len(moments) > 2:
+            record["raw_moments"] = _json_values(moments)
+            errors.append("Unexpected moments shape")
+        else:
+            data.update(zip(("B", "B2"), moments))
+
+    # Store the native shape, but compare only full vectors. NaN placeholders
+    # force a full-length failure mask without broadcasting a short return.
+    nonfinite = np.zeros_like(INTERIOR, dtype=bool)
+
+    def vector(key, raw):
+        if raw is None:
+            record[key] = None
+            errors.append(f"Missing {key}")
+        else:
+            raw = np.asarray(raw, dtype=float)
+            record[key] = _json_values(raw)
+            if raw.shape == INTERIOR.shape:
+                nonfinite[:] |= ~np.isfinite(raw)
+                return raw
+            errors.append(f"Unexpected {key} shape {raw.shape}")
+        return np.full_like(INTERIOR, np.nan)
+
+    grid = vector("returned", returned)
+    if returned is not None:
+        returned = np.asarray(returned, dtype=float)
+        record["s"] = _json_values(1 - returned if eq.psi_convention else returned)
+    else:
+        record["s"] = None
+    s = 1 - grid if eq.psi_convention else grid
+    mismatch = (grid != INTERIOR) | ~np.isin(s, INTERIOR)
+    failed = mismatch.copy()
+    record["coordinate_mismatch"] = mismatch.tolist()
+    for key, rtol in SAUTER_RTOL.items():
+        raw = vector(key, data.get(key))
+        expected = np.array([refs[x][key] if x in refs else np.nan for x in s])
+        relative = raw / expected - 1
+        bad = ~np.isfinite(relative) | (np.abs(relative) > rtol) | (raw <= 0)
+        if key == "fc":
+            bad |= raw >= 1
+        record["relative_error"][key] = _json_values(relative)
+        record["field_failed"][key] = bad.tolist()
+        failed |= bad
+    if errors:
+        record["error"] = ", ".join(errors)
+    return dict(
+        record, failed=failed.tolist(), nonfinite=nonfinite.tolist(), qualified=not failed.any()
+    )
+
+
+def _check_opt_in(case):
+    if case in SAUTER_CASES and os.environ.get("VAFT_RUN_OFT_DIVERTED") != "1":
+        raise RuntimeError("Set VAFT_RUN_OFT_DIVERTED=1 to run calc_sauter_fc")
+
+
 def _native(convention, case):
+    _check_opt_in(case)
     import OpenFUSIONToolkit as oft
 
     if oft.__version__ != "26.9":
         raise RuntimeError(f"Requires OFT 26.9, found {oft.__version__}")
     eq, iterations, wall = _solve(convention)
     state = _qualify(eq, iterations, wall)
-    refs = _references(eq)
+    sauter = case in SAUTER_CASES
+    refs = _sauter_references(eq) if sauter else _references(eq)
     report = {
         "version": oft.__version__,
         "convention": eq.psi_convention,
         "case": case,
         "state": state,
         "contours": [dict(s=s, **ref) for s, ref in refs.items()],
-        "get_q": sample(eq, case, refs),
     }
+    if sauter:
+        report["calc_sauter_fc"] = sample_sauter(eq, case, refs)
+    else:
+        report["get_q"] = sample(eq, case, refs)
     Path("report.json").write_text(json.dumps(report, allow_nan=False))
     print(SUCCESS, flush=True)
 
 
 def probe(convention, case):
     """Isolate individual calls, including endpoints that might STOP Fortran."""
+    _check_opt_in(case)
     with tempfile.TemporaryDirectory() as work:
         env = dict(
             os.environ,
@@ -313,4 +516,5 @@ if __name__ == "__main__":
     if sys.argv[1:2] == ["--child"]:
         _native(int(sys.argv[2]), sys.argv[3])
     else:
-        print(json.dumps([probe(c, case) for case in CASES for c in (0, 1)], allow_nan=False))
+        cases = SAUTER_CASES if sys.argv[1:] == ["--sauter"] else CASES
+        print(json.dumps([probe(c, case) for case in cases for c in (0, 1)], allow_nan=False))
