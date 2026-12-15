@@ -400,7 +400,8 @@ def _axis_of(stats: Mapping[str, Any]) -> Optional[tuple[float, float]]:
 class FreeBoundaryScan:
     """Materialized scan: inspect ``.cases``, then ``.run()`` or ``.dry_run()``.
 
-    Resuming re-solves legacy cases without ``mesh_sha256`` once.
+    Resume re-solves legacy cases missing ``mesh_sha256`` or a boolean
+    ``continuation`` request once. A cold start can occur in either mode.
     The mesh must remain unchanged throughout the run.
     """
 
@@ -603,8 +604,11 @@ class FreeBoundaryScan:
         if (case.workdir / CASE_EXPORT_MARKER).exists():
             return False
 
-        # The config hash omits the hold selection and ODS-derived inputs.
+        # The config hash omits continuation, the hold selection and ODS-derived inputs.
         if payload.get("config_sha256") != case.config_sha:
+            return False
+        continuation = payload.get("continuation")
+        if type(continuation) is not bool or continuation != self.continuation:
             return False
         if not _matches_prescription(payload.get("held"), self.held):
             return False
@@ -688,9 +692,10 @@ class FreeBoundaryScan:
     def dry_run(self) -> FreeBoundaryScanResult:
         """Materialize case directories and manifests without solving.
 
-        Report recorded status only for matching configurations, mesh content,
-        resolved limiter, shot, time, holds, prescribed targets and F0. Preserve scan and
-        case manifests, writing a separate preview when the scan manifest exists.
+        Report recorded status only for matching configurations, continuation
+        mode, mesh content, resolved limiter, shot, time, holds, prescribed
+        targets and F0. Preserve existing scan and case manifests, writing a
+        separate preview when the scan manifest exists.
         """
         mesh = self.base_inputs.mesh_file
         mesh_sha256 = _mesh_sha256(mesh) if mesh.is_file() else None
@@ -737,6 +742,7 @@ class FreeBoundaryScan:
             "config_sha256": case.config_sha,
             "mesh_sha256": mesh_sha256,
             "limiter_sha256": _limiter_sha256(self.base_inputs.geometry["limiter"]),
+            "continuation": self.continuation,
             "requested": case.requested,
             "commanded_currents_A": case.commanded,
             "held": self.held,
@@ -1162,8 +1168,9 @@ def scan(
     ``hold`` selects prescribed quantities to record. It does not change the
     solver targets. For a pure-pressure table (zero FF'), use e.g.
     ``hold=("pax", "profile_shape")`` because Ip is not prescribed. Resume
-    requires matching case configuration, resolved shot and time, F0, holds
-    and all prescribed targets, including targets omitted from ``hold``.
+    requires matching case configuration, continuation mode, resolved shot
+    and time, F0, holds and all prescribed targets, including targets omitted
+    from ``hold``.
     """
     if config is None:
         raise ValueError(

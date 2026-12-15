@@ -921,6 +921,64 @@ def _assert_middle_reruns_once(scan, first, calls):
         assert [c[1] for c in calls if c[0] == "save_eqdsk"] == [str(middle.gfile)] * solves
 
 
+@pytest.mark.parametrize("continuation", [False, True])
+def test_switching_continuation_invalidates_every_case_once(tmp_path, monkeypatch, continuation):
+    calls, _ = make_fake_oft(monkeypatch)
+    original = _scan(tmp_path, continuation=not continuation)
+    for case in original.dry_run().cases:
+        assert json.loads(case.manifest.read_text())["continuation"] is original.continuation
+    first = original.run()
+    changed = _scan(tmp_path, continuation=continuation)
+    assert [c.config_sha for c in changed.cases] == [c.config_sha for c in original.cases]
+
+    calls.clear()
+    dry = _preview_preserving_artifacts(changed, first)
+    assert all(c.status is fb.CaseStatus.PENDING and c.manifest is None for c in dry.cases)
+    preview = json.loads(dry.manifest.read_text())
+    assert preview["continuation"] is continuation
+    assert [c["status"] for c in preview["cases"]] == ["pending"] * 3
+    assert not calls
+
+    result = changed.run(resume=True)
+    names = [call[0] for call in calls]
+    assert names.count("solve") == 3
+    assert names.count("init_psi") == (1 if continuation else 3)
+    assert json.loads(result.manifest.read_text())["continuation"] is continuation
+    for i, case in enumerate(result.cases):
+        payload = json.loads(case.manifest.read_text())
+        assert payload["continuation"] is continuation
+        expected = result.cases[i - 1].case_id if continuation and i else None
+        assert payload["continuation_from"] == case.continuation_from == expected
+
+    calls.clear()
+    assert len(_preview_preserving_artifacts(changed, result).succeeded) == 3
+    assert len(changed.run(resume=True).succeeded) == 3
+    assert not any(call[0] == "solve" for call in calls)
+
+
+@pytest.mark.parametrize("continuation, evidence", [
+    (True, {}), (False, {}), (True, {"continuation": None}),
+    (True, {"continuation": 1}), (False, {"continuation": 0}),
+    (True, {"continuation": "true"}), (False, {"continuation": "false"}),
+])
+def test_invalid_continuation_reruns_only_affected_case(tmp_path, monkeypatch, continuation, evidence):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, continuation=continuation)
+    first = scan.run()
+    manifest = first.cases[1].manifest
+    payload = json.loads(manifest.read_text())
+    payload.pop("continuation", None)
+    payload.update(evidence)
+    manifest.write_text(json.dumps(payload))
+
+    _assert_middle_reruns_once(scan, first, calls)
+    # A resumed predecessor provides no live flux, even with continuation enabled.
+    repaired = json.loads(manifest.read_text())
+    assert repaired["continuation"] is continuation
+    assert repaired["continuation_from"] is None
+    assert repaired["continuation_break"] is continuation
+
+
 def test_resume_defaults_for_absent_legacy_case_fields(tmp_path, monkeypatch):
     calls, _ = make_fake_oft(monkeypatch)
     scan = _scan(tmp_path)
