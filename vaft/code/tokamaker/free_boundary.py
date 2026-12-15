@@ -741,9 +741,25 @@ class FreeBoundaryScan:
                 result.solver_x_points = solver_xp
                 result.solver_diverted = None if diverted is None else bool(diverted)
                 gfile = case.workdir / f"g{shot:06d}.{ctime:05d}"
+                try:
+                    before = None if self.config.eqdsk_validate_lcfs else gfile.stat()
+                except FileNotFoundError:
+                    before = None
                 digest = _save_eqdsk(mygs, gfile, self.config, f"# {shot} {ctime}ms")
-                if not gfile.is_file() or gfile.stat().st_size == 0:
+                after = gfile.stat() if gfile.is_file() else None
+                if after is None or after.st_size == 0:
                     raise RuntimeError(f"OFT did not write a nonempty g-file at {gfile}")
+                # Coarse timestamps can hide a real rewrite. Fail conservatively
+                # when unchanged. Metadata changes do not prove content integrity.
+                if (
+                    before is not None
+                    and before.st_dev == after.st_dev
+                    and before.st_ino == after.st_ino
+                    and before.st_size == after.st_size
+                    and before.st_mtime_ns == after.st_mtime_ns
+                    and before.st_ctime_ns == after.st_ctime_ns
+                ):
+                    raise RuntimeError(f"Unchanged g-file at {gfile}, cannot confirm freshness")
                 report = classify_boundary(gfile, **self.classify_kwargs)
                 result.gfile = gfile
                 result.topology = report.to_dict()

@@ -2,6 +2,7 @@
 
 import hashlib
 import json
+import os
 import sys
 from dataclasses import asdict, replace
 from pathlib import Path
@@ -802,6 +803,41 @@ def test_fresh_unchecked_scan_requires_nonempty_gfile(tmp_path, monkeypatch, out
     assert following.ok and following.gfile == paths[1]
     assert following.gfile.stat().st_size > 0
     assert not outputs._lcfs_record(following.gfile).exists()
+
+
+def test_unchecked_scan_retries_noop_but_accepts_identical_rewrite(tmp_path, monkeypatch):
+    fake = _fake_exports(monkeypatch, -12, -12)
+    scan = _scan(tmp_path, monkeypatch, TokaMakerConfig())
+    first, second = scan.run().cases
+    assert first.ok and second.ok
+    prior = {case.gfile: case.gfile.read_bytes() for case in (first, second)}
+    for path in prior:
+        os.utime(path, (1_600_000_000, 1_600_000_000))
+    paths = []
+
+    def export(self, filename, **kwargs):
+        path = Path(filename)
+        paths.append(path)
+        if len(paths) > 1:
+            path.write_bytes(prior[path])
+            os.utime(path, (1_600_000_010, 1_600_000_010))
+
+    fake.save_eqdsk = export
+    failed, rewritten = scan.run(resume=False).cases
+    assert paths == [first.gfile, second.gfile]
+    record = json.loads(failed.manifest.read_text())
+    assert not failed.ok and record["status"] == "failed"
+    assert "freshness" in failed.error and record["error"] == failed.error
+    assert failed.gfile is None and record["gfile"] is None
+    assert record["gs_converged"] is True
+    assert failed.achieved["Ip"] == record["achieved"]["Ip"] == 51000
+    assert first.gfile.read_bytes() == prior[first.gfile]
+    assert rewritten.ok and rewritten.gfile == second.gfile
+    assert rewritten.gfile.read_bytes() == prior[second.gfile]
+
+    retried, resumed = scan.run(resume=True).cases
+    assert paths == [first.gfile, second.gfile, first.gfile]
+    assert retried.ok and resumed.ok
 
 
 def test_unchecked_scan_preview_skips_lcfs_validation(tmp_path, monkeypatch):
