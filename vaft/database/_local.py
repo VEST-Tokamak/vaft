@@ -7,7 +7,7 @@ content-based detector so callers never have to pre-classify a local artifact.
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, suppress
 from dataclasses import dataclass, replace
 import gzip
 from pathlib import Path
@@ -449,7 +449,8 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
             # `__enter__` raising means `__exit__` never runs, and the scratch
             # tree below has no finalizer of its own, so it would survive for
             # the life of the machine. Release what was already acquired.
-            self.close()
+            with suppress(Exception):
+                self.close()
             raise
 
     def _open(self) -> "IMASHandle":
@@ -509,22 +510,35 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
         return ods
 
     def close(self) -> None:
-        if self._entry is not None:
-            self._entry.__exit__(None, None, None)
-            self._entry = None
-        if self._temporary is not None:
+        # Detach first so even a failed or reentrant exit cannot run twice.
+        entry, temporary = self._entry, self._temporary
+        self._entry = self._temporary = None
+        try:
+            if entry is not None:
+                entry.__exit__(None, None, None)
+        except BaseException:
+            # A removal error must not mask the backend failure or interrupt.
+            if temporary is not None:
+                with suppress(Exception):
+                    remove_directory(temporary)
+            raise
+        if temporary is not None:
             # Not TemporaryDirectory.cleanup(): imas_core's HDF5 backend keeps
             # large IDS files open after DBEntry.close() returns, and Windows
             # refuses to unlink an open file. Closing the handle is what this
             # method promises; reclaiming the scratch space is best-effort.
-            remove_directory(self._temporary)
-            self._temporary = None
+            remove_directory(temporary)
 
     def __enter__(self) -> "IMASHandle":
         return self.open()
 
     def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close()
+        if exc_type is None:
+            self.close()
+        else:
+            # Keep the body's traceback, but let cleanup interrupts propagate.
+            with suppress(Exception):
+                self.close()
 
 
 def open_imas(
