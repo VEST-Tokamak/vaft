@@ -2,6 +2,12 @@
 
 VAFT_RUN_OFT_LCFS=1 python -B -m pytest -qs test/test_tokamaker_native_lcfs_controls.py
 Each solve requires OFT installed in the interpreter used with python -I.
+
+On the local OFT 26.9 build, a +0.007 Wb/rad shift gave zero LCFS PPRIME
+and FFPRIM despite nonzero native derivatives at exactly psi_n=1. The
+roundoff residual is diagnostic only. Which offsets expose the failure
+can vary by build and platform. The COCOS 2 sign checks describe OFT's
+export of this fixture.
 """
 
 import math
@@ -24,6 +30,9 @@ MESH_RTOL = 5e-4
 # OFT 26.9 output is consistent with float32 rounding before E16.9
 # (323616.16191 A becomes 323616.156 A). Keep zero comparisons exact.
 FILE_RTOL = 2**-24 + 5e-9
+# The same-mesh re-solve differed by up to 2.58e-10 Wb/rad at +0.007
+# on OFT 26.9. Allow several times that for solver and mesh variation.
+GAUGE_ATOL = 2e-9
 
 
 def _check_export(case):
@@ -41,7 +50,9 @@ def _check_export(case):
     from vaft.code.tokamaker.profiles import TokaMakerProfiles
     from vaft.data.eqdsk import read_geqdsk
 
-    print(f"OFT {getattr(oft, '__version__', 'unknown')} {case}")
+    version = getattr(oft, "__version__", "unknown")
+    print(f"OFT {version} {case}")
+    case, _, offset = case.partition("+")
     gs = TokaMaker(oft.OFT_env(nthreads=1, unique_tempfiles="local_dir", quiet=True))
     gs.psi_convention = 0
     gs.settings.free_boundary = False
@@ -70,45 +81,99 @@ def _check_export(case):
     eq = gs.solve()
 
     grid = np.linspace(0.0, 1.0, N)
-    psi_n, f, fp, _, pp = eq.get_profiles(psi=grid.copy())
-    np.testing.assert_array_equal(psi_n, grid)
-    ffp = f * fp
-    ip = eq.get_globals()[0]
-    print(f"Native Ip={ip} A, last two mu0 P'={MU0 * pp[-2:]}, FF'={ffp[-2:]}")
 
-    # With truncate_eq=False the q tracing pad leaves the source grid intact.
-    path = "lcfs.geqdsk"
-    eq.save_eqdsk(
-        path, nr=N, nz=N, rbounds=np.array([0.7, 1.23]), zbounds=np.array([-0.26, 0.26]),
-        rcentr=1.0, lcfs_pad=0.01, truncate_eq=False, cocos=2,
-    )
-    raw = read_eqdsk(path)  # OFT fixed-width reader, independent of VAFT
-    g = read_geqdsk(path)
-    print(f"COCOS 2 CURRENT={raw['ip']} A, PPRIME={raw['pprime'][-2:]}, FFPRIM={raw['ffprim'][-2:]}")
-    assert (g["NW"], g["NH"]) == (N, N)
-    assert g["SIMAG"] < g["SIBRY"]
-    assert math.isfinite(ip) and ip > 0
-    assert math.isclose(raw["ip"], ip, rel_tol=FILE_RTOL), (raw["ip"], ip)
-    assert g["CURRENT"] == raw["ip"]
-    # COCOS 2 reverses native flux and its derivatives, preserving Ip.
-    for key, native in (("pprime", pp), ("ffprim", ffp)):
-        np.testing.assert_allclose(raw[key][-2:], -native[-2:], rtol=FILE_RTOL, atol=0)
-        np.testing.assert_array_equal(g[key.upper()], raw[key])
+    def record(solved, stem, shift, iterations=None):
+        psi_n, f, fp, p, pp = (a.copy() for a in solved.get_profiles(psi=grid.copy()))
+        ffp = f * fp
+        ip = float(solved.get_globals()[0])
+        state = dict(
+            psi=solved.get_psi(False).copy(), bounds=solved.psi_bounds.copy(),
+            ip=ip, psi_n=psi_n, f=f, p=p, pp=pp, ffp=ffp,
+        )
+        edge, axis = state["bounds"]
+        residual = axis - (axis - edge) - edge
+        print(f"OFT {version} offset={shift:+g} Wb/rad edge={edge:.17g} axis={axis:.17g} "
+              f"axis-(axis-edge)-edge={residual:.17g} iterations={iterations}")
+        print(f"Native Ip={ip} A, P'={pp[-2:].tolist()}, FF'={ffp[-2:].tolist()}")
+        if offset:
+            np.savez(f"{stem}.npz", **state, shift=shift, version=str(version))
 
-    # Flat has a special exact-edge zero. Constant linterp retains both
-    # slopes there. Tapering FF' changes the equilibrium and only FF' vanishes.
-    edge = 0.0 if case == "flat" else 1.0
-    np.testing.assert_allclose(MU0 * pp[-2:], [1.0, edge], rtol=1e-12, atol=0)
-    if case == "taper-ffprime":
-        np.testing.assert_allclose(ffp[-2:], 1.0 - grid[-2:], rtol=1e-12, atol=0)
-    else:
-        np.testing.assert_allclose(ffp[-2:], [1.0, edge], rtol=1e-12, atol=0)
-        assert math.isclose(raw["ip"], IP_A, rel_tol=MESH_RTOL), (raw["ip"], IP_A)
+        # With truncate_eq=False the q tracing pad leaves the source grid intact.
+        path = f"{stem}.geqdsk"
+        solved.save_eqdsk(
+            path, nr=N, nz=N, rbounds=np.array([0.7, 1.23]), zbounds=np.array([-0.26, 0.26]),
+            rcentr=1.0, lcfs_pad=0.01, truncate_eq=False, cocos=2,
+        )
+        raw = read_eqdsk(path)  # OFT fixed-width reader, independent of VAFT
+        print(f"COCOS 2 CURRENT={raw['ip']} A, PPRIME={raw['pprime'][-2:].tolist()}, "
+              f"FFPRIM={raw['ffprim'][-2:].tolist()}")
+        return state, raw, read_geqdsk(path)
+
+    before, raw, g = record(eq, "lcfs", 0.0)
+    records = [(before, raw, g)]
+    if offset:
+        shift = float(offset)
+        gs.set_psi(before["psi"] + shift, update_bounds=True)
+        # Refresh the source profiles before sampling or exporting the new gauge.
+        eq, its = gs.solve(return_its=True)
+        after, raw, g = record(eq, "shifted", shift, its)
+        records.append((after, raw, g))
+        delta = after["psi"] - shift - before["psi"]
+        print(f"Max nodal gauge error={np.max(np.abs(delta)):.17g} Wb/rad")
+
+    # Establish reader agreement for both derivatives before checking either
+    # against the solver, including when the exported endpoint is defective.
+    for _, raw, g in records:
+        assert (g["NW"], g["NH"]) == (N, N)
+        assert g["SIMAG"] < g["SIBRY"]
+        assert g["CURRENT"] == raw["ip"]
+        for key in ("pprime", "ffprim"):
+            np.testing.assert_array_equal(g[key.upper()], raw[key])
+
+    if offset:
+        assert 0 < its <= gs.settings.maxits
+        for key in ("psi", "bounds"):
+            np.testing.assert_allclose(
+                after[key] - shift, before[key], rtol=0, atol=GAUGE_ATOL, equal_nan=False,
+            )
+        # A 2e-9 flux error is ~6.4e-8 of the 1/32 span. Allow that scale
+        # for Ip and propagate errors at both ends via P'=1/mu0 and F'=1/F.
+        assert math.isclose(after["ip"], before["ip"], rel_tol=1e-7, abs_tol=0)
+        np.testing.assert_allclose(after["p"], before["p"], rtol=0, atol=2 * GAUGE_ATOL / MU0)
+        np.testing.assert_allclose(after["f"], before["f"], rtol=0, atol=GAUGE_ATOL)
+
+    for state, raw, _ in records:
+        np.testing.assert_array_equal(state["psi_n"], grid)
+        ip, pp, ffp = state["ip"], state["pp"], state["ffp"]
+        assert math.isfinite(ip) and ip > 0
+        assert math.isclose(raw["ip"], ip, rel_tol=FILE_RTOL), (raw["ip"], ip)
+        if offset:
+            for values in state.values():
+                assert np.isfinite(values).all()
+
+        # Flat has a special exact-edge zero. Constant linterp retains both
+        # slopes there. Tapering FF' changes the equilibrium and only FF' vanishes.
+        edge = 0.0 if case == "flat" else 1.0
+        np.testing.assert_allclose(MU0 * pp[-2:], [1.0, edge], rtol=1e-12, atol=0)
+        if case == "taper-ffprime":
+            np.testing.assert_allclose(ffp[-2:], 1.0 - grid[-2:], rtol=1e-12, atol=0)
+        else:
+            np.testing.assert_allclose(ffp[-2:], [1.0, edge], rtol=1e-12, atol=0)
+            assert math.isclose(raw["ip"], IP_A, rel_tol=MESH_RTOL), (raw["ip"], IP_A)
+
+        # OFT COCOS 2 reverses native flux and its derivatives, preserving Ip.
+        np.testing.assert_allclose(
+            [raw["pprime"][-2:], raw["ffprim"][-2:]], [-pp[-2:], -ffp[-2:]],
+            rtol=FILE_RTOL, atol=0, equal_nan=False,
+        )
 
 
 @pytest.mark.slow
 @pytest.mark.skipif(not ENABLED, reason="Set VAFT_RUN_OFT_LCFS=1 to run native OFT solves")
-@pytest.mark.parametrize("case", ["flat", "constant-linterp", "taper-ffprime"])
+@pytest.mark.parametrize("case", [
+    "flat", "constant-linterp", "taper-ffprime",
+    "constant-linterp+0.005", "constant-linterp+0.007", "constant-linterp+0.012",
+])
 def test_native_lcfs_export(tmp_path, case):
     env = os.environ.copy()
     for name in (
@@ -129,6 +194,7 @@ def test_native_lcfs_export(tmp_path, case):
         output = (exc.stdout or b"").decode(errors="replace")
         pytest.fail(f"OFT timed out after {exc.timeout} s\n{output}")
     output = result.stdout.decode(errors="replace")
+    (tmp_path / "oft.log").write_text(output, encoding="utf-8")
     # A Fortran STOP can return zero before the checks complete.
     if result.returncode != 0 or SUCCESS not in output.splitlines():
         pytest.fail(f"OFT checks failed or incomplete (exit {result.returncode})\n{output}")
