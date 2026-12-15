@@ -184,6 +184,34 @@ def _value_slug(value: float) -> str:
     return re.sub(r"[^0-9a-zA-Z+.-]", "", f"{value:g}").replace("+", "")
 
 
+def _coerce_scan_scalar(raw: Any, label: str) -> float:
+    """Coerce real scalars. An absolute command can replace a nonfinite baseline."""
+    if isinstance(raw, np.ndarray):
+        if raw.ndim != 0 or np.ma.is_masked(raw):
+            raise ValueError(f"{label} must be an unmasked scalar")
+        raw = raw[()]
+    if isinstance(raw, (bool, np.bool_)):
+        raise ValueError(f"{label} must not be a boolean")  # noqa: TRY004
+    if isinstance(raw, (complex, np.complexfloating)):
+        raise ValueError(f"{label} must be real")  # noqa: TRY004
+    try:
+        return float(raw)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be representable as a finite float") from exc
+
+
+def _parse_explicit_currents(currents: Mapping[str, float]) -> dict[str, float]:
+    if not isinstance(currents, Mapping):
+        raise ValueError("config.coil_currents must be a mapping")  # noqa: TRY004
+    normalized = {}
+    for name, raw in currents.items():
+        coil = str(name).upper()
+        if coil in normalized:
+            raise ValueError(f"Duplicate coil {coil!r} in config.coil_currents")
+        normalized[coil] = _coerce_scan_scalar(raw, f"config.coil_currents[{coil!r}]")
+    return normalized
+
+
 def _case_id(index: int, requested: Mapping[str, Mapping[str, float]]) -> str:
     parts = [
         f"{coil}_{mode.split('_')[0]}_{_value_slug(value)}"
@@ -195,7 +223,12 @@ def _case_id(index: int, requested: Mapping[str, Mapping[str, float]]) -> str:
 
 def _parse_controls(controls: Mapping[str, Mapping[str, Sequence[float]]]) -> tuple[CoilControl, ...]:
     axes = []
+    seen = set()
     for coil, spec in controls.items():
+        coil = str(coil).upper()
+        if coil in seen:
+            raise ValueError(f"Duplicate control axis for coil {coil!r}")
+        seen.add(coil)
         if not isinstance(spec, Mapping) or len(spec) != 1:
             raise ValueError(
                 f"Control for coil {coil!r} must be a single-entry mapping "
@@ -207,10 +240,24 @@ def _parse_controls(controls: Mapping[str, Mapping[str, Sequence[float]]]) -> tu
                 f"Unknown control mode {mode!r} for coil {coil!r}; "
                 f"valid modes: {', '.join(CONTROL_MODES)}"
             )
-        values = tuple(float(v) for v in values)
-        if not values:
+        if isinstance(values, (str, bytes, bytearray, memoryview, Mapping)):
+            raise ValueError(  # noqa: TRY004 - scan validation consistently raises ValueError
+                f"Control for coil {coil!r} cannot use text, bytes or a mapping as values"
+            )
+        try:
+            iterator = iter(values)
+        except TypeError as exc:
+            raise ValueError(f"Control for coil {coil!r} requires an iterable of values") from exc
+        parsed = []
+        for index, raw in enumerate(iterator):
+            label = f"Control {mode}[{index}] for coil {coil!r}"
+            value = _coerce_scan_scalar(raw, label)
+            if not np.isfinite(value):
+                raise ValueError(f"{label} must be finite")
+            parsed.append(value)
+        if not parsed:
             raise ValueError(f"Control for coil {coil!r} has no values")
-        axes.append(CoilControl(coil=str(coil).upper(), mode=mode, values=values))
+        axes.append(CoilControl(coil=coil, mode=mode, values=tuple(parsed)))
     if not axes:
         raise ValueError("At least one coil control is required")
     return tuple(sorted(axes, key=lambda axis: axis.coil))
@@ -272,6 +319,10 @@ class FreeBoundaryScan:
             )
         # Baseline inputs at config.time: measured coil currents + held targets.
         base_config = replace(config, workdir=workdir)
+        if base_config.coil_currents is not None:
+            base_config = replace(
+                base_config, coil_currents=_parse_explicit_currents(base_config.coil_currents)
+            )
         self.base_inputs: TokaMakerInputs = prepare_tokamaker_inputs(ods, base_config)
         self.baseline_currents: dict[str, float] = dict(self.base_inputs.coil_currents)
         for axis in self.axes:
@@ -351,6 +402,12 @@ class FreeBoundaryScan:
             commanded = dict(self.baseline_currents)
             for axis, value in point.items():
                 commanded[axis.coil] = axis.apply(self.baseline_currents[axis.coil], value)
+            for coil, current in commanded.items():
+                if not np.isfinite(current):
+                    raise ValueError(
+                        f"Commanded current for coil {coil!r} in case {index} "
+                        f"must be finite, got {current!r} A"
+                    )
             case_id = _case_id(index, requested)
             case_dir = self.workdir / case_id
             case_config = replace(
@@ -380,7 +437,11 @@ class FreeBoundaryScan:
             "continuation": self.continuation,
             "refine_on_failure": self.refine_on_failure,
             "jump_thresholds": self.jump_thresholds,
-            "baseline_currents_A": self.baseline_currents,
+            # Finite absolute commands can replace a nonfinite baseline in every case.
+            "baseline_currents_A": {
+                coil: current if np.isfinite(current) else None
+                for coil, current in self.baseline_currents.items()
+            },
             "axes": [
                 {"coil": axis.coil, "mode": axis.mode, "values": list(axis.values)}
                 for axis in self.axes
@@ -823,6 +884,10 @@ def scan(
     contact_tolerance: Optional[float] = None,
 ) -> FreeBoundaryScan:
     """Materialize a TokaMaker free-boundary PF-coil-current scan.
+
+    Coil names must be unique ignoring case within each of ``controls`` and
+    ``config.coil_currents``. All final commanded currents must be finite,
+    including those of uncontrolled coils.
 
     ``controls`` maps coil-set names (use ``TokaMakerConfig.split_coils`` for
     independent upper/lower halves) to a single ``{mode: values}`` entry with
