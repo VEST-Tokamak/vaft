@@ -607,7 +607,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     verified_dir = inputs.workdir / "verified_free"
     requested = dict(inputs.targets)
     setter_attempted = False
-    setter_failure = None
+    pre_solve_failure = None
     prescribed = None
     axis_pressure = None
     sidecar: dict[str, Any] = {
@@ -640,6 +640,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         setter_attempted = True
         mygs.set_targets(**effective_targets)
         prescribed = dict(effective_targets)
+        pre_solve_failure = "solve_not_attempted"
         _apply_profiles(oft, mygs, config, profiles)
         sidecar["targets"] = effective_targets
         sidecar["profile_mode"] = config.profile_mode
@@ -651,7 +652,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             try:
                 mygs.set_targets(Ip=seed_ip)
             except Exception:
-                setter_failure = "seed_setter_failed"
+                pre_solve_failure = "seed_setter_failed"
                 raise
         if config.init_equilibrium is not None:
             # curr_source in init_psi is an assembled FE load, not nodal J.
@@ -669,11 +670,12 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             try:
                 mygs.set_targets(**effective_targets)
             except Exception:
-                setter_failure = "restore_setter_failed"
+                pre_solve_failure = "restore_setter_failed"
                 raise
         if refinement is not None:
             from .refinement import apply_shape_refinement
             sidecar["shape_refinement"] = apply_shape_refinement(mygs, refinement)
+        pre_solve_failure = None
         mygs.solve()
 
         sidecar["converged"] = True
@@ -744,7 +746,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
 
     sidecar["target_diagnostics"] = _target_diagnostics(
         sidecar, requested, prescribed, setter_attempted=setter_attempted,
-        target_atol=target_atol, axis_pressure=axis_pressure, setter_failure=setter_failure)
+        target_atol=target_atol, axis_pressure=axis_pressure, setter_failure=pre_solve_failure)
     _write_sidecar(inputs.workdir, sidecar)
 
     result = collect_tokamaker_outputs(inputs.workdir, config)

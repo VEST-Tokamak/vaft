@@ -456,6 +456,38 @@ def test_target_reasons_take_precedence_over_solve_state(
     _unavailable(diagnostics["evidence"]["Z0"], reason)
 
 
+@pytest.mark.parametrize("stage", ["set_profiles", "init_psi", "set_isoflux"])
+def test_setup_failure_after_prescription_skips_solve(tmp_path, monkeypatch, stage):
+    calls, _ = make_fake_oft(monkeypatch)
+    error = f"{stage} failed"
+    monkeypatch.setattr(import_oft().TokaMaker, stage, Mock(side_effect=ValueError(error)),
+                        raising=False)
+    targets = {"Ip": 51000.}
+    if stage != "set_isoflux":
+        targets.update({"Z0": .01, "V0": 0.})
+    inputs = make_inputs(tmp_path, targets=targets)
+    refinement = None
+    if stage == "set_isoflux":
+        refinement = ShapeRefinement(
+            [[.3, 0.], [.4, .1], [.5, 0.], [.4, -.1]], np.empty((0, 2)),
+            inputs.coil_currents, {name: (-1000., 1000.) for name in inputs.coil_currents})
+    atol = {"Ip": 1.e6}
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path),
+                           refinement=refinement, target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    assert not result.ok and not data["converged"] and result.gfile is None
+    assert result.error == data["error"] == error
+    assert [c for c in calls if c[0] in ("set_targets", "solve", "save_eqdsk")] == [
+        ("set_targets", targets)]
+    assert diagnostics["requested"] == diagnostics["prescribed"] == targets
+    assert diagnostics["checks"] == {"Ip": "unavailable"}
+    assert diagnostics["acceptance"] == "unavailable"
+    _unavailable(diagnostics["evidence"]["Ip"], "solve_not_attempted")
+    if stage != "set_isoflux":
+        _unavailable(diagnostics["evidence"]["V0"], "solve_not_attempted")
+        _unavailable(diagnostics["evidence"]["Z0"], "overridden_by_V0")
+
+
 @pytest.mark.parametrize("atol", [None, {"Ip": 1.e6}])
 def test_failed_solve_has_no_achieved_values(tmp_path, monkeypatch, atol):
     make_fake_oft(monkeypatch, solve_error="no convergence")
@@ -569,7 +601,8 @@ def test_profile_normalization_excludes_seed_current(tmp_path, monkeypatch, atol
 
 @pytest.mark.parametrize("failure,reason", [
     ("seed", "seed_setter_failed"),
-    ("init_psi", "solve_failed"),
+    # The seed setter succeeded, but init_psi failed before the first solve.
+    ("init_psi", "solve_not_attempted"),
     ("restore", "restore_setter_failed"),
     ("solve", "solve_failed"),
 ])
