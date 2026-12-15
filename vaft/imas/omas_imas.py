@@ -774,6 +774,25 @@ def save_omas_imas(
 
     else:
         try:
+            if (
+                not new
+                and isinstance(ids, IDS)
+                and isinstance(uri, str)
+                and uri.startswith("imas:hdf5?path=")
+            ):
+                # Cache every target before imas_set uses hasattr. IDS.__getattr__
+                # otherwise treats a failed read as permission to start empty.
+                entry = ids.DBentry
+                for ds in ods.keys():
+                    occ = ids.occurrence.get(ds, ods.get("ids_properties.occurrence", 0))
+                    if occ in entry.list_all_occurrences(ds):
+                        existing = entry.get(ds, occ)
+                        if existing is None:
+                            raise OSError(f"Could not read stored {ds} occurrence {occ}")
+                    else:
+                        existing = getattr(entry.factory, ds)()
+                    setattr(ids, ds, existing)
+
             # allocate memory
             # NOTE: for how memory allocation works it is important to traverse the tree in reverse
             set_paths = []

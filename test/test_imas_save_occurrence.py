@@ -46,19 +46,94 @@ def test_ods_save_occurrences(tmp_path, target_name, selector, eq_occ, descripti
         assert description.data_entry.run == 0
 
 
-def test_hdf5_update_preserves_fields_from_selected_occurrence(tmp_path):
+@pytest.mark.parametrize(
+    ("selector", "selected"), [(0, 0), (2, 2), ({"*": 2}, 2), ({"equilibrium": 2}, 2)]
+)
+def test_hdf5_update_preserves_fields_from_selected_occurrence(tmp_path, selector, selected):
     target = tmp_path / "entry"
     for index in (0, 2):
         ods = _equilibrium(77.0)
         ods["equilibrium.ids_properties.comment"] = f"original {index}"
         vaft.imas.save(ods, target, imas_version=DD, occurrence={"equilibrium": index})
 
-    vaft.imas.save(_equilibrium(42.0), target, imas_version=DD, occurrence={"*": 2})
+    vaft.imas.save(_equilibrium(42.0), target, imas_version=DD, occurrence=selector)
 
     with imas.DBEntry(f"imas:hdf5?path={target}", "r", dd_version=DD) as entry:
-        updated = entry.get("equilibrium", 2)
-        assert updated.time_slice[0].global_quantities.ip == 42.0
-        assert updated.ids_properties.comment == "original 2"
+        for index in (0, 2):
+            stored = entry.get("equilibrium", index)
+            assert stored.time_slice[0].global_quantities.ip == (42.0 if index == selected else 77.0)
+            assert stored.ids_properties.comment == f"original {index}"
+
+
+@pytest.mark.parametrize(
+    ("selector", "index", "failed_ids", "failure"),
+    [
+        (0, 0, "equilibrium", "get"),
+        ({"*": 2}, 2, "equilibrium", "get"),
+        ({"equilibrium": 2, "magnetics": 2}, 2, "equilibrium", "attribute"),
+        (2, 2, "equilibrium", "none"),
+        ({"*": 2}, 2, "magnetics", "list"),
+        (2, 2, "magnetics", "get"),
+    ],
+)
+def test_hdf5_update_read_failure_prevents_all_puts(
+    tmp_path, monkeypatch, selector, index, failed_ids, failure
+):
+    target = tmp_path / "entry"
+    original = _equilibrium(77.0)
+    original["equilibrium.ids_properties.comment"] = "keep me"
+    original["magnetics.time"] = [1.0]
+    vaft.imas.save(original, target, imas_version=DD, occurrence=selector)
+
+    update = _equilibrium(42.0)
+    update["magnetics.time"] = [2.0]
+    get = imas.DBEntry.get
+    put = imas.DBEntry.put
+    list_occurrences = imas.DBEntry.list_all_occurrences
+    close = imas.DBEntry.close
+    injected = AttributeError("read failed") if failure == "attribute" else OSError("read failed")
+    closed = []
+    puts = []
+
+    def faulty_list(entry, name):
+        if name == failed_ids and failure == "list":
+            raise injected
+        return list_occurrences(entry, name)
+
+    def faulty_get(entry, name, occurrence=0, **kwargs):
+        if name == failed_ids and occurrence == index:
+            if failure == "none":
+                return None
+            raise injected
+        return get(entry, name, occurrence, **kwargs)
+
+    def record_put(entry, ids, occurrence=0):
+        puts.append(ids.metadata.name)
+        return put(entry, ids, occurrence)
+
+    def record_close(entry, **kwargs):
+        close(entry, **kwargs)
+        closed.append(entry)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(imas.DBEntry, "list_all_occurrences", faulty_list)
+        patch.setattr(imas.DBEntry, "get", faulty_get)
+        patch.setattr(imas.DBEntry, "put", record_put)
+        patch.setattr(imas.DBEntry, "close", record_close)
+        with pytest.raises(OSError if failure == "none" else type(injected)) as error:
+            vaft.imas.save(update, target, imas_version=DD, occurrence=selector)
+        if failure == "none":
+            assert failed_ids in str(error.value)
+        else:
+            assert error.value is injected
+        assert puts == []
+        assert len(closed) == 1
+
+    with imas.DBEntry(f"imas:hdf5?path={target}", "r", dd_version=DD) as entry:
+        stored = entry.get("equilibrium", index)
+        assert stored.time_slice[0].global_quantities.ip == 77.0
+        assert stored.ids_properties.comment == "keep me"
+        assert list(entry.get("magnetics", index).time) == [1.0]
 
 
 def test_native_hdf5_explicit_occurrence_preserves_other_data(tmp_path):
