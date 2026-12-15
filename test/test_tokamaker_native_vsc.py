@@ -1,4 +1,4 @@
-"""Native OFT free-boundary Ip + hard Z0 requests with and without isoflux.
+"""Native OFT free-boundary Ip + hard Z0 requests and the forward V0 alias.
 
 VAFT_RUN_OFT_VSC=1 python -B -m pytest -qs test/test_tokamaker_native_vsc.py
 
@@ -38,12 +38,13 @@ MIDPLANE_ATOL_M = 1e-5
 BOUNDS_A = (-4000.0, -1000.0)
 
 
-def _solve(target_z, use_vsc, inverse):
+def _solve(targets, use_vsc, inverse):
     import numpy as np
     import OpenFUSIONToolkit as oft
     from OpenFUSIONToolkit.TokaMaker import TokaMaker, meshing
 
-    print(f"OFT {oft.__version__}, Ip={IP_A} A, Z0={target_z} m, VSC={use_vsc}, isoflux={inverse}")
+    requested = ", ".join(f"{key}={value} m" for key, value in targets.items())
+    print(f"OFT {oft.__version__}, Ip={IP_A} A, requested {requested}, VSC={use_vsc}, isoflux={inverse}")
     if oft.__version__ != OFT_VERSION:
         print(UNSUPPORTED)
         raise SystemExit(UNSUPPORTED_EXIT)
@@ -74,7 +75,9 @@ def _solve(target_z, use_vsc, inverse):
     if use_vsc:
         gs.set_coil_vsc(GAINS)
     gs.set_coil_currents(dict.fromkeys(GAINS, BASE_A))
-    gs.set_targets(Ip=IP_A, Z0=target_z)
+    gs.set_targets(Ip=IP_A, **targets)
+    # OFT 26.9 gives deprecated V0 precedence even when it is exactly zero.
+    target_z = targets["V0"] if "V0" in targets else targets["Z0"]
     gs.init_psi(0.95, 0.0, 0.20, 1.0, 0.0)  # Identical midplane seed
 
     if not use_vsc:
@@ -113,7 +116,7 @@ def _solve(target_z, use_vsc, inverse):
     assert math.isfinite(normalized_spread) and normalized_spread > 0
     print(
         f"Converged in {iterations} iterations, R={r} m, Z={z} m (error {z - target_z:+.9g} m), "
-        f"Ip={ip} A (error {ip - IP_A:+.9g} A), Z0 met={abs(z - target_z) <= Z_ATOL_M}, "
+        f"Ip={ip} A (error {ip - IP_A:+.9g} A), Z target met={abs(z - target_z) <= Z_ATOL_M}, "
         f"psi spread={spread:.9g} Wb/rad, psi span={psi_span:.9g} Wb/rad, "
         f"normalized spread={normalized_spread:.9g}"
     )
@@ -167,7 +170,7 @@ def _solve(target_z, use_vsc, inverse):
     return measurements
 
 
-def _run_child(tmp_path, target_z, use_vsc, inverse):
+def _run_child(tmp_path, targets, use_vsc, inverse):
     env = os.environ.copy()
     for name in (
         "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
@@ -176,7 +179,7 @@ def _run_child(tmp_path, target_z, use_vsc, inverse):
         env[name] = "1"
     command = [
         sys.executable, "-I", "-B", "-u", "-X", "faulthandler",
-        str(Path(__file__).resolve()), str(target_z), str(int(use_vsc)), str(int(inverse)),
+        str(Path(__file__).resolve()), json.dumps(targets), str(int(use_vsc)), str(int(inverse)),
     ]
     try:
         result = subprocess.run(
@@ -209,8 +212,8 @@ pytestmark = [
 def run_case(tmp_path_factory):
     # Reuse only the measurements from the forward controls, never OFT state.
     @cache
-    def run(target_z, use_vsc, inverse=False):
-        return _run_child(tmp_path_factory.mktemp("oft"), target_z, use_vsc, inverse)
+    def run(*, use_vsc, inverse=False, **targets):
+        return _run_child(tmp_path_factory.mktemp("oft"), targets, use_vsc, inverse)
 
     return run
 
@@ -224,13 +227,31 @@ def run_case(tmp_path_factory):
     ],
 )
 def test_native_free_boundary_vsc(run_case, target_z, use_vsc):
-    run_case(target_z, use_vsc)
+    run_case(Z0=target_z, use_vsc=use_vsc)
+
+
+@pytest.mark.parametrize(
+    "targets, control_z",
+    [
+        pytest.param({"V0": DZ_M}, DZ_M, id="v0-up"),
+        pytest.param({"Z0": DZ_M, "V0": 0.0}, 0.0, id="zero-v0-overrides-z0"),
+    ],
+)
+def test_native_forward_v0_alias(run_case, targets, control_z):
+    control = run_case(Z0=control_z, use_vsc=True)
+    alias = run_case(use_vsc=True, **targets)
+    # On the same mesh, require agreement to the forward 1 um tolerance.
+    assert abs(alias["z"] - control["z"]) <= Z_ATOL_M
+    # A ~30 A change over 5 mm gives ~0.006 A for 1 um. Allow 0.05 A
+    # for numerical variation, well below 1% of the forward response.
+    for name in ("upper", "lower"):
+        assert abs(alias[name] - control[name]) <= 0.05
 
 
 def test_native_inverse_isoflux_vsc(run_case):
-    forward = [run_case(z, True) for z in (DZ_M, -DZ_M)]
-    centered = run_case(0.0, True)
-    inverse = [run_case(z, True, inverse=True) for z in (DZ_M, -DZ_M)]
+    forward = [run_case(Z0=z, use_vsc=True) for z in (DZ_M, -DZ_M)]
+    centered = run_case(Z0=0.0, use_vsc=True)
+    inverse = [run_case(Z0=z, use_vsc=True, inverse=True) for z in (DZ_M, -DZ_M)]
     for control, fit in zip(forward, inverse):
         print(
             f"Forward Z={control['z']:+.9g} m: raw spread reduction "
@@ -259,6 +280,6 @@ def test_native_inverse_isoflux_vsc(run_case):
 
 
 if __name__ == "__main__" and ENABLED:
-    result = _solve(float(sys.argv[1]), bool(int(sys.argv[2])), bool(int(sys.argv[3])))
+    result = _solve(json.loads(sys.argv[1]), bool(int(sys.argv[2])), bool(int(sys.argv[3])))
     print(RESULT + json.dumps(result, allow_nan=False))
     print(SUCCESS)
