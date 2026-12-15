@@ -8,8 +8,10 @@ the tables preserve shape, while Ip and relative axis pressure set the scales.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from inspect import getattr_static
+from typing import Any
 
 import numpy as np
 
@@ -163,18 +165,42 @@ def _diagnostic_vector(name, values, shape):
     return vector
 
 
+def _diagnostic_psi_convention(solver) -> int:
+    """Use the equilibrium that handles get_profiles, even if its parent changed."""
+    # Probe statically so legacy doubles such as Mock cannot invent attributes.
+    missing = object()
+    has_equilibrium_attr = getattr_static(solver, "_tMaker_equil", missing) is not missing
+    equilibrium = solver._tMaker_equil if has_equilibrium_attr else None
+    owner = solver if equilibrium is None else equilibrium
+    if getattr_static(owner, "psi_convention", missing) is missing:
+        if not has_equilibrium_attr:
+            return 0
+        raise ValueError("missing psi_convention for get_profiles")
+    convention = owner.psi_convention
+    # bool and timedelta64 inherit from int and np.integer respectively.
+    if (isinstance(convention, (bool, np.timedelta64)) or not isinstance(convention, (int, np.integer))
+            or convention not in (0, 1)):
+        raise ValueError("get_profiles psi_convention must be integer 0 or 1")
+    return int(convention)
+
+
 def source_profile_diagnostics(solver, profiles: TokaMakerProfiles) -> dict[str, Any]:
-    """Snapshot requested shapes and realized sources on the exact requested grid."""
-    grid = profiles.psi_n
-    result = solver.get_profiles(grid.copy())
+    """Sample in native coordinates and report sources in axis-to-LCFS order."""
+    grid = profiles.psi_n.copy()
+    native_grid = np.ascontiguousarray(grid, dtype=np.float64)
+    if _diagnostic_psi_convention(solver) == 1:
+        # Only the normalized locations change. Dimensional derivatives keep their signs.
+        native_grid = 1.0 - native_grid
+    # OFT can return the request itself. Keep the expected coordinates independent.
+    result = solver.get_profiles(native_grid.copy())
     try:
         x, f, fp, pressure, pp = result
     except (TypeError, ValueError) as exc:
         raise ValueError("get_profiles must return 5 vectors (psi_n, F, Fprime, pressure, pprime)") from exc
 
     x = _diagnostic_vector("psi_n", x, grid.shape)
-    if not np.array_equal(x, grid):
-        raise ValueError("get_profiles psi_n must exactly match the requested grid")
+    if not np.array_equal(x, native_grid):
+        raise ValueError("get_profiles psi_n must exactly match the requested native grid")
     f = _diagnostic_vector("F", f, grid.shape)
     fp = _diagnostic_vector("Fprime", fp, grid.shape)
     pressure = _diagnostic_vector("pressure", pressure, grid.shape)
@@ -190,7 +216,7 @@ def source_profile_diagnostics(solver, profiles: TokaMakerProfiles) -> dict[str,
     if np.any((ffp == 0) & (f != 0) & (fp != 0)):
         raise ValueError("get_profiles F*Fprime underflowed to zero on the requested grid")
 
-    return {"psi_n": x, "requested_native_pprime": profiles.pprime.copy(),
+    return {"psi_n": grid, "requested_native_pprime": profiles.pprime.copy(),
             "requested_native_ffprime": profiles.ffprime.copy(),
             "realized_native_pprime": pp, "realized_native_ffprime": ffp,
             "realized_pressure_Pa": pressure,

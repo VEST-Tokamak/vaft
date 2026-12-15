@@ -1,5 +1,6 @@
 """Offline contracts for the adapter's source profile diagnostics."""
 
+from types import SimpleNamespace
 from unittest.mock import Mock
 
 import numpy as np
@@ -62,8 +63,75 @@ def test_nonuniform_grid_native_values_and_snapshot_lifetime(profiles, solver):
         np.testing.assert_array_equal(diagnostics[name], value)
 
 
+@pytest.mark.parametrize("convention", [0, 1])
+@pytest.mark.parametrize("active", [False, True])
+def test_sample_physical_locations_in_native_convention(solver, convention, active):
+    grid = np.array([0.0, 0.05, 0.23, 0.55, 0.81, 1.0])
+    profiles = TokaMakerProfiles(grid.copy(), 1 - grid, grid - 0.5, 571.61277554)
+    if active:
+        solver.psi_convention = 1 - convention  # Stale parent after equilibrium creation.
+        solver._tMaker_equil = SimpleNamespace(psi_convention=np.int64(convention))
+    else:
+        solver.psi_convention = convention
+
+    def sample(request):
+        np.testing.assert_array_equal(request, grid if convention == 0 else 1.0 - grid)
+        assert not np.shares_memory(request, profiles.psi_n)
+        x = request if convention == 0 else 1.0 - request
+        return request, 2 + x, x - 0.5, profiles.axis_pressure_Pa * (1 - x), -3 + x
+
+    solver.get_profiles.side_effect = sample
+    diagnostics = source_profile_diagnostics(solver, profiles)
+    solver.get_profiles.call_args.args[0].fill(-1)
+    np.testing.assert_array_equal(profiles.psi_n, grid)
+    profiles.psi_n.fill(-2)
+    np.testing.assert_array_equal(diagnostics["psi_n"], grid)
+    np.testing.assert_allclose(diagnostics["realized_pressure_Pa"], profiles.axis_pressure_Pa * (1 - grid))
+    np.testing.assert_allclose(diagnostics["realized_native_pprime"], -3 + grid)
+    np.testing.assert_allclose(diagnostics["realized_native_ffprime"], (2 + grid) * (grid - 0.5))
+
+
+def test_no_active_equilibrium_uses_direct_convention_and_contiguous_doubles(profiles, solver):
+    solver._tMaker_equil = None
+    solver.psi_convention = 1
+    grid = np.repeat(profiles.psi_n.astype(np.float32), 2)[::2]
+    profiles = TokaMakerProfiles(grid, profiles.pprime, profiles.ffprime, profiles.axis_pressure_Pa)
+    expected = 1.0 - grid.astype(np.float64)
+    solver.get_profiles.return_value[0] = expected
+    diagnostics = source_profile_diagnostics(solver, profiles)
+    (request,) = solver.get_profiles.call_args.args
+    assert request.dtype == np.float64 and request.flags.c_contiguous
+    np.testing.assert_array_equal(request, expected)
+    np.testing.assert_array_equal(diagnostics["psi_n"], grid)
+
+
+@pytest.mark.parametrize("active", [False, True])
+@pytest.mark.parametrize(
+    "invalid", [None, False, True, np.bool_(True), -1, 2, 1.0, "1", np.array([1]), np.timedelta64(1, "s")]
+)
+def test_reject_invalid_convention_before_sampling(profiles, solver, active, invalid):
+    if active:
+        solver.psi_convention = 0
+        solver._tMaker_equil = SimpleNamespace(psi_convention=invalid)
+    else:
+        solver.psi_convention = invalid
+    with pytest.raises(ValueError, match="psi_convention"):
+        source_profile_diagnostics(solver, profiles)
+    solver.get_profiles.assert_not_called()
+
+
+def test_missing_active_convention_does_not_fall_back_to_parent(profiles, solver):
+    solver.psi_convention = 0
+    solver._tMaker_equil = Mock()
+    with pytest.raises(ValueError, match="psi_convention"):
+        source_profile_diagnostics(solver, profiles)
+    solver.get_profiles.assert_not_called()
+
+
+@pytest.mark.parametrize("convention", [0, 1])
 @pytest.mark.parametrize("alias", [False, True])
-def test_reject_changed_grid_even_if_solver_mutates_and_echoes_request(profiles, solver, alias):
+def test_reject_changed_grid_even_if_solver_mutates_and_echoes_request(profiles, solver, alias, convention):
+    solver.psi_convention = convention
     original = profiles.psi_n.copy()
     values = solver.get_profiles.return_value
 
