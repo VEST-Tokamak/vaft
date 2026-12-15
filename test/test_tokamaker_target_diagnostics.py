@@ -12,7 +12,7 @@ from tokamaker_fakes import make_fake_oft, make_inputs
 from vaft.code.tokamaker import TokaMakerConfig, parse_stats_sidecar, profiles, run_tokamaker
 from vaft.code.tokamaker._oft import import_oft
 from vaft.code.tokamaker.refinement import ShapeRefinement
-from vaft.code.tokamaker.runner import _sample_axis_pressure
+from vaft.code.tokamaker.runner import _sample_axis_pressure, _target_diagnostics
 
 
 def _sidecar(path, target_atol=None):
@@ -416,6 +416,44 @@ def test_invalid_axis_pair_preserves_current_evidence(tmp_path, monkeypatch, axi
     if selected:
         assert diagnostics["checks"][selected] == "unavailable"
     assert diagnostics["acceptance"] == ("unavailable" if selected else "pass")
+
+
+@pytest.mark.parametrize("fields,reason", [
+    ({"gs_converged": None}, "solve_not_attempted"),
+    ({"gs_converged": True}, "post_solve_verification_failed"),
+    ({"gs_converged": False}, "solve_failed"),
+    ({}, "solve_failed"),
+    ({"gs_converged": 1}, "solve_failed"),
+    ({"gs_converged": "true"}, "solve_failed"),
+])
+def test_nonconverged_target_reason(fields, reason):
+    targets = {"Ip": 51000.}
+    sidecar = {"converged": False, "stats": {"Ip": 51000.}, **fields}
+    diagnostics = _target_diagnostics(
+        sidecar, targets, targets, setter_attempted=True, target_atol={"Ip": 0.},
+        axis_pressure=None)
+    assert sidecar["converged"] is False
+    _unavailable(diagnostics["evidence"]["Ip"], reason)
+    assert diagnostics["checks"] == {"Ip": "unavailable"}
+    assert diagnostics["acceptance"] == "unavailable"
+
+
+@pytest.mark.parametrize("gs_converged", [None, True])
+@pytest.mark.parametrize("prescribed,attempted,failure,reason", [
+    (None, False, None, "setter_not_reached"),
+    (None, True, None, "setter_failed"),
+    ({"Ip": 51000.}, True, None, "not_prescribed"),
+    ({"Z0": .01, "V0": 0.}, True, None, "overridden_by_V0"),
+    ({"Z0": .01}, True, "seed_setter_failed", "seed_setter_failed"),
+    ({"Z0": .01}, True, "restore_setter_failed", "restore_setter_failed"),
+])
+def test_target_reasons_take_precedence_over_solve_state(
+    gs_converged, prescribed, attempted, failure, reason
+):
+    diagnostics = _target_diagnostics(
+        {"converged": False, "gs_converged": gs_converged}, {"Z0": .01}, prescribed,
+        setter_attempted=attempted, setter_failure=failure, target_atol={}, axis_pressure=None)
+    _unavailable(diagnostics["evidence"]["Z0"], reason)
 
 
 @pytest.mark.parametrize("atol", [None, {"Ip": 1.e6}])

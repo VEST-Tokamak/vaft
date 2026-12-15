@@ -170,7 +170,16 @@ def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: boo
             # OFT replaces Z0 with V0 even when V0 disables the target.
             entry["reason"] = "overridden_by_V0"
         elif not sidecar["converged"]:
-            entry["reason"] = setter_failure or "solve_failed"
+            # Only an explicit None indicates that the frozen solve was skipped.
+            gs_converged = sidecar.get("gs_converged", False)
+            if setter_failure:
+                entry["reason"] = setter_failure
+            elif gs_converged is None:
+                entry["reason"] = "solve_not_attempted"
+            elif gs_converged is True:
+                entry["reason"] = "post_solve_verification_failed"
+            else:
+                entry["reason"] = "solve_failed"
         elif source is None:
             entry["reason"] = "unsupported_observation"
             # The sampler skips invalid or inactive pax before calling get_profiles.
