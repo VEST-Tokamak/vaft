@@ -22,7 +22,8 @@ from vaft.diagram._scene import Arrow, Label, Polyline
 from vaft.diagram._workflow import resolve
 from vaft.diagram._workflow_specs import WORKFLOWS
 
-from test_diagram_workflows import DIAGRAMS_MD, _ids_names, _ids_roots
+from _diagram_docs import guide_text
+from test_diagram_workflows import _ids_names, _ids_roots
 
 REGIONS = {key for key, *_ in X.REGIONS}
 #: the manuscript column: both figures are checked at this width
@@ -303,7 +304,7 @@ def test_no_python_path_is_drawn():
 
 
 def test_the_documentation_table_is_generated_from_the_module():
-    assert X.cross_domain_markdown() in DIAGRAMS_MD.read_text(encoding="utf-8")
+    assert X.cross_domain_markdown() in guide_text()
 
 
 # --------------------------------------------------------------------------- the conceptual figure

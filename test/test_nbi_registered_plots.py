@@ -8,6 +8,9 @@ test_plot_contract.py -- what is here is the NBI-specific behaviour.
 
 from __future__ import annotations
 
+import gzip
+import json
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -24,6 +27,7 @@ from vaft.code.nubeam.outputs import (
     NUBEAMRadialGrid,
 )
 from vaft.machine_mapping.core_sources import core_sources_from_nubeam
+from vaft.machine_mapping.nbi import nbi
 from vaft.plot import registry
 
 ZONES = 4
@@ -154,3 +158,118 @@ def test_the_current_drive_plot_is_not_offered_without_equilibrium_geometry(tmp_
     offered = {row["name"] for row in vomas.available_plots(out)}
     assert "nbi_profile_electron_heating" in offered
     assert "nbi_profile_current_drive" not in offered
+
+
+def test_nbi_scope_uses_provenance_and_keeps_invalid_samples(monkeypatch, tmp_path):
+    import vaft.machine_mapping.nbi as mapping
+
+    def load_scope(shot, *, filedb_root, time_reference):
+        assert filedb_root == tmp_path
+        assert time_reference == "archive"
+        return {
+            "time_s": np.array([0.0, 0.001, 0.002, 0.003]),
+            "extracted_electrical_power_W": np.array([0.0, float(shot), np.nan, 0.0]),
+            "extraction_voltage_V": np.array([0.0, 10000.0, 12000.0, 0.0]),
+            "ch5_scope_V": np.array([0.0, -0.7, -0.8, 0.0]),
+            "provenance": {"sha256": str(shot)},
+        }
+
+    monkeypatch.setattr(mapping, "load_nbi_scope", load_scope)
+    entries = []
+    for shot in (43873, 43875):
+        ods = ODS()
+        ods["nbi.code.name"] = "vaft.machine_mapping.nbi"
+        ods["nbi.code.parameters"] = json.dumps({"shot": shot, "sha256": str(shot)})
+        entries.append(ods)
+
+    assert "nbi_time_scope" in {row["name"] for row in vomas.available_plots(entries[0])}
+    figure, axes = vomas.plot_nbi_time_scope(
+        entries, filedb_root=tmp_path, time_reference="archive", time_range=(0.001, 0.003),
+    )
+    assert "Scope-trigger" in axes.get_xlabel()
+    assert "kW" in axes.get_ylabel()
+    assert [line.get_label() for line in axes.lines] == ["#43873", "#43875"]
+    np.testing.assert_allclose(axes.lines[0].get_xdata(), [1.0, 2.0, 3.0])
+    np.testing.assert_allclose(axes.lines[0].get_ydata(), [43.873, np.nan, 0.0])
+    plt.close(figure)
+
+    fig = vomas.plot_nbi_time_scope(
+        entries, filedb_root=tmp_path, time_reference="archive", backend="plotly",
+    )
+    assert len(fig.data) == 2
+    voltage = vomas.extract_nbi_time_scope(
+        entries[0], field="extraction_voltage", filedb_root=tmp_path, time_reference="archive"
+    )
+    assert voltage.y_unit == "kV"
+    np.testing.assert_allclose(voltage.series[0].y, [0.0, 10.0, 12.0, 0.0])
+    ch5 = vomas.extract_nbi_time_scope(
+        entries[0], field="ch5", filedb_root=tmp_path, time_reference="archive"
+    )
+    assert "raw" in ch5.y_label
+    np.testing.assert_allclose(ch5.series[0].y, [0.0, -0.7, -0.8, 0.0])
+
+
+def test_nbi_time_energy_and_topview_use_mapped_ids_paths():
+    ods = ODS()
+    nbi(ods)
+    ods["nbi.unit.0.energy.data"] = [8000.0, 9500.0]
+    ods["nbi.unit.0.energy.time"] = [0.300, 0.307]
+    figure, axes = vomas.plot_nbi_time_energy(ods, xunit="ms", yunit="keV")
+    np.testing.assert_allclose(axes.lines[0].get_xdata(), [300.0, 307.0])
+    np.testing.assert_allclose(axes.lines[0].get_ydata(), [8.0, 9.5])
+    plt.close(figure)
+
+    wall = "wall.description_2d.0.limiter.unit.0.outline"
+    ods[f"{wall}.r"] = [0.105, 0.8, 0.8]
+    ods[f"{wall}.z"] = [0.0, 0.1, -0.1]
+    model = vomas.extract_nbi_geometry_topview(ods)
+    beam, = (layer for layer in model.layers if layer.label.endswith("beam axis"))
+    tangency, = (layer for layer in model.layers if layer.label.endswith("tangency"))
+    start = np.array([beam.r[0], beam.z[0]])
+    end = np.array([beam.r[-1], beam.z[-1]])
+    tangent = np.array([tangency.r[0], tangency.z[0]])
+    assert np.linalg.norm(tangent) == pytest.approx(0.22129)
+    assert np.dot(tangent, end - start) == pytest.approx(0.0, abs=1e-12)
+    assert np.linalg.norm(end) == pytest.approx(0.8)
+    assert start[0] * end[1] - start[1] * end[0] < 0
+    fig, _ = vomas.plot_nbi_geometry_topview(ods)
+    plt.close(fig)
+
+
+def test_nbi_daq_plot_uses_shot_calibration_and_standard_plot_adapters(tmp_path):
+    from vaft.plot import nbi_time_daq
+
+    def mapped(shot):
+        archive = tmp_path / "raw" / str(shot) / f"vest_{shot}_daq_raw.json.gz"
+        archive.parent.mkdir(parents=True)
+        field = {"type": "slow", "t0": 0.0, "dt": 40e-6, "data": [0.0, 1.0, 1.2]}
+        with gzip.open(archive, "wt", encoding="utf-8") as handle:
+            json.dump({"shot": shot, "fields": {"138": field, "144": field}}, handle)
+        ods = ODS()
+        nbi(ods, shot, {"filedb_root": tmp_path})
+        return ods
+
+    calibrated, raw = mapped(24560), mapped(24444)
+    options = {"filedb_root": tmp_path, "time_range": (40e-6, 80e-6)}
+    assert "nbi_time_daq" in {r["name"] for r in vomas.available_plots(calibrated)}
+    assert "nbi_time_daq" not in {r["name"] for r in vomas.available_plots(ODS())}
+    model = vomas.extract_nbi_time_daq(
+        calibrated, channel="plasma_electrode_voltage", yunit="kV", **options
+    )
+    fig, ax = plt.subplots()
+    assert nbi_time_daq(model, ax=ax) == (fig, ax)
+    assert "kV" in ax.get_ylabel()
+    assert ax.lines[0].get_label() == "#24560"
+    np.testing.assert_allclose(ax.lines[0].get_xdata(), [0.04, 0.08])
+    np.testing.assert_allclose(ax.lines[0].get_ydata(), [10.0, 12.0])
+    plt.close(fig)
+
+    fig, ax = vomas.plot_nbi_time_daq(raw, channel=138, **options)
+    assert "raw" in ax.get_ylabel()
+    np.testing.assert_allclose(ax.lines[0].get_ydata(), [1.0, 1.2])
+    plt.close(fig)
+    pressure = vomas.plot_nbi_time_daq(calibrated, channel=144, backend="plotly", **options)
+    assert "Torr" in pressure.layout.yaxis.title.text
+    np.testing.assert_allclose(pressure.data[0].y, 10.0 ** (1.667 * np.array([1.0, 1.2]) - 11.46))
+    with pytest.raises(ValueError, match="raw and calibrated"):
+        vomas.plot_nbi_time_daq([raw, calibrated], channel=138, **options)

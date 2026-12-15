@@ -1,4 +1,4 @@
-"""``vaft mcp``: serve VAFT's read-only discovery tools to an MCP client over stdio.
+"""``vaft mcp``: serve VAFT's discovery tools (and, on opt-in, its workflow-execution tools) to an MCP client over stdio.
 
 Equivalent to ``python -m vaft.mcp``.  Register it with a client, for example
 ``claude mcp add vaft -- vaft mcp``.  Needs ``pip install 'vaft[mcp]'``.
@@ -14,9 +14,11 @@ def _parser() -> argparse.ArgumentParser:
     return argparse.ArgumentParser(
         prog="vaft mcp",
         description=(
-            "Run the local, read-only VAFT MCP server on stdio (help topics, formula/process "
-            "catalogs, validation checks, plots, packaged samples, boundaries). It writes "
-            "nothing, contacts no server and runs no solver. Needs: pip install 'vaft[mcp]'."
+            "Run the local VAFT MCP server on stdio (help topics, formula/process catalogs, "
+            "validation checks, plots, packaged samples, boundaries; read-only). With "
+            "VAFT_MCP_EXECUTION=1 and VAFT_EXECUTION_DIR it also plans, submits, follows and "
+            "compares registered workflow runs through VAFT's execution backends and policy. "
+            "Needs: pip install 'vaft[mcp]'."
         ),
     )
 

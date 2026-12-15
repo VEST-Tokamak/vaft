@@ -17,21 +17,19 @@ import numpy as np
 import pytest
 from omas import ODS
 
+import vaft
 from vaft.database.raw import RawSignalUnavailableError
 from vaft.machine_mapping import ec_launchers as ec_module
 from vaft.machine_mapping.ec_launchers import ec_launchers, vest_ec_power
 from vaft.machine_mapping.utils import resolve_vest_diagnostic
 
 
-SAMPLES = Path(__file__).resolve().parents[1] / "vaft" / "data" / "samples"
 SLOW_DT = 4e-5
 
 
 def _raw_dump(shot: int) -> Path:
-    path = SAMPLES / str(shot) / "source" / f"vest_{shot}_daq_raw.json.gz"
-    if not path.exists():
-        pytest.skip(f"archived raw dump for shot {shot} is not packaged")
-    return path
+    # A released reference file: resolved through the cache, never skipped (#2331).
+    return vaft.data.sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz")
 
 
 def _window(time, values, start, end):

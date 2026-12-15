@@ -266,3 +266,105 @@ def test_publisher_plan_never_overwrites(data_root):
     assert [a["asset"] for _, a in uploads] == [first["asset"], second["asset"]]
     uploads, conflicts = publisher.plan(lock, {first["asset"]: first["size"], second["asset"]: 1})
     assert uploads == [] and len(conflicts) == 1
+
+
+# -- a checkout without the released bytes (#2331, prerequisite of #207) ------
+def _published(data_root):
+    lock = sample_release.build_lock(data_root, previous={})
+    lock["references"][0]["status"] = "published"
+    return lock
+
+
+def _drop_released_bytes(data_root):
+    directory = data_root / "samples" / "11111"
+    (directory / "omas.json.gz").unlink()
+    (directory / "source" / "raw.json.gz").unlink()
+
+
+def test_published_entries_survive_absent_bytes(data_root):
+    lock = _published(data_root)
+    _drop_released_bytes(data_root)
+    again = sample_release.build_lock(data_root, previous=lock)
+    assert again == lock
+    _committed(data_root, lock)
+    assert sample_release.check_lock(data_root) == []
+
+
+def test_partly_absent_published_bytes_keep_the_recorded_file_set(data_root):
+    lock = _published(data_root)
+    (data_root / "samples" / "11111" / "source" / "raw.json.gz").unlink()
+    assert sample_release.build_lock(data_root, previous=lock) == lock
+
+
+def test_present_published_bytes_are_still_hashed(data_root):
+    lock = _published(data_root)
+    (data_root / "samples" / "11111" / "source" / "raw.json.gz").unlink()
+    (data_root / "samples" / "11111" / "omas.json.gz").write_bytes(b"changed")
+    with pytest.raises(ReferenceLockError, match="pins"):
+        sample_release.build_lock(data_root, previous=lock)
+
+
+def test_absent_published_bytes_must_agree_with_the_manifest_pin(data_root):
+    lock = _published(data_root)
+    _drop_released_bytes(data_root)
+    lock["references"][0]["assets"][0]["sha256"] = "0" * 64
+    with pytest.raises(ReferenceLockError, match="disagrees with the manifest pin"):
+        sample_release.build_lock(data_root, previous=lock)
+
+
+def test_pending_references_still_need_their_bytes(data_root):
+    lock = sample_release.build_lock(data_root, previous={})
+    _drop_released_bytes(data_root)
+    with pytest.raises(ReferenceLockError, match="not stored"):
+        sample_release.build_lock(data_root, previous=lock)
+
+
+def _load_dropper():
+    script = _ROOT / "workflow" / "reference_samples" / "drop_released_bytes.py"
+    spec = importlib.util.spec_from_file_location("drop_released_bytes", script)
+    module = importlib.util.module_from_spec(spec)
+    assert spec.loader is not None
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_dropper_removes_exactly_the_published_assets(data_root):
+    dropper = _load_dropper()
+    lock = _published(data_root)
+    _sample(data_root, 22222, "test-22222-v1")  # pending: its bytes must stay
+    lock["references"] += sample_release.build_lock(data_root, previous={})["references"][1:]
+    path = sample_release.lock_path(data_root)
+    path.write_text(sample_release.dump_lock(lock))
+    sample = data_root / "samples"
+    assert dropper.released_files(path) == [
+        sample / "11111" / "omas.json.gz",
+        sample / "11111" / "source" / "raw.json.gz",
+    ]
+
+
+def test_the_dropper_covers_every_published_asset_of_the_repository_lock():
+    dropper = _load_dropper()
+    lock = sample_release.load_lock()
+    expected = {
+        (str(entry["shot"]), asset["path"])
+        for entry in lock["references"] if entry["status"] == "published"
+        for asset in entry["assets"]
+    }
+    found = {
+        (path.parent.name if path.parent.name != "source" else path.parent.parent.name,
+         ("source/" if path.parent.name == "source" else "") + path.name)
+        for path in dropper.released_files()
+    }
+    assert found == expected and len(expected) >= 19
+
+
+def test_the_dropper_keeps_the_pending_successor_of_a_superseded_reference(data_root):
+    dropper = _load_dropper()
+    lock = _published(data_root)
+    _sample(data_root, 11111, "test-11111-v2", payload=b'{"new": 1}')
+    lock = sample_release.build_lock(data_root, previous=lock)
+    status = {e["reference_id"]: (e["status"], e["current"]) for e in lock["references"]}
+    assert status == {"test-11111-v1": ("published", False), "test-11111-v2": ("pending", True)}
+    path = sample_release.lock_path(data_root)
+    path.write_text(sample_release.dump_lock(lock))
+    assert dropper.released_files(path) == []

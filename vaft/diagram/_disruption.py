@@ -375,3 +375,18 @@ def disruption_energy_pathways(*, labels: bool = True) -> Diagram:
                            6.0, -8.8))
     return Diagram("disruption_energy_pathways", Scene(tuple(items)),
                    model={"pools": ("thermal", "magnetic"), "sinks": tuple(sinks)})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "disruption_timeline", "disruption_causal_chain", "runaway_generation", "disruption_energy_pathways",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "disruption_timeline", "disruption_causal_chain", "runaway_generation", "disruption_energy_pathways",
+    )},
+}

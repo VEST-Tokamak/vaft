@@ -340,3 +340,17 @@ def equilibrium_stability_transport(*, labels: bool = True, measurements: bool =
                    model={"equilibrium": a.model, "io": {k: v for k, v in b.model.items() if k != "boxes"},
                           "measurements": tuple(i for line in EXPERIMENT_IDS for i in line) if measurements
                           else (), "edges": edges})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "stability_transport_io", "equilibrium_stability_transport",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "stability_transport_io.svg": ("stability_transport_io", {}),
+    "equilibrium_stability_transport.svg": ("equilibrium_stability_transport", {"measurements": True}),
+}

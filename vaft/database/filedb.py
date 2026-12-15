@@ -112,6 +112,7 @@ class OMASStage(str, Enum):
     # coexist rather than overwrite each other.
     TURBULENT_TRANSPORT = "turbulent_transport"
     SOFT_X_RAYS = "soft_x_rays"
+    LH_ANTENNAS = "lh_antennas"
     CAMERA_VISIBLE = "camera_visible"
     # The >= 50 kfps acquisitions are the same instrument and the same IDS as
     # routine camera, so they share a mapping -- but two stages cannot own one

@@ -14,7 +14,6 @@ import tempfile
 from pathlib import Path
 
 import numpy as np
-import pytest
 from omas import ODS, load_omas_json
 
 DT = 4e-5
@@ -52,7 +51,7 @@ def pickup_only(t, *, noise=150.0):
 
 
 def pipeline_ods(shot: int) -> ODS:
-    """A private copy of the packaged ``pipeline-until-efit`` product of ``shot``, or a skip."""
+    """A private copy of the packaged ``pipeline-until-efit`` product of ``shot`` (resolved through the cache; never skipped, #2331)."""
     return _packaged_product(shot).copy()
 
 
@@ -60,12 +59,7 @@ def pipeline_ods(shot: int) -> ODS:
 def _packaged_product(shot: int) -> ODS:
     from vaft.data import resources
 
-    try:
-        source = resources.data_path(f"samples/{shot}/source/pipeline-until-efit.json.gz")
-    except Exception:  # pragma: no cover
-        pytest.skip("packaged pipeline sample unavailable")
-    if not Path(source).is_file():
-        pytest.skip("packaged pipeline sample is repository-only")
+    source = resources.sample_file(shot, "source/pipeline-until-efit.json.gz")
     with gzip.open(source, "rt") as handle, tempfile.NamedTemporaryFile(
         "w", suffix=".json", delete=False
     ) as plain:

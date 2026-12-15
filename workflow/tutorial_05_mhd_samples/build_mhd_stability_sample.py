@@ -50,7 +50,6 @@ import numpy as np
 import yaml
 
 REPOSITORY = Path(__file__).resolve().parents[2]
-SOURCE_SAMPLE = REPOSITORY / "vaft" / "data" / "samples" / "39915" / "omas.json.gz"
 DEFAULT_OUTPUT = REPOSITORY / "vaft" / "data" / "samples" / "39915" / "mhd_stability"
 PARENT_MANIFEST = "../manifest.yaml"
 SHOT, TIME_MS, N_TOR = 39915, 319, 1
@@ -96,6 +95,13 @@ COIL_PHASE_DEG = 0.0
 SCRATCH_PREFIX = "/tmp/vaft-t05s-"
 
 
+def _source_sample() -> Path:
+    """The 39915 reference sample (checkout, cache or Release; ``vaft data fetch``; #2331)."""
+    from vaft.data import sample_file
+
+    return sample_file(39915, "omas.json.gz")
+
+
 def _sha256(path: Path) -> str:
     digest = hashlib.sha256()
     with Path(path).open("rb") as handle:
@@ -136,7 +142,7 @@ def export_source_geqdsk(scratch: Path) -> Path:
     import vaft
     from vaft.data.eqdsk import from_omas, write_geqdsk
 
-    ods = vaft.omas.load(SOURCE_SAMPLE)
+    ods = vaft.omas.load(_source_sample())
     times = np.asarray(ods["equilibrium.time"], dtype=float)
     index = int(np.argmin(np.abs(times - TIME_MS * 1e-3)))
     _require(abs(times[index] * 1e3 - TIME_MS) < 0.5, f"the sample has no slice at {TIME_MS} ms")
@@ -417,7 +423,7 @@ def _reload_and_recheck(path: Path, key: str, check: dict[str, Any]) -> str:
 
 def fingerprint(args: argparse.Namespace) -> dict[str, Any]:
     return {
-        "source_sample_sha256": _sha256(SOURCE_SAMPLE),
+        "source_sample_sha256": _sha256(_source_sample()),
         "source_time_ms": TIME_MS,
         "script_sha256": _sha256(Path(__file__)),
         "chease": _revision(Path(args.chease).resolve()),

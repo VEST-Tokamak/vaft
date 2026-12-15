@@ -65,7 +65,7 @@ def _kfile_text(tmp_path, scientific=None):
     """A k-file under ``scientific``; the legacy routine configuration when None.
 
     The tests in this file document the routine k-file's semantics; the statistical-sigma
-    default (statistical_891) is pinned in test_efit_presets.py.
+    default (vest_standard) is pinned in test_efit_presets.py.
     """
     ods = _constraints_ods(tmp_path)
     generate_kfile(

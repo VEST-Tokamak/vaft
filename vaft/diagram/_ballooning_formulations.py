@@ -123,3 +123,16 @@ def ballooning_formulation_hierarchy(*, labels: bool = True) -> Diagram:
     model = {"steps": tuple(k for k, _ in REDUCTION_STEPS), "implementations": dict(IMPLEMENTATIONS),
              "nodes": {k: (b.x, b.y) for k, b in nodes.items()}, "edges": tuple((a, b) for a, b, _ in edges)}
     return Diagram("ballooning_formulation_hierarchy", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "ballooning_formulation_hierarchy",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "ballooning_formulation_hierarchy.svg": ("ballooning_formulation_hierarchy", {}),
+}

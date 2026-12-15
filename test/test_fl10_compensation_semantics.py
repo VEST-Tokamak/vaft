@@ -25,6 +25,8 @@ eras -- not the physical model, which is expected to change.
 
 from __future__ import annotations
 
+import vaft
+
 import numpy as np
 import pytest
 
@@ -34,7 +36,12 @@ from vaft.machine_mapping.magnetics import (
 )
 from vaft.machine_mapping.utils import load_yaml, package_data_path
 
-RAW = "vaft/data/samples/41672/source/vest_41672_daq_raw.json.gz"
+
+def _raw():
+    """The released 41672 raw dump, resolved through the cache (#2331)."""
+    return str(vaft.data.sample_file(41672, "source/vest_41672_daq_raw.json.gz"))
+
+
 SHOT = 41672
 
 
@@ -127,7 +134,7 @@ def test_compensation_is_a_current_of_plausible_vessel_magnitude():
     gain = float(reference["flux_gain"])
 
     time, voltage = raw_db.require_signal(
-        raw_db.vest_load(SHOT, int(reference["field"]), sample_opt=RAW),
+        raw_db.vest_load(SHOT, int(reference["field"]), sample_opt=_raw()),
         shot=SHOT,
         field=int(reference["field"]),
         signal_name="FL10",
@@ -142,7 +149,7 @@ def test_compensation_is_a_current_of_plausible_vessel_magnitude():
 
 def test_fl10_compensation_does_not_change_the_processed_plasma_current():
     """The FL10 key rename is a provenance fix: no numerical behaviour may change."""
-    time, ip = vfit_plasma_current(SHOT, raw_source=RAW)
+    time, ip = vfit_plasma_current(SHOT, raw_source=_raw())
     assert time.size == ip.size
     # A real VEST discharge, not a degenerate or rescaled trace.
     assert 5e4 < float(np.nanmax(np.abs(ip))) < 5e5

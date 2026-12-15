@@ -42,8 +42,12 @@ jobs:
           python-version: "3.14"
 
       - name: Build distributions
+        # From a checkout without the released reference-sample bytes, as after
+        # the history rewrite (#207): the sdist carries only the 39915
+        # projection that setup.py's build hook reads (#2331).
         run: |
-          python -m pip install --upgrade build twine
+          python -m pip install --upgrade build twine pyyaml
+          python workflow/reference_samples/drop_released_bytes.py
           python -m build
           twine check dist/*
 
@@ -126,11 +130,82 @@ jobs:
             git fetch --no-tags --depth=1 origin "$BASE_REF"
             python -m vaft.data.sample_release --check --base "origin/$BASE_REF"
             python workflow/reference_samples/publish_release.py --verify-published --base "origin/$BASE_REF"
+            python -m vaft.data.legacy_release --check --base "origin/$BASE_REF"
+            python workflow/reference_samples/publish_legacy_release.py --verify-published --base "origin/$BASE_REF"
           else
             python -m vaft.data.sample_release --check
+            python -m vaft.data.legacy_release --check
           fi
 
+      # The checkout the history purge (#207) will leave (#2331): every file the
+      # Release lock records for a current published reference is deleted from
+      # this workspace, so the selection below runs without the large sample
+      # bytes, resolving them through the cache instead. A test that still
+      # opens vaft/data/samples/<shot>/... directly fails here. Only after the
+      # lock check above has hashed the committed bytes; the second check
+      # proves the lock stays valid without them.
+      - name: Remove the released reference-sample bytes from the workspace
+        run: |
+          python workflow/reference_samples/drop_released_bytes.py
+          python -m vaft.data.sample_release --check
+
+      # Notebook output budget (#2597). Legacy notebooks above the budget are
+      # reported; only a new notebook, or a changed one that grows above its
+      # ceiling or is left un-normalized, fails. Without a base (push) the
+      # check compares with HEAD, i.e. reports only.
+      - name: Check the notebook output budget
+        env:
+          BASE_REF: ${{ github.base_ref }}
+        run: |
+          if [ -n "$BASE_REF" ]; then
+            git fetch --no-tags --depth=1 origin "$BASE_REF"
+            python notebooks/_clean_outputs.py --check --base-ref "origin/$BASE_REF"
+          else
+            python notebooks/_clean_outputs.py --check
+          fi
+
+      # Reference samples (#2329/#2331): `vaft data fetch` verifies every
+      # released file into VAFT_CACHE_DIR, downloading only on a cache miss.
+      # The EFIT Green-table baseline (#2330/#2331, efit-baseline-v1) shares
+      # the cache: `python -m vaft.code.efit.tables dir` verifies it into
+      # references/efit-baseline and builds the view EFIT reads. The key is
+      # both locks' hash, so it changes exactly when a reference does. This
+      # job is the one that saves the cache (the bytes are absent here, so a
+      # miss downloads them); test-matrix only restores it. Not Git LFS:
+      # Release downloads do not count against the LFS quota.
+      - name: Locate the reference-sample cache
+        run: echo "VAFT_CACHE_DIR=$RUNNER_TEMP/vaft-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/cache/restore@v6
+        id: reference-cache
+        with:
+          path: ${{ runner.temp }}/vaft-cache
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml', 'vaft/data/efit/baseline_lock.yaml') }}
+          enableCrossOsArchive: true
+
+      - name: Fetch the reference samples and the EFIT baseline into the cache
+        # bash: a multi-line pwsh step on Windows reports only its last command.
+        shell: bash
+        run: |
+          set -e
+          vaft data fetch
+          python -m vaft.code.efit.tables dir
+
+      # Saved right after the fetch, not at the end of the job, so a red suite
+      # does not make every following run download the references again.
+      - uses: actions/cache/save@v6
+        if: steps.reference-cache.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/vaft-cache
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml', 'vaft/data/efit/baseline_lock.yaml') }}
+          enableCrossOsArchive: true
+
       - name: Run the development-confidence selection
+        # VAFT_OFFLINE: everything must resolve from the cache just filled. A
+        # file the fetch did not cover is a ReferenceUnavailableError, not a
+        # silent download, and never a skip (#2331).
+        env:
+          VAFT_OFFLINE: "1"
         # This job is NOT a Linux platform-support claim. Linux is simply the
         # canonical environment the development-confidence suite runs in; the
         # platform claim is made by `test-matrix` on the main gate.
@@ -186,6 +261,30 @@ jobs:
           test/test_inboard_limited_integration.py
           test/test_tokamaker_negative_f0_integration.py
 
+  # Repository-footprint guard (#207, storage_policy.md §2): judges only what
+  # this change adds -- blobs >= 5 MB outside the allow-list, new Git LFS
+  # pointers or rules, >= 5 MB net growth of one directory, and non-registered
+  # or binary files under vaft/data/legacy/. Legacy debt already in the tree
+  # never fails it. No `if:` and no path filter, so it reports on every run;
+  # it is not a required check of its own but a `needs` of merge-gate below.
+  # On a pull_request the checkout is the merge commit, whose first parent is
+  # the base tip: HEAD^1..HEAD is exactly what merging would add, and a
+  # two-commit fetch holds both trees. Pushes judge their first-parent diff.
+  footprint:
+    name: footprint guard
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+
+      - name: Judge the diff against the storage policy
+        run: python workflow/data_asset_audit/footprint_guard.py --base HEAD^1 --head HEAD
+
   # The develop ruleset requires one commit status, `merge-gate`, rather than
   # the two jobs above, so that the lab cluster can satisfy it too:
   # .github/scripts/tdst_gate.sh runs the same core-test + package steps under
@@ -195,7 +294,7 @@ jobs:
   # blocked -- so a red Actions run never overwrites a green cluster verdict.
   merge-gate:
     name: post merge-gate
-    needs: [package, core-test]
+    needs: [package, core-test, footprint]
     if: >-
       github.event_name == 'pull_request' && github.base_ref == 'develop'
       && github.event.pull_request.head.repo.full_name == github.repository
@@ -209,7 +308,7 @@ jobs:
         run: >-
           gh api -X POST "repos/${{ github.repository }}/statuses/${{ github.event.pull_request.head.sha }}"
           -f context=merge-gate -f state=success
-          -f description="core-test and package passed on GitHub Actions"
+          -f description="core-test, package and footprint passed on GitHub Actions"
           -f target_url="${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
 
   # Reports issue/PR references the baseline does not know (CONTRIBUTING.md,
@@ -257,39 +356,11 @@ jobs:
           - os: windows-latest
             label: Windows
     steps:
+      # No Git LFS since #2331: the EFIT Green tables are the efit-baseline-v1
+      # Release assets, fetched below into the shared reference cache. (LFS
+      # bandwidth -- two legs pulling ~164 MB per run -- exhausted the
+      # organization's monthly quota in four days in 2026-09.)
       - uses: actions/checkout@v7
-        with:
-          # The packaged EFIT Green tables (`vaft/data/efit/*.ddd`, ~164 MB)
-          # are Git LFS objects. `actions/checkout` leaves LFS pointers by
-          # default, so `rfcoil.ddd` arrived as a 130-byte text file and
-          # test_efund_adapter / test_efit_tables_workflow failed with "not a
-          # sequential unformatted file with 4-byte record markers" -- a real
-          # failure with a misleading message, since the tables in the
-          # repository are fine. This is the only job that reads them: the
-          # `core` selection does not include either module.
-          #
-          # They are fetched below from a cache rather than by `lfs: true`:
-          # every LFS download counts against the organization's monthly
-          # bandwidth quota (10 GB free), and two legs pulling ~164 MB per run
-          # exhausted it in four days in 2026-09, after which LFS stopped
-          # serving the tables at all.
-          lfs: false
-
-      - name: Compute LFS cache key
-        id: lfs-key
-        # bash on both legs: Git for Windows ships sha256sum. The key is the
-        # object list, so the cache only misses when a table changes.
-        shell: bash
-        run: echo "hash=$(git lfs ls-files --long | sort | sha256sum | cut -c1-64)" >> "$GITHUB_OUTPUT"
-
-      - uses: actions/cache@v6
-        with:
-          path: .git/lfs
-          key: lfs-${{ runner.os }}-${{ steps.lfs-key.outputs.hash }}
-
-      - name: Materialize LFS files
-        # A cache hit leaves every object local, so this transfers nothing.
-        run: git lfs pull
 
       - uses: actions/setup-python@v7
         with:
@@ -298,6 +369,33 @@ jobs:
 
       - name: Install vaft with dev dependencies
         run: python -m pip install -e ".[dev]"
+
+      # The reference cache core-test fills (#2331), restored only: this leg
+      # still has the sample bytes in its checkout, so a fetch here resolves
+      # them from the checkout and must not save an empty cache under the
+      # shared key. Until #207 the sample fetch is a verification of the
+      # checkout copies; the EFIT baseline is never in the checkout and is
+      # resolved from the cache or downloaded. The cache version includes the
+      # path, which differs per runner OS, so only the Linux leg can hit
+      # core-test's entry; the other legs download on every run until this
+      # saves per-OS entries.
+      - name: Locate the reference-sample cache
+        shell: bash
+        run: echo "VAFT_CACHE_DIR=$RUNNER_TEMP/vaft-cache" >> "$GITHUB_ENV"
+
+      - uses: actions/cache/restore@v6
+        with:
+          path: ${{ runner.temp }}/vaft-cache
+          key: vaft-references-${{ hashFiles('vaft/data/samples/release_lock.yaml', 'vaft/data/efit/baseline_lock.yaml') }}
+          enableCrossOsArchive: true
+
+      - name: Fetch the reference samples and the EFIT baseline into the cache
+        # bash: a multi-line pwsh step on Windows reports only its last command.
+        shell: bash
+        run: |
+          set -e
+          vaft data fetch
+          python -m vaft.code.efit.tables dir
 
       - name: Check documentation assets and isolated pipeline generation
         # Surface compressor / Windows profile failures before the long suite.
@@ -338,6 +436,9 @@ jobs:
           BASE_REF: ${{ github.base_ref }}
           CURRENT_REF: ${{ github.ref }}
           RUNNER_PLATFORM: ${{ runner.os }}
+          # The EFIT regressions read the baseline fetched above, never the
+          # network (#2331).
+          VAFT_OFFLINE: "1"
         run: |
           selection=()
 

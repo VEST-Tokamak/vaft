@@ -133,3 +133,17 @@ def li_qa(*, reference: str = "wesson_1989", labels: bool = True) -> Diagram:
         note=spec["note"] if labels else "",
     )
     return Diagram("li_qa", scene, model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "li_qa",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "li_qa_wesson_1989.svg": ("li_qa", {"reference": "wesson_1989"}),
+    "li_qa_cheng_1987.svg": ("li_qa", {"reference": "cheng_1987"}),
+}
