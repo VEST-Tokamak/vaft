@@ -1,4 +1,4 @@
-"""#2685 WP3. Diverted circulating fraction and the effect of axis request order."""
+"""#2685 WP3. Diverted circulating fraction, LCFS traces and axis request order."""
 
 import json
 import os
@@ -119,21 +119,28 @@ def test_actual_coordinates_and_failures_stay_in_native_order():
     assert record["failed"] == [True] * 6 + [False]
 
 
-def _axis_psi(convention, case):
+def _expected_psi(convention, case):
+    if case == "sauter_both":
+        return np.arange(9) / 8
+    if case == "sauter_lcfs":
+        return (np.arange(1, 9) - convention) / 8
+    if case in probe.SAUTER_CASES:
+        return np.arange(1, 8) / 8
     grid = (np.arange(8) + convention) / 8
     return grid[::-1] if case == "sauter_axis_reversed" else grid
 
 
 @pytest.mark.parametrize("convention", [0, 1])
-@pytest.mark.parametrize("case", probe.SAUTER_AXIS_CASES)
-def test_axis_masks_follow_returned_coordinates(convention, case):
-    requested = _axis_psi(convention, case)
+@pytest.mark.parametrize("case", probe.SAUTER_AXIS_CASES + probe.SAUTER_LCFS_CASES)
+def test_endpoint_masks_follow_returned_coordinates(convention, case):
+    requested = _expected_psi(convention, case)
     returned = requested.copy()
-    returned[[2, 3]] = returned[[3, 2]]
+    returned[[0, -1]] = returned[[-1, 0]]
     s = 1 - returned if convention else returned
-    values = (1 + s) / 2
-    # Even supplying a plausible axis value must not qualify it.
-    refs = {x: dict.fromkeys(probe.SAUTER_RTOL, (1 + x) / 2) for x in s}
+    endpoint = (s == 0) | (s == 1)
+    values = (1 + s) / 3
+    # Even plausible matching endpoint references must be ignored.
+    refs = {x: dict.fromkeys(probe.SAUTER_RTOL, (1 + x) / 3) for x in s}
 
     def native(psi):
         np.testing.assert_array_equal(psi, requested)
@@ -146,14 +153,34 @@ def test_axis_masks_follow_returned_coordinates(convention, case):
     json.dumps(record, allow_nan=False)
     assert record["requested"] == requested.tolist()
     assert record["returned"] == returned.tolist() and record["s"] == s.tolist()
-    assert record["endpoint"] == (s == 0).tolist()
+    assert record["endpoint"] == endpoint.tolist()
     assert record["coordinate_mismatch"] == (requested != returned).tolist()
-    assert record["failed"] == ((requested != returned) | (s == 0)).tolist()
+    assert record["failed"] == ((requested != returned) | endpoint).tolist()
     assert not record["qualified"] and not any(record["nonfinite"])
     for key in probe.SAUTER_RTOL:
         assert record[key] == values.tolist()
-        assert record["relative_error"][key] == [None if x == 0 else 0 for x in s]
+        assert record["relative_error"][key] == [None if end else 0 for end in endpoint]
         assert record["field_failed"][key] == record["endpoint"]
+
+
+def test_truncated_lcfs_call_keeps_raw_fields_and_full_failure_masks():
+    def truncated(psi):
+        return psi[:-1], np.r_[0.0, psi[1:]], {"<R>": psi[:2]}
+
+    eq = SimpleNamespace(psi_convention=1, calc_sauter_fc=truncated)
+    record = probe.sample_sauter(eq, "sauter_both", {})
+    json.dumps(record, allow_nan=False)
+    grid = np.arange(9) / 8
+    assert record["requested"] == record["fc"] == grid.tolist()
+    assert record["returned"] == grid[:-1].tolist()
+    assert record["s"] == (1 - grid[:-1]).tolist()
+    assert record["<R>"] == [0, 0.125] and record["B"] is record["B2"] is None
+    assert record["error"] and not record["qualified"]
+    assert record["endpoint"] == [True] + [False] * 7 + [True]
+    assert record["failed"] == record["coordinate_mismatch"] == [True] * 9
+    for key in probe.SAUTER_RTOL:
+        assert record["field_failed"][key] == [True] * 9
+        assert record["relative_error"][key] == [None] * 9
 
 
 def test_padded_call_failure_preserves_request():
@@ -272,20 +299,36 @@ def _checked_sauter(convention, case):
     report = probe.probe(convention, case)
     assert report["version"] == "26.9" and report["convention"] == convention
     assert report["case"] == case and "get_q" not in report
-    assert "Trace did not complete" not in report["log"]
     state = report["state"]
     assert state["free_boundary"] and state["diverted"] and not state["vacuum"]
     record = report["calc_sauter_fc"]
     assert "error" not in record and not any(record["nonfinite"]), record
     assert not any(record["coordinate_mismatch"])
     grid = np.arange(1, 8) / 8
-    psi = _axis_psi(convention, case) if case in probe.SAUTER_AXIS_CASES else grid
+    psi = _expected_psi(convention, case)
     s = 1 - psi if convention else psi
+    endpoint = (s == 0) | (s == 1)
+    axis_first = s[0] == 0
     np.testing.assert_array_equal(record["requested"], psi)
     np.testing.assert_array_equal(record["returned"], psi)
     np.testing.assert_array_equal(record["s"], s)
-    if case in probe.SAUTER_AXIS_CASES:
-        np.testing.assert_array_equal(record["endpoint"], s == 0)
+    if endpoint.any():
+        np.testing.assert_array_equal(record["endpoint"], endpoint)
+    # These trace and edge signatures apply only to the 22 mm synthetic OFT 26.9
+    # fixture. Neither edge result validates the LCFS.
+    warned = "Trace did not complete" in report["log"]
+    assert warned == (1 in s and not axis_first), report["log"]
+    if 1 in s:
+        edge = np.flatnonzero(s == 1).item()
+        raw = [record[key][edge] for key in ("fc", "B", "B2", "<R>", "<1/R>", "<a>")]
+        if axis_first:
+            np.testing.assert_allclose(
+                raw[:5], [0.999759, 0.994521, 0.989072, 1.005509, 0.994521], rtol=1e-5, atol=0
+            )
+            # The edge <a> is submicrometre. Axis-last controls resolve interior <a> >= 0.072 m.
+            assert 0 < raw[5] < 1e-6
+        else:
+            np.testing.assert_array_equal(raw, np.zeros(6))
     rows = report["contours"]
     np.testing.assert_array_equal([row["s"] for row in rows], grid)
     for row in rows:
@@ -301,7 +344,6 @@ def _checked_sauter(convention, case):
 
     # Align all seven interior samples by physical s, keeping failed samples.
     indices = [np.flatnonzero(s == x).item() for x in grid]
-    axis_first = s[0] == 0
     ordered = {}
     assert probe.SAUTER_RTOL["fc"] == 5e-5
     assert record["qualified"] is False
@@ -313,9 +355,9 @@ def _checked_sauter(convention, case):
         reference = np.array([row[key] for row in rows])
         error = ordered[key] / reference - 1
         relative = record["relative_error"][key]
-        np.testing.assert_array_equal([x is None for x in relative], s == 0)
+        np.testing.assert_array_equal([x is None for x in relative], endpoint)
         np.testing.assert_allclose(np.asarray(relative, float)[indices], error, rtol=0, atol=1e-15)
-        failed = s == 0
+        failed = endpoint.copy()
         failed[indices] = np.abs(error) > rtol
         np.testing.assert_array_equal(record["field_failed"][key], failed)
         if axis_first:
@@ -331,7 +373,7 @@ def _checked_sauter(convention, case):
     # Reproducing this OFT 26.9 discrepancy is a regression check. The
     # 50 ppm qualification fails and the cause is not established here.
     mismatch = s == 3 / 8
-    np.testing.assert_array_equal(record["failed"], (s == 0) | mismatch)
+    np.testing.assert_array_equal(record["failed"], endpoint | mismatch)
     ppm = 1e6 * fc_error[mismatch].item()
     assert ppm == pytest.approx(82.21 if s[0] < s[-1] else 81.71, abs=0.05)
     return ordered
@@ -346,10 +388,10 @@ native = pytest.mark.skipif(
 @native
 @pytest.mark.slow
 @pytest.mark.parametrize("convention", [0, 1])
-@pytest.mark.parametrize("case", probe.SAUTER_AXIS_CASES)
+@pytest.mark.parametrize("case", probe.SAUTER_AXIS_CASES + probe.SAUTER_LCFS_CASES)
 def test_native_26_9_axis_order_effect(convention, case):
     fc = _checked_sauter(convention, case)["fc"]
-    if _axis_psi(convention, case)[0] == convention:
+    if _expected_psi(convention, case)[0] == convention:
         np.testing.assert_allclose(fc, 0.999759, rtol=0, atol=1e-6)
     else:
         assert np.all((0.431 < fc) & (fc < 0.653))

@@ -16,8 +16,9 @@ are native / reference - 1, or 16x / 32x - 1 for refinement. Flux errors
 are normalized by the core-to-edge flux span.
 
 The opt-in probe cases sauter_axis and sauter_axis_reversed include the
-axis in ascending and descending native psi, respectively. They are separate
-from the four --sauter controls.
+axis in ascending and descending native psi, respectively. sauter_lcfs adds
+the separatrix to the interior grid and sauter_both includes both endpoints,
+in ascending native psi. These probes are separate from the four --sauter controls.
 """
 
 import json
@@ -34,7 +35,8 @@ INTERIOR = np.arange(1, 8) / 8
 CASES = ("interior", "padded", "axis", "lcfs", "both", "axis_reversed")
 SAUTER_CASES = ("sauter_interior", "sauter_padded")
 SAUTER_AXIS_CASES = ("sauter_axis", "sauter_axis_reversed")
-SAUTER_PROBES = SAUTER_CASES + SAUTER_AXIS_CASES
+SAUTER_LCFS_CASES = ("sauter_lcfs", "sauter_both")
+SAUTER_PROBES = SAUTER_CASES + SAUTER_AXIS_CASES + SAUTER_LCFS_CASES
 # Qualification limits, including when the 26.9 regression reproduces a failure.
 SAUTER_RTOL = {"fc": 5e-5, "B": 1e-5, "B2": 1e-5, "<R>": 1e-5, "<1/R>": 1e-5, "<a>": 3e-5}
 FIELDS = ("q", "<R>", "<1/R>", "<1/R^2>", "dV/dPsi")
@@ -370,7 +372,7 @@ def _sauter_references(eq):
 
 
 def sample_sauter(eq, case, refs):
-    """Retain call order. An axis sample has no reference and cannot qualify."""
+    """Retain call order. Neither endpoint has a reference or can qualify."""
     # Native psi at the axis equals the convention number.
     axis_grid = np.sort(np.append(INTERIOR, eq.psi_convention))
     requested = {
@@ -378,6 +380,8 @@ def sample_sauter(eq, case, refs):
         "sauter_padded": INTERIOR,
         "sauter_axis": axis_grid,
         "sauter_axis_reversed": axis_grid[::-1],
+        "sauter_lcfs": np.sort(np.append(INTERIOR, 1 - eq.psi_convention)),
+        "sauter_both": np.arange(9) / 8,
     }[case]
     args = (
         {"psi_pad": 1 / 8, "npsi": len(INTERIOR)}
@@ -432,8 +436,10 @@ def sample_sauter(eq, case, refs):
         record["s"] = None
     s = 1 - grid if eq.psi_convention else grid
     mismatch = grid != requested
-    if case in SAUTER_AXIS_CASES:
-        record["endpoint"] = (s == 0).tolist()
+    if case in SAUTER_AXIS_CASES + SAUTER_LCFS_CASES:
+        # On a missing or truncated grid only the requested slots are known.
+        coords = grid if returned is not None and returned.shape == requested.shape else requested
+        record["endpoint"] = ((coords == 0) | (coords == 1)).tolist()
     record["coordinate_mismatch"] = mismatch.tolist()
     interior = np.isin(s, INTERIOR)
     failed = mismatch | ~interior
