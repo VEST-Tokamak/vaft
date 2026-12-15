@@ -119,6 +119,7 @@ def test_save_checks_exact_active_edge_after_untruncated_write(
     digest = _save_eqdsk(solver, path, config, "test")
     assert calls == [path.read_bytes(), "profiles"]
     assert digest == hashlib.sha256(calls[0]).hexdigest()
+    assert outputs._usable_gfile(path, require_validation=True, run={"gfile_sha256": digest})
     verdict = json.loads(outputs._lcfs_record(path).read_text())
     assert verdict == {
         "accepted": True,
@@ -430,6 +431,82 @@ def test_legacy_accepted_verdict_still_requires_matching_run_digest(tmp_path):
     assert not outputs._usable_gfile(path, require_validation=True, run={"gfile_sha256": "0" * 64})
 
 
+@pytest.mark.parametrize("field,value", [
+    ("validation", None), ("validation", []), ("validation", {}),
+    ("validation.oft_version", " "), ("validation.nr", 1), ("validation.nz", 3.0),
+    ("validation.lcfs_pad", ...), ("validation.lcfs_pad", float("inf")),
+    ("validation.psi_convention", False), ("validation.psi_convention", 1),
+    ("validation.psi_convention", 2), ("validation.sample_psi_n", True),
+    ("validation.sample_psi_n", 0.999999999), ("validation.writer_cocos", 11),
+    ("validation.writer_cocos", 2.0), ("validation.truncate_eq", True),
+    ("validation.truncate_eq", 0), ("validation.rtol", ...), ("validation.rtol", -1),
+    ("validation.rtol", 1e-7), ("validation.rtol", float("nan")),
+    ("validation.atol", False), ("validation.atol", 1e-30), ("validation.atol", -1),
+    ("validation.comparisons", []), ("validation.comparisons.SIMAG", ...),
+    ("validation.comparisons.SIBRY", None), ("validation.comparisons.PPRIME.expected", ...),
+    ("validation.comparisons.PPRIME.observed", "-12"),
+    ("validation.comparisons.FFPRIM.expected", 10**400),
+    ("validation.comparisons.SIBRY.observed", float("nan")),
+    ("validation.comparisons.SIMAG.expected", float("-inf")),
+])
+def test_malformed_validation_blocks_collection(tmp_path, monkeypatch, parsed, field, value):
+    _fake_exports(monkeypatch, -12)
+    result = run_tokamaker(make_inputs(tmp_path), CHECK)
+    record = outputs._lcfs_record(result.gfile)
+    verdict = json.loads(record.read_text())
+    parent = verdict
+    *keys, leaf = field.split(".")
+    for key in keys:
+        parent = parent[key]
+    if value is ...:
+        del parent[leaf]
+    else:
+        parent[leaf] = value
+    record.write_text(json.dumps(verdict))
+    parsed.clear()
+    assert collect_tokamaker_outputs(tmp_path).gfile is None
+    assert not parsed
+
+
+def _replay(path, validation):
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    outputs._lcfs_record(path).write_text(json.dumps({
+        "accepted": True, "sha256": digest, "validation": validation,
+    }))
+    return outputs._usable_gfile(path, require_validation=True, run={"gfile_sha256": digest})
+
+
+def test_replay_honors_stricter_recorded_tolerance(tmp_path):
+    path = _write(tmp_path / "g", pp=-12.0000005)
+    validation = _validate_eqdsk_lcfs(_solver(), path, CHECK)
+    validation["rtol"] = 5e-8
+    assert _replay(path, validation)
+    validation["rtol"] = 4e-8
+    assert not _replay(path, validation)
+
+
+@pytest.mark.parametrize("name", ["SIMAG", "SIBRY", "PPRIME", "FFPRIM"])
+@pytest.mark.parametrize("damage", [
+    {"unit": "wrong"}, {"observed": 0}, {"expected": 0, "observed": 1e-30},
+    {"expected": 1e-30, "observed": 0}, {"expected": 0, "observed": False},
+])
+def test_replay_checks_each_comparison(tmp_path, name, damage):
+    path = _write(tmp_path / "g")
+    validation = _validate_eqdsk_lcfs(_solver(), path, CHECK)
+    validation["comparisons"][name].update(damage)
+    assert not _replay(path, validation)
+
+
+@pytest.mark.parametrize("field", ["expected", "observed"])
+def test_replay_rejects_zero_span_even_within_roundoff(tmp_path, field):
+    path = _write(tmp_path / "g")
+    validation = _validate_eqdsk_lcfs(_solver(), path, CHECK)
+    boundary = validation["comparisons"]["SIBRY"]
+    boundary.update(expected=-0.75000001, observed=-0.75000001)
+    boundary[field] = -0.75
+    assert not _replay(path, validation)
+
+
 @pytest.mark.parametrize("stability_first", [False, True])
 @pytest.mark.parametrize("current", [10000, 20000])
 def test_checked_static_and_vertical_share_only_identical_bytes(
@@ -680,11 +757,44 @@ def _assert_preview(scan, monkeypatch, expected):
         guard.setattr(free_boundary, "import_oft", unexpected)
         guard.setattr(scan, "_solve_currents", unexpected)
         guard.setattr(free_boundary, "classify_boundary", unexpected)
+        guard.setattr(eqdsk, "read_geqdsk", unexpected)
         preview = scan.dry_run()
     assert evidence() == before
     assert [(case.status.value, case.manifest) for case in preview.cases] == expected
     records = json.loads(preview.manifest.read_text())["cases"]
     assert [record["status"] for record in records] == [status for status, _ in expected]
+
+
+def test_checked_scan_repairs_only_contradictory_validation(tmp_path, monkeypatch):
+    _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000)
+    scan = _scan(tmp_path, monkeypatch)
+    first, second = scan.run().cases
+    assert first.ok and second.ok
+    record = outputs._lcfs_record(first.gfile)
+    verdict = json.loads(record.read_text())
+    pressure = verdict["validation"]["comparisons"]["PPRIME"]
+    assert pressure["expected"] == -12
+    pressure["observed"] = 0
+    record.write_text(json.dumps(verdict))
+    _assert_preview(scan, monkeypatch, [("pending", None), ("succeeded", second.manifest)])
+
+    solved = []
+    solve = scan._solve_currents
+
+    def track(mygs, currents, **kwargs):
+        solved.append(currents)
+        return solve(mygs, currents, **kwargs)
+
+    monkeypatch.setattr(scan, "_solve_currents", track)
+    repaired, resumed = scan.run(resume=True).cases
+    assert repaired.ok and resumed.ok and solved == [first.commanded_currents]
+    assert eqdsk.read_geqdsk(repaired.gfile)["CURRENT"] == 20000
+    assert eqdsk.read_geqdsk(resumed.gfile)["CURRENT"] == 15000
+    _assert_preview(scan, monkeypatch, [
+        ("succeeded", repaired.manifest), ("succeeded", resumed.manifest),
+    ])
+    assert all(case.ok for case in scan.run(resume=True).cases)
+    assert solved == [first.commanded_currents]
 
 
 def test_checked_scan_reruns_only_the_replaced_case(tmp_path, monkeypatch):

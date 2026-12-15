@@ -13,6 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import math
 from pathlib import Path
 from typing import Any, Optional
 
@@ -29,6 +30,17 @@ _log = logging.getLogger(__name__)
 SIDECAR_NAME = "tokamaker_result.json"
 EVOLUTION_SIDECAR_NAME = "tokamaker_evolution.json"
 STABILITY_SIDECAR_NAME = "tokamaker_stability.json"
+
+# OFT 26.9 rounds to REAL4 and then writes E16.9. Use file units and no
+# absolute tolerance: even a tiny nonzero derivative lost to zero must fail.
+_EQDSK_RTOL = 2**-24 + 5e-9
+_EQDSK_TRUNCATE = False
+_LCFS_UNITS = {
+    "SIMAG": "Wb/rad",
+    "SIBRY": "Wb/rad",
+    "PPRIME": "Pa/(Wb/rad)",
+    "FFPRIM": "(T m)^2/(Wb/rad)",
+}
 
 # get_stats() keys surfaced as flat scalars when present in the sidecar.
 _STATS_KEYS = (
@@ -52,6 +64,56 @@ def _lcfs_record(gfile: Path) -> Path:
     return gfile.with_name(f".{gfile.name}.lcfs.json")
 
 
+def _finite_number(value: Any) -> bool:
+    # JSON booleans compare equal to 0 and 1. Oversized integers can overflow
+    # math.isfinite's float conversion and are rejected by _usable_gfile.
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _consistent_lcfs_validation(validation: Any) -> bool:
+    """Replay the writer's checks in file units without parsing the export."""
+    if not isinstance(validation, dict):
+        return False
+    version = validation.get("oft_version")
+    if not isinstance(version, str) or not version.strip():
+        return False
+    for key in ("nr", "nz"):
+        size = validation.get(key)
+        if type(size) is not int or size < 2 or not math.isfinite(size):
+            return False
+    if not _finite_number(validation.get("lcfs_pad")):
+        return False
+
+    cocos = validation.get("writer_cocos")
+    if type(cocos) is not int or cocos not in (2, 7) or validation.get("truncate_eq") is not _EQDSK_TRUNCATE:
+        return False
+    convention = validation.get("psi_convention")
+    sample = validation.get("sample_psi_n")
+    if type(convention) is not int or convention not in (0, 1):
+        return False
+    if not _finite_number(sample) or sample != 1 - convention:
+        return False
+
+    rtol, atol = validation.get("rtol"), validation.get("atol")
+    if not _finite_number(rtol) or not 0 <= rtol <= _EQDSK_RTOL:
+        return False
+    if not _finite_number(atol) or atol != 0:
+        return False
+    comparisons = validation.get("comparisons")
+    if not isinstance(comparisons, dict):
+        return False
+    for name, unit in _LCFS_UNITS.items():
+        pair = comparisons.get(name)
+        if not isinstance(pair, dict) or pair.get("unit") != unit:
+            return False
+        expected, observed = pair.get("expected"), pair.get("observed")
+        if not _finite_number(expected) or not _finite_number(observed):
+            return False
+        if abs(observed - expected) > rtol * abs(expected):
+            return False
+    return all(comparisons["SIMAG"][key] != comparisons["SIBRY"][key] for key in ("expected", "observed"))
+
+
 def _usable_gfile(gfile: Path | None, require_validation: bool, run: dict[str, Any]) -> bool:
     """Check the run, current verdict and file contents before parsing or reuse."""
     if gfile is None or not gfile.is_file():
@@ -69,8 +131,11 @@ def _usable_gfile(gfile: Path | None, require_validation: bool, run: dict[str, A
         digest = verdict.get("sha256")
         if bound and run.get("gfile_sha256") != digest:
             return False
+        # Legacy verdicts have only an acceptance flag and digest.
+        if "validation" in verdict and not _consistent_lcfs_validation(verdict["validation"]):
+            return False
         return isinstance(digest, str) and digest == hashlib.sha256(gfile.read_bytes()).hexdigest()
-    except (OSError, ValueError) as exc:
+    except (OSError, ValueError, OverflowError) as exc:
         _log.warning("Could not verify LCFS export %s: %s", gfile, exc)
         return False
 

@@ -31,7 +31,12 @@ from vaft.formula.constants import MU0
 from ._oft import get_oft_env, import_oft, require_negative_f0_support, setup_model
 from .config import TokaMakerConfig, TokaMakerInputs, TokaMakerResult
 from .mesh import build_tokamaker_mesh
-from .outputs import _lcfs_record, collect_tokamaker_outputs
+from .outputs import (
+    _EQDSK_RTOL,
+    _EQDSK_TRUNCATE,
+    _lcfs_record,
+    collect_tokamaker_outputs,
+)
 
 _log = logging.getLogger(__name__)
 
@@ -291,12 +296,6 @@ def _apply_profiles(oft, mygs, config: TokaMakerConfig, profiles=None) -> None:
 
 class _LCFSValidationError(ValueError):
     """The GS solve converged but its raw g-file failed the LCFS check."""
-
-
-# OFT 26.9 rounds to REAL4 and then writes E16.9. Use file units and no
-# absolute tolerance: even a tiny nonzero derivative lost to zero must fail.
-_EQDSK_RTOL = 2**-24 + 5e-9
-_EQDSK_TRUNCATE = False
 
 
 def _finite_array(name, value, shape):
