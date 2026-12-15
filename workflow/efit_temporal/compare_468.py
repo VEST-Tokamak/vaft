@@ -11,9 +11,12 @@ import numpy as np
 from omas import load_omas_json
 
 from qualify_468 import BOXES, write_report
+from vaft.code.efit.slice_name import time_to_microseconds
 from vaft.omas import load
 from vaft.process.equilibrium import compare_contours
 from vaft.validation.equilibrium_regime import classify_equilibrium_regimes
+
+INTERVALS_US = (1000, 200)
 
 
 def number(x):
@@ -61,7 +64,19 @@ def summarize(report, phases, validation):
 def paired_geometry(left, right, times):
     def rows(path):
         ods = load(path / "equilibrium.h5")
-        return {round(row["time"] * 1e6): row for row in ods["equilibrium.time_slice"].values()}
+        index = {}
+        for row in ods["equilibrium.time_slice"].values():
+            if "time" not in row:
+                raise ValueError(f"{path}: equilibrium slice missing native time")
+            t = time_to_microseconds(row["time"])
+            if t in index:
+                raise ValueError(f"{path}: duplicate native time {t} us")
+            index[t] = row
+        missing = set(times) - index.keys()
+        if missing:
+            raise ValueError(f"{path}: missing native times for paired usable slices (us): {sorted(missing)}")
+        return index
+
     a, b = rows(left), rows(right)
     results = {}
     for t in times:
@@ -97,21 +112,58 @@ def paired_geometry(left, right, times):
     return results
 
 
-def compare(left, right):
-    reports = [json.loads((p / "report.json").read_text()) for p in (left, right)]
-    a, b = [{row["time_us"]: row for row in r["rows"]} for r in reports]
-    if any(len(index) != len(report["rows"]) for index, report in zip((a, b), reports)):
+def _read_report(path, *, expected=None):
+    report = json.loads((path / "report.json").read_text())
+    if expected is not None:
+        for key, value in expected.items():
+            if report.get(key) != value:
+                raise ValueError(f"{path}: expected {key}={value}, got {report.get(key)!r}")
+    box = report.get("box")
+    if not isinstance(box, str) or box not in BOXES or report.get("domain") != list(BOXES[box]):
+        raise ValueError(f"{path}: invalid box or domain for {box!r}")
+    dt = report.get("interval_us")
+    if dt not in INTERVALS_US:
+        raise ValueError(f"{path}: unsupported interval_us={dt!r}")
+    for key in ("shot", "window_half_s", "efit_binary_sha256", "scientific_sha256", "table_identity"):
+        if report.get(key) in (None, ""):
+            raise ValueError(f"{path}: missing {key}")
+    # Vacuum cuts may leave gaps, including at the ends of the nominal clock.
+    for row in report["rows"]:
+        t = row.get("time_us")
+        if type(t) is not int or t % dt:
+            raise ValueError(f"{path}: requested time {t!r} is off the {dt} us clock")
+    return report
+
+
+def _validate_pair(reference, candidate):
+    for key in ("shot", "window_half_s", "efit_binary_sha256", "scientific_sha256"):
+        if reference[key] != candidate[key]:
+            raise ValueError(f"reports disagree on {key}")
+    a, b = [{row["time_us"]: row for row in r["rows"]} for r in (reference, candidate)]
+    if len(a) != len(reference["rows"]) or len(b) != len(candidate["rows"]):
         raise ValueError("duplicate requested time in cadence report")
-    for key in ("shot", "window_half_s", "efit_binary_sha256"):
-        if reports[0][key] != reports[1][key]:
-            raise ValueError(f"cadence reports disagree on {key}")
-    common = sorted(a.keys() & b.keys())
-    if reports[0]["scientific_sha256"] != reports[1]["scientific_sha256"]:
-        raise ValueError("the scientific configurations differ")
-    if a.keys() - b.keys():
-        raise ValueError("a requested reference time is absent from the comparison clock")
-    if reports[0]["box"] == reports[1]["box"] and reports[0]["table_identity"] != reports[1]["table_identity"]:
-        raise ValueError("a cadence pair switched EFUND tables")
+    boxes = reference["box"], candidate["box"]
+    intervals = reference["interval_us"], candidate["interval_us"]
+    if boxes[0] == boxes[1]:
+        if intervals != INTERVALS_US:
+            raise ValueError("a cadence pair must go from 1000 to 200 us")
+        if reference["table_identity"] != candidate["table_identity"]:
+            raise ValueError("a cadence pair switched EFUND tables")
+        if a.keys() - b.keys():
+            raise ValueError("a requested reference time is absent from the comparison clock")
+    else:
+        if boxes != ("routine", "b02") or intervals[0] != intervals[1]:
+            raise ValueError("a domain pair must go from routine to b02 at the same interval_us")
+        if a.keys() != b.keys():
+            raise ValueError("a domain pair must have identical requested times")
+    return a, b
+
+
+def compare(left, right, *, validated_rows=None):
+    if validated_rows is None:
+        validated_rows = _validate_pair(_read_report(left), _read_report(right))
+    a, b = validated_rows
+    common = sorted(a)
     paired = [t for t in common if a[t].get("usable") and b[t].get("usable")]
     scalar_deltas = {}
     for t in paired:
@@ -145,23 +197,36 @@ def compare(left, right):
 def main(root):
     out = {}
     for shot in (39916, 42929, 42962):
-        parent = lambda tag: root / "pilot" / tag if shot == 39916 else root / "full" / str(shot) / tag
-        phase_source = load_omas_json(str(parent("routine-200") / "constraints" / f"{shot}_constraints.json"),
+        base = root / "pilot" if shot == 39916 else root / "full" / str(shot)
+        paths = {(box, dt): base / f"{box}-{dt}" for box in BOXES for dt in INTERVALS_US}
+        reports = {}
+        for (box, dt), path in paths.items():
+            reports[box, dt] = _read_report(path, expected={"shot": shot, "box": box, "interval_us": dt})
+
+        # Check every pair for this shot before opening the first equilibrium.
+        cadence = {box: ((box, 1000), (box, 200)) for box in BOXES}
+        domain = {dt: (("routine", dt), ("b02", dt)) for dt in INTERVALS_US}
+        pairs = {
+            (left, right): _validate_pair(reports[left], reports[right])
+            for left, right in (*cadence.values(), *domain.values())
+        }
+
+        def compare_pair(left, right):
+            return compare(paths[left], paths[right], validated_rows=pairs[left, right])
+
+        phase_source = load_omas_json(str(paths["routine", 200] / "constraints" / f"{shot}_constraints.json"),
                                      consistency_check=False)
         phases = {round(d.time * 1e6): d.phase for d in classify_equilibrium_regimes(phase_source)}
         out[shot] = {box: {
             "runs": {
                 dt: summarize(
-                    json.loads((parent(f"{box}-{dt}") / "report.json").read_text()), phases,
-                    json.loads((parent(f"{box}-{dt}") / "validation.json").read_text()),
+                    reports[box, dt], phases, json.loads((paths[box, dt] / "validation.json").read_text()),
                 )
-                for dt in (1000, 200)
+                for dt in INTERVALS_US
             },
-            "cadence_comparison": compare(parent(f"{box}-1000"), parent(f"{box}-200")),
+            "cadence_comparison": compare_pair(*cadence[box]),
         } for box in BOXES}
-        out[shot]["domain_comparison"] = {
-            dt: compare(parent(f"routine-{dt}"), parent(f"b02-{dt}")) for dt in (1000, 200)
-        }
+        out[shot]["domain_comparison"] = {dt: compare_pair(*domain[dt]) for dt in INTERVALS_US}
     write_report(root / "comparison.json", out)
 
 
