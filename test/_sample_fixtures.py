@@ -37,7 +37,7 @@ import contextlib
 import functools
 import io
 import warnings
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from omas import ODS
 
@@ -60,10 +60,17 @@ def sample_ods(shot: int = 39915, representation: str = "omas") -> ODS:
 def packaged_ods(relative_path: str) -> ODS:
     """A private copy of the packaged artefact at ``relative_path``.
 
-    The ``vaft.data.data_path`` route, for the callers that name the file --
-    ``"samples/41524/imas.nc"`` and friends -- rather than the shot.
+    The route for callers that name the file -- ``"samples/41524/imas.nc"`` and
+    friends -- rather than the representation. A registered sample file is
+    resolved through :func:`vaft.data.sample_file` (checkout, then the verified
+    cache, then the published Release; #2331), so a checkout without the large
+    sample bytes still serves it; anything else is a plain package path.
     """
-    source = vaft.data.data_path(relative_path)
+    parts = PurePosixPath(relative_path).parts
+    if len(parts) > 2 and parts[0] == "samples" and parts[1].isdigit():
+        source = vaft.data.sample_file(int(parts[1]), "/".join(parts[2:]))
+    else:
+        source = vaft.data.data_path(relative_path)
     if not _cacheable(source):
         return _load(source)
     return _cached(source).copy()

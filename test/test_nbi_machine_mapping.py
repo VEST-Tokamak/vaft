@@ -7,6 +7,9 @@ beam model rather than an error.
 
 from __future__ import annotations
 
+import gzip
+import hashlib
+import json
 import math
 
 import numpy as np
@@ -222,3 +225,111 @@ def test_the_written_ods_survives_a_save_load_round_trip(ods, tmp_path):
     target = tmp_path / "nbi.json"
     save_omas_json(ods, str(target))
     assert set(load_omas_json(str(target)).flat().keys()) == set(ods.flat().keys())
+
+
+@pytest.fixture
+def scope_archive(tmp_path, monkeypatch):
+    import vaft.machine_mapping.nbi as module
+
+    shot = 43857
+    source = tmp_path / "legacy" / "nbi" / str(shot) / "input" / "scope" / f"{shot}_ALL.csv"
+    source.parent.mkdir(parents=True)
+    time = (np.arange(50000) - 15000) * 4e-7
+    with source.open("wb") as stream:
+        stream.write(b"Model,MSO58\r\n\r\nTIME,CH1,CH2,CH3,CH4,CH5,CH8,,TIME,MATH4\r\n\r\n")
+        for index, t in enumerate(time):
+            if 0.0 <= t < 0.01:
+                ch3 = "-1.#INF00e+00" if index == 16000 else ".3"
+                power = "-1.#INF00e+00" if index == 16000 else "136"
+                row = f"{t:.11g},.8,.2,{ch3},5,-1.2,.1,,{t:.11g},{power}\r\n"
+            else:
+                row = f"{t:.11g},0,0,0,0,0,.1,,{t:.11g},0\r\n"
+            stream.write(row.encode())
+    document = module.load_yaml(module.package_data_path("vest.yaml"))
+    metadata = document[0]["nbi"]["scope_archive"]["shots"][shot]
+    metadata["sha256"] = hashlib.sha256(source.read_bytes()).hexdigest()
+    monkeypatch.setattr(module, "load_yaml", lambda _path: document)
+    return tmp_path, shot, source
+
+
+def test_scope_energy_and_nominal_clock_preserve_extraction_provenance(scope_archive, tmp_path):
+    from omas import load_omas_json, save_omas_json
+
+    root, shot, _ = scope_archive
+    ods = ODS()
+    scope = nbi(ods, shot, {"filedb_root": root})["scope"]
+    np.testing.assert_allclose(ods["nbi.unit.0.energy.data"], 8000.0)
+    assert ods["nbi.unit.0.energy.time"][0] == pytest.approx(0.3)
+    assert ods["nbi.ids_properties.homogeneous_time"] == 0
+    assert "nbi.unit.0.power_launched.data" not in ods.flat()
+    assert np.nanmax(scope["extracted_electrical_power_W"]) == pytest.approx(136000)
+    assert scope["beam_current_A"][16000] == pytest.approx(20)
+    assert np.isnan(scope["suppression_current_A"][16000])
+    provenance = json.loads(ods["nbi.code.parameters"])
+    assert provenance["nonfinite_samples"] == {"CH3": 1, "MATH4": 1}
+    assert provenance["measured_scope_to_daq_offset_s"] is None
+    target = tmp_path / "nbi.json"
+    save_omas_json(ods, str(target))
+    restored = load_omas_json(str(target))
+    assert json.loads(restored["nbi.code.parameters"]) == provenance
+    np.testing.assert_array_equal(restored["nbi.unit.0.energy.time"], ods["nbi.unit.0.energy.time"])
+
+    nbi(ods, shot, {"filedb_root": root, "time_reference": "archive"})
+    assert ods["nbi.unit.0.energy.time"][0] == pytest.approx(0.0)
+    assert len(ods["nbi.unit"]) == 1
+    nbi(ods, 99999, {"filedb_root": root})
+    assert "nbi.unit.0.energy.data" not in ods.flat()
+    assert "nbi.code.parameters" not in ods.flat()
+
+
+def test_scope_keeps_modeled_energy_separate(scope_archive):
+    root, shot, _ = scope_archive
+    ods = ODS()
+    nbi(ods, shot, {"filedb_root": root})
+    nbi_run_conditions(ods, _Native())
+    assert "nbi.code.parameters" not in ods.flat()
+    assert ods["nbi.unit.0.energy.data"][0] == pytest.approx(10000.0)
+
+
+def test_scope_checks_original_hash_before_writing_to_ods(scope_archive):
+    root, shot, source = scope_archive
+    source.write_bytes(source.read_bytes() + b"\r\n")
+    ods = ODS()
+    with pytest.raises(ValueError, match="audited SHA-256"):
+        nbi(ods, shot, {"filedb_root": root})
+    assert not ods.flat()
+
+
+def test_legacy_daq_requires_audited_shot_and_timebase(tmp_path):
+    from vaft.machine_mapping.nbi import load_nbi_daq
+
+    shot = 24560
+    archive = tmp_path / "raw" / str(shot) / f"vest_{shot}_daq_raw.json.gz"
+    archive.parent.mkdir(parents=True)
+    slow = {"type": "slow", "t0": 0.0, "dt": 40e-6}
+    beam_entrance = np.full(8000, 0.2)
+    beam_entrance[7501:] += 0.3
+    fields = {
+        "105": {**slow, "data": [0.0, 2.0]},
+        "138": {**slow, "data": [1.0, 1.2]},
+        "139": {"type": "fast", "t0": 0.26, "dt": 4e-6, "data": [1.0, 1.2]},
+        "142": {**slow, "data": beam_entrance.tolist()},
+        "144": {**slow, "data": [2.0, 3.0]},
+        "145": {**slow, "data": [0.0, 2.0]},
+    }
+    with gzip.open(archive, "wt", encoding="utf-8") as output:
+        json.dump({"shot": shot, "fields": fields}, output)
+
+    report = nbi(ODS(), shot, {"filedb_root": tmp_path})["legacy_daq"]
+    assert report["provenance"]["scope_alignment"]["trigger_to_vest_ms"] == 299.96
+    assert set(report["channels"]) == {105, 138, 142, 144}
+    assert "timebase" in report["unavailable"][139]
+    np.testing.assert_allclose(report["channels"][105]["calibrated"]["data"], [0.0, 0.002])
+    np.testing.assert_allclose(report["channels"][138]["calibrated"]["data"], [10000, 12000])
+    np.testing.assert_allclose(report["channels"][142]["calibrated"]["data"][-1], 30)
+    np.testing.assert_allclose(
+        report["channels"][144]["calibrated"]["data"], 10.0 ** (1.667 * np.array([2, 3]) - 11.46)
+    )
+    with pytest.raises(ValueError, match="no audited legacy"):
+        load_nbi_daq(24563, filedb_root=tmp_path)
+    assert "legacy_daq" not in nbi(ODS(), 24563, {"filedb_root": tmp_path})

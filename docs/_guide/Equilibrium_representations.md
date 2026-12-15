@@ -280,6 +280,69 @@ secondary null, an unreached flux level or a missing magnetic axis is
 unavailable, never zero, and the geometric centre is not used as a fallback
 reference height.
 
+**IMAS/OMAS mapping (DD 3.41).** The data dictionary has no leaf for a signed
+upper-minus-lower separation. VAFT therefore writes only the standard topology
+leaves, and re-derives the signed value from the stored flux map when it is
+needed.
+
+- `GEQDSK.to_omas` (with derived data) and
+  `vaft.omas.update.update_equilibrium_boundary_topology` write:
+  - `boundary.type` and `boundary_separatrix.type`: 0 limiter or 1 diverted,
+    and only when the topology is determinate;
+  - `boundary.x_point` and `boundary_separatrix.x_point`: the active X-points
+    only;
+  - `boundary_separatrix.psi`;
+  - for a diverted boundary with a secondary X-point,
+    `boundary_secondary_separatrix.psi`, its `x_point` and its
+    `distance_inner_outer`.
+- `distance_inner_outer` is the DD's own quantity: unsigned, inner to outer,
+  at the height of the inner separatrix's largest R. It is not `|dRsep|`.
+- Every topology leaf is cleared before it is written. Reprocessing a slice
+  into a limited, ambiguous or failed state therefore leaves no stale
+  secondary separatrix.
+- A vacuum or terminated slice is cleared, not labelled limited.
+- Fluxes are written in the ODS's convention.
+  `boundary_secondary_separatrix.psi` is on the COCOS psi-scaling list.
+- `update_equilibrium_boundary` stays geometry-only and cheap. The topology
+  update is a separate call, because it runs the full saddle analysis.
+
+`vaft.process.equilibrium.separatrix_balance_series(ods)` returns a
+`SeparatrixBalanceSeries` for an equilibrium history. It holds, per slice:
+- the signed dRsep, which is NaN unless the slice is a diverted balance sample;
+- a state: `valid`, `limited`, `unavailable`, `ambiguous`, `no_plasma` or
+  `failed`;
+- the geometric value of limited or ambiguous slices;
+- the DN/near-DN resolution;
+- the native EFIT `DRSEP`, aligned to metres.
+
+It never modifies its input. EFIT's `DRSEP` is centimetres with the same sign
+(`shapesurf.F90`), but some values do not carry that sign:
+- EFIT writes a 40 cm default whenever its LCFS lies within 10 cm of a wall
+  region. On VEST that is nearly every slice.
+- `MAR` is an unsigned magnitude.
+
+Only `SNT`, `SNB` and `DN` values are compared. Everything else is NaN with a
+reason. Newer DD 4.x boundary representations are not mapped yet.
+
+Two plots draw these results without computing anything themselves.
+`vaft.omas.plot_equilibrium_time_d_r_sep(ods_or_list)` draws the signed history
+from `vaft.process.equilibrium.separatrix_balance_series`. Each discharge
+keeps its own time base, and the usual `label=`, `time_range=` and
+`xunit=` options apply, with `yunit="mm"` or `"m"`. A valid slice is drawn as
+its signed value. A confirmed limited slice is an `x` at zero with its own
+legend entry: it is a category, not a balanced double null. An unavailable,
+ambiguous, failed or no-plasma slice is a gap, and no line joins across it. A
+zero line is always drawn. `dn_tolerance=` adds a band about zero only when
+you pass it: a half-width in metres, or `"declared"` for each slice's own
+`eps_DN`, the width the classification uses. `native_overlay=True` adds EFIT's own `DRSEP` where it
+is a signed separation. To inspect one slice, use the flux map with
+`overlay=["d_r_sep"]` (`vaft.omas.plot_equilibrium_field_psi(ods,
+time_slice=i, overlay=["boundary", "d_r_sep"])`) or call
+`build_equilibrium_section(..., separatrix_balance=True)`. Both draw the
+primary and secondary separatrices with their X-point roles, the common
+outboard reference height, and the `R_U`/`R_L` crossings the value is formed
+from.
+
 Boundary topology is inferred from the flux map without machine-specific
 geometry. Stationary points are classified by the Hessian determinant; a
 saddle becomes an active X-point only if its flux matches the boundary within
@@ -295,6 +358,10 @@ saddle in flux is taken, so a resolved secondary null stays secondary. In that c
 coarse g-file of a diverted plasma came out limited (#2324). When it applies,
 `topology_evidence["caveat"]` records it, so the numerical caveat stays
 separate from the physical classification.
+A diverted boundary yields upper single-null, lower single-null, or
+double-null topology. A wall-contacting LCFS without an active X-point is
+limited; a clipped region, missing wall, or indeterminate boundary is
+`AMBIGUOUS` with a reason.
 
 **Double null is a declared tolerance, not a grid effect.** When a diverted
 boundary has both an upper and a lower X-point, its class comes from the

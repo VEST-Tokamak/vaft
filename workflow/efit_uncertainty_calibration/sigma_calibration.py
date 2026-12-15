@@ -411,6 +411,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     seed_study = study._module(study.SEED_STUDY, "seed_basin")
     from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     resolved = resolve_toolchain()
     efit = resolved.get("efit")
@@ -423,7 +424,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.rungs:
         wanted = set(args.rungs.split(","))
         plan = references + [rung for rung in plan[len(references):] if rung["name"] in wanted]
-    tables = str(Path(data_path("efit")).resolve()) + "/"
+    tables = green_table_dir()
     reference = json.loads(REFERENCE_SET.read_text(encoding="utf-8"))
     products = {
         int(item["shot"]): item["files"]["product"]["path"]

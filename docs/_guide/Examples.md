@@ -97,8 +97,12 @@ imas_path = vaft.data.sample(39915, representation="imas")   # repository checko
 ```
 
 A `pip install vaft` carries only the OMAS form of 39915 (`omas.json.gz`, which both adapters read);
-its IMAS netCDF twin `imas.nc` is repository-only, so `representation="imas"` raises a
-`FileNotFoundError` naming the file from an installed wheel and needs a Git checkout.
+its IMAS netCDF twin `imas.nc` is not part of the wheel, so `representation="imas"` raises a
+`FileNotFoundError` naming the file from an installed wheel and needs a Git checkout. In a checkout
+the file is a published Release asset: when its bytes are absent, it is downloaded once into the
+shared cache and its SHA-256 checked
+([Reference samples]({{ site.baseurl }}/reference/samples/)); with `VAFT_OFFLINE=1` and an empty
+cache the error names `vaft data fetch 39915`.
 
 For the IMAS round trip:
 
@@ -252,9 +256,9 @@ See [Profiles]({{ site.baseurl }}/guide/Profiles/) and [Formula]({{ site.baseurl
 | [`publication_figures.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/publication_figures.ipynb) | Reproduce publication-quality composite figures at print DPI. |
 | [`verification_and_validation.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/verification_and_validation.ipynb) | Tier A Atlas V&V, offline from a dated snapshot: Thomson against EFIT pressure (channel sums, TS-covered and full-plasma volume ratios), E1/E2/E3 virial identity residuals, volume vs pair-13 beta_p and l_i, and EFIT constraint quality by cohort, on the population contract of `vaft.validation.kinetic_population`. `VAFT_ATLAS_DIR` selects a newer Atlas. |
 | [`pipeline_improvement_public_vs_main.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/pipeline_improvement_public_vs_main.ipynb) | The archived legacy pipeline (`public`) against the current one (`main`), scored with the same kernels on slices paired by time: magnetics against the vacuum model, measured against reconstructed, volume integral against virial, Thomson against EFIT pressure, and the DCON `W_t` / RDCON `Δ′` populations, with paired statistics and a scorecard. Offline from the snapshot in `notebooks/data/pipeline_improvement_public_vs_main`. |
-| [`multiple_tokamak_comparison.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/multiple_tokamak_comparison.ipynb) | *(design shell)* Planned cross-device comparison of geometry, equilibrium, and diagnostic signals. |
+| [`multiple_tokamak_comparison.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/multiple_tokamak_comparison.ipynb) | Licence-verified public equilibria of seven devices (`vaft.data.public.load_public_equilibrium`) plus FUSE.jl JET and MAST-U samples labelled licence-unverified, compared as geometry, global descriptors, COCOS conventions and profiles. Needs network. |
 | [`multi_machine_confinement_database.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/multi_machine_confinement_database.ipynb) | Published multi-machine databases in common VAFT semantics: ITPA DB5.2.3 confinement and VEST in one confinement table, TCV and ITPA TC-26 L-H transitions in one event table, ITPA PR08 profiles mapped to ODS and overlaid on VEST, with IMAS mapping coverage and source definitions. Needs network; TC-26 from a local copy. |
-| [`multi_machine_operation_space_database.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/multi_machine_operation_space_database.ipynb) | Public equilibria from seven machines on every registered operational-space projection the equilibrium alone supplies: one COCOS-11 state table, projections found from the registry, registered boundaries with their basis and calibration machines, ST and conventional populations kept apart; the VEST Tier A atlas joins through `vaft.omas.atlas_state_table` when `$VAFT_ATLAS_DIR` is set. Needs network. |
+| [`multi_machine_operation_space_database.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/multi_machine_operation_space_database.ipynb) | Public equilibria from nine machines (seven licence-verified; the FUSE.jl JET and MAST-U samples are shown but never exported) on every registered operational-space projection the equilibrium alone supplies: one COCOS-11 state table, projections found from the registry, registered boundaries with their basis and calibration machines, ST and conventional populations kept apart; the VEST Tier A atlas joins through `vaft.omas.atlas_state_table` when `$VAFT_ATLAS_DIR` is set. Needs network. |
 
 Canonical plots are named `vaft.omas.plot_{subject}_{view}[_{quantity}]` — the subject is the physical
 thing, not the IDS that stores it, so the plasma current is `plot_plasma_current_time`. Any adapter accepts a

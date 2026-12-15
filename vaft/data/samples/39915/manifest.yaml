@@ -3,6 +3,8 @@ reference_id: vest-39915-until-efit-v5
 shot: 39915
 machine: VEST
 imas_dd_version: 3.41.0
+source:
+  kind: pipeline-until-efit
 pipeline:
   scope:
   - static

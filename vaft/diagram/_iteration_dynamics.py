@@ -345,3 +345,20 @@ def branch_selection(*, labels: bool = True) -> Diagram:
                            "numerical cycling (right)", "label", anchor="south", role="caption"))
     return Diagram("branch_selection", Scene(tuple(items)),
                    model={"panels": ("basin_of_attraction", "grid_induced_two_cycle")})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "iteration_behavior", "branch_bifurcation", "basin_of_attraction", "grid_induced_two_cycle",
+    "branch_selection",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "iteration_behavior", "branch_bifurcation", "basin_of_attraction", "grid_induced_two_cycle",
+        "branch_selection",
+    )},
+}

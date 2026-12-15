@@ -105,10 +105,16 @@ class EFITProfileConfig:
     alphafp: float | None = None
 
     def __post_init__(self) -> None:
-        for name in ("kppcur", "kffcur"):
+        # KPPCUR = 0 fits no pressure term at all (p' = 0): the ramp-up
+        # basis of the ``rampup_force_free`` preset.  FF' must keep at least one
+        # coefficient, or there is no plasma current to fit.
+        for name, least in (("kppcur", 0), ("kffcur", 1)):
             value = getattr(self, name)
-            if isinstance(value, bool) or not isinstance(value, Integral) or value <= 0:
-                raise ValueError(f"{name} must be a positive integer")
+            if isinstance(value, bool) or not isinstance(value, Integral) or value < least:
+                raise ValueError(
+                    f"{name} must be a non-negative integer" if least == 0
+                    else f"{name} must be a positive integer"
+                )
             object.__setattr__(self, name, int(value))
         for name in ("kppfnc", "kfffnc"):
             value = getattr(self, name)
@@ -128,6 +134,8 @@ class EFITProfileConfig:
         # coefficient from 2..KFFCUR and indexes the matching P' coefficient.
         # A shorter P' basis would therefore address a different parameter,
         # while KFFCUR=1 would add no row at all.
+        if self.kppcur == 0 and self.pcurbd:
+            raise ValueError("pcurbd = 1 constrains a p' coefficient; with kppcur = 0 there is none")
         if self.fwtbp and self.kffcur < 2:
             raise ValueError("fwtbp requires kffcur >= 2")
         if self.fwtbp and self.kppcur < self.kffcur:
@@ -249,7 +257,7 @@ class EFITNumericsConfig:
     iterations while the ``ERROR`` written beside it asks for 1e-5 and is
     never reached.
 
-    The defaults are the working setting (preset ``statistical_891``,
+    The defaults are the working setting (preset ``vest_standard``,
     default since 2026-10-01): the fit stops on
     psi convergence alone -- ERRMIN 1e-4, SAICON out of reach, one inner
     iteration, MXITER 514 = (515 - 1) // NXITER -- and chi-square is judged
@@ -615,7 +623,7 @@ class EFITConstraintConfig:
 class EFITScientificConfig:
     """Complete scientific configuration a k-file is written from.
 
-    The defaults are the working setting (the ``statistical_891``
+    The defaults are the working setting (the ``vest_standard``
     preset); :func:`routine_scientific_config` is the legacy routine one.
     """
 

@@ -238,7 +238,7 @@ DEFINITIONS = {
     "b_t_definition": "vacuum field |b0 r0| / r_geo_m, as DB5 BT",
     "n_e_definition": ("z = 0 chord inside the LCFS through the Thomson core_profiles n_e(rho_tor_norm) at "
                        "the EFIT time (vaft.data.public, Lane M); NaN without a TS profile at that time"),
-    "w_th_definition": ("W_mhd = 1.5 int p dV of the magnetics EFIT (statistical_891); W_kin (electron_kinetic "
+    "w_th_definition": ("W_mhd = 1.5 int p dV of the magnetics EFIT (vest_standard); W_kin (electron_kinetic "
                         "EFIT) in w_kin_J; W_e = 1.5 int p_e dV of the Thomson fit alone in w_e_ts_J"),
     "m_eff_source": "assumed H+ (state key contract v1), not measured",
 }
@@ -429,7 +429,7 @@ def build(args) -> int:
                 "time_s": t_state, "regime": "ohmic", "selected": False,
                 "source_database": "VAFT Lane D Tier A confinement table (#548)",
                 "source_release": f"atlas/confinement v{CONTRACT_VERSION}",
-                "source_reference": "VEST Tier A #1331, EFIT statistical_891, state key contract v1 #1454",
+                "source_reference": "VEST Tier A #1331, EFIT vest_standard, state key contract v1 #1454",
                 "time_efit_s": t_state, "efit_lineage": "magnetics",
                 "efit_quality": state["efit_quality"], "efit_product_sha256": state["efit_product_sha256"],
                 "ts_status": state.get("ts_status", ""),

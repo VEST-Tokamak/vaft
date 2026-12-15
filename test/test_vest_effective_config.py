@@ -87,7 +87,7 @@ def test_only_the_leaves_a_revision_sets_are_attributed_to_it():
     keys = resolved.provenance["keys"]
     assert keys["processing.coil_field_codes.8"]["origin"] == "revision"
     assert keys["processing.coil_field_codes.0"]["origin"] == "base"
-    assert keys["processing.baseline_samples"]["origin"] == "base"
+    assert keys["processing.baseline.samples"]["origin"] == "base"
     assert next(k for k in keys if k.startswith("processing.filter.")) and all(
         record["origin"] == "base" for k, record in keys.items() if k.startswith("processing.filter.")
     )

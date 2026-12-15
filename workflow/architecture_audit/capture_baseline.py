@@ -247,9 +247,25 @@ def _csv(values: Iterable[Any]) -> str:
     return ",".join(str(value) for value in values)
 
 
+def _raw_dump_name(shot: int) -> str:
+    """Repository-relative name of a packaged shot's raw DAQ dump."""
+    return f"vaft/data/samples/{int(shot)}/source/vest_{int(shot)}_daq_raw.json.gz"
+
+
+def _raw_dump(shot: int) -> Path:
+    """The verified raw DAQ dump of a packaged shot.
+
+    A released reference file (#2328): the checkout copy when present, else the
+    shared cache or the published Release (``vaft data fetch``; #2331).
+    """
+    from vaft.data import sample_file
+
+    return sample_file(int(shot), f"source/vest_{int(shot)}_daq_raw.json.gz")
+
+
 def stage_commands(shot: int, config: Mapping[str, Any], machine_version: str, out: Path) -> list[tuple[str, list[str], dict[str, Path]]]:
     """``(stage, argv, products)`` for the four stages, as the Snakefile builds them."""
-    raw = SAMPLES_DIR / str(shot) / "source" / f"vest_{shot}_daq_raw.json.gz"
+    raw = _raw_dump(shot)
     diagnostics_cfg = config.get("diagnostics", {}) or {}
     eddy_cfg = config.get("eddy", {}) or {}
     filament = eddy_cfg.get("filament", {}) or {}
@@ -373,7 +389,7 @@ def capture_shot(shot: int, root: Path, *, stages: Sequence[str] = STAGES, envir
         raise ValueError(f"unknown stage(s) {unknown}; choose from {STAGES}")
     sample = SAMPLES_DIR / str(shot) / "source"
     config_path = sample / "pipeline-config.yaml"
-    raw_path = sample / f"vest_{shot}_daq_raw.json.gz"
+    raw_path = _raw_dump(shot)
     config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
     machine_version = machine_era_for_shot(int(shot)).name
 
@@ -389,7 +405,8 @@ def capture_shot(shot: int, root: Path, *, stages: Sequence[str] = STAGES, envir
         "revision": _git_revision(),
         "versions": _versions(),
         "inputs": {
-            "raw_dump": {"path": str(raw_path.relative_to(REPO_ROOT)), "sha256": sha256_file(raw_path)},
+            # The registered location, wherever the verified bytes were resolved from.
+            "raw_dump": {"path": _raw_dump_name(shot), "sha256": sha256_file(raw_path)},
             "pipeline_config": {"path": str(config_path.relative_to(REPO_ROOT)), "sha256": sha256_file(config_path)},
         },
         "isolation": {

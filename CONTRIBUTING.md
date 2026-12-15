@@ -19,7 +19,7 @@ The two branches answer different questions, and they are gated accordingly.
 
 | | `develop` | `main` |
 | --- | --- | --- |
-| Required checks | `merge-gate` (= `package` + `core-test`, on Actions or on the lab cluster) | `package`, `test`, `tutorial` |
+| Required checks | `merge-gate` (= `package` + `core-test` + `footprint`, on Actions or on the lab cluster) | `package`, `test`, `tutorial` |
 | Test selection | `pytest -m "core and not perf"` on Linux | the whole suite on Linux **and** Windows, `slow` tests included |
 | Answers | development confidence | release confidence and supported-platform qualification |
 | Measured wall clock | ~4 min | ~35 min |
@@ -48,10 +48,10 @@ The develop ruleset requires a single commit status, `merge-gate`, on the PR
 head. Two routes post it, and whichever passes first unblocks the merge:
 
 1. **GitHub Actions.** The `post merge-gate` job in `Package CI` runs after
-   `package` and `core-test` and posts `merge-gate: success` only when both
-   passed.
+   `package`, `core-test` and `footprint` and posts `merge-gate: success` only
+   when all three passed.
 2. **The lab Slurm cluster (tdst).** When the Actions queue is backed up,
-   `.github/scripts/tdst_gate.sh <PR>` runs the same steps — ruff F821,
+   `.github/scripts/tdst_gate.sh <PR>` runs the same steps — footprint guard, ruff F821,
    `pytest -m "core and not perf"`, build + `twine check` + `verify_dist.py` +
    wheel smoke — on GitHub's own merge ref `refs/pull/<PR>/merge`, inside one
    Slurm allocation, and on a pass posts `merge-gate: success`. Its verdict
@@ -97,7 +97,7 @@ What `develop.json` enforces:
 
 | Rule | Effect |
 | --- | --- |
-| `required_status_checks` | The `merge-gate` commit status must be `success` before anything merges into `develop`; it means `core-test` and `package` passed, on Actions or on the lab cluster (see "Two ways to satisfy the develop gate"). |
+| `required_status_checks` | The `merge-gate` commit status must be `success` before anything merges into `develop`; it means `core-test`, `package` and the footprint guard passed, on Actions or on the lab cluster (see "Two ways to satisfy the develop gate"). |
 | `deletion` | `develop` cannot be deleted. |
 | `non_fast_forward` | `develop` cannot be force-pushed. |
 | `bypass_actors` | The Admin repository role may bypass the above, for repository recovery only — see below. |
@@ -208,19 +208,58 @@ physics submodule -- `test/test_formula_catalog.py` pins that), and the site's
 reference pages under `/reference/formula/` are generated from the same text by
 `python -m vaft.formula.catalog`, which `docs/build.py` runs for you.
 
-One diagram is generated from the catalog as well, and it is hash-pinned.
+Some diagrams are generated from the catalog as well, and they are hash-pinned.
 `docs/assets/diagrams/reduced_representation_hierarchy.svg` renders the number
-of catalogued formulas whose `Reduction` section lands in each cell, and
-`docs/assets/diagrams/manifest.json` records the SHA-256 of the TikZ it was
+of catalogued formulas whose `Reduction` section lands in each cell, and the
+build record on the SVG's second line holds the SHA-256 of the TikZ it was
 rendered from. A formula change that adds or removes a `Reduction` section,
 changes its `input`, `output`, `role` or `kind`, or moves the first return
 unit to or from `[-]` therefore changes that diagram without touching
 `vaft.diagram` (the `reduction_graph_*.svg` likewise follow the `kind` of
 every formula they name). Such a PR runs `python -m vaft.diagram.build`
-(needs `latex` and `dvisvgm`) and commits the regenerated SVG together with
-its manifest line; `python -m vaft.diagram.build --check`, which CI runs on
-every pull request, fails until it does. The Diagrams guide's "Regenerating
-and checking" section has the details.
+(needs `latex` and `dvisvgm`) and commits the regenerated SVG;
+`python -m vaft.diagram.build --check`, which CI runs on every pull request,
+fails until it does. The Diagrams guide's "Regenerating and checking" section
+has the details.
+
+### Adding a diagram
+
+A new diagram touches its own family module, its own test file, its own
+SVGs and its own guide section -- no shared list:
+
+1. **Builder and exports.** Write the builder in its family module
+   (`vaft/diagram/_<family>.py`, a new one for a new family) and add its name
+   to that module's literal `EXPORTS` tuple.
+2. **Reference assets.** Add each committed SVG to the module's
+   `CANONICAL_ASSETS` dict, `"<asset>.svg": ("<builder>", {keyword arguments})`.
+   `vaft.diagram.build.CANONICAL` collects them; a builder may only draw assets
+   declared by the module that exports it.
+3. **Index.** Run `python -m vaft.diagram.build --index`. It rewrites the
+   generated `vaft/diagram/_index.py` (names sorted, so parallel branches
+   rarely touch the same lines). If a merge does leave conflict markers in it,
+   run `python vaft/diagram/build.py --index` -- as a file, since
+   `vaft.diagram` cannot import a broken index -- and commit the result.
+   `vaft.diagram.__all__` keeps the frozen legacy order and appends new names
+   sorted. `--check` fails while the index is stale.
+4. **Test.** Add `test/test_diagram_<family>.py`. Every `test_diagram_*.py`
+   joins the develop gate through `CORE_GLOBS` in `test/core_selection.py`;
+   one too slow for that gate is listed in `CORE_EXCLUDED` there with its
+   reason (a `slow` marker alone is not enough: the gate refuses `slow`
+   modules rather than skipping them).
+5. **SVGs.** Run `python -m vaft.diagram.build` (needs `latex` and `dvisvgm`)
+   and commit the rendered SVGs; `python -m vaft.diagram.build --check` must
+   report no problems.
+6. **Guide.** Explain the diagram in the Diagrams guide. Its sections are
+   separate files, `docs/_includes/diagrams/NNN_<section>.md`, included in
+   numeric-prefix order by the shell `docs/_guide/Diagrams.md`; extend the
+   family's section, or add a new file with an unused prefix between its
+   neighbours -- the shell and the catalog's `guide_sections` list pick it up
+   with no other edit. A section file has no front matter.
+7. **Styles.** A style only one diagram uses is written inline on its items
+   (`Polyline.style` and friends). Never add it to
+   `vaft/diagram/templates/standalone.tex`: any change there re-hashes every
+   committed SVG and conflicts with every open diagram PR. Shared styles go in
+   one dedicated PR.
 
 A function whose place among the scientific quantities nothing else states
 may add a `Semantics` section, the same in formulas and processes:
@@ -436,8 +475,32 @@ with `pre-commit install`; the hook retains only static text and image results.
 To normalize notebooks manually, run:
 
 ```bash
-python notebooks/_clean_outputs.py notebooks/*.ipynb
+python notebooks/_clean_outputs.py notebooks/
 ```
+
+Directories are searched recursively. Two read-only modes measure and police
+the stored outputs (#2597):
+
+```bash
+python notebooks/_clean_outputs.py --report --assess-png --json report.json
+```
+
+```bash
+python notebooks/_clean_outputs.py --check --base-ref origin/develop
+```
+
+`--report` breaks every notebook down by cell, output and MIME type (encoded
+and decoded image bytes, dimensions, largest outputs, repeated figures).
+`--check` runs in the pre-commit hook and in `core-test`: a notebook above
+`NOTEBOOK_BUDGET_BYTES` (3 MB, below the repository-wide 5 MB review) fails
+only when it is new or grew; legacy notebooks above it are reported. A
+notebook that must stay larger gets an entry in `BUDGET_EXCEPTIONS` with its
+own ceiling and the reason. Oversized images are reported, never resized.
+`--optimize-png` re-encodes PNG outputs losslessly (Pillow, already a
+Matplotlib dependency) and keeps a result only when it is smaller and decodes
+to identical pixels, mode, size and metadata; it is opt-in, because rewriting
+an unchanged notebook adds a blob to history for a ~0.2 % saving.
+`tutorial/` notebooks keep their no-output policy and are not in scope.
 
 ## Issue studies
 
@@ -452,6 +515,36 @@ in the wheel unless it is added to `[tool.setuptools.packages.find]`,
 `MANIFEST.in` and `test/verify_dist.py` together; notes, run records and
 inputs that are not in the repository never do, and a script that needs such
 a file takes its path as a command-line argument.
+
+## Large files and repository footprint
+
+The storage policy (`docs/architecture/data_assets/storage_policy.md`, #2304)
+keeps the repository for code, small fixtures and pinned metadata. The
+`footprint` job of `Package CI` (part of `merge-gate`) enforces its size rule
+on every pull request, judging only what the change adds, so files already in
+the tree never fail an unrelated PR:
+
+| Rule | Fails when the diff |
+| --- | --- |
+| `large-blob` | adds or modifies a file of 5 MB (5,000,000 bytes) or more whose path is not in the allow-list, or exceeds the entry's `max_bytes`; regenerating a tracked large file counts. Research notebooks (`notebooks/**/*.ipynb`) follow the notebook output budget (#2597) instead |
+| `lfs-pointer`, `lfs-rule` | adds or modifies a Git LFS pointer, or adds a `filter=lfs` rule to any `.gitattributes` |
+| `directory-growth` | grows one directory (with its subdirectories) by 5 MB or more net, outside an allow-listed directory budget |
+| `legacy` | adds or modifies anything under `vaft/data/legacy/` that is not a registered lightweight text resource (#2598) |
+
+Where a large asset goes instead: a reference sample or reference table to a
+versioned GitHub Release through the sample release lock (#2328); experimental
+or computed data to FileDB/HSDS; anything regenerable to the local cache. When
+a file genuinely belongs in Git, add an entry (path, max bytes, reason, issue)
+to `workflow/data_asset_audit/footprint_allowlist.json` in the same PR, where
+the reviewer sees it. The guard runs locally the same way:
+
+```bash
+python workflow/data_asset_audit/footprint_guard.py --base origin/develop --head HEAD
+```
+
+`pre-commit install` also runs it on what is staged. The rules, the legacy
+registry and the request procedure are in
+`docs/architecture/data_assets/footprint_guard.md`.
 
 ## Running the tests
 

@@ -207,3 +207,18 @@ def kink_mode(equilibrium=None, m: int = 1, n: int = 1, *, amplitude: float = 0.
              "minor_radius": geom.minor_radius, "surfaces": surfaces, "arrows": arrows, "axis_shift": axis_shift,
              "geometry": geom}
     return Diagram(f"kink_mode_{m}_{n}_{radial_profile}", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "kink_mode",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "kink_mode_1_1_internal.svg": ("kink_mode", {}),
+    "kink_mode_2_1_global.svg": ("kink_mode", {"m": 2, "n": 1, "radial_profile": "global", "amplitude": 0.08,
+                                               "harmonics": {2: 1.0, 3: 0.3}}),
+}

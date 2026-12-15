@@ -9,10 +9,14 @@ import numpy as np
 import scipy.io
 
 from vaft.database import raw as raw_db
-from vaft.process.signal_processing import pf_current_filter, repair_clipped_interval
+from vaft.process.signal_processing import (
+    pf_current_filter,
+    repair_clipped_interval,
+    subtract_baseline,
+)
 
 from .machine_history import first_shot_of, machine_era_for_shot
-from .utils import resolve_vest_diagnostic, set_path
+from .utils import VestConfigurationError, resolve_vest_diagnostic, set_path
 
 PF_COIL_COUNT = 10
 COPPER_RESISTIVITY = 1.68e-8
@@ -92,10 +96,55 @@ def _geometry_profile_for_shot(shot: int | None) -> tuple[str, list[float]]:
     return "VEST_DiscretizedCoilGeometry_Full_ver_1906.mat", PF_HEIGHT_BY_COIL_1906
 
 
-def _baseline_mean(values: np.ndarray, count: int) -> float:
-    if values.size == 0:
-        return 0.0
-    return float(np.mean(values[: min(count, values.size)]))
+def _windows_indices(time: np.ndarray, windows, *, coil_index: int, what: str) -> np.ndarray:
+    """Sample indices inside half-open ``[start, end)`` windows (``end`` null = record end)."""
+    selected = np.zeros(time.size, dtype=bool)
+    for window in windows:
+        start, end = float(window[0]), (np.inf if window[1] is None else float(window[1]))
+        inside = (time >= start) & (time < end)
+        if not np.any(inside):
+            raise VestConfigurationError(
+                f"pf_active {what} window [{start}, {end}) s holds no sample of PF coil index {coil_index} "
+                f"(record {float(time[0]) if time.size else float('nan')}.."
+                f"{float(time[-1]) if time.size else float('nan')} s)"
+            )
+        selected |= inside
+    return np.flatnonzero(selected)
+
+
+def _subtract_pf_baseline(time: np.ndarray, values: np.ndarray, processing: dict, *, coil_index: int) -> np.ndarray:
+    """One PF channel with its baseline removed, by the vest.yaml policy.
+
+    The numerics are :func:`vaft.process.signal_processing.subtract_baseline`;
+    this function only reads the policy (#1424: correction policy is the
+    mapper's, the algorithm is ``vaft.process``'s):
+
+    * ``drift`` (``correction: median_pchip``) for the listed ``coils``: a slow
+      integrator drift read from ``bin``-wide medians in ``fit_windows`` (where
+      the coil carries no current) and bridged across the pulse;
+    * otherwise ``baseline``: the mean over ``window`` (just before the PF
+      pulses), or over the leading ``samples`` when no window is set.
+    """
+    time = np.asarray(time, dtype=float)
+    context = f"pf_active coil index {coil_index}"
+    drift = processing.get("drift")
+    if drift is not None and coil_index in {int(c) for c in drift.get("coils", ())}:
+        if drift.get("correction") != "median_pchip":
+            raise VestConfigurationError(f"pf_active drift correction {drift.get('correction')!r} is not supported")
+        indices = _windows_indices(time, drift["fit_windows"], coil_index=coil_index, what="drift fit")
+        corrected, _ = subtract_baseline(
+            time, values, indices, "median_pchip", bin_width=float(drift["bin"]), context=context
+        )
+        return corrected
+    baseline = processing["baseline"]
+    if baseline.get("window") is not None:
+        indices = _windows_indices(time, [baseline["window"]], coil_index=coil_index, what="baseline")
+    else:
+        if values.size == 0:
+            return values
+        indices = np.arange(min(int(baseline["samples"]), values.size))
+    corrected, _ = subtract_baseline(time, values, indices, "constant", context=context)
+    return corrected
 
 
 def _coerce_signal_to_reference(
@@ -278,7 +327,7 @@ def _read_pf_circuits(
             pf_data.append(np.zeros(reference_time.size, dtype=float))
             continue
         waveform_time, raw_values = required_signals[field_code]
-        current = raw_values - _baseline_mean(raw_values, int(processing["baseline_samples"]))
+        current = _subtract_pf_baseline(waveform_time, raw_values, processing, coil_index=coil_index)
         current = _pf_filter(current, processing) * coil_gains.get(coil_index, 0.0)
         current = _coerce_signal_to_reference(reference_time, waveform_time, current)
         repair = saturation_repair.get(coil_index)

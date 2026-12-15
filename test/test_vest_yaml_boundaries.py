@@ -95,6 +95,14 @@ def test_pf1_gain_boundary_45896_regression(shot, expected_pf1_gain):
     [
         (48371, -1.0e4),
         (48372, -5.0e3),
+        (48861, -5.0e3),
+        (48862, -1.0e4),
+        (48865, -1.0e4),
+        (48866, 1.0e4),
+        (48916, 1.0e4),
+        (48917, -1.0e4),
+        (49076, -1.0e4),
+        (49077, -1.0e3),
     ],
 )
 def test_pf5_gain_boundary_48372(shot, expected_pf5_gain):
@@ -163,7 +171,10 @@ def test_magnetics_and_plasma_current_boundaries_differ_by_one_shot():
         0, 17454, 17455, 19286, 19287, 20258, 20259, 38109, 38110, 38360, 38361,
         38400, 38401, 41445, 41446, 41451, 41452, 41659, 41660, 42850, 42851,
         43684, 43685, 43760, 43761, 45895, 45896, 45964, 45965, 46402, 46403, 46404, 47116, 47117,
-        48371, 48372, 60000,
+        48371, 48372, 48861, 48862, 48865, 48866, 48916, 48917, 49076, 49077,
+        49165, 49166, 49196, 49197, 49220, 49221, 60000,
+        46095, 46096, 46748, 46749, 46790, 46791, 48812, 48813, 48875, 48876,
+        48901, 48902, 49129, 49130, 49211, 49212,
     ],
 )
 def test_no_revision_overlap_across_declared_boundaries(shot):
@@ -179,3 +190,71 @@ def test_no_revision_overlap_across_declared_boundaries(shot):
         (("window",), "equilibrium_magnetics"),
     ):
         _resolve_nested(diagnostic, path, shot)
+
+
+def test_outboard_md_column_condemned_while_cabled_with_the_outer_mirnov():
+    """Condemned 48862-49196 (crosswise 48866-49166, flat zero before, no PF
+    drive after), restored from 49197 (vacuum-mapping audit #2580)."""
+    from vaft.machine_mapping.magnetics import known_magnetics_faults
+
+    column = set(range(27, 48))  # canonical probe indices of the R=0.796 column
+    for before_shot, inside_shot in ((48861, 48862), (49197, 49196)):
+        before = known_magnetics_faults(before_shot)
+        inside = known_magnetics_faults(inside_shot)
+        assert len(inside) - len(before) == 20
+        assert {index for (_kind, index) in inside if index in column} == column
+        assert {index for (_kind, index) in before if index in column} == {45}
+
+
+@pytest.mark.parametrize("shot", [49196, 49197])
+def test_the_md_lift_at_49197_keeps_c4_04_and_h3_08_recorded(shot):
+    """The boundary of the MD lift: 49196 records the whole column, 49197 does
+    not, and both still record C4-04 (#977) and H3-08 (#2579)."""
+    from vaft.machine_mapping.magnetics import known_magnetics_faults
+    from vaft.machine_mapping.magnetics_registry import resolve_equilibrium_magnetics_registry
+
+    faults = known_magnetics_faults(shot)
+    index = {record.id: record.index for record in resolve_equilibrium_magnetics_registry(shot).records}
+    probes = {i for (kind, i) in faults if kind == "b_field_pol_probe"}
+    assert index["bpol_C4-04"] in probes
+    assert index["bpol_H3-08"] in probes
+    md = {index[name] for name in ("bpol_C1-06", "bpol_C3-03", "bpol_C_z+0.060", "bpol_C_z-0.420")}
+    if shot == 49196:
+        assert md <= probes
+    else:
+        assert not md & probes
+
+
+#: Single U/L probe faults (vacuum-mapping audit #2580): shot -> recorded set.
+_UL_FAULTS = {
+    46095: set(),
+    46096: {"U-06"},
+    46790: {"U-06"},
+    46791: {"U-06", "U-08"},
+    48812: {"U-06", "U-08"},
+    48813: {"U-06", "U-08", "L-04"},
+    48875: {"U-06", "U-08", "L-04"},
+    48876: {"L-04"},
+    48901: {"L-04"},
+    48902: {"U-08", "L-04"},
+    49129: {"U-08", "L-04"},
+    49130: {"U-06", "U-08", "L-04"},
+    49211: {"U-06", "U-08", "L-04"},
+    49212: {"U-05", "U-06", "U-08", "L-04"},
+    49304: {"U-05", "U-06", "U-08", "L-04"},
+}
+
+
+@pytest.mark.parametrize("shot", sorted(_UL_FAULTS))
+def test_single_u_l_probe_faults_follow_their_scanned_windows(shot):
+    """Each broken U/L probe is recorded exactly over its scanned window, the
+    healthy ones (U-07, U-04..U-01, L-01..L-03) never, and C4-04 and H3-08
+    stay recorded in every one of the split revisions."""
+    from vaft.machine_mapping.magnetics import known_magnetics_faults
+    from vaft.machine_mapping.magnetics_registry import resolve_equilibrium_magnetics_registry
+
+    index = {record.id: record.index for record in resolve_equilibrium_magnetics_registry(shot).records}
+    probes = {i for (kind, i) in known_magnetics_faults(shot) if kind == "b_field_pol_probe"}
+    u_l = [f"U-0{k}" for k in range(1, 9)] + [f"L-0{k}" for k in range(1, 5)]
+    assert {name for name in u_l if index[f"bpol_{name}"] in probes} == _UL_FAULTS[shot]
+    assert {index["bpol_C4-04"], index["bpol_H3-08"]} <= probes

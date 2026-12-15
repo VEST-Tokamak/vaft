@@ -221,6 +221,9 @@ def stage_scope(value) -> frozenset[str] | None:
     return frozenset(scope)
 
 
+_RULE_NAME = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
+
+
 def resource_profile_args(config) -> list[str]:
     """Snakemake options for the config's ``resource_profile`` (rule -> mem_mb / threads).
 
@@ -237,12 +240,20 @@ def resource_profile_args(config) -> list[str]:
     resources: list[str] = []
     threads: list[str] = []
     for rule, entry in sorted(profile.items()):
+        # Each name becomes its own argv element: one that is not a rule name
+        # (``--config=...``) would be parsed by Snakemake as an option.
+        if not isinstance(rule, str) or not _RULE_NAME.match(rule):
+            raise ValueError(f"resource_profile keys must be rule names, got {rule!r}")
         if not isinstance(entry, dict) or set(entry) - {"mem_mb", "threads"}:
             raise ValueError(f"resource_profile.{rule} takes only mem_mb and threads, got {entry!r}")
+        for key in ("mem_mb", "threads"):
+            value = entry.get(key)
+            if key in entry and (not isinstance(value, int) or isinstance(value, bool) or value < 1):
+                raise ValueError(f"resource_profile.{rule}.{key} must be a positive integer, got {value!r}")
         if "mem_mb" in entry:
-            resources.append(f"{rule}:mem_mb={int(entry['mem_mb'])}")
+            resources.append(f"{rule}:mem_mb={entry['mem_mb']}")
         if "threads" in entry:
-            threads.append(f"{rule}={int(entry['threads'])}")
+            threads.append(f"{rule}={entry['threads']}")
     args: list[str] = []
     if resources:
         args += ["--set-resources", *resources]
@@ -713,6 +724,10 @@ class PipelinePaths:
         if self.layout == SHOT_FIRST:
             return str(self._shot_dir(shot, "omas") / f"{shot}_diagnostics.json")
         return str(self._filedb.omas_product("diagnostics", shot=shot, **self._lineage("diagnostics")))
+
+    def diagnostics_ec_power(self, shot) -> str:
+        name = f"{shot}_ec_power.json.gz" if self.layout == SHOT_FIRST else "ec_power.json.gz"
+        return str(PurePosixPath(self.diagnostics_ods(shot)).with_name(name))
 
     def diagnostics_manifest(self, shot) -> str:
         if self.layout == SHOT_FIRST:

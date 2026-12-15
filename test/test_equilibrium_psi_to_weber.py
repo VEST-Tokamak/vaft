@@ -421,13 +421,19 @@ def test_every_transformed_leaf_has_an_omas_factor():
     """The fixed leaf set must stay inside OMAS's table, with a real factor key."""
     from omas.omas_physics import cocos_signals, cocos_transform
 
-    from vaft.omas.general import _COCOS_TRANSFORMED_LEAVES
+    from vaft.omas.general import _COCOS_SIGNAL_OVERRIDES, _COCOS_TRANSFORMED_LEAVES
 
     factors = cocos_transform(2, 11)
     for leaf in _COCOS_TRANSFORMED_LEAVES:
         assert leaf in cocos_signals, leaf
-        assert cocos_signals[leaf] in factors, leaf
+        # A leaf OMAS marks '?' must carry an explicit override, and only such a leaf.
+        if leaf in _COCOS_SIGNAL_OVERRIDES:
+            assert cocos_signals[leaf] == "?", leaf
+            assert _COCOS_SIGNAL_OVERRIDES[leaf] in factors, leaf
+        else:
+            assert cocos_signals[leaf] in factors, leaf
         assert ".constraints." not in leaf
+    assert set(_COCOS_SIGNAL_OVERRIDES) <= _COCOS_TRANSFORMED_LEAVES
 
 
 def test_a_labelled_and_an_unlabelled_copy_convert_alike(legacy):

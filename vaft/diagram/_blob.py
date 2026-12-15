@@ -249,3 +249,21 @@ def blob_regimes(*, epsilon_x: float = EPSILON_X, labels: bool = True) -> Diagra
               "$\\Lambda = \\Theta$, $\\varepsilon_x\\Theta$, $1$ and $\\Theta = 1/\\varepsilon_x$" if labels else ""),
     )
     return Diagram("blob_regimes", scene, model=chart)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "blob_polarization", "blob_current_closure", "blob_velocity_scaling", "blob_regimes",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "blob_polarization", "blob_velocity_scaling", "blob_regimes",
+    )},
+    "blob_polarization_hole.svg": ("blob_polarization", {"perturbation": "hole"}),
+    "blob_current_closure_sheath.svg": ("blob_current_closure", {"regime": "sheath"}),
+    "blob_current_closure_inertial.svg": ("blob_current_closure", {"regime": "inertial"}),
+}

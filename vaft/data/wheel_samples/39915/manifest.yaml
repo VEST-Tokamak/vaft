@@ -1,5 +1,6 @@
 schema_version: 1
-reference_id: vest-39915-until-efit-v5
+reference_id: vest-39915-until-efit-v5-wheel
+projection_of: vest-39915-until-efit-v5
 shot: 39915
 machine: VEST
 imas_dd_version: 3.41.0

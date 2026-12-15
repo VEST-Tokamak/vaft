@@ -23,7 +23,7 @@ PACKAGED_SHOTS = (39915, 41524, 41672)
 
 
 def _raw(shot: int):
-    return resources.data_path(f"samples/{shot}/source/vest_{shot}_daq_raw.json.gz")
+    return resources.sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz")
 
 
 @pytest.fixture(scope="module")

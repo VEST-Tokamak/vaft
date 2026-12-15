@@ -380,6 +380,7 @@ def test_packaged_era_only_declarations():
             "launching_position",
             "direction",
             "polarization",
+            "nominal_launch_mode",
             "stations",
         ],
     }

@@ -451,3 +451,18 @@ _BUILDERS: Dict[str, Callable[..., Diagram]] = {
     "hugill": hugill,
     "troyon": troyon,
 }
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "peeling_ballooning", "s_alpha_ballooning", "hugill", "hugill_st", "troyon",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "peeling_ballooning", "s_alpha_ballooning", "hugill", "hugill_st", "troyon",
+    )},
+}

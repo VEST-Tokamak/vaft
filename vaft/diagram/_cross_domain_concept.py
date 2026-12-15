@@ -389,3 +389,16 @@ def cross_domain_scientific_architecture(*, labels: bool = True) -> Diagram:
              "inputs": INPUTS, "state": STATE,
              "edges": EDGES, "boxes": {k: (b.x, b.y, b.width, b.height) for k, b in boxes.items()}}
     return Diagram("cross_domain_scientific_architecture", Scene(tuple(items)), model=model)
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "cross_domain_scientific_architecture",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "cross_domain_scientific_architecture.svg": ("cross_domain_scientific_architecture", {}),
+}

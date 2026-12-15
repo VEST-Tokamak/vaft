@@ -541,3 +541,23 @@ def coordinates_vs_cocos(*, labels: bool = True) -> Diagram:
                         "$\\neq$ COCOS convention", "note", anchor="north", role="note")]
     return Diagram("coordinates_vs_cocos", Scene(tuple(items)),
                    model={"coordinates": _COORDINATE_AXIS, "cocos": _COCOS_AXIS})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "sfl_coordinate_grids", "sfl_coordinate_taxonomy", "sfl_fourier_convergence", "field_line_action_angle",
+    "sfl_coordinate_validity", "coordinates_vs_cocos",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    **{f"{name}.svg": (name, {}) for name in (
+        "sfl_coordinate_grids", "sfl_coordinate_taxonomy", "sfl_fourier_convergence",
+    )},
+    "sfl_fourier_convergence_n2.svg": ("sfl_fourier_convergence", {"n": 2}),
+    **{f"{name}.svg": (name, {}) for name in (
+        "field_line_action_angle", "sfl_coordinate_validity", "coordinates_vs_cocos",
+    )},
+}

@@ -199,7 +199,7 @@ _QUANTITIES = (
     QuantityDisplay(
         "current_turns", "A-turns", {"A-turns": 1.0, "kA-turns": 1e-3}, "kA-turns"
     ),
-    QuantityDisplay("voltage", "V", {"V": 1.0, "mV": 1e3}, "V"),
+    QuantityDisplay("voltage", "V", {"V": 1.0, "mV": 1e3, "kV": 1e-3}, "V"),
     # Gauss is the working unit of tokamak start-up: a breakdown null is a few
     # gauss and the vertical field a few hundred, where millitesla reads as a
     # decimal fraction.
@@ -255,6 +255,9 @@ _QUANTITIES = (
     ),
     QuantityDisplay("velocity", "m/s", {"m/s": 1.0, "km/s": 1e-3}, "km/s"),
     QuantityDisplay("time", "s", {"s": 1.0, "ms": 1e3, "us": 1e6}, "s"),
+    # A length stays in metres unless asked: a separatrix separation of a few
+    # millimetres (#2325) reads in mm, a major radius in m.
+    QuantityDisplay("length", "m", {"m": 1.0, "cm": 1e2, "mm": 1e3}, "m"),
     # A dimensional profile gradient, -d ln f/dr.
     QuantityDisplay("inverse_length", "m^-1", {"m^-1": 1.0}, "m^-1"),
 )

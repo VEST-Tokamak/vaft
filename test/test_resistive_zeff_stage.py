@@ -32,8 +32,6 @@ def sample():
     logging.disable(logging.WARNING)
     try:
         return sample_ods(SHOT)
-    except FileNotFoundError:
-        pytest.skip("the 39915 sample is repository-only")
     finally:
         logging.disable(logging.NOTSET)
 

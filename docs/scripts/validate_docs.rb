@@ -241,6 +241,12 @@ if (ROOT / "_data" / "diagram_catalog.yml").file?
   end
   suffixes = Array(diagram_snapshot["formats"]).map { |f| f["suffix"] }
   errors << "diagram snapshot formats must include the canonical .svg" unless suffixes.include?(".svg")
+  # The Diagrams guide is a shell that includes these files: an empty list renders only its introduction.
+  sections = Array(diagram_snapshot["guide_sections"])
+  errors << "diagram snapshot lists no guide_sections; /reference/diagrams/ would render its introduction only" if sections.empty?
+  sections.each do |name|
+    errors << "diagram guide section #{name} is listed but _includes/diagrams/#{name} is missing" unless (ROOT / "_includes" / "diagrams" / name).file?
+  end
   check_snapshot_sources(errors, "diagram", diagram_snapshot, registry_source)
   builders = diagram_snapshot.fetch("builders", [])
   assets = diagram_snapshot.fetch("assets", [])
@@ -273,7 +279,9 @@ if (ROOT / "_data" / "diagram_catalog.yml").file?
   end
   # Hand-written pages may show a diagram only if it is still canonical.
   catalogued_svgs = assets.map { |item| item["asset"] }.to_set
-  (ROOT.glob("{_guide,_pages,guide}/*.md") + ROOT.glob("*.{md,markdown,html}")).each do |page|
+  # _includes/diagrams/ holds the Diagrams guide's sections, published inside _guide/Diagrams.md
+  (ROOT.glob("{_guide,_pages,guide}/*.md") + ROOT.glob("_includes/diagrams/*.md") +
+   ROOT.glob("*.{md,markdown,html}")).each do |page|
     page.read(encoding: "UTF-8").scan(%r{/assets/diagrams/([A-Za-z0-9_.-]+\.svg)}).flatten.uniq.each do |name|
       errors << "#{page.relative_path_from(ROOT)} shows #{name}, which is not a canonical diagram" unless catalogued_svgs.include?(name)
     end
@@ -574,6 +582,37 @@ if plot_snapshot
         errors << "plot thumbnail #{image['data-thumbnail']} shows #{image['src']}, not its own #{expected_src}" unless image["src"] == expected_src
       end
     end
+  end
+end
+# The discovery gallery (#2486) is a projection of the two catalogs above:
+# the built JSON must hold exactly one row per catalog object, unique, and every
+# preview it names must be a built file.  Search and facets are tested in the
+# browser (tests/visual/gallery.spec.js).
+{ "plot" => [plot_snapshot, "plots", "/reference/plot/"],
+  "diagram" => [diagram_snapshot, "builders", "/reference/diagram/"] }.each do |kind, (snapshot, key, page)|
+  next unless snapshot && (ROOT / "_data" / "gallery_projection.yml").file?
+  built = output_path("#{BASEURL}/assets/gallery/#{kind}.json")
+  if built.nil?
+    errors << "gallery #{kind}: assets/gallery/#{kind}.json was not built"
+    next
+  end
+  gallery = JSON.parse(built.read)
+  if gallery.nil? || !gallery["items"].is_a?(Array)
+    errors << "gallery #{kind}: built JSON holds no items"
+    next
+  end
+  ids = gallery["items"].map { |item| item["id"] }
+  errors << "gallery #{kind}: duplicate ids" unless ids.uniq.size == ids.size
+  expected = snapshot.fetch(key, []).map { |item| item["name"] }
+  errors << "gallery #{kind}: ids differ from the catalog (#{(expected - ids).first(3).join(', ')} | #{(ids - expected).first(3).join(', ')})" unless ids.sort == expected.sort
+  gallery["items"].each do |item|
+    src = item.dig("preview", "src")
+    next if src.to_s.empty?
+    errors << "gallery #{kind} #{item['id']}: preview #{src} is not built" unless output_path("#{BASEURL}/#{src}")
+  end
+  page_html = output_path("#{BASEURL}#{page}")
+  if page_html && Nokogiri::HTML(page_html.read).at_css("[data-vaft-gallery=\"#{kind}\"]").nil?
+    errors << "gallery #{kind}: #{page} does not mount the gallery"
   end
 end
 if api_snapshot

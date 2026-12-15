@@ -199,7 +199,10 @@ y_eval, y_std_eval, fit_function, coeffs = vaft.formula.fit_profile(
 ```
 
 It returns the profile on `x_eval`, its standard deviation (zeros for methods that carry no uncertainty
-estimate), a callable, and the coefficients. `vaft.formula.make_fit_function(mode)` builds the bare
+estimate; for `eped_tanh` the linearized parameter-covariance uncertainty, `nan` where the covariance
+is unavailable), a callable, and the coefficients. For `eped_tanh` the full fit record -- named
+coefficients, covariance, optimizer status, bound saturation and the multi-start record -- is
+`fit_function.eped_fit`, or call `vaft.formula.utils.fit_eped_tanh` directly. `vaft.formula.make_fit_function(mode)` builds the bare
 `polynomial` / `exponential` basis function if you want to fit it yourself. See
 [Physics formulas]({{ site.baseurl }}/guide/Formula/) for the rest of the formula namespace.
 
@@ -227,19 +230,54 @@ MAST discharge (45453 at 750 ms) $n_e$ gives 0.949 and $p_e$ 0.911, while $T_e$ 
 best tanh is 0.215 wide, which is a ramp rather than a pedestal. That is the behaviour to expect, and
 the reason the result carries the quantity and the method rather than just a number.
 
-`position` is the tanh's centre. The pedestal's inner knee is `inner_edge`, half a width further in;
-which of the two a study calls "the pedestal top" differs, so both are available and neither is
-implied.
+`position` is the tanh's centre and `width` its *native* scale $w$ in
+$\tfrac12[1-\tanh((x-x_c)/w)]$. VAFT's canonical convention is Groebner's full width
+$\Delta = 2w$ (the one `modified_tanh_profile` and `BarrierStep` use): `top` is $x_c - \Delta/2$,
+`foot` is $x_c + \Delta/2$ and `full_width` is $\Delta$. The older `inner_edge`, $x_c - w/2$, is a
+quarter of the full width inside the centre; it keeps that value so earlier windows reproduce, but it
+is not the canonical top. `resonant_windows(pedestal, boundary=...)` selects `"inner_edge"`
+(default, legacy), `"top"` or `"center"`.
 
-The fallback is `PEDESTAL_FALLBACK_PSI_NORM = 0.85`, and it fires when there is nothing to fit: too
-few points in the window, a fit that did not converge, a fitted `x_ped` resting on a bound, or a
-fitted curve that does not vary across the window by `PEDESTAL_RESOLUTION_FACTOR` times the residual
-scatter, or a tanh wider than `PEDESTAL_MAX_WIDTH`. That last width test matters more than it looks:
+### Pedestal characterization
+
+`vaft.process.profile.characterize_pedestal` (new in #2335) returns the
+geometry (top, centre, foot, native and full width), the fitted profile *evaluated* at the top, foot
+and LCFS next to the tanh's asymptotic height, the actual top-to-foot drop, the steepest gradient and
+its position, one-sigma uncertainties propagated from the fit covariance ($J C J^\mathsf{T}$), the
+evidence behind them (samples used and rejected, distinct samples around the top, across the
+gradient region and beyond the foot, extrapolation, correlation of the pedestal coefficients) and a
+detection status:
+
+| status | meaning |
+|---|---|
+| `present` | a localized, significant, spatially resolved step |
+| `absent` | no step, and the data could have shown one (they reach the LCFS densely and quietly enough) |
+| `unresolved` | a step that is not resolved, or a missing step the data could not have shown |
+| `fit_failed` | the fit did not converge |
+| `not_available` | too few valid samples after every mask |
+
+`pedestal_top` always records this status and the characterization, but by default it still
+*decides* with the pre-#2335 acceptance below (`acceptance="legacy"`), so every earlier window and
+GPEC/RMP result reproduces. `acceptance="localized"` is the opt-in that accepts a fit only when the
+status is `present`; it stays opt-in until it is qualified on VEST data. A `method="eped_fit"` result
+whose `status` is not `present` is one the localized test would have refused. The fallback is a
+partition policy for region reductions, never an observed pedestal.
+
+The fallback is `PEDESTAL_FALLBACK_PSI_NORM = 0.85`. Under the default legacy acceptance it fires
+when there is nothing to fit: too few points in the window, a fit that did not converge, a fitted
+pedestal coefficient resting on a bound, a fitted curve that does not vary across the window by
+`PEDESTAL_RESOLUTION_FACTOR` times the residual scatter, or a tanh wider than `PEDESTAL_MAX_WIDTH`.
+The opt-in localized acceptance replaces the whole-window variation test with the characterization's
+tests: a top-to-foot drop above `PEDESTAL_RESOLUTION_FACTOR` times the scatter around the feature and
+`PEDESTAL_SIGNIFICANCE` times its own uncertainty, an edge gradient steeper than the core, and a width
+and top the samples resolve. That last width test matters more than it looks:
 the model's own box allows a width of 0.3, and over the 171 fits of one MAST campaign 25 came back
 between 0.20 and 0.29 — curves that ramp across half the minor radius while reporting themselves as
 measured pedestals. The variation test is the interesting one — the model's `f_ped - f_sep` is the $\tanh$'s
 *asymptotic* amplitude, which a wide, shallow fit through noise can make look large while the curve
-it actually draws is almost flat. The test is on the curve, not the parameters.
+it actually draws is almost flat. The test is on the curve, not the parameters. Its whole-window form
+also counts core variation as pedestal evidence, which is why the opt-in localized acceptance tests
+the drop from top to foot instead.
 
 ## Writing `core_profiles`
 
@@ -746,11 +784,16 @@ flux map it returns.
 ### Named configurations (presets)
 
 `vaft.code.efit.PRESETS` names complete EFIT configurations: the scientific configuration written into the k-file, sigma floor included.
-Since 2026-10-01 the defaults of `EFITScientificConfig` *are* the working setting of the EFIT uncertainty calibration, so a run that names no configuration writes it (`vaft.code.efit.DEFAULT_PRESET == "statistical_891"`).
+Since 2026-10-01 the defaults of `EFITScientificConfig` *are* the working setting of the EFIT uncertainty calibration, so a run that names no configuration writes it (`vaft.code.efit.DEFAULT_PRESET == "vest_standard"`).
+
+The default was named `statistical_891` (after the calibration issue) until 2026-12-03. Products built before then record that name; `efit_preset("statistical_891")` still resolves to the same preset, and `canonical_preset_name` maps a recorded name to the current one for comparisons. The scientific configuration and its sha did not change.
 
 | preset | what it is |
 | --- | --- |
-| `statistical_891` (default) | The working setting of the EFIT uncertainty calibration. Statistical σ with a 2 % probe/loop floor, probes ×3.62 and loops ×2.15 over their stored σ, the diamagnetic flux fitted at ×16, Ip σ 20 %, KPPCUR 2 / KFFCUR 1, and exit on ψ convergence alone (ERRMIN 1e-4, SAICON out of reach, NXITER 1, MXITER 514). |
+| `vest_standard` (default; formerly `statistical_891`) | The working setting of the EFIT uncertainty calibration. Statistical σ with a 2 % probe/loop floor, probes ×3.62 and loops ×2.15 over their stored σ, the diamagnetic flux fitted at ×16, Ip σ 20 %, KPPCUR 2 / KFFCUR 1, and exit on ψ convergence alone (ERRMIN 1e-4, SAICON out of reach, NXITER 1, MXITER 514). |
+| `rampup_free_edge` | Current-ramp ladder step 1 (the order is `RAMPUP_LADDER`; pipeline 1 applies it when `efit.rampup_ladder` is on, keeping a solution only if it passes the acceptance checks), for rise-and-peak slices `vest_standard` does not converge. The default unchanged except both profile edge values are free (PCURBD 0, FCURBD 0). Freeing the FF′ edge is the change that matters: in a one-factor study over 44 lost slices of four Tier A shots, the default converged 3, this 10 (9 on the inboard branch, βp +0.13–0.20), while p′ = 0 or more FF′ terms with the edge held at zero converged 1 each. βp, W and li are published as from the default. |
+| `rampup_force_free` | Current-ramp ladder step 2, for slices step 1 does not converge or does not pass the acceptance (since 2026-12-04 the centre may lie anywhere between the limiter faces, 0.105–0.761 m, so an outboard-branch step-1 solution is kept and is told apart by its recorded rcntr). The default's weights and exit, with no pressure term (KPPCUR 0), a two-coefficient FF′ with a free edge value (KFFCUR 2, FCURBD 0) and a tall inboard seed (RELIP 0.33 m, AELIP 0.18 m, EELIP 2.5, ICINIT 1). On fast-ramp shots a free p′ takes the fit to an outboard solution with negative βp, which is why p′ is removed. It converges 15 of the 44, all inboard; with step 1 the ladder recovers 17. βp, W and the pressure are zero by construction and are published as zero (the slice's preset record says so; filter on it where a measured βp is needed), and li is biased low rather than bounded (an electron-pressure-constrained EFIT on 7 Thomson slices gave li 0.00–0.20 higher, βp 0.06–0.14 and Ip closer to the Rogowski). Edge current, hollowness and FF′(1)/FF′(0) come from the basis; Ip, boundary, rcntr, κ and q95 do not. Neither step converges the first 3–8 ms after current onset. A kinetic (Thomson-constrained) EFIT needs p′ and is refused on a KPPCUR 0 base k-file; it is a follow-up that starts from this solution. |
+| `rampup_kinetic` | Not a ladder step: the base k-file of a pressure-constrained (Thomson) reconstruction of a `rampup_force_free` slice, meant for the corrective (kinetic) pipeline because Thomson is not always available. `KINETIC_BASE_PRESET` maps to it, and pipeline 2's kinetic stage picks it for any slice whose magnetic reconstruction records `rampup_force_free` (#2546). It is `rampup_force_free` with p′ restored (KPPCUR 2, PCURBD 0), which the pressure rows need. On 8 Thomson slices with electron-pressure rows it converged 7 on the inboard branch, with EFIT βp 0.06–0.14 matching the Thomson kinetic βp,e (0.05–0.12), li 0.00–0.20 above the p′ = 0 value and Ip closer to the Rogowski. Without pressure rows the same basis converges 1. |
 | `routine` | The legacy configuration, the default before 2026-10-01: legacy weights, a (2,2) basis, EFIT's own termination, 100 iterations, no floor. It gave βp ≈ 0 on the reference slices; keep it for reproducing old results. |
 
 `generate_kfile` applies the configured floor to a copy of the constraints, so the product itself is
@@ -759,7 +802,7 @@ never changed. `prepare_constraints` shows what the floor does, per slice and fa
 ```python
 from vaft.code.efit import efit_preset
 
-preset = efit_preset("statistical_891")
+preset = efit_preset("vest_standard")
 ods = vaft.omas.sample_ods()   # shot 39915, whose equilibrium carries the EFIT constraints
 constraints, floor_changes = preset.prepare_constraints(ods)   # a floored copy of the constraints ODS
 floor_changes[0]   # {'slice': 0, 'family': 'bpol_probe', 'floor': ..., 'raised': ..., 'fitted': ...}
@@ -771,7 +814,7 @@ Writing the k-files needs no configuration for the default; the legacy one is na
 ```python
 from vaft.code.efit import generate_kfile
 
-generate_kfile(ods, 39915, save_dir="efit-run")                                       # statistical_891
+generate_kfile(ods, 39915, save_dir="efit-run")                                       # vest_standard
 generate_kfile(ods, 39915, save_dir="efit-legacy", config=efit_preset("routine").scientific)
 ```
 
@@ -792,7 +835,7 @@ A `routine` run writes the same product paths as a default one, so give it its o
 
 The default allows up to 514 iterations (routine: 100). A slice that never converges runs to that cap, and pipeline 1 runs all of a shot's slices in one EFIT call, so `efit.timeout` is 3600 s: 600 s timed out 26 of 33 shots in the Tier A EFIT campaign (provenance: #1331).
 
-`statistical_891` was calibrated on 39915's flat-top. The weight-study README (`workflow/efit_uncertainty_calibration`) records how.
+`vest_standard` was calibrated on 39915's flat-top. The weight-study README (`workflow/efit_uncertainty_calibration`) records how.
 
 ### Poloidal field on the boundary and the flux convention
 

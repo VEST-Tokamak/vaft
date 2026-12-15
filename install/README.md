@@ -59,6 +59,42 @@ distribution. The installation cannot succeed on an Intel Mac. Use Apple
 silicon, a Linux machine, or WSL2. The bootstrap detects this case and says so
 rather than leaving you with a pip resolver error.
 
+### imas_core and libnsl.so.1 on RHEL-family 10
+
+Ubuntu is the validated Linux reference. On RHEL / Rocky / Alma 10 (and other
+distributions that dropped `libnsl.so.1`), `pip install vaft` on **Python 3.12,
+x86_64** gets the one `imas_core` 5.7.3 wheel built as manylinux2014. The
+`libtirpc` bundled in it lists `libnsl.so.1` as a dependency, so the first
+IMAS access used to fail with:
+
+```
+ImportError: libnsl.so.1: cannot open shared object file: No such file or directory
+```
+
+(issue #2463, upstream iterorganization/IMAS-Core#122). The Python 3.13 and
+3.14 wheels -- including the course environment's 3.14 -- and every 5.7.2
+wheel do not have that dependency.
+
+`libtirpc` uses no symbol from `libnsl`; the dependency only has to be
+satisfied. `import vaft` therefore does it for you when it can: it copies a
+`libnsl` the machine does have (`libnsl.so.3` from the system `libnsl2`
+package or from conda-forge `libnsl`), gives the copy the name `libnsl.so.1`
+in `~/.cache/vaft/compat/` (or `$TMPDIR` when that is not writable), and loads
+it before `imas_core`. Nothing installed is modified. If neither library is
+present, provide one:
+
+```bash
+conda install -n vaft -c conda-forge libnsl
+```
+
+or `sudo dnf install libnsl2`, or use Python 3.13/3.14. `--check-only` (and
+the end of every bootstrap run) reports this as the `imas_core access layer`
+check, so it shows up at install time rather than at the first
+`vaft.database.load`. Set `VAFT_DISABLE_LIBNSL_SHIM=1` to turn the automatic
+step off. The manual symlink from the issue
+(`ln -s libnsl.so.3 $CONDA_PREFIX/lib/libnsl.so.1`) keeps working and makes
+the automatic step unnecessary.
+
 ## Prerequisites
 
 A script inside VAFT cannot bootstrap a machine that has no way to obtain VAFT
@@ -1108,11 +1144,25 @@ Open source, but a **Python package rather than an executable under a
 `*HOME`**, so it arrives through pip and not through a script here.
 
 `vaft.code.tokamaker` imports `OpenFUSIONToolkit`, a ctypes shim over the
-compiled `liboftpy`. Install it from a release, or from a source tree you built:
+compiled `liboftpy`. Install the upstream release from PyPI; its wheels (macOS
+arm64/x86_64, Linux x86_64/aarch64) bundle the compiled libraries and the
+Fortran runtime, so nothing is built and no environment variable is needed:
 
 ```bash
-pip install -e <OFT_ROOT>/src/python
+pip install 'vaft[tokamaker]'          # = pip install 'openfusiontoolkit>=26.9'
 ```
+
+**26.9 is the minimum.** Earlier releases rebuild F(psi) as a reflection about
+F0 instead of with its sign whenever F0 < 0 (B_T < 0) in the F*F' profile mode
+TokaMaker uses (upstream issue #321, fixed in #322): the equilibrium converges,
+but the FPOL, q and B_T it writes are wrong. `vaft.code.tokamaker` refuses a
+F0 < 0 solve on such a version.
+
+To use your own build of the official repository instead, run its
+`make install` and point `OFT_ROOTPATH` at that install prefix (the directory
+holding `python/` and `bin/`). A source tree that was never installed reports no
+version; for F0 < 0 it then needs `VAFT_TOKAMAKER_ALLOW_UNVERSIONED_OFT=1`, set
+only after checking that it contains upstream #322.
 
 Every import is deferred, so `vaft.code.tokamaker` imports cleanly on a machine
 without it and reports the absence when you actually call something. There is no

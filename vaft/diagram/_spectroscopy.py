@@ -340,3 +340,21 @@ def spectroscopy_spectrum(line_labels: Optional[Sequence[str]] = None, *, labels
                         + (f"; not placed (no wavelength): {', '.join(unplaced)}" if unplaced else ""), W / 2, -1.4)]
     return Diagram("spectroscopy_spectrum", Scene(tuple(items)),
                    model={"placed": placed, "unplaced": unplaced, "labels": line_labels})
+
+
+#: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
+#: copies them into ``_index.py``.
+EXPORTS = (
+    "spectroscopy_ionization_stages", "spectroscopy_transitions", "spectroscopy_energy_levels",
+    "spectroscopy_spectrum",
+)
+
+#: The committed reference SVGs this module's builders draw: asset file name -> (builder, keyword
+#: arguments). :data:`vaft.diagram.build.CANONICAL` collects them.
+CANONICAL_ASSETS = {
+    "spectroscopy_ionization_stages.svg": ("spectroscopy_ionization_stages", {"term": "C III"}),
+    "spectroscopy_transitions_h_alpha.svg": ("spectroscopy_transitions", {"term": "H-alpha"}),
+    "spectroscopy_transitions_oi_7770.svg": ("spectroscopy_transitions", {"term": "OI_7770"}),
+    "spectroscopy_energy_levels.svg": ("spectroscopy_energy_levels", {"term": "D-alpha"}),
+    "spectroscopy_spectrum.svg": ("spectroscopy_spectrum", {}),
+}
