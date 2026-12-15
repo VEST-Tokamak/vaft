@@ -41,7 +41,6 @@ import re
 import tempfile
 from dataclasses import asdict, dataclass, field, replace
 from enum import Enum
-from numbers import Real
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -228,6 +227,8 @@ def _status_for_error(exc: Exception) -> CaseStatus:
 
 def _valid_o_point(point: Any) -> Optional[tuple[float, float]]:
     """Snapshot the achieved magnetic axis (R, Z) in metres, if available."""
+    from numbers import Real
+
     if not isinstance(point, (list, tuple, np.ndarray)):
         return None
     try:
@@ -240,6 +241,18 @@ def _valid_o_point(point: Any) -> Optional[tuple[float, float]]:
     if r > 0 and np.isfinite(r) and np.isfinite(z):
         return r, z
     return None
+
+
+def _achieved_with_axis(
+    achieved: Mapping[str, Any], axis: Optional[tuple[float, float]]
+) -> dict[str, Any]:
+    """Use only the pre-diagnostics snapshot for the achieved O-point."""
+    updated = dict(achieved)
+    if axis is not None:
+        updated["o_point"] = axis
+    else:
+        updated.pop("o_point", None)
+    return updated
 
 
 # --------------------------------------------------------------------------- #
@@ -690,18 +703,14 @@ class FreeBoundaryScan:
             # results cannot be extracted/exported is recorded FAILED and the
             # chain continues (its manifest below stays visible either way)
             try:
-                stats = dict(mygs.get_stats())
-                stats.update(_wall_check(mygs, self.base_inputs.geometry["limiter"]))
                 # OFT reuses the O-point array across solves. Ip_centroid is
                 # a separate current moment and cannot supply a missing axis.
                 try:
                     axis = _valid_o_point(mygs.o_point)
                 except Exception:
                     axis = None
-                if axis is not None:
-                    stats["o_point"] = axis
-                else:
-                    stats.pop("o_point", None)
+                stats = dict(mygs.get_stats())
+                stats.update(_wall_check(mygs, self.base_inputs.geometry["limiter"]))
                 materialized = dict(mygs.get_coil_currents()[0])
                 try:
                     xp_array, diverted = mygs.get_xpoints()
@@ -715,6 +724,7 @@ class FreeBoundaryScan:
                 report = classify_boundary(gfile, **self.classify_kwargs)
                 result.achieved = stats
                 result.materialized_currents = materialized
+                result.achieved = _achieved_with_axis(result.achieved, axis)
                 result.solver_x_points = solver_xp
                 result.solver_diverted = None if diverted is None else bool(diverted)
                 result.gfile = gfile
@@ -722,6 +732,7 @@ class FreeBoundaryScan:
                 result.report = report
                 result.discontinuity = self._discontinuity(last_good, result)
             except Exception as exc:
+                result.achieved = _achieved_with_axis(result.achieved, axis)
                 status = result.status = CaseStatus.FAILED
                 error = result.error = f"post-solve bookkeeping failed: {exc}"
                 _log.warning("Scan case %s: %s", case.case_id, result.error)

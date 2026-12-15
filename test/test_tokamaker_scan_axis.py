@@ -74,6 +74,42 @@ def test_unavailable_axis_omits_both_adjacent_jumps(tmp_path, monkeypatch, recor
         assert case.discontinuity["flagged"] is False
 
 
+@pytest.mark.parametrize("axis", [(0.46, -0.08), None], ids=["valid", "unavailable"])
+def test_failed_wall_check_uses_pre_stats_axis(tmp_path, monkeypatch, recording_solver, axis):
+    solver, _ = recording_solver
+    solve, get_stats, wall_check = solver.solve, solver.get_stats, fb._wall_check
+
+    def solve_in_place(self):
+        solve(self)
+        if self._solve_count == 2:
+            self.o_point[:] = axis if axis is not None else [np.nan, 0.0]
+
+    def stats(self):
+        self.o_point[:] = [0.55, 0.02]
+        return {**get_stats(self), "o_point": [0.61, 0.03]}
+
+    def check(mygs, limiter):
+        if mygs._solve_count == 2:
+            raise RuntimeError("wall check failed")
+        return wall_check(mygs, limiter)
+
+    monkeypatch.setattr(solver, "solve", solve_in_place)
+    monkeypatch.setattr(solver, "get_stats", stats)
+    monkeypatch.setattr(fb, "_wall_check", check)
+    first, failed, third = _scan(tmp_path).run().cases
+    assert first.ok and third.ok
+    assert failed.status is fb.CaseStatus.FAILED
+    assert "wall check failed" in failed.error
+    payload = json.loads(failed.manifest.read_text())
+    assert payload["status"] == fb.CaseStatus.FAILED.value
+    if axis is None:
+        assert "o_point" not in failed.achieved
+        assert "o_point" not in payload["achieved"]
+    else:
+        assert failed.achieved["o_point"] == axis
+        assert payload["achieved"]["o_point"] == list(axis)
+
+
 def test_resume_clears_legacy_centroid_flag_without_losing_drsep(tmp_path, recording_solver):
     _, calls = recording_solver
     first, second, third = _scan(tmp_path).run().cases
