@@ -21,6 +21,7 @@ import os
 from pathlib import Path
 from typing import Any
 from collections.abc import Mapping
+from inspect import getattr_static
 
 import numpy as np
 
@@ -86,22 +87,62 @@ def _validate_target_atol(target_atol: Mapping[str, float] | None) -> dict[str, 
     return selected
 
 
+def _sample_axis_pressure(solver, prescribed, target_atol) -> tuple[float, float] | None:
+    """Snapshot (psi_n, P in Pa) from this solve before native views can change."""
+    if "pax" not in target_atol:
+        return None
+    target = _finite_scalar(prescribed.get("pax"))
+    if target is None or target <= 0:
+        return None
+    try:
+        # OFT copies the convention at equilibrium creation. The parent can be stale.
+        try:
+            equilibrium = solver._tMaker_equil
+        except AttributeError:
+            # A property can raise AttributeError even when the equilibrium exists.
+            if getattr_static(solver, "_tMaker_equil", None) is not None:
+                return None
+            equilibrium = solver
+        convention = equilibrium.psi_convention
+        if isinstance(convention, bool) or not isinstance(convention, (int, np.integer)):
+            return None
+        if convention not in (0, 1):
+            return None
+        axis = float(convention)
+        psi = np.array([axis], dtype=np.float64)
+        echoed, _, _, pressure, _ = solver.get_profiles(psi=psi)
+        # The echo may alias the input. Compare both to the original scalar.
+        for values in (psi, echoed, pressure):
+            if not isinstance(values, np.ndarray) or values.shape != (1,):
+                return None
+            if values.dtype.kind not in "iuf" or np.ma.is_masked(values):
+                return None
+        if psi[0] != axis or echoed[0] != axis:
+            return None
+        value = _finite_scalar(pressure[0])
+        return (axis, value) if value is not None else None
+    except Exception:  # noqa: BLE001 - OFT raises plain Exception on native errors.
+        _log.debug("TokaMaker axis pressure unavailable", exc_info=True)
+        return None
+
+
 def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: bool,
-                        target_atol: Mapping[str, float]) -> dict[str, Any]:
+                        target_atol: Mapping[str, float],
+                        axis_pressure: tuple[float, float] | None) -> dict[str, Any]:
     """Compare post-solve observations with the non-seed set_targets kwargs."""
     stats = sidecar.get("stats")
     axis = sidecar.get("o_point")
     ip = stats.get("Ip") if isinstance(stats, dict) else None
     r = axis[0] if isinstance(axis, list) and axis else None
     z = axis[1] if isinstance(axis, list) and len(axis) > 1 else None
-    # OFT 26.9 samples P_ax at psi_N=0.001, not the axis. q_95 does not
-    # measure the FF'/P' current split. Neither supports a target residual.
+    # P_ax is padded in OFT 26.9. q_95 does not measure the FF'/P' current split.
+    psi_n, pax = axis_pressure or (None, None)
     observations = {
         "Ip": ("A", "stats.Ip", ip),
         "R0": ("m", "o_point[0]", r),
         "V0": ("m", "o_point[1]", z),
         "Z0": ("m", "o_point[1]", z),
-        "pax": ("Pa", None, None),
+        "pax": ("Pa", "get_profiles.P" if axis_pressure is not None else None, pax),
         "Ip_ratio": ("1", None, None),
     }
     evidence = {}
@@ -110,6 +151,8 @@ def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: boo
         entry = {"unit": unit, "source": source, "status": "unavailable",
                  "achieved": None, "residual": None}
         evidence[name] = entry
+        if name == "pax" and axis_pressure is not None:
+            entry["psi_n"] = psi_n
         if prescribed is None:
             entry["reason"] = "setter_failed" if setter_attempted else "setter_not_reached"
         elif name not in prescribed:
@@ -121,6 +164,13 @@ def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: boo
             entry["reason"] = "solve_failed"
         elif source is None:
             entry["reason"] = "unsupported_observation"
+            # The sampler skips invalid or inactive pax before calling get_profiles.
+            if name == "pax" and name in target_atol:
+                target = _finite_scalar(prescribed[name])
+                if target is None:
+                    entry["reason"] = "invalid_prescription"
+                elif target <= 0.:
+                    entry["reason"] = "inactive_prescription"
         elif (target := _finite_scalar(prescribed[name])) is None:
             entry["reason"] = "invalid_prescription"
         elif ((name in ("Ip", "R0") and target <= 0.)
@@ -488,13 +538,22 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     """Execute a forward solve and collect the produced outputs.
 
     ``target_atol`` selects absolute residual checks by exact prescription
-    name (Ip in A, R0/V0/Z0 in m). Checks compare achieved values with
-    normalized prescriptions. Requested values alone and seed-only targets
-    cannot supply a prescription. Each solve reports acceptance only for
-    those keys in ``target_diagnostics``. A miss fails the selection, otherwise
-    every check must be available and within tolerance to pass. Missing
-    residuals, including pax and Ip_ratio, are unavailable. Omitting checks
-    leaves acceptance unassessed. Checks never affect the solve or result.ok.
+    name (Ip in A, R0/V0/Z0 in m, pax in Pa). The signed residual is the
+    achieved value minus the normalized prescription. A check is within
+    tolerance when ``abs(residual) <= atol``. Requested values alone and
+    seed-only targets cannot supply a prescription. Each solve reports
+    acceptance for the selected keys in ``target_diagnostics``. Any miss
+    fails the selection. Every check must be available and within tolerance
+    to pass. Missing residuals, including Ip_ratio, are unavailable. Omitting
+    checks leaves acceptance unassessed. Checks never affect the solve or result.ok.
+
+    Only an explicit ``pax`` check with a finite positive prescription samples
+    ``get_profiles`` after each successful primary or frozen solve. Evidence
+    records ``get_profiles.P`` in Pa and the exact axis coordinate ``psi_n``
+    (0 or 1, matching the active equilibrium's ``psi_convention``).
+    Missing or invalid samples are unavailable.
+    Neither profile inputs nor padded statistics establish achieved pressure.
+    Residuals do not establish native target enforcement.
 
     Builds the mesh on a cache miss, then runs the canonical TokaMaker
     sequence (mesh → regions → setup → coil currents → targets → profiles →
@@ -531,6 +590,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     requested = dict(inputs.targets)
     setter_attempted = False
     prescribed = None
+    axis_pressure = None
     sidecar: dict[str, Any] = {
         "converged": False,
         "shot": shot,
@@ -591,6 +651,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
 
         sidecar["converged"] = True
         # Native views can change in place during frozen verification or reset.
+        axis_pressure = _sample_axis_pressure(mygs, prescribed, target_atol)
         sidecar["stats"] = _json_safe(mygs.get_stats())
         if profiles is not None:
             from .profiles import source_profile_diagnostics
@@ -613,6 +674,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             verified_sidecar = {key: sidecar[key] for key in ("shot", "time_s", "targets", "f0", "cocos")}
             verified_sidecar.update(converged=False, free_boundary=True,
                                     shape_constraints_cleared=True, coil_currents_A=currents)
+            verified_pressure = None
             try:
                 isoflux = getattr(mygs, "set_isoflux_constraints", None)
                 if isoflux is None:
@@ -631,6 +693,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                     raise RuntimeError("PF currents changed during frozen verification")
                 verified_sidecar.update(converged=True, coil_currents_A=realized,
                                         stats=_json_safe(mygs.get_stats()), o_point=_json_safe(mygs.o_point))
+                verified_pressure = _sample_axis_pressure(mygs, prescribed, target_atol)
                 verified_sidecar.update(_boundary_state(mygs))
                 verified_sidecar.update(_native_active_x_points(mygs))
                 verified_sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
@@ -640,7 +703,7 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 verified_sidecar["error"] = verified_error
             verified_sidecar["target_diagnostics"] = _target_diagnostics(
                 verified_sidecar, requested, prescribed, setter_attempted=setter_attempted,
-                target_atol=target_atol)
+                target_atol=target_atol, axis_pressure=verified_pressure)
             _write_sidecar(verified_dir, verified_sidecar)
     except Exception as exc:
         error = str(exc)
@@ -653,7 +716,8 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             _log.warning("TokaMaker reset failed; the kernel may need a restart", exc_info=True)
 
     sidecar["target_diagnostics"] = _target_diagnostics(
-        sidecar, requested, prescribed, setter_attempted=setter_attempted, target_atol=target_atol)
+        sidecar, requested, prescribed, setter_attempted=setter_attempted,
+        target_atol=target_atol, axis_pressure=axis_pressure)
     _write_sidecar(inputs.workdir, sidecar)
 
     result = collect_tokamaker_outputs(inputs.workdir, config)

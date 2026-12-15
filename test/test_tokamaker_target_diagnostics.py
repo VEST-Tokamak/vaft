@@ -1,8 +1,9 @@
-"""Single-solve target evidence from the recording OFT fake."""
+"""Per-solve target evidence from the recording OFT fake."""
 
 import json
 from dataclasses import replace
-from types import MappingProxyType
+from types import MappingProxyType, SimpleNamespace
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -11,6 +12,7 @@ from tokamaker_fakes import make_fake_oft, make_inputs
 from vaft.code.tokamaker import TokaMakerConfig, parse_stats_sidecar, profiles, run_tokamaker
 from vaft.code.tokamaker._oft import import_oft
 from vaft.code.tokamaker.refinement import ShapeRefinement
+from vaft.code.tokamaker.runner import _sample_axis_pressure
 
 
 def _sidecar(path, target_atol=None):
@@ -33,8 +35,168 @@ def _unavailable(entry, reason):
     assert entry["achieved"] is None and entry["residual"] is None
 
 
+def _profiles(psi, pressure):
+    zeros = np.zeros_like(psi)
+    return psi, zeros, zeros, pressure, zeros
+
+
+def _record_samples(monkeypatch, calls, sample):
+    def get_profiles(self, *, psi):
+        calls.append(("get_profiles", psi.copy()))
+        return sample(psi)
+
+    monkeypatch.setattr(import_oft().TokaMaker, "get_profiles", get_profiles, raising=False)
+
+
+@pytest.mark.parametrize("convention,axis,pressure,check", [
+    (0, 0., 499., "within"), (np.int64(1), 1., 502., "outside"),
+])
+def test_pax_uses_active_equilibrium_axis(tmp_path, monkeypatch, convention, axis, pressure, check):
+    calls, _ = make_fake_oft(monkeypatch)
+    cls = import_oft().TokaMaker
+    monkeypatch.setattr(cls, "psi_convention", 1 - convention, raising=False)
+    monkeypatch.setattr(cls, "_tMaker_equil", SimpleNamespace(psi_convention=convention), raising=False)
+    stats = {"P_ax": 500., "P_max": 500.}
+    monkeypatch.setattr(cls, "get_stats", lambda self: stats)
+
+    _record_samples(monkeypatch, calls, lambda psi: _profiles(psi, np.array([pressure])))
+    targets = {"Ip": 51000., "pax": 500.}
+    atol = {"pax": 1.}
+    result = run_tokamaker(make_inputs(tmp_path, targets=targets), TokaMakerConfig(workdir=tmp_path),
+                           target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok and data["stats"] == stats and result.scalars["target_diagnostics"] == diagnostics
+    assert [c[0] for c in calls if c[0] in ("solve", "get_profiles", "reset")] == [
+        "solve", "get_profiles", "reset"]
+    (sample,) = [c[1] for c in calls if c[0] == "get_profiles"]
+    assert sample.dtype == np.float64 and sample.shape == (1,) and sample[0] == axis
+    assert diagnostics["evidence"]["pax"] == {
+        "unit": "Pa", "source": "get_profiles.P", "psi_n": axis, "status": "available",
+        "achieved": pressure, "residual": pressure - 500.}
+    assert diagnostics["checks"] == {"pax": check}
+    assert diagnostics["acceptance"] == ("pass" if check == "within" else "fail")
+
+
+def test_unselected_ip_ratio_is_unsupported(tmp_path, monkeypatch):
+    make_fake_oft(monkeypatch)
+    inputs = make_inputs(tmp_path, targets={"Ip": 51000., "Ip_ratio": 2.})
+    atol = {"Ip": 0.}
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path), target_atol=atol)
+    _, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok and diagnostics["checks"] == {"Ip": "within"}
+    assert diagnostics["acceptance"] == "pass"
+    _unavailable(diagnostics["evidence"]["Ip_ratio"], "unsupported_observation")
+
+
+@pytest.mark.parametrize("targets,atol,error,reason", [
+    ({"pax": 500.}, None, None, "unsupported_observation"),
+    ({"pax": 500.}, {}, None, "unsupported_observation"),
+    ({"pax": 500.}, {"Ip": 1.}, None, "unsupported_observation"),
+    ({"pax": 0.}, {"Ip": 1.}, None, "unsupported_observation"),
+    ({"Ip": 51000.}, {"pax": 1.}, None, None),
+    ({"pax": 500.}, {"pax": 1.}, "solve failed", "solve_failed"),
+    ({"pax": 0.}, {"pax": 1.}, "solve failed", "solve_failed"),
+    ({"pax": 0.}, {"pax": 1.}, None, "inactive_prescription"),
+    ({"pax": -1.}, {"pax": 1.}, None, "inactive_prescription"),
+    *(({"pax": value}, {"pax": 1.}, None, "invalid_prescription")
+      for value in (np.nan, np.inf, -np.inf, True, False, None)),
+])
+def test_pax_skips_sampling(tmp_path, monkeypatch, targets, atol, error, reason):
+    calls, _ = make_fake_oft(monkeypatch, solve_error=error)
+    cls = import_oft().TokaMaker
+    monkeypatch.setattr(cls, "psi_convention", 0, raising=False)
+
+    _record_samples(monkeypatch, calls, lambda psi: _profiles(psi, np.array([500.])))
+    result = run_tokamaker(make_inputs(tmp_path, targets=targets), TokaMakerConfig(workdir=tmp_path),
+                           target_atol=atol)
+    _, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok is (error is None)
+    assert not any(c[0] == "get_profiles" for c in calls)
+    if atol:
+        assert diagnostics["acceptance"] == "unavailable"
+    if reason is None:
+        assert "pax" not in diagnostics["evidence"]
+    else:
+        entry = diagnostics["evidence"]["pax"]
+        _unavailable(entry, reason)
+        assert entry["source"] is None
+
+
+def test_string_pax_skips_sampling():
+    solver = SimpleNamespace(psi_convention=0, get_profiles=Mock())
+    assert _sample_axis_pressure(solver, {"pax": "500"}, {"pax": 1.}) is None
+    solver.get_profiles.assert_not_called()
+
+
+def _unreadable_equilibrium(self):
+    raise AttributeError("equilibrium unavailable")
+
+
+@pytest.mark.parametrize("active", [
+    None, SimpleNamespace(), property(_unreadable_equilibrium),
+    *(SimpleNamespace(psi_convention=value) for value in (-1, 2, True, "0", .5, None)),
+])
+def test_invalid_equilibrium_never_uses_parent_axis(tmp_path, monkeypatch, active):
+    calls, _ = make_fake_oft(monkeypatch)
+    cls = import_oft().TokaMaker
+    monkeypatch.setattr(cls, "_tMaker_equil", active, raising=False)
+    monkeypatch.setattr(cls, "psi_convention", 0, raising=False)
+
+    _record_samples(monkeypatch, calls, lambda psi: _profiles(psi, np.array([500.])))
+    atol = {"pax": 0.}
+    result = run_tokamaker(make_inputs(tmp_path, targets={"pax": 500.}),
+                           TokaMakerConfig(workdir=tmp_path), target_atol=atol)
+    _, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok and diagnostics["checks"] == {"pax": "unavailable"}
+    assert not any(c[0] == "get_profiles" for c in calls)
+
+
+def _mutate_psi(psi):
+    psi[:] = .001
+    return _profiles(psi, np.array([500.]))
+
+
+def _raise_native_error(psi):
+    raise RuntimeError("native sampling failed")
+
+
+@pytest.mark.parametrize("sample", [
+    None, _raise_native_error, _mutate_psi, lambda psi: (psi,) * 4,
+    lambda psi: _profiles(np.nextafter(psi, 1.), np.array([500.])),
+    lambda psi: _profiles(np.ma.masked_array(psi, mask=True), np.array([500.])),
+    lambda psi: _profiles(psi.reshape(1, 1), np.array([500.])),
+    lambda psi: _profiles(np.array([0., 1.]), np.array([500.])),
+    lambda psi: _profiles(psi, np.array([])),
+    lambda psi: _profiles(psi, np.array([500., 1.])),
+    lambda psi: _profiles(psi, np.array([[500.]])),
+    lambda psi: _profiles(psi, np.array(500.)),
+    lambda psi: _profiles(psi, np.array([np.nan])),
+    lambda psi: _profiles(psi, np.array([np.inf])),
+    lambda psi: _profiles(psi, np.array([500.+0j])),
+    lambda psi: _profiles(psi, np.array([True])),
+    lambda psi: _profiles(psi, np.array(["500"])),
+    lambda psi: _profiles(psi, np.ma.masked_array([500.], mask=True)),
+])
+def test_invalid_pax_sample_is_unavailable(tmp_path, monkeypatch, sample):
+    calls, _ = make_fake_oft(monkeypatch)
+    cls = import_oft().TokaMaker
+    monkeypatch.setattr(cls, "psi_convention", 0, raising=False)
+    monkeypatch.setattr(cls, "get_stats", lambda self: {"P_ax": 500., "P_max": 500.})
+    if sample is not None:
+        _record_samples(monkeypatch, calls, sample)
+    atol = {"pax": 1000.}
+    result = run_tokamaker(make_inputs(tmp_path, targets={"pax": 500.}),
+                           TokaMakerConfig(workdir=tmp_path), target_atol=atol)
+    data, diagnostics = _sidecar(tmp_path, atol)
+    assert result.ok and data["converged"] and not result.error
+    assert sum(c[0] == "get_profiles" for c in calls) == int(sample is not None)
+    assert diagnostics["checks"] == {"pax": "unavailable"}
+    assert diagnostics["acceptance"] == "unavailable"
+    _unavailable(diagnostics["evidence"]["pax"], "unsupported_observation")
+
+
 @pytest.mark.parametrize("invalid", [
-    {"ip": 1.}, {"V_0": 0.}, {"q_95": 1.}, {"P_ax": 1.}, {1: 0.},
+    {"ip": 1.}, {"V_0": 0.}, {"q_95": 1.}, {"P_ax": 1.}, {"Pax": 1.}, {1: 0.},
     {"Ip": -1.}, {"Ip": np.nan}, {"Ip": np.inf}, {"Ip": -np.inf},
     {"Ip": True}, {"Ip": np.bool_(False)}, {"Ip": None}, {"Ip": "1"},
 ])
@@ -292,18 +454,25 @@ def test_legacy_sidecar_without_target_diagnostics(tmp_path):
     assert parse_stats_sidecar(path) == {"Ip": 51000., "targets": {"Ip": 52000.}}
 
 
-@pytest.mark.parametrize("atol", [None, {"Ip": 1.e6}])
+@pytest.mark.parametrize("atol", [None, {"Ip": 1.e6}, {"pax": 0.}])
 def test_profile_normalization_excludes_seed_current(tmp_path, monkeypatch, atol):
     calls, _ = make_fake_oft(monkeypatch)
     config = TokaMakerConfig(workdir=tmp_path, profile_mode="explicit", profile_tables={
         "psi_n": [0., 1.], "pprime": [1., 0.], "ffprime": [0., 0.], "axis_pressure_Pa": 40.})
     profile = replace(profiles.profiles_for_config(config), ip_A=48000.)
     monkeypatch.setattr(profiles, "profiles_for_config", lambda config: profile)
-    monkeypatch.setattr(import_oft().TokaMaker, "get_profiles", lambda self, x: (x,) * 5, raising=False)
+    cls = import_oft().TokaMaker
+    monkeypatch.setattr(cls, "psi_convention", 0, raising=False)
+
+    def get_profiles(self, psi):
+        calls.append(("get_profiles", psi.copy()))
+        return _profiles(psi, np.full_like(psi, 39. if psi.size == 1 else 40.))
+
+    monkeypatch.setattr(cls, "get_profiles", get_profiles, raising=False)
     inputs = make_inputs(tmp_path, targets={"Ip": 52000.})
     result = run_tokamaker(inputs, config, target_atol=atol)
     data, diagnostics = _sidecar(tmp_path, atol)
-    if atol:
+    if atol and "Ip" in atol:
         assert diagnostics["checks"] == {"Ip": "unavailable"}
         assert diagnostics["acceptance"] == "unavailable"
     assert result.ok and data["stats"]["Ip"] == 51000.
@@ -312,28 +481,45 @@ def test_profile_normalization_excludes_seed_current(tmp_path, monkeypatch, atol
     assert [c[1] for c in calls if c[0] == "set_targets"] == [
         {"pax": 40.}, {"Ip": 48000.}, {"pax": 40.}]
     _unavailable(diagnostics["evidence"]["Ip"], "not_prescribed")
-    _unavailable(diagnostics["evidence"]["pax"], "unsupported_observation")
+    samples = [c[1].tolist() for c in calls if c[0] == "get_profiles"]
+    if atol and "pax" in atol:
+        assert sorted(samples) == [[0.], [0., 1.]]
+        assert diagnostics["evidence"]["pax"]["residual"] == -1.
+        assert diagnostics["checks"] == {"pax": "outside"}
+        assert diagnostics["acceptance"] == "fail"
+    else:
+        assert samples == [[0., 1.]]
+        _unavailable(diagnostics["evidence"]["pax"], "unsupported_observation")
 
 
 @pytest.mark.parametrize("fail", [False, True])
-@pytest.mark.parametrize("atol", [None, {"Ip": 1000., "R0": 0.}])
-def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail, atol):
+@pytest.mark.parametrize("targets,atol", [
+    ({"Ip": 51000., "R0": .4}, None),
+    ({"Ip": 51000., "R0": .4}, {"Ip": 1000., "R0": 0.}),
+    ({"Ip": 51000., "pax": 500.}, {"Ip": 1000.}),
+    ({"Ip": 51000., "pax": 500.}, {"Ip": 1000., "pax": 1.}),
+])
+def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail, targets, atol):
     calls, _ = make_fake_oft(monkeypatch, solve_error="frozen failure" if fail else None, solve_error_at=2)
     cls = import_oft().TokaMaker
     for name in ("set_isoflux", "set_saddles", "set_coil_bounds"):
         monkeypatch.setattr(cls, name, lambda self, *args, **kwargs: None, raising=False)
     stats = {"Ip": np.array(50000.)}
+    pressure = np.array([499.])
+    _record_samples(monkeypatch, calls, lambda psi: _profiles(psi, pressure))
     solve = cls.solve
 
     def solve_in_place(self):
+        self._tMaker_equil = SimpleNamespace(psi_convention=self._solve_count)
         if self._solve_count:
             self.o_point[:] = [.42, -.01]
             stats["Ip"][...] = 53000.
+            pressure[:] = 502.
         solve(self)
 
     monkeypatch.setattr(cls, "solve", solve_in_place)
     monkeypatch.setattr(cls, "get_stats", lambda self: stats)
-    inputs = make_inputs(tmp_path, targets={"Ip": 51000., "R0": .4})
+    inputs = make_inputs(tmp_path, targets=targets)
     refinement = ShapeRefinement(
         [[.3, 0.], [.4, .1], [.5, 0.], [.4, -.1]], np.empty((0, 2)),
         inputs.coil_currents, {name: (-1000., 1000.) for name in inputs.coil_currents})
@@ -341,10 +527,20 @@ def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail, atol
                            refinement=refinement, verify_refinement=True, target_atol=atol)
     main, first = _sidecar(tmp_path, atol)
     frozen, second = _sidecar(tmp_path / "verified_free", atol)
+    samples = [c[1].tolist() for c in calls if c[0] == "get_profiles"]
+    if atol and "pax" in atol:
+        assert samples == ([[0.]] if fail else [[0.], [1.]])
+        assert first["evidence"]["pax"]["residual"] == -1.
+        assert first["evidence"]["pax"]["psi_n"] == 0.
+        if not fail:
+            assert second["evidence"]["pax"]["residual"] == 2.
+            assert second["evidence"]["pax"]["psi_n"] == 1.
+    else:
+        assert not samples
     if atol:
-        assert first["checks"] == {"Ip": "within", "R0": "within"}
+        assert first["checks"] == dict.fromkeys(atol, "within")
         assert first["acceptance"] == "pass"
-        assert second["checks"] == dict.fromkeys(inputs.targets, "unavailable" if fail else "outside")
+        assert second["checks"] == dict.fromkeys(atol, "unavailable" if fail else "outside")
         assert second["acceptance"] == ("unavailable" if fail else "fail")
     assert result.ok and main["converged"]
     assert result.verified_free.ok is frozen["converged"] is (not fail)
@@ -353,14 +549,16 @@ def test_frozen_solve_has_independent_evidence(tmp_path, monkeypatch, fail, atol
     assert [c[0] for c in calls if c[0] in ("set_targets", "solve")] == ["set_targets", "solve", "solve"]
     for diagnostics in (first, second):
         assert diagnostics["requested"] == diagnostics["prescribed"] == inputs.targets
-        assert set(diagnostics["evidence"]) == {"Ip", "R0"}
+        assert diagnostics["evidence"].keys() == inputs.targets.keys()
     assert main["o_point"] == [.4, 0.] and main["stats"]["Ip"] == 50000.
     assert first["evidence"]["Ip"]["residual"] == -1000.
-    assert first["evidence"]["R0"]["residual"] == 0.
+    if "R0" in targets:
+        assert first["evidence"]["R0"]["residual"] == 0.
     if fail:
         for name in inputs.targets:
             _unavailable(second["evidence"][name], "solve_failed")
     else:
         assert frozen["o_point"] == [.42, -.01] and frozen["stats"]["Ip"] == 53000.
         assert second["evidence"]["Ip"]["residual"] == 2000.
-        assert second["evidence"]["R0"]["residual"] == pytest.approx(.02)
+        if "R0" in targets:
+            assert second["evidence"]["R0"]["residual"] == pytest.approx(.02)
