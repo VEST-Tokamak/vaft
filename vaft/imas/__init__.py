@@ -64,6 +64,18 @@ def load(source, *, imas_version=None):
     return open_imas(source, imas_version=imas_version)
 
 
+def _validate_occurrence(occurrence):
+    """Validate all values while keeping None, scalars and mappings distinct."""
+    from collections.abc import Mapping
+
+    from ..database import _occurrence_map
+
+    if occurrence is None:
+        return None
+    validated = _occurrence_map(occurrence)
+    return validated if isinstance(occurrence, Mapping) else validated["*"]
+
+
 def _occurrence_for(occurrence, ids_name: str) -> int:
     if occurrence is None:
         return 0
@@ -103,6 +115,7 @@ def save(data, target, *, imas_version=None, occurrence=None):
     from ..database._local import IMASHandle
     from .omas_imas import save_omas_imas
 
+    occurrence = _validate_occurrence(occurrence)
     target_path = Path(target).expanduser()
     version = imas_version or IMAS_DD_VERSION_CONVERSION
     if isinstance(data, IMASHandle):
