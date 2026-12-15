@@ -37,6 +37,7 @@ import hashlib
 import json
 import logging
 import os
+import pathlib
 import re
 import tempfile
 from dataclasses import asdict, dataclass, field, replace
@@ -197,6 +198,30 @@ def _case_id(index: int, requested: Mapping[str, Mapping[str, float]]) -> str:
         for mode, value in spec.items()
     ]
     return f"case_{index:03d}_" + "-".join(parts) if parts else f"case_{index:03d}"
+
+
+def _valid_checked_gfile_name(name: object) -> bool:
+    """Reject path separators and drive prefixes even on POSIX."""
+    return (
+        isinstance(name, str)
+        and name not in ("", ".", "..")
+        and "\x00" not in name
+        and pathlib.PureWindowsPath(name).name == name
+    )
+
+
+def _checked_export_usable(manifest: Path) -> bool:
+    """Verify a successful case's own export without restoring solver state."""
+    try:
+        record = json.loads(manifest.read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or record.get("status") != CaseStatus.SUCCEEDED.value:
+            return False
+        name = record.get("gfile")
+        if not _valid_checked_gfile_name(name):
+            return False
+        return _usable_gfile(manifest.parent / name, require_validation=True, run=record)
+    except (OSError, ValueError):
+        return False
 
 
 def _parse_controls(controls: Mapping[str, Mapping[str, Sequence[float]]]) -> tuple[CoilControl, ...]:
@@ -423,6 +448,14 @@ class FreeBoundaryScan:
                 manifest = _write_json_atomic(
                     manifest, self._case_payload_base(case, CaseStatus.PENDING)
                 )
+            if (
+                status is CaseStatus.SUCCEEDED
+                and self.config.eqdsk_validate_lcfs
+                and not _checked_export_usable(manifest)
+            ):
+                # Keep the original evidence on disk for resume and diagnostics.
+                status = CaseStatus.PENDING
+                manifest = None
             statuses[case.case_id] = status.value
             results.append(FreeBoundaryCaseResult(
                 case_id=case.case_id, index=case.index, status=status,
@@ -459,6 +492,8 @@ class FreeBoundaryScan:
         if payload.get("config_sha256") != case.config_sha:
             return None
         gfile_name = payload.get("gfile")
+        if self.config.eqdsk_validate_lcfs and not _valid_checked_gfile_name(gfile_name):
+            return None
         gfile = case.workdir / gfile_name if gfile_name else None
         if not _usable_gfile(gfile, self.config.eqdsk_validate_lcfs, payload):
             return None

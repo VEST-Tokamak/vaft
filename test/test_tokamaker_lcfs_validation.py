@@ -578,21 +578,142 @@ def test_checked_evolution_rechecks_before_first_merge(tmp_path, monkeypatch):
     assert not collect_tokamaker_evolution_outputs(tmp_path).gfiles
 
 
-def test_checked_scan_reruns_only_the_replaced_case(tmp_path, monkeypatch):
-    _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000, 25000)
+def _scan(tmp_path, monkeypatch, config=CHECK):
     inputs = make_inputs(tmp_path)
     monkeypatch.setattr(free_boundary, "prepare_tokamaker_inputs", lambda *args: inputs)
-    scan = free_boundary.scan(None, controls={"PF1": {"offset_A": [0., 1.]}},
-                              config=CHECK, workdir=tmp_path)
+    return free_boundary.scan(None, controls={"PF1": {"offset_A": [0., 1.]}},
+                              config=config, workdir=tmp_path)
+
+
+def _assert_preview(scan, monkeypatch, expected):
+    def evidence():
+        return {
+            path: (path.read_bytes(), path.stat().st_mtime_ns, path.stat().st_ino)
+            for case in scan.cases for path in case.workdir.iterdir() if path.is_file()
+        }
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Preview must not load OFT, solve or classify")
+
+    before = evidence()
+    with monkeypatch.context() as guard:
+        guard.setattr(free_boundary, "import_oft", unexpected)
+        guard.setattr(scan, "_solve_currents", unexpected)
+        guard.setattr(free_boundary, "classify_boundary", unexpected)
+        preview = scan.dry_run()
+    assert evidence() == before
+    assert [(case.status.value, case.manifest) for case in preview.cases] == expected
+    records = json.loads(preview.manifest.read_text())["cases"]
+    assert [record["status"] for record in records] == [status for status, _ in expected]
+
+
+def test_checked_scan_reruns_only_the_replaced_case(tmp_path, monkeypatch):
+    _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000, 25000)
+    scan = _scan(tmp_path, monkeypatch)
     first, second = scan.run().cases
     assert first.ok and second.ok
-    other = run_tokamaker(replace(inputs, workdir=first.gfile.parent), CHECK)
+    _assert_preview(scan, monkeypatch, [
+        ("succeeded", first.manifest), ("succeeded", second.manifest),
+    ])
+    other = run_tokamaker(replace(scan.base_inputs, workdir=first.gfile.parent), CHECK)
     assert other.ok and other.gfile == first.gfile
     assert eqdsk.read_geqdsk(first.gfile)["CURRENT"] == 20000
+    _assert_preview(scan, monkeypatch, [("pending", None), ("succeeded", second.manifest)])
     rerun, resumed = scan.run(resume=True).cases
     assert rerun.ok and resumed.ok
     assert eqdsk.read_geqdsk(rerun.gfile)["CURRENT"] == 25000
     assert eqdsk.read_geqdsk(resumed.gfile)["CURRENT"] == 15000
+
+
+@pytest.mark.parametrize("damage", [
+    "missing_digest", "missing_verdict", "rejected", "bad_digest", "changed_bytes", "missing_file",
+])
+def test_checked_scan_preview_invalidates_only_damaged_export(tmp_path, monkeypatch, damage):
+    _valid_exports(_fake_exports(monkeypatch), 10000, 15000)
+    scan = _scan(tmp_path, monkeypatch)
+    first, second = scan.run().cases
+    assert first.ok and second.ok
+    verdict = outputs._lcfs_record(first.gfile)
+    if damage == "missing_digest":
+        record = json.loads(first.manifest.read_text())
+        del record["gfile_sha256"]
+        first.manifest.write_text(json.dumps(record))
+    elif damage == "missing_verdict":
+        verdict.unlink()
+    elif damage in ("rejected", "bad_digest"):
+        record = json.loads(verdict.read_text())
+        if damage == "rejected":
+            record["accepted"] = False
+        else:
+            record["sha256"] = "0" * 64
+        verdict.write_text(json.dumps(record))
+    elif damage == "changed_bytes":
+        _write(first.gfile, CURRENT=20000)
+    else:
+        first.gfile.unlink()
+
+    _assert_preview(scan, monkeypatch, [("pending", None), ("succeeded", second.manifest)])
+
+
+@pytest.mark.parametrize("name", [
+    None, "", 123, ["g"], ".", "..", "../g", "sub/g", "/g", r"..\g", "C:g", "g\x00",
+])
+def test_checked_scan_preview_rejects_invalid_names_before_file_access(tmp_path, monkeypatch, name):
+    scan = _scan(tmp_path, monkeypatch)
+    first, second = scan.dry_run().cases
+    record = json.loads(first.manifest.read_text())
+    record["status"] = "succeeded"
+    if name is not None:
+        record["gfile"] = name
+    first.manifest.write_text(json.dumps(record))
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Invalid filenames must be rejected before checking the file")
+
+    monkeypatch.setattr(free_boundary, "_usable_gfile", unexpected)
+    _assert_preview(scan, monkeypatch, [("pending", None), ("pending", second.manifest)])
+
+
+@pytest.mark.parametrize("name", [123, ["g"], "sub/g", "C:g"])
+def test_checked_scan_reruns_only_case_with_invalid_gfile_name(tmp_path, monkeypatch, name):
+    _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000)
+    scan = _scan(tmp_path, monkeypatch)
+    first, second = scan.run().cases
+    assert first.ok and second.ok
+    record = json.loads(first.manifest.read_text())
+    record["gfile"] = name
+    if isinstance(name, str) and not Path(name).drive:
+        # Make the bytes and verdict match so only the filename prevents reuse.
+        copy = first.manifest.parent / name
+        copy.parent.mkdir(exist_ok=True)
+        copy.write_bytes(first.gfile.read_bytes())
+        outputs._lcfs_record(copy).write_bytes(outputs._lcfs_record(first.gfile).read_bytes())
+        assert outputs._usable_gfile(copy, require_validation=True, run=record)
+    first.manifest.write_text(json.dumps(record))
+
+    _assert_preview(scan, monkeypatch, [("pending", None), ("succeeded", second.manifest)])
+    rerun, resumed = scan.run(resume=True).cases
+    assert rerun.ok and resumed.ok
+    assert eqdsk.read_geqdsk(rerun.gfile)["CURRENT"] == 20000
+    assert eqdsk.read_geqdsk(resumed.gfile)["CURRENT"] == 15000
+
+
+def test_unchecked_scan_preview_skips_lcfs_validation(tmp_path, monkeypatch):
+    make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, monkeypatch, TokaMakerConfig())
+    first, second = scan.run().cases
+    for case in (first, second):
+        assert case.ok and case.gfile.is_file()
+        assert not outputs._lcfs_record(case.gfile).exists()
+        assert "gfile_sha256" not in json.loads(case.manifest.read_text())
+
+    def unexpected(*args, **kwargs):
+        pytest.fail("Unchecked preview must skip LCFS validation")
+
+    monkeypatch.setattr(free_boundary, "_checked_export_usable", unexpected)
+    _assert_preview(scan, monkeypatch, [
+        ("succeeded", first.manifest), ("succeeded", second.manifest),
+    ])
 
 
 def test_scan_preserves_gs_evidence_on_export_failure(tmp_path, monkeypatch, parsed):
@@ -606,3 +727,4 @@ def test_scan_preserves_gs_evidence_on_export_failure(tmp_path, monkeypatch, par
     assert case.achieved["Ip"] == 51000
     assert json.loads(case.manifest.read_text())["gs_converged"] is True
     assert collect_tokamaker_outputs(case.manifest.parent).gfile is None and not parsed
+    _assert_preview(scan, monkeypatch, [("failed", case.manifest)])
