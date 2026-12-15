@@ -1075,6 +1075,22 @@ def _load_al5_ods(
 
 
 @codeparams_xml_load
+def _ods_from_open_entry(entry, *, imas_version):
+    """Read a fresh ODS at occurrence zero, leaving the entry open for its owner."""
+    ids = IDS(entry, {})
+    return _load_al5_ods(
+        ids,
+        occurrence=ids.occurrence,
+        paths=None,
+        time=None,
+        imas_version=imas_version,
+        skip_uncertainties=False,
+        consistency_check=True,
+        verbose=False,
+    )
+
+
+@codeparams_xml_load
 def load_omas_imas(
     user=_CURRENT_USER,
     machine=None,
