@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 
-from vaft.mcp import _atlas
+from vaft.mcp import _atlas, _source
 from vaft.mcp import _tools as tools
 
 
@@ -326,6 +327,96 @@ def test_a_database_failure_reports_its_class_and_never_its_text(monkeypatch):
 
 
 SECRET = "GET http://hsds.internal:5101/?domain=/main/1/x.h5 user=hs_user 403"
+
+
+@pytest.fixture
+def database_handle(monkeypatch):
+    import vaft.database
+
+    handle = Mock(spec=["close"])
+    monkeypatch.setenv("VAFT_MCP_DATABASE", "1")
+    monkeypatch.setattr(vaft.database, "open", lambda shot, source: handle)
+    monkeypatch.setattr(_source, "_data_dictionary_version", lambda ods: "3.41.0")
+    return handle
+
+
+def test_database_first_read_error_takes_precedence_over_close(database_handle, monkeypatch):
+    monkeypatch.setattr(_source, "_data_dictionary_version", Mock(side_effect=KeyError(SECRET)))
+    database_handle.close.side_effect = OSError(SECRET)
+    with pytest.raises(ValueError) as caught:
+        _source._database(1, "main")
+    assert str(caught.value) == "database shot 1 (source main) is unavailable: KeyError"
+    assert caught.value.__suppress_context__
+    database_handle.close.assert_called_once_with()
+
+
+@pytest.mark.parametrize("stage, failure", [
+    ("_data_dictionary_version", KeyboardInterrupt()),
+    ("_vaft_version", OSError("local version failure")),
+    ("Dataset", RuntimeError("construction failed")),
+])
+def test_database_closes_before_handoff_without_relabelling(database_handle, monkeypatch, stage, failure):
+    monkeypatch.setattr(_source, stage, Mock(side_effect=failure))
+    database_handle.close.side_effect = OSError(SECRET)
+    with pytest.raises(type(failure)) as caught:
+        _source._database(1, "main")
+    assert caught.value is failure
+    database_handle.close.assert_called_once_with()
+
+
+@pytest.mark.parametrize("failure", [RuntimeError("tool bug"), KeyboardInterrupt(), SystemExit(2)])
+def test_database_close_preserves_body_exception_and_traceback(database_handle, failure):
+    database_handle.close.side_effect = OSError(SECRET)
+    dataset = _source._database(1, "main")
+    with pytest.raises(type(failure)) as caught, dataset.reading():
+        raise failure
+    assert caught.value is failure
+    assert failure.__traceback__.tb_next is None
+    database_handle.close.assert_called_once_with()
+
+
+def test_database_read_error_takes_precedence_over_close(database_handle):
+    database_handle.close.side_effect = RuntimeError(SECRET)
+    with pytest.raises(ValueError) as caught, _source._database(1, "main").reading():
+        raise PermissionError(SECRET)
+    assert str(caught.value) == "database shot 1 (source main) could not be read: PermissionError"
+    assert caught.value.__suppress_context__
+    database_handle.close.assert_called_once_with()
+
+
+def test_database_close_failure_after_success_reports_only_its_class(database_handle):
+    database_handle.close.side_effect = RuntimeError(SECRET)
+    dataset = _source._database(1, None)
+    with pytest.raises(ValueError) as caught, dataset.reading() as data:
+        assert data is database_handle
+        database_handle.close.assert_not_called()
+    assert str(caught.value) == "database shot 1 (source default) could not be closed: RuntimeError"
+    assert caught.value.__suppress_context__
+    database_handle.close.assert_called_once_with()
+
+
+@pytest.mark.parametrize("stage", ["first_read", "body", "success"])
+def test_database_close_interrupt_propagates(database_handle, monkeypatch, stage):
+    database_handle.close.side_effect = KeyboardInterrupt()
+    if stage == "first_read":
+        monkeypatch.setattr(_source, "_data_dictionary_version", Mock(side_effect=OSError(SECRET)))
+    with pytest.raises(KeyboardInterrupt), _source._database(1, "main").reading():
+        if stage == "body":
+            raise RuntimeError("tool bug")
+    database_handle.close.assert_called_once_with()
+
+
+@pytest.mark.parametrize("kind", ["sample", "artifact"])
+def test_reading_leaves_local_data_and_errors_alone_without_close(kind):
+    data = Mock(spec=["close"])
+    dataset = _source.Dataset(data, {"kind": kind})
+    with dataset.reading() as opened:
+        assert opened is data
+    failure = OSError("local error")
+    with pytest.raises(OSError) as caught, dataset.reading():
+        raise failure
+    assert caught.value is failure
+    data.close.assert_not_called()
 
 
 class _Dataset:
