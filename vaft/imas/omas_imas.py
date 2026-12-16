@@ -1032,19 +1032,27 @@ def _write_toplevel(ods, native, ds, *, requested_paths=None, skip_uncertainties
 
 
 @codeparams_xml_load
-def ods_from_toplevels(toplevels, *, imas_version=None, skip_uncertainties=False, consistency_check=True):
+def ods_from_toplevels(
+    toplevels, *, imas_version=None, skip_uncertainties=False, consistency_check=True, occurrence=0
+):
     """An ODS holding the given native toplevels, keyed by IDS name.
 
     The same walk :func:`load_omas_imas` performs per IDS, for toplevels the
     caller already holds -- no backend, no file.  ``code.parameters`` XML
     becomes a parameter tree as it does on load.  This is what the plotting
     adapters use for the code-backed plots that need an ODS.
+
+    ``occurrence`` is the numeric index used to fetch all supplied toplevels.
+    It defaults to zero and is recorded only where IDS properties exist.
     """
+    from .access import _validate_native_root
+
     ods = ODS(imas_version=imas_version, consistency_check=False)
     for ds, native in toplevels.items():
+        _validate_native_root(ds, native)
         _write_toplevel(ods, native, ds, skip_uncertainties=skip_uncertainties)
         if "ids_properties" in ods[ds]:
-            ods[ds]["ids_properties.occurrence"] = 0
+            ods[ds]["ids_properties.occurrence"] = occurrence
     try:
         ods.consistency_check = consistency_check
     except LookupError as exc:
