@@ -527,6 +527,12 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
     def to_omas(self):
         self.open()
         assert self._entry is not None
+        if self._descriptor.format == "imas_netcdf":
+            # Reopening a live NetCDF file can segfault in netCDF4 (#1132).
+            from ..imas.omas_imas import _ods_from_open_entry
+
+            return _ods_from_open_entry(self._entry, imas_version=self._version)
+
         # Reuse the detector-backed reader for a stable, complete conversion.
         if self._temporary is not None:
             source: Path = self._temporary
