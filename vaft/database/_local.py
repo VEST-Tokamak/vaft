@@ -391,10 +391,18 @@ def _decode_byte_strings(ods) -> None:
     here and the replica read through the checker, every string leaf differs by
     type alone (bytes against str) and the publication is recorded as unvalidated.
     """
-    for path, value in list(ods.flat().items()):
+    from omas import ODS
+
+    # Flattening changes a numeric string key in an unconstrained dictionary
+    # into an array index when the flattened path is handed back to OMAS.
+    for key in ods.keys(dynamic=False):
+        value = ods.getraw(key)
+        if isinstance(value, ODS):
+            _decode_byte_strings(value)
+            continue
         decoded = _as_text(value)
         if decoded is not None:
-            ods[path] = decoded
+            ods.setraw(key, decoded)
 
 
 def _promote_code_parameters(ods) -> None:
