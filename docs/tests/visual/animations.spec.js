@@ -50,6 +50,12 @@ test('both routes share state URLs; playback is single and cleaned on navigation
     root.dataset.testDiagramPlayer='';window.document.querySelector('[data-animation-gallery]').append(root);
   },shared.html);
   const diagram=page.locator('[data-test-diagram-player]');
+  // On stable, decoding the lazy poster mid-press can shift the button before mouseup.
+  const poster=diagram.locator('img');
+  await poster.scrollIntoViewIfNeeded();
+  await poster.evaluate(img=>img.decode());
+  // Center the button before clicking so WebKit doesn't scroll between mousedown and mouseup.
+  await diagram.locator('[data-activate]').evaluate(button=>button.scrollIntoView({behavior:'instant',block:'center'}));
   await diagram.locator('[data-activate]').click();await expect(diagram.locator('.va-player')).toBeVisible();
   await page.evaluate(()=>window.VAFTAnimationCleanup());await expect(page.locator('.va-player')).toHaveCount(0);await expect(diagram.locator('[data-activate]')).toBeEnabled();await expect(first.locator('[data-activate]')).toBeEnabled();
   await first.locator('[data-activate]').click();await expect(first.locator('.va-player')).toBeVisible();
