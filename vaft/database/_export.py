@@ -34,7 +34,7 @@ BACKENDS: dict[str, tuple[Callable[[int], str], bool]] = {
 }
 
 _NETCDF_BACKENDS = frozenset({"imas-nc", "omas-nc"})
-_ODS_BACKENDS = frozenset({"omas-json", "omas-hdf5", "omas-nc", "geqdsk"})
+_OMAS_BACKENDS = frozenset({"omas-json", "omas-hdf5", "omas-nc"})
 
 
 def _backends(backend: str | Iterable[str]) -> list[str]:
@@ -282,7 +282,8 @@ def export(
         ids_names = _stored_ids(entry, version) if semantic else []
 
         ods = None
-        if any(name in _ODS_BACKENDS for name in names):
+        needs_omas = not _OMAS_BACKENDS.isdisjoint(names)
+        if needs_omas or "geqdsk" in names:
             from vaft.imas.omas_imas import load_omas_imas
 
             # As vaft.database.load does: naming the stored IDS keeps OMAS from
@@ -296,6 +297,15 @@ def export(
                 verbose=False,
                 available_ids=ids_names,
             )
+            # The loader can skip failed reads. Check before defaults can
+            # recreate a missing dataset_description or any backend writes.
+            if needs_omas:
+                missing = sorted(set(ids_names).difference(ods.keys()))
+                if missing:
+                    raise ValueError(
+                        f"Cannot export shot {shot} to OMAS: stored IDS missing "
+                        f"from the ODS at occurrence 0: {', '.join(missing)}"
+                    )
             ods["dataset_description.data_entry.user"] = str(directory)
             ods.setdefault("dataset_description.data_entry.pulse", shot)
             ods.setdefault("dataset_description.data_entry.run", 0)
