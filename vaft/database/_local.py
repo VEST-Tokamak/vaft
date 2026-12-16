@@ -419,6 +419,24 @@ def _promote_code_parameters(ods) -> None:
     promote_in_place(ods)
 
 
+def _hdf5_ids_names(keys: Iterable[str], known: set[str]) -> tuple[str, ...]:
+    """Collapse HDF5's <IDS>_<occurrence> keys using the entry's Data Dictionary."""
+    names = set()
+    for key in keys:
+        stem, _, suffix = key.rpartition("_")
+        if (
+            key not in known
+            and stem in known
+            and suffix.isascii()
+            and suffix.isdecimal()
+            and not suffix.startswith("0")
+        ):
+            names.add(stem)
+        else:
+            names.add(key)
+    return tuple(sorted(names))
+
+
 class IMASHandle(AbstractContextManager["IMASHandle"]):
     """A native IMAS entry with ownership of any temporary conversion store."""
 
@@ -468,7 +486,7 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
             uri = "imas:hdf5?path=" + str(descriptor.entry_path)
             master = descriptor.entry_path / "master.h5"
             with h5py.File(master, "r") as handle:
-                ids_hint = tuple(sorted(handle.keys()))
+                ids_hint = tuple(handle.keys())
         elif descriptor.format == "imas_netcdf":
             assert descriptor.entry_path is not None
             uri = str(descriptor.entry_path)
@@ -494,6 +512,8 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
 
         self._entry = imas.DBEntry(uri, "r", dd_version=self._version)
         self._entry.__enter__()
+        if descriptor.format == "imas_hdf5":
+            ids_hint = _hdf5_ids_names(ids_hint, set(self._entry.factory.ids_names()))
         self._ids = ids_hint
         self.info = replace(self.info, available_ids=ids_hint)
         return self

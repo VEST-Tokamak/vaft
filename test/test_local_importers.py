@@ -156,6 +156,35 @@ def test_imas_hdf5_round_trip(tmp_path):
         assert type(handle.get("equilibrium", occurrence=2)).__name__ == "IDSToplevel"
 
 
+def test_imas_hdf5_discovers_nonzero_occurrence(tmp_path):
+    import imas
+
+    top = imas.IDSFactory("3.41.0").new("equilibrium")
+    top.ids_properties.homogeneous_time = 1
+    top.time = [0.25]
+    target = tmp_path / "entry"
+    vaft.imas.save(top, target, occurrence=2, imas_version="3.41.0")
+
+    with vaft.imas.load(target, imas_version="3.41.0") as handle:
+        assert handle.ids == handle.info.available_ids == ("equilibrium",)
+        entry = vaft.imas.IDSEntry(handle, occurrence=2)
+        assert list(entry.toplevel("equilibrium").time) == [0.25]
+        assert vaft.imas.IDSEntry(handle).toplevel("equilibrium") is None
+
+
+def test_imas_hdf5_mixed_occurrence_keys():
+    # An exact DD name takes precedence even if it looks like an occurrence.
+    known = {"equilibrium", "core_profiles", "core_profiles_3"}
+    unchanged = ("equilibrium_-1", "equilibrium_0", "equilibrium_2a", "unknown_2")
+    keys = ("equilibrium_2", "equilibrium", "core_profiles_12", "core_profiles_3")
+    assert _local_io._hdf5_ids_names(unchanged + keys, known) == (
+        "core_profiles",
+        "core_profiles_3",
+        "equilibrium",
+        *unchanged,
+    )
+
+
 def test_imas_netcdf_save_round_trip(tmp_path):
     source = vaft.omas.load(GFILE)
     target = tmp_path / "equilibrium.nc"
