@@ -76,6 +76,38 @@ def _occurrence_for(occurrence, ids_name: str) -> int:
     return int(occurrence.get(ids_name, occurrence.get("*", 0)))
 
 
+def _project_handle_for_save(handle: IMASHandle):
+    """Require every native source IDS to survive the occurrence 0 projection."""
+    import imas
+
+    ods = handle.to_omas()  # Also opens a lazy handle and populates handle.ids.
+    if handle.info.converted:
+        return ods
+
+    if handle.info.format == "imas_hdf5":
+        # A master key may encode <ids>_<occurrence>. Prefer exact DD names
+        # and keep unknown keys intact so they cannot silently disappear.
+        factory = imas.IDSFactory(handle.info.imas_version)
+        source_ids = set()
+        for key in handle.ids:
+            name, _, suffix = key.rpartition("_")
+            if suffix.isdecimal() and not factory.exists(key) and factory.exists(name):
+                source_ids.add(name)
+            else:
+                source_ids.add(key)
+    else:
+        source_ids = set(handle.ids)
+
+    missing = source_ids.difference(ods.keys())
+    if missing:
+        raise ValueError(
+            "Cannot save IMASHandle because the occurrence 0 projection is missing "
+            f"source IDS {', '.join(sorted(missing))}. "
+            "The occurrence argument selects the destination only."
+        )
+    return ods
+
+
 def _copy_entry(source_uri, target, ids_names, dd_version, *, occurrence=None):
     """Copy native IDS from one IMAS Data Entry into a new IMAS netCDF file.
 
@@ -166,7 +198,7 @@ def save(data, target, *, imas_version=None, occurrence=None):
     target_path = Path(target).expanduser()
     version = imas_version or IMAS_DD_VERSION_CONVERSION
     if isinstance(data, IMASHandle):
-        data = data.to_omas()
+        data = _project_handle_for_save(data)
 
     if isinstance(data, imas.ids_toplevel.IDSToplevel):
         ids_name = data.metadata.name
