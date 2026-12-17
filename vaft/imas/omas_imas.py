@@ -952,21 +952,26 @@ def infer_fetch_paths(ids, occurrence, paths, time, imas_version, verbose=True):
     return fetch_paths, joined_fetch_paths
 
 
+_AL5_ERROR_SUFFIXES = ("_error_upper", "_error_lower", "_error_index")
+
+
 def _path_is_requested(path, requested_paths):
     """Return whether an IMAS path is covered by an OMAS path selection."""
     if requested_paths is None:
         return True
-    compared = list(path)
-    for suffix in ("_error_upper", "_error_lower", "_error_index"):
-        if compared[-1].endswith(suffix):
-            compared[-1] = compared[-1][: -len(suffix)]
-            break
+    leaf = path[-1]
+    base = leaf.rsplit("_error_", 1)[0] if leaf.endswith(_AL5_ERROR_SUFFIXES) else leaf
     for requested in requested_paths:
-        if len(requested) > len(compared):
+        if len(requested) > len(path):
             continue
+        # A base request includes its errors. An error request matches only itself.
+        if len(requested) == len(path):
+            if requested[-1] not in (leaf, base):
+                continue
+            requested = requested[:-1]
         if all(
             expected == actual or (expected == ":" and isinstance(actual, int))
-            for expected, actual in zip(requested, compared)
+            for expected, actual in zip(requested, path)
         ):
             return True
     return False
@@ -1000,34 +1005,19 @@ def _iter_al5_primitive_values(ids_toplevel, root):
 
 def _write_toplevel(ods, native, ds, *, requested_paths=None, skip_uncertainties=False):
     """Write one native toplevel's filled leaves into ``ods`` under IDS ``ds``."""
-    values = {}
-    for path, value in _iter_al5_primitive_values(native, ds):
-        if path[-2:] == ["ids_properties", "occurrence"]:
-            continue
-        if not _path_is_requested(path, requested_paths):
-            continue
-        if isinstance(value, list):
-            value = numpy.asarray(value)
-        if isinstance(value, numpy.ndarray) and value.ndim == 0:
-            value = value.item()
-        values[l2i(path)] = (path, value)
-    joined = set(values)
     with omas_environment(ods, dynamic_path_creation="dynamic_array_structures"):
-        for joined_path, (path, value) in values.items():
-            if path[-1].endswith(("_error_upper", "_error_lower", "_error_index")):
+        for path, value in _iter_al5_primitive_values(native, ds):
+            if path[-2:] == ["ids_properties", "occurrence"]:
                 continue
-            if not skip_uncertainties:
-                error_path = l2i(path[:-1] + [path[-1] + "_error_upper"])
-                if error_path in joined:
-                    try:
-                        value = uarray(value, values[error_path][1])
-                    except uncertainties.core.NegativeStdDev as exc:
-                        printe(
-                            "Error loading uncertainty for %s: %s"
-                            % (joined_path, repr(exc))
-                        )
-            if isinstance(value, numpy.ndarray) and value.ndim == 0:
-                value = value.item()
+            if skip_uncertainties and path[-1].endswith(_AL5_ERROR_SUFFIXES):
+                continue
+            if not _path_is_requested(path, requested_paths):
+                continue
+            # OMAS combines symmetric errors on read when uncertainio is enabled.
+            if isinstance(value, list):
+                value = numpy.asarray(value)
+            elif isinstance(value, numpy.ndarray):
+                value = value.item() if value.ndim == 0 else value.copy()
             ods.setraw(path, value)
 
 
@@ -1036,6 +1026,16 @@ def ods_from_toplevels(
     toplevels, *, imas_version=None, skip_uncertainties=False, consistency_check=True, occurrence=0
 ):
     """An ODS holding the given native toplevels, keyed by IDS name.
+
+    For each supplied AL5 IDS, the ODS preserves the nominal value and
+    each populated ``_error_upper``, ``_error_lower`` and ``_error_index`` leaf
+    separately, without symmetrizing the errors.  ``skip_uncertainties=True``
+    omits all three error leaves and keeps the nominal value if present.
+
+    Use ``uncertainio=False`` to read the raw leaves as shown in
+    :func:`load_omas_imas`.  With OMAS 0.95.2 and DD 3.41.0, opting into
+    ``uncertainio=True`` can raise ``TypeError`` when reading a value with
+    both upper and lower errors, even if they are equal.
 
     The same walk :func:`load_omas_imas` performs per IDS, for toplevels the
     caller already holds -- no backend, no file.  ``code.parameters`` XML
@@ -1144,6 +1144,27 @@ def load_omas_imas(
     """
     Load OMAS data from IMAS
 
+    For AL5, selecting a quantity in ``paths`` includes its nominal value
+    and its ``_error_upper``, ``_error_lower`` and ``_error_index`` leaves
+    when present.  Selecting an error leaf alone requests only that leaf.
+    The ODS preserves these leaves separately without symmetrizing errors.
+
+    With OMAS 0.95.2 and DD 3.41.0, reading a value with the opt-in
+    ``uncertainio=True`` can raise ``TypeError`` if both upper and lower
+    errors are present, even if they are equal.  For an AL5 entry at
+    ``uri`` with all four Ip leaves, read the raw values as follows::
+
+        from omas import omas_environment
+        from vaft.imas.omas_imas import load_omas_imas
+
+        ip = "equilibrium.time_slice.0.global_quantities.ip"
+        ods = load_omas_imas(uri=uri, paths=[ip])
+        with omas_environment(ods, uncertainio=False):
+            value = ods[ip]
+            upper = ods[ip + "_error_upper"]
+            lower = ods[ip + "_error_lower"]
+            index = ods[ip + "_error_index"]
+
     :param user: IMAS username (ignored when uri is set)
 
     :param machine: IMAS machine (ignored when uri is set)
@@ -1160,7 +1181,8 @@ def load_omas_imas(
 
     :param imas_version: IMAS version (force specific version)
 
-    :param skip_uncertainties: do not load uncertain data
+    :param skip_uncertainties: For AL5, ``True`` omits all three error leaves
+        even when explicitly requested. Selected nominal values are still loaded.
 
     :param consistency_check: perform consistency_check
 
