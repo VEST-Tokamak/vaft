@@ -1,0 +1,16 @@
+---
+layout: null
+sitemap: false
+---
+{%- comment -%}
+The diagram gallery rows of the generated discovery projection
+(_data/gallery_projection.yml, written by python -m vaft._gallery_projection
+from the diagram catalog), loaded by assets/gallery/gallery.js.  The snapshot's
+source checksums are the build's receipt and are left out.
+{%- endcomment -%}
+{%- assign g = site.data.gallery_projection -%}
+{%- if g -%}
+{"schema_version": {{ g.schema_version | jsonify }}, "kind": "diagram", "provenance": {{ g.provenance | jsonify }}, "facets": {{ g.diagram.facets | jsonify }}, "items": {{ g.diagram.items | jsonify }}}
+{%- else -%}
+null
+{%- endif -%}

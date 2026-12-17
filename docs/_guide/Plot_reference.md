@@ -198,19 +198,13 @@ Pylustrator first, for one-off finishing by hand.
 Each theme pairs its text face with a MathText font. Vector files written by `save_figure` keep
 their text as text: TrueType embedded in PDF, `<text>` in SVG.
 
-## Index
+## Gallery
 
-<div class="ref-index" data-ref-index>
-<input class="ref-filter" type="search" placeholder="Filter {{ catalog.plots.size }} plots by name, subject, view or IDS" aria-label="Filter plots" data-ref-filter>
-<div class="ref-table-wrap"><table class="ref-table ref-index-table">
-  <thead><tr><th>Plot</th><th>View</th><th>Quantity</th><th>Description</th></tr></thead>
-  {% for subject in catalog.subjects %}{% assign plots = catalog.plots | where: "subject", subject.name %}<tbody>
-  <tr class="ref-group"><th colspan="4"><a href="#subject-{{ subject.name }}">{{ subject.name }}</a>{% if subject.aliases.size > 0 %} <span class="ref-type">[{{ subject.aliases | join: ", " }}]</span>{% endif %}</th></tr>
-  {% for p in plots %}<tr data-ref-row="{{ p.name }} {{ p.subject }} {{ subject.aliases | join: ' ' }} {{ p.view }} {{ p.ids | join: ' ' }}"><td><a href="#{{ p.name }}"><code>{{ p.name }}</code></a></td><td>{{ p.view }}</td><td>{{ p.quantity }}</td><td>{{ p.description | escape }}{% if p.status != "canonical" %} <span class="ref-flag ref-flag-deprecated">{{ p.status | capitalize }}</span>{% endif %}</td></tr>
-  {% endfor %}</tbody>{% endfor %}
-</table></div>
-<p class="ref-filter-empty" hidden>No plot matches.</p>
-</div>
+Search by name, subject, alias or IDS, and narrow by subject, view and the other filters; the
+address bar keeps the search, so a filtered view can be shared. Each card opens a summary with
+the full-size preview; the full entries follow below, grouped by subject.
+
+{% include reference/gallery.html kind="plot" noun="plots" hint="name, subject, alias or IDS" %}
 
 {% for kind in kinds %}
 ## {{ kind | capitalize }} subjects

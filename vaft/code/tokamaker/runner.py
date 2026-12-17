@@ -15,40 +15,298 @@ Python kernel.
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import math
 import os
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import Any
+from collections.abc import Mapping
+from inspect import getattr_static
 
 import numpy as np
 
-from ._oft import get_oft_env, import_oft, require_negative_f0_support, setup_model
+from vaft.formula.constants import MU0
+
+from ._oft import (
+    get_oft_env,
+    import_oft,
+    oft_version,
+    require_negative_f0_support,
+    setup_model,
+)
 from .config import TokaMakerConfig, TokaMakerInputs, TokaMakerResult
 from .mesh import build_tokamaker_mesh
-from .outputs import _parse_gfile, collect_tokamaker_outputs
+from .outputs import (
+    _EQDSK_RTOL,
+    _EQDSK_TRUNCATE,
+    _lcfs_record,
+    collect_tokamaker_outputs,
+)
 
 _log = logging.getLogger(__name__)
 
 SIDECAR_NAME = "tokamaker_result.json"
+_PF_CURRENT_ATOL_A = 1e-6
 
 
-def _json_safe(value: Any) -> Any:
+def _pf_snapshot(currents) -> dict:
+    """Copy native or collected evidence without coercing invalid values."""
+    from collections.abc import Mapping
+
+    return dict(currents) if isinstance(currents, Mapping) else {}
+
+
+def _measured_pf_currents(mygs) -> dict:
+    """Require a current mapping in the first slot for frozen verification."""
+    reading = mygs.get_coil_currents()
+    if not isinstance(reading, (tuple, list)) or not reading:
+        return {}
+    return _pf_snapshot(reading[0])
+
+
+def _finite_pf_current(value) -> bool:
+    from numbers import Real
+
+    if not isinstance(value, Real) or isinstance(value, (bool, np.timedelta64)):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError, ValueError):
+        return False
+
+
+def _valid_pf_currents(currents, required=()) -> bool:
+    """Require the prescribed circuits and validate every native current."""
+    from collections.abc import Mapping
+
+    return (isinstance(currents, Mapping) and bool(currents)
+            and set(required).issubset(currents)
+            and all(isinstance(name, str) and name.strip() and _finite_pf_current(value)
+                    for name, value in currents.items()))
+
+
+def _pf_json_currents(currents) -> dict:
+    """Keep invalid PF evidence invalid after JSON round-trip."""
+    # Stringifying circuit keys could alias a real circuit or hide a bad one.
+    if any(not isinstance(name, str) for name in currents):
+        return {}
+
+    def encode(value):
+        if isinstance(value, (np.ndarray, complex, np.complexfloating)):
+            # Even a zero-dimensional array must remain distinguishable from a scalar.
+            return repr(value)
+        if isinstance(value, (str, bool, np.bool_)):
+            return value
+        if not _finite_pf_current(value):
+            return None
+        return value if isinstance(value, (int, np.integer)) else float(value)
+
+    return {name: encode(value) for name, value in currents.items()}
+
+
+def _pf_current_delta(expected, actual, *, allow_zero_defaults=False) -> float | None:
+    """Maximum absolute change in A, or None for invalid or incomplete data."""
+    if not _valid_pf_currents(expected) or not _valid_pf_currents(actual, expected):
+        return None
+    # Only an initial prescription can omit native coil sets (default 0 A).
+    # Once measured, all circuits must remain present in both snapshots.
+    if not allow_zero_defaults and len(actual) != len(expected):
+        return None
+    return max(abs(float(value) - float(expected.get(name, 0.0))) for name, value in actual.items())
+
+
+def _json_safe(value: Any, *, finite_only: bool = False) -> Any:
     if isinstance(value, dict):
-        return {str(k): _json_safe(v) for k, v in value.items()}
+        return {str(k): _json_safe(v, finite_only=finite_only) for k, v in value.items()}
     if isinstance(value, (list, tuple)):
-        return [_json_safe(v) for v in value]
+        return [_json_safe(v, finite_only=finite_only) for v in value]
+    # item() and tolist() can turn NumPy times into unitless integer observations.
+    if isinstance(value, (np.generic, np.ndarray)) and value.dtype.kind in "mM":
+        return None
     if isinstance(value, np.ndarray):
-        return [_json_safe(v) for v in value.tolist()]
+        return _json_safe(value.tolist(), finite_only=finite_only)
     if isinstance(value, (np.floating, np.integer, np.bool_)):
-        return value.item()
+        value = value.item()
+    if finite_only and isinstance(value, (float, np.floating)):
+        return _finite_scalar(value)
     return value
 
 
 def _write_sidecar(workdir: Path, payload: dict[str, Any]) -> Path:
+    if "coil_currents_A" in payload:
+        payload = {**payload, "coil_currents_A": _pf_json_currents(payload["coil_currents_A"])}
     path = workdir / SIDECAR_NAME
-    path.write_text(json.dumps(_json_safe(payload), indent=2, sort_keys=True), encoding="utf-8")
+    # Legacy fields retain NaN and infinities, even for values also in diagnostics.
+    data = {key: _json_safe(value, finite_only=(key == "target_diagnostics"))
+            for key, value in payload.items()}
+    path.write_text(json.dumps(data, indent=2, sort_keys=True), encoding="utf-8")
     return path
+
+
+def _finite_scalar(value: Any) -> float | None:
+    if (isinstance(value, (bool, np.bool_, np.timedelta64))
+            or not isinstance(value, (int, float, np.integer, np.floating))):
+        return None
+    try:
+        value = float(value)
+    except OverflowError:
+        return None
+    return value if np.isfinite(value) else None
+
+
+def _validate_target_atol(target_atol: Mapping[str, float] | None) -> dict[str, float]:
+    """Snapshot explicit SI tolerances before any solver or mesh setup."""
+    if target_atol is None:
+        return {}
+    if not isinstance(target_atol, Mapping):
+        raise TypeError("target_atol must be a mapping")
+    selected = {}
+    for name, value in target_atol.items():
+        if name not in ("Ip", "R0", "V0", "Z0", "pax", "Ip_ratio"):
+            raise ValueError(f"unknown target_atol key: {name!r}")
+        atol = _finite_scalar(value)
+        if atol is None or atol < 0:
+            raise ValueError(f"target_atol[{name!r}] must be a finite nonnegative number")
+        selected[name] = atol
+    return selected
+
+
+def _sample_axis_pressure(solver, prescribed, target_atol) -> tuple[float, float] | None:
+    """Snapshot (psi_n, P in Pa) from this solve before native views can change."""
+    if "pax" not in target_atol:
+        return None
+    target = _finite_scalar(prescribed.get("pax"))
+    if target is None or target <= 0:
+        return None
+    try:
+        # OFT copies the convention at equilibrium creation. The parent can be stale.
+        try:
+            equilibrium = solver._tMaker_equil
+        except AttributeError:
+            # A property can raise AttributeError even when the equilibrium exists.
+            if getattr_static(solver, "_tMaker_equil", None) is not None:
+                return None
+            equilibrium = solver
+        convention = equilibrium.psi_convention
+        if isinstance(convention, bool) or not isinstance(convention, (int, np.integer)):
+            return None
+        if convention not in (0, 1):
+            return None
+        axis = float(convention)
+        psi = np.array([axis], dtype=np.float64)
+        echoed, _, _, pressure, _ = solver.get_profiles(psi=psi)
+        # The echo may alias the input. Compare both to the original scalar.
+        for values in (psi, echoed, pressure):
+            if not isinstance(values, np.ndarray) or values.shape != (1,):
+                return None
+            if values.dtype.kind not in "iuf" or np.ma.is_masked(values):
+                return None
+        if psi[0] != axis or echoed[0] != axis:
+            return None
+        value = _finite_scalar(pressure[0])
+        return (axis, value) if value is not None else None
+    except Exception:  # noqa: BLE001 - OFT raises plain Exception on native errors.
+        _log.debug("TokaMaker axis pressure unavailable", exc_info=True)
+        return None
+
+
+def _target_diagnostics(sidecar, requested, prescribed, *, setter_attempted: bool,
+                        target_atol: Mapping[str, float],
+                        axis_pressure: tuple[float, float] | None,
+                        setter_failure: str | None = None) -> dict[str, Any]:
+    """Compare post-solve observations with the non-seed set_targets kwargs."""
+    stats = sidecar.get("stats")
+    axis = sidecar.get("o_point")
+    ip = stats.get("Ip") if isinstance(stats, dict) else None
+    # Both coordinates must describe a single valid O-point, even for one selected target.
+    r = z = None
+    if isinstance(axis, list) and len(axis) == 2:
+        r, z = _finite_scalar(axis[0]), _finite_scalar(axis[1])
+        if r is None or r <= 0 or z is None:
+            r = z = None
+    # P_ax is padded in OFT 26.9. q_95 does not measure the FF'/P' current split.
+    psi_n, pax = axis_pressure or (None, None)
+    observations = {
+        "Ip": ("A", "stats.Ip", ip),
+        "R0": ("m", "o_point[0]", r),
+        "V0": ("m", "o_point[1]", z),
+        "Z0": ("m", "o_point[1]", z),
+        "pax": ("Pa", "get_profiles.P" if axis_pressure is not None else None, pax),
+        "Ip_ratio": ("1", None, None),
+    }
+    evidence = {}
+    for name in requested.keys() | (prescribed or {}).keys():
+        unit, source, value = observations.get(name, (None, None, None))
+        entry = {"unit": unit, "source": source, "status": "unavailable",
+                 "achieved": None, "residual": None}
+        evidence[name] = entry
+        if name == "pax" and axis_pressure is not None:
+            entry["psi_n"] = psi_n
+        if prescribed is None:
+            entry["reason"] = "setter_failed" if setter_attempted else "setter_not_reached"
+        elif name not in prescribed:
+            entry["reason"] = "not_prescribed"
+        elif name == "Z0" and prescribed.get("V0") is not None:
+            # OFT replaces Z0 with V0 even when V0 disables the target.
+            entry["reason"] = "overridden_by_V0"
+        elif not sidecar["converged"]:
+            # Only an explicit None indicates that the frozen solve was skipped.
+            gs_converged = sidecar.get("gs_converged", False)
+            if setter_failure:
+                entry["reason"] = setter_failure
+            elif gs_converged is None:
+                entry["reason"] = "solve_not_attempted"
+            elif gs_converged is True:
+                entry["reason"] = "post_solve_verification_failed"
+            else:
+                entry["reason"] = "solve_failed"
+        elif source is None:
+            entry["reason"] = "unsupported_observation"
+            # The sampler skips invalid or inactive pax before calling get_profiles.
+            if name == "pax" and name in target_atol:
+                target = _finite_scalar(prescribed[name])
+                if target is None:
+                    entry["reason"] = "invalid_prescription"
+                elif target <= 0.:
+                    entry["reason"] = "inactive_prescription"
+        elif (target := _finite_scalar(prescribed[name])) is None:
+            entry["reason"] = "invalid_prescription"
+        elif ((name in ("Ip", "R0") and target <= 0.)
+              or (name in ("Z0", "V0") and target <= -1.e98)):
+            # OFT 26.9 gs_solve (grad_shaf.F90) uses strict lower bounds.
+            entry["reason"] = "inactive_prescription"
+        elif (achieved := _finite_scalar(value)) is None:
+            entry["reason"] = "missing_or_nonfinite_observation"
+        elif not np.isfinite(achieved - target):
+            entry["reason"] = "nonfinite_residual"
+        else:
+            entry.update(status="available", achieved=achieved, residual=achieved - target)
+    diagnostics = {
+        "requested": requested, "prescribed": prescribed, "evidence": evidence,
+        "residual_convention": "achieved - prescribed",
+        "native_enforcement": "unassessed", "tolerance": "unassessed", "acceptance": "unassessed",
+    }
+    if target_atol:
+        checks = {}
+        for name, atol in target_atol.items():
+            residual = evidence.get(name, {}).get("residual")
+            if residual is None:
+                checks[name] = "unavailable"
+            else:
+                checks[name] = "within" if abs(residual) <= atol else "outside"
+        if "outside" in checks.values():
+            acceptance = "fail"
+        elif "unavailable" in checks.values():
+            acceptance = "unavailable"
+        else:
+            acceptance = "pass"
+        diagnostics.update(tolerance=target_atol, checks=checks, acceptance=acceptance,
+                           acceptance_scope="selected_targets_only")
+    return diagnostics
 
 
 # --------------------------------------------------------------------------- #
@@ -258,9 +516,8 @@ def _apply_vsc(mygs, config: TokaMakerConfig) -> None:
 
     The named coil's halves are separate coil sets (see the geometry builder);
     they get gains +1/-1 and the virtual ``'#VSC'`` amplitude is regularized
-    toward zero. NOTE: the ``V0`` target this enables is silently ignored by
-    TokaMaker whenever isoflux/flux constraints are active — the forward
-    adapter never sets those.
+    toward zero. TokaMaker ignores a hard ``Z0`` target (alias ``V0``) with
+    isoflux or flux constraints. The forward solve sets neither constraint.
     """
     if config.vsc_coil is None:
         return
@@ -284,23 +541,176 @@ def _apply_profiles(oft, mygs, config: TokaMakerConfig, profiles=None) -> None:
     )
 
 
-def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> None:
-    """Export the current equilibrium as a gEQDSK whose boundary is the LCFS.
+class _LCFSValidationError(ValueError):
+    """The GS solve converged but its raw g-file failed the LCFS check."""
+
+
+def _finite_array(name, value, shape):
+    data = np.asarray(value)
+    if data.shape != shape or data.dtype.kind not in "iuf" or np.ma.is_masked(value):
+        raise ValueError(f"{name} expected finite real values of shape {shape}, "
+                         f"observed shape {data.shape} and dtype {data.dtype}")
+    if not np.isfinite(data).all():
+        raise ValueError(f"{name} contains nonfinite values")
+    return data
+
+
+def _check_eqdsk_records(path: Path, nr: int) -> None:
+    """Guard the native 5E16.9 records through the last source profile.
+
+    read_geqdsk tokenizes across lines and skips NaN/overflow markers. A
+    missing endpoint could otherwise be supplied by the following record.
+    """
+    from vaft.data.eqdsk import _numbers_from_text
+
+    with path.open(encoding="utf-8") as stream:
+        next(stream)  # case and dimensions
+        for name in ("header", "FPOL", "PRES", "FFPRIM", "PPRIME"):
+            size = 20 if name == "header" else nr
+            for start in range(0, size, 5):
+                count = len(_numbers_from_text(stream.readline()))
+                expected = min(5, size - start)
+                if count != expected:
+                    raise ValueError(f"{name} record expected {expected} numbers, observed {count}")
+
+
+def _validate_eqdsk_lcfs(mygs, path: Path, config: TokaMakerConfig) -> dict[str, Any]:
+    """Return the comparisons of the untruncated export with the live solver before reset.
+
+    This checks only the writer's flux and derivative signs for cocos=2/7.
+    It cannot establish the COCOS convention of the entire file.
+    """
+    cocos = config.eqdsk_cocos
+    convention = None
+    version = getattr(sys.modules.get("OpenFUSIONToolkit"), "__version__", None)
+    if not isinstance(version, str) or not version.strip() or version.startswith("@CMAKE_PROJECT_VERSION@"):
+        version = "unknown"
+    try:
+        from vaft.data.eqdsk import read_geqdsk
+
+        if not isinstance(cocos, (int, np.integer)) or cocos not in (2, 7):
+            raise ValueError(f"unsupported OFT cocos={cocos!r}")
+        sign = -1.0 if cocos == 2 else 1.0
+        # OFT copies psi_convention at equilibrium creation. get_profiles
+        # delegates to that object, so the parent's setting can be stale.
+        active = getattr(mygs, "_tMaker_equil", mygs)
+        convention = active.psi_convention
+        if (isinstance(convention, bool) or not isinstance(convention, (int, np.integer))
+                or convention not in (0, 1)):
+            raise ValueError(f"unsupported active psi_convention={convention!r}")
+        edge = 1.0 if convention == 0 else 0.0
+        boundary, axis = _finite_array("psi_bounds", mygs.psi_bounds, (2,))
+        if boundary == axis:
+            raise ValueError("psi_bounds has zero axis-to-LCFS flux span")
+
+        data = read_geqdsk(path)
+        nr, nz = config.eqdsk_nr, config.eqdsk_nz
+        grid = (data["NW"], data["NH"])
+        if grid != (nr, nz) or min(nr, nz) < 2:
+            raise ValueError(f"NW/NH expected {(nr, nz)}, observed {grid}")
+        _check_eqdsk_records(path, nr)
+        simag = float(_finite_array("SIMAG", data["SIMAG"], ()))
+        sibry = float(_finite_array("SIBRY", data["SIBRY"], ()))
+        if simag == sibry:
+            raise ValueError("SIMAG and SIBRY have zero flux span")
+
+        sample = mygs.get_profiles(np.array([edge]))
+        names = ("psi", "F", "Fprime", "P", "Pprime")
+        if len(sample) != len(names):
+            raise ValueError("get_profiles must return psi, F, Fprime, P, Pprime")
+        psi, f, fp, _, pp = (
+            float(_finite_array(f"get_profiles {name}", values, (1,))[0])
+            for name, values in zip(names, sample)
+        )
+        if psi != edge:
+            raise ValueError(f"get_profiles LCFS psi expected {edge}, observed {psi}")
+        # get_profiles already returns P' in Pa/(Wb/rad).
+        ffp = f * fp
+        if not np.isfinite(ffp) or (ffp == 0 and f != 0 and fp != 0):
+            raise ValueError(f"unrepresentable F*Fprime from F={f}, Fprime={fp}")
+
+        mismatches = []
+        comparisons = {}
+        for name, native, observed, unit in (
+            ("SIMAG", axis, simag, "Wb/rad"),
+            ("SIBRY", boundary, sibry, "Wb/rad"),
+            ("PPRIME", pp, _finite_array("PPRIME", data["PPRIME"], (nr,))[-1], "Pa/(Wb/rad)"),
+            ("FFPRIM", ffp, _finite_array("FFPRIM", data["FFPRIM"], (nr,))[-1], "(T m)^2/(Wb/rad)"),
+        ):
+            expected = sign * float(native)
+            observed = float(observed)
+            comparisons[name] = {"expected": expected, "observed": observed, "unit": unit}
+            if abs(observed - expected) > _EQDSK_RTOL * abs(expected):
+                mismatches.append(f"{name} expected {expected}, observed {observed}")
+        if mismatches:
+            raise ValueError(", ".join(mismatches))
+        return {
+            "oft_version": version,
+            "psi_convention": int(convention),
+            "sample_psi_n": edge,
+            "writer_cocos": int(cocos),
+            "truncate_eq": _EQDSK_TRUNCATE,
+            "nr": int(nr),
+            "nz": int(nz),
+            "lcfs_pad": float(config.eqdsk_lcfs_pad),
+            "rtol": _EQDSK_RTOL,
+            "atol": 0.0,
+            "comparisons": comparisons,
+        }
+    except Exception as exc:
+        raise _LCFSValidationError(
+            f"LCFS validation failed after GS convergence for {path} (OFT {version}, cocos={cocos}, "
+            f"active psi_convention={convention}, truncate_eq=False): {exc}"
+        ) from exc
+
+
+def _save_eqdsk(mygs, path: Path, config: TokaMakerConfig, run_info: str) -> str | None:
+    """Export the equilibrium and return its SHA-256 only after LCFS acceptance.
 
     ``truncate_eq=False`` keeps ``lcfs_pad`` for tracing but extrapolates the
     contour back to the true boundary flux. OFT's default (``True``) writes the
     ``1 - lcfs_pad`` surface as RBBBS/ZBBBS and as the boundary flux, so a
     limited plasma never shows wall contact in the export.
     """
-    mygs.save_eqdsk(
-        str(path),
-        nr=config.eqdsk_nr,
-        nz=config.eqdsk_nz,
-        lcfs_pad=config.eqdsk_lcfs_pad,
-        truncate_eq=False,
-        run_info=run_info,
-        cocos=config.eqdsk_cocos,
-    )
+    def write(target: Path) -> None:
+        mygs.save_eqdsk(
+            str(target),
+            nr=config.eqdsk_nr,
+            nz=config.eqdsk_nz,
+            lcfs_pad=config.eqdsk_lcfs_pad,
+            truncate_eq=_EQDSK_TRUNCATE,
+            run_info=run_info,
+            cocos=config.eqdsk_cocos,
+        )
+
+    record = _lcfs_record(path)
+    if not config.eqdsk_validate_lcfs and not record.exists():
+        write(path)
+        return None
+
+    # Invalidate prior acceptance before a possible partial write. On reuse
+    # require a fresh output even if OFT silently returns without writing.
+    record.write_text(json.dumps({"accepted": False}), encoding="utf-8")
+    if path.is_file():
+        with TemporaryDirectory(dir=path.parent) as directory:
+            fresh = Path(directory) / path.name
+            try:
+                write(fresh)
+                if not fresh.is_file():
+                    raise RuntimeError(f"OFT did not write a new g-file for {path}")
+            finally:
+                if fresh.is_file():
+                    fresh.replace(path)  # retain even a partial native export
+    else:
+        write(path)
+    if config.eqdsk_validate_lcfs:
+        validation = _validate_eqdsk_lcfs(mygs, path, config)
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+        verdict = {"accepted": True, "sha256": digest, "validation": validation}
+        record.write_text(json.dumps(verdict, allow_nan=False), encoding="utf-8")
+        return digest
+    record.unlink()  # successful unchecked replacement
+    return None
 
 
 def _boundary_state(mygs) -> dict[str, Any]:
@@ -363,9 +773,58 @@ def _initial_current_density(equilibrium, points):
     return current
 
 
+def _seed_rhs_source(equilibrium, points):
+    """Supply nodal Jphi so exactly one mu0 reaches OFT's source assembly.
+
+    OFT 36e5578c (#212, first released in v26.6) added rhs_vec%scale(mu0),
+    the native set_vcoil symbol and two coil arguments to set_psi_dt together.
+    Both sides of that change can report 1.0.0-beta7.dev builds or no version.
+    Check the loaded library against the Python binding before choosing units.
+    """
+    try:
+        from OpenFUSIONToolkit.TokaMaker._interface import (
+            oftpy_lib,
+            tokamaker_set_psi_dt,
+        )
+    except ImportError as exc:
+        raise RuntimeError("Cannot determine vac_solve(rhs_source) units from this OFT binding.") from exc
+
+    nargs = len(getattr(tokamaker_set_psi_dt, "argtypes", None) or ())
+    has_vcoil = hasattr(oftpy_lib, "tokamaker_set_vcoil")
+    if has_vcoil and nargs == 6:
+        return _initial_current_density(equilibrium, points)
+    version = oft_version()
+    if not has_vcoil and nargs == 4 and version in (None, (1, 0)):
+        return MU0 * _initial_current_density(equilibrium, points)
+    raise RuntimeError(
+        "Cannot determine vac_solve(rhs_source) units. Check that the OpenFUSIONToolkit "
+        f"Python bindings and library match (version={version}, set_psi_dt arguments={nargs}, "
+        f"set_vcoil={has_vcoil})."
+    )
+
+
 def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinement=None,
-                  verify_refinement: bool = False) -> TokaMakerResult:
+                  verify_refinement: bool = False,
+                  target_atol: Mapping[str, float] | None = None) -> TokaMakerResult:
     """Execute a forward solve and collect the produced outputs.
+
+    ``target_atol`` selects absolute residual checks by exact prescription
+    name (Ip in A, R0/V0/Z0 in m, pax in Pa). The signed residual is the
+    achieved value minus the normalized prescription. A check is within
+    tolerance when ``abs(residual) <= atol``. Requested values alone and
+    seed-only targets cannot supply a prescription. Each solve reports
+    acceptance for the selected keys in ``target_diagnostics``. Any miss
+    fails the selection. Every check must be available and within tolerance
+    to pass. Missing residuals, including Ip_ratio, are unavailable. Omitting
+    checks leaves acceptance unassessed. Checks never affect the solve or result.ok.
+
+    Only an explicit ``pax`` check with a finite positive prescription samples
+    ``get_profiles`` after each successful primary or frozen solve. Evidence
+    records ``get_profiles.P`` in Pa and the exact axis coordinate ``psi_n``
+    (0 or 1, matching the active equilibrium's ``psi_convention``).
+    Missing or invalid samples are unavailable.
+    Neither profile inputs nor padded statistics establish achieved pressure.
+    Residuals do not establish native target enforcement.
 
     Builds the mesh on a cache miss, then runs the canonical TokaMaker
     sequence (mesh → regions → setup → coil currents → targets → profiles →
@@ -373,17 +832,30 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     named ``g<shot>.<time_ms>`` (COCOS per ``config.eqdsk_cocos``). A failed
     solve is reported through ``result.ok``/``result.error`` rather than
     raised, mirroring the subprocess adapters.
+
+    Shape refinement always installs isoflux constraints, so an active
+    hard vertical target in ``inputs.targets`` raises ``ValueError`` before
+    setup. The ``init_z0`` initial guess remains independent of this target.
     """
+    target_atol = _validate_target_atol(target_atol)
     if verify_refinement and refinement is None:
         raise ValueError("frozen verification requires shape refinement")
     if refinement is not None:
-        if set(refinement.reference_currents_A) != set(inputs.coil_currents) or any(
-            abs(refinement.reference_currents_A[n] - inputs.coil_currents[n]) > 1e-6
-            for n in inputs.coil_currents
-        ):
+        delta = _pf_current_delta(refinement.reference_currents_A, inputs.coil_currents)
+        if delta is None or delta > _PF_CURRENT_ATOL_A:
             raise ValueError("refinement reference currents must match prescribed initial PF circuits")
         if config.vsc_coil or inputs.vessel_loop_currents:
             raise ValueError("shape refinement requires no VSC or imposed vessel currents")
+        # OFT set_targets gives the deprecated V0 alias precedence, even at zero.
+        z0 = inputs.targets.get("V0")
+        if z0 is None:
+            z0 = inputs.targets.get("Z0")
+        # Match grad_shaf.F90's active-target check (disabled sentinel -1e99).
+        if z0 is not None and z0 > -1e98:
+            raise ValueError(
+                "The hard vertical target (Z0/V0) is incompatible with shape refinement's "
+                "isoflux constraints. Remove the target or run without refinement."
+            )
     oft = import_oft()
     env = get_oft_env(config.nthreads)
 
@@ -397,12 +869,20 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     returncode = 1
     error = ""
     verified_error = None
+    verified_sidecar = None
     verified_dir = inputs.workdir / "verified_free"
+    requested = dict(inputs.targets)
+    setter_attempted = False
+    pre_solve_failure = None
+    prescribed = None
+    axis_pressure = None
     sidecar: dict[str, Any] = {
         "converged": False,
+        "gfile": None,
+        "eqdsk_validate_lcfs": config.eqdsk_validate_lcfs,
         "shot": shot,
         "time_s": inputs.time,
-        "targets": dict(inputs.targets),
+        "targets": requested,
         "coil_currents_A": dict(inputs.coil_currents),
         "f0": inputs.f0,
         "cocos": config.eqdsk_cocos,
@@ -425,7 +905,10 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         from .profiles import profiles_for_config, profile_targets
         profiles = profiles_for_config(config)
         effective_targets = profile_targets(profiles, inputs.targets)
+        setter_attempted = True
         mygs.set_targets(**effective_targets)
+        prescribed = dict(effective_targets)
+        pre_solve_failure = "solve_not_attempted"
         _apply_profiles(oft, mygs, config, profiles)
         sidecar["targets"] = effective_targets
         sidecar["profile_mode"] = config.profile_mode
@@ -434,11 +917,14 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
         # but its initial uniform plasma must still have a physical amplitude.
         seed_ip = profiles.ip_A if profiles is not None and "Ip" not in effective_targets else None
         if seed_ip is not None:
-            mygs.set_targets(Ip=seed_ip)
+            try:
+                mygs.set_targets(Ip=seed_ip)
+            except Exception:
+                pre_solve_failure = "seed_setter_failed"
+                raise
         if config.init_equilibrium is not None:
             # curr_source in init_psi is an assembled FE load, not nodal J.
-            # vac_solve(rhs_source=...) integrates physical density natively.
-            seed = mygs.vac_solve(rhs_source=_initial_current_density(config.init_equilibrium, mygs.r[:, :2]))
+            seed = mygs.vac_solve(rhs_source=_seed_rhs_source(config.init_equilibrium, mygs.r[:, :2]))
             psi = seed.get_psi(normalized=False) if hasattr(seed, "get_psi") else seed
             mygs.set_psi(psi, update_bounds=True)
         else:
@@ -447,36 +933,58 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                 config.init_kappa, config.init_delta,
             )
         if seed_ip is not None:
-            mygs.set_targets(**effective_targets)
+            try:
+                mygs.set_targets(**effective_targets)
+            except Exception:
+                pre_solve_failure = "restore_setter_failed"
+                raise
         if refinement is not None:
             from .refinement import apply_shape_refinement
             sidecar["shape_refinement"] = apply_shape_refinement(mygs, refinement)
+        pre_solve_failure = None
         mygs.solve()
 
         sidecar["converged"] = True
-        sidecar["stats"] = mygs.get_stats()
+        # Native views can change in place during frozen verification or reset.
+        axis_pressure = _sample_axis_pressure(mygs, prescribed, target_atol)
+        sidecar["stats"] = _json_safe(mygs.get_stats())
         if profiles is not None:
             from .profiles import source_profile_diagnostics
-            sidecar["source_profiles"] = source_profile_diagnostics(mygs, profiles)
+            sidecar["source_profiles"] = _json_safe(source_profile_diagnostics(mygs, profiles))
         # vessel regions run as 1 A coils; their real currents are vessel_currents_A
+        measured = _measured_pf_currents(mygs) if verify_refinement else dict(mygs.get_coil_currents()[0])
         sidecar["coil_currents_A"] = {
-            name: value for name, value in dict(mygs.get_coil_currents()[0]).items()
+            name: value for name, value in measured.items()
             if name not in inputs.vessel_loop_currents
         }
-        sidecar["o_point"] = mygs.o_point
+        sidecar["o_point"] = _json_safe(mygs.o_point)
         sidecar.update(_boundary_state(mygs))
         sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
-        _save_eqdsk(mygs, gpath, config, f"# {shot} {ctime}ms")
+        digest = _save_eqdsk(mygs, gpath, config, f"# {shot} {ctime}ms")
+        sidecar["gfile"] = gpath.name
+        if digest is not None:
+            sidecar["gfile_sha256"] = digest
         returncode = 0
         if verify_refinement:
+            try:
+                verified_dir.mkdir(parents=True, exist_ok=False)
+            except OSError as exc:
+                verified_error = str(exc)
+        if verify_refinement and verified_error is None:
             # Keep the converged native FE state. Reconstructing it from a
             # coarse g-file can select another free-boundary solution branch.
-            verified_dir.mkdir(parents=True, exist_ok=False)
             currents = dict(sidecar["coil_currents_A"])
             verified_sidecar = {key: sidecar[key] for key in ("shot", "time_s", "targets", "f0", "cocos")}
-            verified_sidecar.update(converged=False, free_boundary=True,
+            verified_sidecar.update(converged=False, free_boundary=True, gfile=None,
+                                    eqdsk_validate_lcfs=config.eqdsk_validate_lcfs,
                                     shape_constraints_cleared=True, coil_currents_A=currents)
+            verified_pressure = None
             try:
+                cleared = False
+                verified_sidecar["gs_converged"] = None
+                if not _valid_pf_currents(currents, inputs.coil_currents):
+                    raise RuntimeError("Missing or invalid refined PF currents for frozen verification "
+                                       "(expected finite real scalars for every circuit)")
                 isoflux = getattr(mygs, "set_isoflux_constraints", None)
                 if isoflux is None:
                     isoflux = mygs.set_isoflux
@@ -485,66 +993,68 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
                     saddles = mygs.set_saddles
                 isoflux(None)
                 saddles(None)
-                mygs.set_coil_currents(currents)
+                cleared = True
+                mygs.set_coil_currents(dict(currents))
+                verified_sidecar["gs_converged"] = False
                 mygs.solve()
-                realized = dict(mygs.get_coil_currents()[0])
-                if set(realized) != set(currents) or any(
-                    abs(realized[name] - current) > 1e-6 for name, current in currents.items()
-                ):
-                    raise RuntimeError("PF currents changed during frozen verification")
+                verified_sidecar["gs_converged"] = True
+                realized = _measured_pf_currents(mygs)
+                delta = _pf_current_delta(currents, realized)
+                if delta is None or delta > _PF_CURRENT_ATOL_A:
+                    verified_sidecar["coil_currents_A"] = realized
+                    if delta is None:
+                        raise RuntimeError("Invalid PF currents or inconsistent circuits during frozen verification")
+                    raise RuntimeError(f"PF currents changed during frozen verification (max change {delta:g} A)")
                 verified_sidecar.update(converged=True, coil_currents_A=realized,
-                                        stats=mygs.get_stats(), o_point=mygs.o_point)
+                                        stats=_json_safe(mygs.get_stats()), o_point=_json_safe(mygs.o_point))
+                verified_pressure = _sample_axis_pressure(mygs, prescribed, target_atol)
                 verified_sidecar.update(_boundary_state(mygs))
                 verified_sidecar.update(_native_active_x_points(mygs))
                 verified_sidecar.update(_wall_check(mygs, inputs.geometry["limiter"]))
-                _save_eqdsk(mygs, verified_dir / gpath.name, config, f"# {shot} {ctime}ms frozen")
+                digest = _save_eqdsk(mygs, verified_dir / gpath.name, config, f"# {shot} {ctime}ms frozen")
+                verified_sidecar["gfile"] = gpath.name
+                if digest is not None:
+                    verified_sidecar["gfile_sha256"] = digest
             except Exception as exc:
-                verified_error = str(exc)
+                verified_sidecar["shape_constraints_cleared"] = cleared
+                verified_error = str(exc) or type(exc).__name__
                 verified_sidecar["error"] = verified_error
+            verified_sidecar["target_diagnostics"] = _target_diagnostics(
+                verified_sidecar, requested, prescribed, setter_attempted=setter_attempted,
+                target_atol=target_atol, axis_pressure=verified_pressure)
             _write_sidecar(verified_dir, verified_sidecar)
     except Exception as exc:
         error = str(exc)
         sidecar["error"] = error
-        _log.warning("TokaMaker solve failed for shot %s @ %s ms: %s", shot, ctime, exc)
+        stage = "post-solve" if sidecar["converged"] else "solve"
+        _log.warning("TokaMaker %s failed for shot %s @ %s ms: %s", stage, shot, ctime, exc)
     finally:
         try:
             mygs.reset()
         except Exception:  # pragma: no cover - defensive
             _log.warning("TokaMaker reset failed; the kernel may need a restart", exc_info=True)
 
+    sidecar["target_diagnostics"] = _target_diagnostics(
+        sidecar, requested, prescribed, setter_attempted=setter_attempted,
+        target_atol=target_atol, axis_pressure=axis_pressure, setter_failure=pre_solve_failure)
     _write_sidecar(inputs.workdir, sidecar)
 
     result = collect_tokamaker_outputs(inputs.workdir, config)
     result.returncode = returncode
     result.error = error
     result.mesh_file = inputs.mesh_file if inputs.mesh_file.is_file() else None
-    # The collector globs the workdir, which in a reused directory can surface
-    # a g-file from an EARLIER run. This run's result must carry exactly the
-    # equilibrium it produced — the file written above on success, none at all
-    # on failure.
-    if returncode == 0:
-        if result.gfile != gpath:
-            result.gfile = gpath
-            result.geqdsk, result.ods, geqdsk_error = _parse_gfile(gpath)
-            if geqdsk_error:
-                result.scalars["_geqdsk_error"] = geqdsk_error
-            else:
-                result.scalars.pop("_geqdsk_error", None)
-    elif result.gfile is not None:
-        result.gfile = None
-        result.geqdsk = ()
-        result.ods = None
-        result.scalars.pop("_geqdsk_error", None)
-    if verify_refinement and verified_dir.is_dir():
+    if verified_sidecar is not None:
         verified = collect_tokamaker_outputs(verified_dir, config)
-        verified.returncode = 1 if verified_error else 0
+        verified.returncode = 1 if verified_error is not None else 0
         verified.error = verified_error or ""
         verified.mesh_file = result.mesh_file
-        if verified_error:
-            verified.gfile = None
-            verified.geqdsk = ()
-            verified.ods = None
         result.verified_free = verified
+    elif verified_error is not None:
+        # A pre-existing directory belongs to an earlier run. Never collect it.
+        result.verified_free = TokaMakerResult(
+            returncode=1, workdir=verified_dir,
+            error=f"Cannot create frozen verification directory: {verified_error}",
+        )
     return result
 
 

@@ -124,3 +124,23 @@ def test_every_declared_line_is_written(raw_dump):
         assert ods[f"{prefix}.wavelength_central"] == pytest.approx(wavelength)
         assert np.asarray(ods[f"{prefix}.intensity.data"]).size == TARGET_TIME.size
     assert np.allclose(np.asarray(ods["spectrometer_uv.time"]), TARGET_TIME)
+
+
+def test_full_discharge_keeps_short_line_support_visible_in_the_data(tmp_path):
+    dt = 1.0 / FS_SLOW
+    payload = {field: (dt, np.arange(100, dtype=float)) for field, *_ in SIGNALS}
+    payload[101] = (dt, np.arange(60, dtype=float))
+    raw = tmp_path / "raw.json.gz"
+    _write_dump(raw, payload)
+    target = T0 + np.arange(-10, 110) * dt
+    ods = ODS()
+
+    vfit_filterscope(
+        ods, SHOT, 0.0, 1.0, dt, raw_source=raw,
+        target_time=target, clip_to_source=True,
+    )
+
+    np.testing.assert_allclose(ods["spectrometer_uv.time"], target[10:-10])
+    h_alpha = ods["spectrometer_uv.channel.0.processed_line.0.intensity.data"]
+    np.testing.assert_allclose(h_alpha[:60], -np.arange(60), atol=1e-9)
+    assert np.isnan(h_alpha[60:]).all()

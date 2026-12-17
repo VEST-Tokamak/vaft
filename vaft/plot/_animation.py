@@ -413,6 +413,7 @@ class Animation:
         self._build = build
         self._draw = draw
         self._scale: dict[str, Any] | None = None
+        self._uses_frame_ranges = False
         self._layout_cache: tuple[dict[int, Any], tuple[int, int]] | None = None
         self._encoder: dict[str, Any] | None = None
         self._player: Any = None
@@ -491,15 +492,32 @@ class Animation:
         vmin, vmax = self._given_scale
         source = "caller"
         if vmin is None or vmax is None:
+            given_any = vmin is not None or vmax is not None
             colormaps: set[str] = set()
+            own: list[tuple[Any, Any]] = []
 
             def models() -> Iterator[Any]:
                 for model in self._models():
                     colormaps.add(str(model.cmap))
+                    own.append((model.vmin, model.vmax))
                     yield model
 
-            low, high = self._range(models())
-            source = "sequence range" if vmin is None and vmax is None else "caller and sequence range"
+            # One pass, streamed: a long camera movie does not fit in memory.
+            raw_low, raw_high = self._range(models())
+            low, high = raw_low, raw_high
+            origin = "sequence range"
+            ranged = [(a, b) for a, b in own if a is not None and b is not None]
+            self._uses_frame_ranges = bool(ranged)
+            if ranged:
+                # The builder chose a frame's range (a camera frame's
+                # percentile clip, #2533): the widest of those, so the raw
+                # extremes of a few hot pixels do not set the sequence's scale
+                # either, and a movie matches its stills.  A frame without
+                # one (a constant frame) does not undo the others' clip.
+                low = min(a for a, _ in ranged)
+                high = max(b for _, b in ranged)
+                origin = "widest of the frames' own ranges"
+            source = origin if vmin is None and vmax is None else f"caller and {origin}"
             if vmin is None and vmax is None and colormaps <= DIVERGING and low < 0 < high:
                 # A diverging map puts zero at its centre colour; an asymmetric
                 # range would move zero off it (a camera fluctuation image).
@@ -508,6 +526,17 @@ class Animation:
                 source += ", symmetric about zero (diverging colour map)"
             vmin = low if vmin is None else vmin
             vmax = high if vmax is None else vmax
+            if given_any and not vmin < vmax:
+                raise ValueError(
+                    f"{self.plot}: the given colour limit leaves no range "
+                    f"(vmin={float(vmin)!r}, vmax={float(vmax)!r}); pass both vmin= and vmax="
+                )
+            # One set of colour-bar arrows for the whole movie, from the raw
+            # extremes: per-frame arrows would make the bar jump between frames.
+            below, above = raw_low < vmin, raw_high > vmax
+            extend = "both" if below and above else "min" if below else "max" if above else "neither"
+            return {"policy": "one colour scale over the sequence", "vmin": float(vmin),
+                    "vmax": float(vmax), "source": source, "colorbar_extend": extend}
         return {"policy": "one colour scale over the sequence", "vmin": float(vmin),
                 "vmax": float(vmax), "source": source}
 
@@ -548,20 +577,43 @@ class Animation:
 
     # -- frames --------------------------------------------------------------
 
+    def _image_value_label(self, model: Any) -> str:
+        """Describe the shared scale even on a blank frame with no range of its own."""
+        from .backend.recipes import CAMERA_COLOUR_LIMIT_PLOTS, _camera_range_note
+
+        if self.plot not in CAMERA_COLOUR_LIMIT_PLOTS:
+            return model.value_label
+        symmetric = self.plot == "camera_visible_image_fluctuation"
+        label = "Digital levels, background removed" if symmetric else "Digital levels"
+        vmin, vmax = self._given_scale
+        if vmin is not None and vmax is not None:
+            return label
+        if self._uses_frame_ranges:
+            note = _camera_range_note({"vmin": vmin, "vmax": vmax}, symmetric=symmetric)
+            return f"{label}\n({note}, widest frame)"
+        # Constant frames supply no percentile range. The fallback uses raw extrema.
+        if vmin is not None:
+            return f"{label}\n(vmin=caller, vmax=sequence max)"
+        if vmax is not None:
+            return f"{label}\n(vmin=sequence min, vmax=caller)"
+        return label
+
     def _figure(self, position: int, limits: Mapping[int, Any] | None = None) -> Any:
         from vaft.plot.models import Field2D
 
         model = self._model(position)
         scale = self.normalization()
         if self._image and "vmin" in scale:
-            model = replace(model, vmin=scale["vmin"], vmax=scale["vmax"])
+            model = replace(model, vmin=scale["vmin"], vmax=scale["vmax"],
+                            value_label=self._image_value_label(model))
         elif "levels" in scale and isinstance(model, Field2D) and model.filled:
             model = replace(model, contour_levels=tuple(scale["levels"]))
         import matplotlib.pyplot as plt
 
         before = set(plt.get_fignums())
         try:
-            drawn = self._draw(model, ax=None, show=False)
+            extra = {"_colorbar_extend": scale["colorbar_extend"]} if "colorbar_extend" in scale else {}
+            drawn = self._draw(model, ax=None, show=False, **extra)
             figure = drawn[0] if isinstance(drawn, tuple) else getattr(drawn, "figure", drawn)
             for number, axes in enumerate(_data_axes(figure)):
                 if limits and number in limits:

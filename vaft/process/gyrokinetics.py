@@ -345,9 +345,9 @@ def predator_prey_cycle_metrics(time, turbulence, zonal, *, transport=None, min_
     time : array-like
         Strictly increasing sample times [time].
     turbulence : array-like
-        Turbulence intensity $N(t)$ [N].
+        Turbulence intensity $N(t)$ in arbitrary units [a.u.].
     zonal : array-like
-        Zonal-flow intensity $E(t)$ [E].
+        Zonal-flow intensity $E(t)$ in arbitrary units [a.u.].
     transport : array-like, optional
         A transport trace on the same times (a flux); summarised per cycle,
         never used in place of $N$ [flux].
@@ -539,9 +539,9 @@ def fit_predator_prey_model(time, turbulence, zonal, *, method="trajectory", ini
     time : array-like
         Strictly increasing sample times [time].
     turbulence : array-like
-        Turbulence intensity $N(t)$, positive [N].
+        Positive turbulence intensity $N(t)$ in arbitrary units [a.u.].
     zonal : array-like
-        Zonal-flow intensity $E(t)$, positive [E].
+        Positive zonal-flow intensity $E(t)$ in arbitrary units [a.u.].
     method : {"trajectory"}, optional
         Only the trajectory fit is implemented [-].
     initial_parameters : sequence of 4 floats, optional

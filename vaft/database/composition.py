@@ -185,6 +185,45 @@ def _superseded_sha256(product: Path) -> str | None:
     return recorded if isinstance(recorded, str) else None
 
 
+#: IDS of the diagnostics product the eddy solve reads (``build_eddy_ods``).
+#: A revision that changed none of them leaves the eddy product's inputs as
+#: they were.
+_EDDY_INPUT_IDS = frozenset({"pf_active", "magnetics"})
+
+
+def _revised_from_sha256(product: Path) -> frozenset[str]:
+    """Hashes this product replaced through an unbroken run of revisions that left the eddy inputs alone.
+
+    A corrective update (``vaft.database.barometry_update``) rewrites the
+    diagnostics product in place and appends ``{previous_output, changed_ids}``
+    to its manifest's ``revisions``.  When ``changed_ids`` does not touch the
+    IDS the eddy solve read, an eddy product computed from the earlier file is
+    still computed from the same inputs, so its recorded hash is accepted.
+    """
+    manifest_path = product.parent.parent / "metadata" / OMAS_MANIFEST_NAME
+    try:
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return frozenset()
+    if not isinstance(manifest, dict):
+        return frozenset()
+    # Walk back from the newest revision: a hash is accepted only if every
+    # revision between it and the current file left the eddy inputs alone, so
+    # the walk stops at the first one that did not (or does not say).
+    accepted: set[str] = set()
+    for revision in reversed(manifest.get("revisions") or []):
+        if not isinstance(revision, dict):
+            break
+        changed = set(revision.get("changed_ids") or ())
+        if not changed or changed & _EDDY_INPUT_IDS:
+            break
+        recorded = (revision.get("previous_output") or {}).get("sha256")
+        if not isinstance(recorded, str):
+            break
+        accepted.add(recorded)
+    return frozenset(accepted)
+
+
 def compose_stage_products(
     *,
     diagnostics: str | Path,
@@ -284,7 +323,13 @@ def compose_stage_products(
 
     actual = _sha256_file(diagnostics_path)
     superseded = _superseded_sha256(diagnostics_path)
-    if recorded is not None and recorded != actual and recorded != superseded:
+    revised_from = _revised_from_sha256(diagnostics_path)
+    if (
+        recorded is not None
+        and recorded != actual
+        and recorded != superseded
+        and recorded not in revised_from
+    ):
         message = (
             "The eddy product was computed from a different diagnostics file: "
             f"its manifest records {recorded}, but {diagnostics_path} hashes to "

@@ -139,7 +139,7 @@ def main() -> int:
     parser.add_argument(
         "--rampup-ladder",
         action="store_true",
-        help="Also write the current-ramp ladder's k-files (RAMPUP_LADDER presets, #2546) under "
+        help="Also write the ramp-up ladder's k-files (RAMPUP_LADDER presets, #2582/#2583) under "
         "<efit>/ladder/<preset>/kfile/ for the run stage. Only with the default configuration.",
     )
     args = parser.parse_args()
@@ -231,7 +231,18 @@ def main() -> int:
             for name in RAMPUP_LADDER:
                 step = efit_preset(name)
                 step_dir = efit_dir / LADDER_DIR / name
-                generate_kfile(ods, args.shot, save_dir=str(step_dir), config=step.scientific)
+                if step.in1_overrides and step.scientific == scientific_config:
+                    # An &IN1-override preset (#2582/#2583) is the primary k-file
+                    # with its current model replaced: only those keys differ.
+                    (step_dir / "kfile").mkdir(parents=True, exist_ok=True)
+                    for primary in kfiles:
+                        (step_dir / "kfile" / primary.name).write_text(
+                            step.kfile_text(primary.read_text(encoding="utf-8")), encoding="utf-8")
+                else:
+                    generate_kfile(ods, args.shot, save_dir=str(step_dir), config=step.scientific)
+                    if step.in1_overrides:
+                        for path in (step_dir / "kfile").glob(f"k0{args.shot}.*"):
+                            path.write_text(step.kfile_text(path.read_text(encoding="utf-8")), encoding="utf-8")
                 (step_dir / PRESET_RECORD).write_text(json.dumps(step.record(), indent=1) + "\n", encoding="utf-8")
                 LOGGER.info("Ramp-up ladder %s: %d kfile(s) under %s", name,
                             len(list((step_dir / "kfile").glob(f"k0{args.shot}.*"))), step_dir)

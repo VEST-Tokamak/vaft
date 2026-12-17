@@ -1190,6 +1190,174 @@ def _nbi_profile_builder(**spec):
     return builder
 
 
+_NBI_SCOPE_READS = ("nbi.code.name", "nbi.code.parameters")
+_NBI_SCOPE_FIELDS = {
+    "extracted_power": ("extracted_electrical_power_W", "Extracted electrical power", "W", "kW"),
+    "extraction_voltage": ("extraction_voltage_V", "Extraction voltage", "V", "kV"),
+    "beam_current": ("beam_current_A", "Beam current", "A", "A"),
+    "suppression_current": ("suppression_current_A", "Suppression current", "A", "A"),
+    "trigger": ("trigger_V", "Scope trigger", "V", "V"),
+    "ch5": ("ch5_scope_V", "CH5 raw scope input", "V", "V"),
+    "ch8": ("ch8_scope_V", "CH8 raw scope input", "V", "V"),
+}
+
+
+def _nbi_scope_provenance(ods: Any) -> dict[str, Any]:
+    if _get(ods, "nbi.code.name") == "vaft.machine_mapping.nbi":
+        try:
+            source = json.loads(_get(ods, "nbi.code.parameters", ""))
+        except (TypeError, ValueError):
+            return {}
+        if isinstance(source, dict) and isinstance(source.get("shot"), int) and source.get("sha256"):
+            return source
+    return {}
+
+
+def _nbi_scope_available(ods: Any) -> str | None:
+    if not _nbi_scope_provenance(ods):
+        return "no audited scope provenance; map a VEST NBI shot with vaft.machine_mapping.nbi"
+    return None
+
+
+def _build_nbi_scope(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    from vaft.machine_mapping.nbi import load_nbi_scope
+
+    key, heading, unit, default_unit = _NBI_SCOPE_FIELDS[options.get("field") or "extracted_power"]
+    window = _range_option(options, "time_range")
+    smooth = _smooth_option(options, Abscissa("time"))
+    x_display = resolve_display("s", unit=options.get("xunit") or "ms")
+    y_display = resolve_display(unit, unit=options.get("yunit") or default_unit)
+    traces = []
+    clocks = set()
+    for index, (entry_label, ods) in enumerate(entries):
+        source = _nbi_scope_provenance(ods)
+        if not source:
+            raise ValueError(_nbi_scope_available(ods))
+        shot = source["shot"]
+        reference = options.get("time_reference") or (
+            "archive" if source.get("time_reference") == "scope_trigger" else "nominal"
+        )
+        scope = load_nbi_scope(shot, filedb_root=options.get("filedb_root"), time_reference=reference)
+        if scope["provenance"]["sha256"] != source["sha256"]:
+            raise ValueError(f"NBI scope provenance differs from the mapped archive for shot {shot}")
+        trace_label = f"#{shot}" if not entry_label or entry_label == str(index) else entry_label
+        trace = Series(x=scope["time_s"], y=scope[key], label=trace_label)
+        if smooth is not None:
+            trace = _smoothed_trace(trace, smooth)
+        trace = _windowed(trace, window)
+        if trace is not None and np.isfinite(trace.y).any():
+            clocks.add(reference)
+            traces.append(_apply_display(trace, x_scale=x_display.scale, y_scale=y_display.scale))
+    if not traces:
+        raise ValueError("No finite NBI scope samples in the requested time range")
+    if len(clocks) != 1:
+        raise ValueError("NBI scope traces use different clocks; choose one time_reference for the overlay")
+    clock_label = "Scope-trigger time" if "archive" in clocks else "Nominal discharge time"
+    return LineSeries(
+        series=tuple(traces), x_label=clock_label, x_unit=x_display.unit,
+        y_label=heading, y_unit=y_display.unit, title=options.get("title") or f"NBI {heading.lower()}",
+        x_limits=options.get("x_limits"), display=y_display,
+    )
+
+
+_NBI_DAQ_READS = (
+    *_NBI_SCOPE_READS, "dataset_description.data_entry.pulse", "dataset_description.data_entry.machine",
+)
+
+
+def _nbi_daq_shot(ods: Any) -> int | None:
+    if _get(ods, "nbi.code.name") == "vaft.machine_mapping.nbi.legacy_daq":
+        try:
+            shot = json.loads(_get(ods, "nbi.code.parameters", "")).get("shot")
+        except (TypeError, ValueError, AttributeError):
+            shot = None
+        if isinstance(shot, int) and shot > 0:
+            pulse = _pulse_number(ods)
+            if pulse is not None and pulse != shot:
+                raise ValueError(f"NBI DAQ provenance shot {shot} differs from the ODS pulse {pulse}")
+            return shot
+    machine = _get(ods, "dataset_description.data_entry.machine")
+    return _pulse_number(ods) if not machine or str(machine).strip().casefold() == "vest" else None
+
+
+def _nbi_daq_available(ods: Any) -> str | None:
+    from vaft.machine_mapping.nbi import nbi_daq_channels
+
+    try:
+        shot = _nbi_daq_shot(ods)
+    except ValueError as exc:
+        return str(exc)
+    if shot is None or not nbi_daq_channels(shot):
+        return "no audited legacy NBI DAQ mapping for this VEST pulse"
+    return None
+
+
+def _build_nbi_daq(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    from vaft.formula.constants import PA_PER_TORR
+    from vaft.machine_mapping.nbi import load_nbi_daq
+
+    requested = options.get("channel")
+    selection = None if requested is None else str(requested).strip().casefold()
+    x_display = resolve_display("s", unit=options.get("xunit") or "ms")
+    window = _range_option(options, "time_range")
+    smooth = _smooth_option(options, Abscissa("time"))
+    traces = []
+    code_and_name = None
+    unit = None
+    for index, (entry_label, ods) in enumerate(entries):
+        shot = _nbi_daq_shot(ods)
+        if shot is None:
+            raise ValueError("NBI DAQ needs a mapped VEST NBI ODS or its data-entry pulse number")
+        channels = load_nbi_daq(shot, filedb_root=options.get("filedb_root"))["channels"]
+        if selection is None:
+            preferred = 138 if 138 in channels else next(iter(channels), None)
+            selection = str(preferred) if preferred is not None else None
+        matched = next((
+            (code, item) for code, item in channels.items()
+            if selection in (str(code), item["name"])
+        ), None)
+        if matched is None:
+            choices = ", ".join(f"{code} ({item['name']})" for code, item in channels.items())
+            raise ValueError(f"NBI DAQ channel {selection!r} is unavailable for #{shot}; available: {choices or 'none'}")
+        code, item = matched
+        code_and_name = (code, item["name"])
+        calibrated = item.get("calibrated")
+        native_unit = calibrated["unit"] if calibrated else "raw"
+        y = calibrated["data"] if calibrated else item["raw_data"]
+        label = f"#{shot}" if not entry_label or entry_label == str(index) else entry_label
+        trace = Series(x=item["time_s"], y=y, label=label)
+        if smooth is not None:
+            trace = _smoothed_trace(trace, smooth)
+        trace = _windowed(trace, window)
+        if trace is None or not np.isfinite(trace.y).any():
+            continue
+        if unit is not None and native_unit != unit:
+            raise ValueError("NBI DAQ cannot overlay raw and calibrated traces on one axis; plot those shots separately")
+        unit = native_unit
+        traces.append(trace)
+    if not traces:
+        raise ValueError("No finite NBI DAQ samples in the requested time range")
+
+    storage_unit, storage_scale = ("Pa", PA_PER_TORR) if unit == "Torr" else (unit, 1.0)
+    y_display = resolve_display(
+        storage_unit,
+        unit=options.get("yunit") or unit,
+        data=np.concatenate([trace.y for trace in traces]) * storage_scale
+        if options.get("yunit") == "auto" else None,
+    )
+    code, name = code_and_name
+    heading = name.replace("_", " ").capitalize()
+    return LineSeries(
+        series=tuple(
+            _apply_display(trace, x_scale=x_display.scale, y_scale=y_display.scale * storage_scale)
+            for trace in traces
+        ),
+        x_label="VEST time", x_unit=x_display.unit, y_label=heading, y_unit=y_display.unit,
+        title=options.get("title") or f"NBI {heading.lower()} (DAQ {code})",
+        x_limits=options.get("x_limits"), display=y_display,
+    )
+
+
 # ---------------------------------------------------------------------------
 # What the computed views read: the templates their builders and
 # helpers touch, shared where several builders share a helper.
@@ -1772,6 +1940,27 @@ RECIPES: dict[str, Any] = {
         y_unit="W",
         label_path="ec_launchers.beam.{i}.name",
         title="EC Launched Power",
+    ),
+    "nbi_time_energy": LineRecipe(
+        y_path="nbi.unit.{i}.energy.data",
+        index="channel",
+        x_paths=("nbi.unit.{i}.energy.time", "nbi.time"),
+        y_label="Full beam energy",
+        y_unit="eV",
+        label_path="nbi.unit.{i}.name",
+        title="NBI Full Beam Energy",
+    ),
+    "nbi_time_scope": CallableRecipe(
+        builder=_build_nbi_scope, reads=_NBI_SCOPE_READS, backend=NEUTRAL,
+        available=_nbi_scope_available, multi_entry=True, windowed=True,
+        choices={
+            "field": ChoiceDeclaration("extracted_power", tuple(_NBI_SCOPE_FIELDS)),
+            "time_reference": ChoiceDeclaration(None, ("nominal", "archive")),
+        },
+    ),
+    "nbi_time_daq": CallableRecipe(
+        builder=_build_nbi_daq, reads=_NBI_DAQ_READS, backend=NEUTRAL,
+        available=_nbi_daq_available, multi_entry=True, windowed=True,
     ),
     "rogowski_coil_time_current": LineRecipe(
         y_path="magnetics.rogowski_coil.{i}.current.data",
@@ -2387,8 +2576,9 @@ def _build_interferometer_spectrogram(ods: Any, *, channel: int = 0, **options: 
             signal_values, highpass_cutoff, sample_rate, order=4, zero_phase=True
         )
     elif highpass_cutoff > 0.0:
-        # A cut-off the record cannot honour leaves the trend in, and the map is
-        # the raw trace's (issue #2270 B5); a cut-off <= 0 is the caller's opt-out.
+        # A cut-off the record cannot honour leaves the trend in and the map is
+        # the raw trace's, which the warning says; a cut-off <= 0 is the
+        # caller's opt-out.
         _warn_at_caller(
             f"interferometer_spectrogram: the {highpass_cutoff:g} Hz trend high-pass is not "
             f"applied ({signal_values.size} samples, Nyquist {nyquist:g} Hz); the map is "
@@ -3875,6 +4065,67 @@ def _build_machine_topview(
     )
 
 
+_NBI_TOPVIEW_GROUP = "nbi.unit.{i}.beamlets_group.{j}"
+_NBI_TOPVIEW_READS = (
+    "nbi.unit.{i}.name",
+    *(f"{_NBI_TOPVIEW_GROUP}.{leaf}" for leaf in (
+        "position.r", "position.phi", "tangency_radius", "direction",
+    )),
+    *_WALL_LIMITER_READS, *_WALL_VESSEL_READS,
+)
+
+
+def _build_nbi_topview(ods: Any, **options: Any) -> GeometryLayers:
+    axis_length = options.get("axis_length")
+    if axis_length is not None and (not np.isfinite(axis_length) or axis_length <= 0):
+        raise ValueError("axis_length must be finite and positive")
+    radii, wall_label = _wall_radii(ods)
+    radii = [radius for radius in radii if np.isfinite(radius) and radius > 0]
+    layers = []
+    for radius in sorted({min(radii), max(radii)} if radii else ()):
+        x, y = _ring(radius)
+        layers.append(GeometryLayer(x, y, label=f"{wall_label} R={radius:.3g} m",
+                                    style={"color": "feature:wall"}))
+    found = False
+    for unit in range(_count(ods, "nbi.unit")):
+        name = _get(ods, f"nbi.unit.{unit}.name") or f"NBI unit {unit}"
+        for group in range(_count(ods, f"nbi.unit.{unit}.beamlets_group")):
+            base = _NBI_TOPVIEW_GROUP.format(i=unit, j=group)
+            r, phi = (_get(ods, f"{base}.position.{x}") for x in ("r", "phi"))
+            if r is None or phi is None or not np.isfinite([r, phi]).all() or r <= 0:
+                continue
+            found = True
+            label = f"{name} group {group + 1}"
+            radial = np.array([np.cos(phi), np.sin(phi)])
+            source = r * radial
+            color = palette(unit)
+            layers.append(GeometryLayer([source[0]], [source[1]], kind="points",
+                                        label=f"{label} source", style={"color": color}))
+            tangency = _get(ods, f"{base}.tangency_radius")
+            sense = _get(ods, f"{base}.direction")
+            if tangency is None or not 0 <= tangency < r or sense not in (-1, 1):
+                continue
+            toroidal = np.array([-radial[1], radial[0]])
+            to_tangent = np.sqrt(r**2 - tangency**2)
+            direction = (-to_tangent * radial + sense * tangency * toroidal) / r
+            outboard = max(radii, default=tangency)
+            # Extend to the far wall crossing if a wall is provided.
+            length = axis_length if axis_length is not None else (
+                to_tangent + np.sqrt(max(0.0, outboard**2 - tangency**2))
+            )
+            end = source + length * direction
+            layers.append(GeometryLayer([source[0], end[0]], [source[1], end[1]],
+                                        label=f"{label} beam axis", style={"color": color}))
+            if length >= to_tangent:
+                closest = source + to_tangent * direction
+                layers.append(GeometryLayer([closest[0]], [closest[1]], kind="points",
+                                            label=f"{label} tangency", style={"color": color, "marker": "x"}))
+    if not found:
+        raise ValueError("NBI top view requires a mapped beamlet group source radius and angle")
+    return GeometryLayers(tuple(layers), x_label="X [m]", y_label="Y [m]",
+                          title=options.get("title") or "NBI Top View")
+
+
 def _isolated_copy(ods: Any, roots: Sequence[str]) -> Any:
     """A private ODS holding deep copies of ``roots`` from ``ods``.
 
@@ -4725,16 +4976,16 @@ _GRID_PSI_NORM_TOLERANCE = 0.02
 
 
 def _core_profile_psi_norm(ods: Any, profile_slice: int, size: int) -> np.ndarray | None:
-    """psi_N of ``core_profiles.profiles_1d[profile_slice]`` from its ``grid.psi`` (#2253).
+    """psi_N of ``core_profiles.profiles_1d[profile_slice]`` from its ``grid.psi``.
 
     Normalised by ``psi_axis``/``psi_boundary`` of the equilibrium slice stored
     at the profile's time (:func:`_equilibrium_slice_at_core_profile`), else by
     the ends of that slice's ``profiles_1d.psi``.  ``None`` -- the caller then
     draws a sample index under that name -- when there is no ``grid.psi`` of
     the profile's length or no equilibrium at its time.  A ``grid.psi`` that
-    normalises off [0, 1] is in another convention (Wb/rad against Wb, #278)
-    or belongs to another equilibrium; it is refused with a warning, never
-    drawn as psi_N.
+    normalises off [0, 1] is in another convention (a ``grid.psi`` in Wb/rad
+    against an equilibrium in Wb, a factor 2*pi apart) or belongs to another
+    equilibrium; it is refused with a warning, never drawn as psi_N.
     """
     grid_psi = _array(ods, f"core_profiles.profiles_1d.{profile_slice}.grid.psi")
     if grid_psi is None or grid_psi.size != size or not np.all(np.isfinite(grid_psi)):
@@ -4771,7 +5022,7 @@ def _rho_tor_of_psi_norm(ods: Any, time_slice: int) -> tuple[np.ndarray, np.ndar
     """``(psi_N, rho_tor_norm)`` of one equilibrium slice, as an interpolation table.
 
     :func:`vaft.process.profile.equilibrium_rho_tor_norm_table`, the one
-    resolver the views and analysis share (issue #2270): the stored
+    resolver the views and analysis share: the stored
     coordinate when it is authentic, else the one integrated from ``q``; the
     ``sqrt(psi_N)`` proxy is refused.  Its ``CoordinateUnavailableError`` is a
     ``ValueError``.
@@ -4848,8 +5099,8 @@ def _build_core_profile_field(
         psi_rz, float(psi_axis), float(psi_boundary), rho, profile,
         flux_table=_rho_tor_of_psi_norm(ods, int(time_slice)),
     )
-    # The boundary outline decides what is plasma (#2253): psi_N <= 1 also
-    # holds where psi falls below psi_axis near the coils, which painted the
+    # The boundary outline decides what is plasma: psi_N <= 1 also holds
+    # where psi falls below psi_axis near the coils, which would paint the
     # core density on 1,245 exterior cells up to |Z| = 1.4 m of shot 48224.
     # plasma_cell_weights works on the DD's (R, Z) order; the model is (Z, R).
     outline_r = _array(ods, f"equilibrium.time_slice.{time_slice}.boundary.outline.r")
@@ -6566,6 +6817,9 @@ RECIPES["machine_geometry_topview"] = CallableRecipe(
     reads=(*_WALL_LIMITER_READS, *_WALL_VESSEL_READS, *_COIL_3D_READS, "equilibrium.time_slice.{i}.boundary.outline.r", "lh_antennas.antenna.{i}.position.r.data", "lh_antennas.antenna.{i}.position.phi.data", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.r", "pellets.time_slice.{i}.pellet.{j}.path_geometry.first_point.phi", *_topview_reads()),
     backend=NEUTRAL,
 )
+RECIPES["nbi_geometry_topview"] = CallableRecipe(
+    builder=_build_nbi_topview, reads=_NBI_TOPVIEW_READS, backend=NEUTRAL,
+)
 RECIPES["equilibrium_field_psi_vacuum"] = CallableRecipe(
     builder=_build_vacuum_psi,
     description="Vacuum flux map from the PF currents via vaft.omas.compute_null_ods.",
@@ -7124,9 +7378,9 @@ def _volume_weights_at(ods: Any, t: float, rho: np.ndarray) -> np.ndarray | None
     """``dV`` per rho point from the equilibrium V(rho_tor_norm) of the same time, or ``None``.
 
     The slice is matched BY TIME within :data:`_IMPURITY_SLICE_TOLERANCE`; the
-    weighting is :func:`vaft.process.profile.equilibrium_volume_weights`
-    (issue #2270), which declines a constant V and a proxy radius it cannot
-    re-derive -- the caller then says the stand-in is used.
+    weighting is :func:`vaft.process.profile.equilibrium_volume_weights`,
+    which declines a constant V and a proxy radius it cannot re-derive -- the
+    caller then says the stand-in is used.
     """
     if not np.isfinite(t) or not _count(ods, "equilibrium.time_slice"):
         return None
@@ -7893,7 +8147,78 @@ def _build_camera_visible_image(ods: Any, **options: Any) -> Image2D:
     if ("machine_geometry" in overlays or any(name in MACHINE_GEOMETRY_FAMILIES for name in overlays)) and geometry_manifest and geometry_manifest.get("kind") == "cross-shot-diagnostic-fixture":
         from vaft.plot.machine_geometry import cross_shot_notice
         title += "\n" + cross_shot_notice(geometry_manifest["geometry_reference"]["source_shot"])
-    return Image2D(values=image, value_label="Digital levels", title=title, overlays=tuple(layers))
+    vmin, vmax, value_label = _camera_colour_scale(image, options, label="Digital levels")
+    return Image2D(
+        values=image, value_label=value_label, title=title, overlays=tuple(layers),
+        vmin=vmin, vmax=vmax,
+    )
+
+
+def _explicit_colour_limits(options: Mapping[str, Any]) -> dict[str, Any]:
+    """The caller's ``vmin``/``vmax``, refused unless finite numbers."""
+    given = {name: options.get(name) for name in ("vmin", "vmax")}
+    for name, value in given.items():
+        if value is not None and not (
+            isinstance(value, (int, float, np.integer, np.floating))
+            and not isinstance(value, bool) and np.isfinite(value)
+        ):
+            raise ValueError(f"{name} must be a finite number; got {value!r}")
+    return given
+
+
+def _camera_range_note(given: Mapping[str, Any], *, symmetric: bool = False) -> str:
+    """Name the source of each limit when at least one is automatic."""
+    from vaft.plot.color_limits import (
+        ROBUST_PERCENTILES,
+        SYMMETRIC_PERCENTILE,
+        robust_range_note,
+        symmetric_range_note,
+    )
+
+    if given["vmin"] is None and given["vmax"] is None:
+        return symmetric_range_note() if symmetric else robust_range_note()
+    if symmetric:
+        magnitude = f"p{SYMMETRIC_PERCENTILE:g} of |value|"
+        low, high = f"-{magnitude}", f"+{magnitude}"
+    else:
+        low, high = (f"p{p:g}" for p in ROBUST_PERCENTILES)
+    if given["vmin"] is not None:
+        return f"vmin=caller, vmax={high}"
+    return f"vmin={low}, vmax=caller"
+
+
+def _camera_colour_scale(
+    image: np.ndarray, options: Mapping[str, Any], *, label: str, symmetric: bool = False,
+) -> tuple[float | None, float | None, str]:
+    """``(vmin, vmax, colour-bar label)`` of a camera image (#2533).
+
+    The default range comes from percentiles, not the raw extremes, so a few
+    hot or saturated pixels do not set the colour bar; a signed image gets a
+    range symmetric about zero, so a diverging map's centre colour is zero.
+    An explicit ``vmin=``/``vmax=`` wins on its own side, and the label says
+    when any side was clipped.
+    """
+    from vaft.plot.color_limits import robust_limits, symmetric_limits
+
+    given = _explicit_colour_limits(options)
+    if given["vmin"] is not None and given["vmax"] is not None:
+        if not given["vmin"] < given["vmax"]:
+            raise ValueError(f"vmin must be below vmax; got {given['vmin']!r}, {given['vmax']!r}")
+        return float(given["vmin"]), float(given["vmax"]), label
+    low, high = symmetric_limits(image) if symmetric else robust_limits(image)
+    if low is None:
+        return given["vmin"], given["vmax"], label
+    vmin = low if given["vmin"] is None else float(given["vmin"])
+    vmax = high if given["vmax"] is None else float(given["vmax"])
+    if not vmin < vmax:
+        raise ValueError(
+            f"the explicit {'vmin' if given['vmin'] is not None else 'vmax'}={vmin if given['vmin'] is not None else vmax!r} "
+            f"leaves no range against the default {'vmax' if given['vmin'] is not None else 'vmin'}; pass both"
+        )
+    note = _camera_range_note(given, symmetric=symmetric)
+    # The signed one-sided note overflows the default colour bar on one line.
+    separator = "\n" if symmetric and (given["vmin"] is not None or given["vmax"] is not None) else " "
+    return vmin, vmax, f"{label}{separator}({note})"
 
 
 def _field_line_layers(
@@ -8052,10 +8377,31 @@ def _build_camera_visible_animation_frames(ods: Any, **options: Any) -> ImageSeq
     if not frames:
         raise ValueError("No camera_visible frames available to animate.")
 
+    # One scale over the sequence by the single-frame rule: the widest of
+    # the frames' robust ranges, so no frame's hot pixels set it (#2533).
+    # An explicit vmin=/vmax= wins on its own side.
+    from vaft.plot.color_limits import robust_limits
+
+    ranges = [r for r in (robust_limits(frame) for frame in frames) if r[0] is not None]
+    explicit = _explicit_colour_limits(options)
+    value_label = "Digital levels"
+    vmin = vmax = None
+    if ranges:
+        vmin = min(low for low, _ in ranges)
+        vmax = max(high for _, high in ranges)
+        if explicit["vmin"] is None or explicit["vmax"] is None:
+            value_label += f" ({_camera_range_note(explicit)}, widest frame)"
+    if explicit["vmin"] is not None:
+        vmin = float(explicit["vmin"])
+    if explicit["vmax"] is not None:
+        vmax = float(explicit["vmax"])
+    if vmin is not None and vmax is not None and not vmin < vmax:
+        raise ValueError(f"vmin must be below vmax; got {vmin!r}, {vmax!r}")
     return ImageSequence(
         frames=tuple(frames),
         time=np.asarray(times, dtype=float),
-        value_label="Digital levels",
+        value_label=value_label,
+        vmin=vmin, vmax=vmax,
     )
 
 
@@ -8123,16 +8469,22 @@ def _build_camera_visible_image_fluctuation(ods: Any, **options: Any) -> Image2D
     # narrower window whenever the record is shorter than the one asked for.
     fluctuation = subtract_temporal_background(cube, window_frames=window)
     channel_name = _camera_visible_channel_name(ods, channel)
+    # Two lines: one line is wider than a 1024-column frame's axes (#2533).
     title = options.get(
         "title",
-        f"{channel_name} frame {idx} @ t={resolved_time:.4f}s "
-        f"-- {window}-frame background removed",
+        f"{channel_name} frame {idx} @ t={resolved_time:.4f}s\n"
+        f"{window}-frame background removed",
+    )
+    values = fluctuation[idx - first]
+    vmin, vmax, value_label = _camera_colour_scale(
+        values, options, label="Digital levels, background removed", symmetric=True,
     )
     return Image2D(
-        values=fluctuation[idx - first],
-        value_label="Digital levels, background removed",
+        values=values,
+        value_label=value_label,
         title=title,
         cmap=options.get("cmap", "RdBu_r"),
+        vmin=vmin, vmax=vmax,
     )
 
 
@@ -10141,8 +10493,19 @@ def rational_surface_reads(name: str) -> tuple[str, ...]:
     return tuple(reads)
 
 
+#: Camera image plots whose builder takes an explicit colour range (#2533).
+CAMERA_COLOUR_LIMIT_PLOTS = frozenset({
+    "camera_visible_image", "camera_visible_image_frame", "camera_visible_image_efit_overlay",
+    "camera_visible_image_field_line", "camera_visible_image_vacuum_field_line",
+    "camera_visible_image_fluctuation", "camera_visible_animation_frames",
+})
+CAMERA_COLOUR_LIMIT_OPTIONS = ("vmin", "vmax")
+
+
 def declares_option(name: str, option: str) -> bool:
     """Whether plot ``name`` declares the declared-only ``option``."""
+    if option == "filedb_root":
+        return name in {"nbi_time_scope", "nbi_time_daq"}
     if option in RATIONAL_SURFACE_OPTIONS:
         return name in RATIONAL_SURFACE_PLOTS
     if option in MODE_OVERLAY_OPTIONS:
@@ -10159,6 +10522,8 @@ def declares_option(name: str, option: str) -> bool:
         return name in KINETIC_STATE_PLOTS
     if option in SEPARATRIX_BALANCE_OPTIONS:
         return name in SEPARATRIX_BALANCE_PLOTS
+    if option in CAMERA_COLOUR_LIMIT_OPTIONS:
+        return name in CAMERA_COLOUR_LIMIT_PLOTS
     if sequence_declaration_for(name, option) is not None:
         return True
     return choice_options_for(name, option) is not None
@@ -10839,7 +11204,7 @@ def _build_profile_1d(
                 x_values.append(float(np.asarray(x, dtype=float).ravel()[0]))
                 position = min(time_slice, y_flat.size - 1) if y_flat.size else 0
                 y_values.append(float(y_flat[position]) if y_flat.size else np.nan)
-                # The channel's stored uncertainty at the same sample (#2253):
+                # The channel's stored uncertainty at the same sample:
                 # <node>_error_upper, and _error_lower when stored beside it.
                 upper, lower = (
                     _array(ods, f"{recipe.y_path}_error_{side}".format(i=index))
@@ -11302,7 +11667,7 @@ def _mapped_field_values(ods: Any, recipe: FieldRecipe, spec: EquilibriumField, 
     edge = float(psi_1d[-1]) if edge is None else edge
     if axis == edge:
         return None
-    # The canonical flux-function projection (issue #2270); "edge" keeps the
+    # The canonical flux-function projection (psi_to_rz); "edge" keeps the
     # clamped profile everywhere and the view blanks beyond the boundary.
     from vaft.process.equilibrium import psi_to_rz
 
@@ -11588,7 +11953,7 @@ SPECTROGRAM_PARAMETERS: dict[str, tuple[str, ...]] = {
     "cwt": ("frequency_range", "n_frequencies"),
 }
 
-#: What a pixel of each method's map is (issue #2270 B5): the three transforms
+#: What a pixel of each method's map is: the three transforms
 #: are scaled differently, so the colour bar says which one it shows rather
 #: than one bare "Magnitude" for all three.
 SPECTROGRAM_VALUE_SCALES: dict[str, str] = {
@@ -11707,8 +12072,8 @@ def _spectrogram_result(
         nperseg = max(2, min(requested, int(values.size)))
         noverlap = options.get("noverlap")
         if noverlap is not None and not 0 <= int(noverlap) < requested:
-            # A named overlap the window cannot hold was clamped in silence
-            # (issue #2270 B5).
+            # A named overlap the window cannot hold is refused rather than
+            # silently clamped.
             raise ValueError(
                 f"noverlap must be 0 <= noverlap < nperseg ({requested} samples); got {noverlap!r}"
             )
@@ -11798,8 +12163,8 @@ def _build_spectrogram(
     time = _first_time(ods, recipe.time_paths, i=index)
     timed = time is not None and time.size == signal.size
     if not timed:
-        # Sample indices drawn as seconds and cycles per sample as Hz (issue
-        # #2270 B5): without a time base the axes need the caller's rate.
+        # Without a time base the axes need the caller's rate; otherwise sample
+        # indices would be drawn as seconds and cycles per sample as Hz.
         time = _untimed_axis(
             signal.size, options, " or ".join(path.format(i=index) for path in candidates)
         )
@@ -12070,7 +12435,7 @@ def _build_power_spectrum(
     from vaft.process.fluctuation import compute_psd, fit_power_law_spectrum
 
     # Spectrogram options the global schema accepts but a Welch PSD has no use
-    # for were dropped in silence (issue #2270 B5): refused by name instead.
+    # for are refused by name rather than dropped in silence.
     foreign = sorted(
         key for key in _SPECTROGRAM_ONLY_OPTIONS if options.get(key) is not None and options[key] is not False
     )
@@ -14893,7 +15258,7 @@ def _gpec_resonant_table(ods: Any, **options: Any) -> dict[str, Any]:
     if real is None or imaginary is None:
         raise ValueError(f"mhd_linear ODS carries a grid but no perturbed flux for n={n_tor}")
     field = np.asarray(real, dtype=float) + 1j * np.asarray(imaginary, dtype=float)
-    # The derivation itself is the process layer's (issue #2270); the view
+    # The derivation itself is the process layer's (resonant_table); the view
     # reads the IDS and the recorded geometry around it.
     rows = resonant_table(cell["psi_n"], cell["m"], field, surfaces, chi1=chi1, n_tor=n_tor)
     if not rows:

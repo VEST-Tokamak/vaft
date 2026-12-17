@@ -58,6 +58,19 @@ CONDA    = config.get("conda")                   # Conda environment to use
 RAW_CONFIG = config.get("raw", {})
 RAW_PREFLIGHT_CONFIG = RAW_CONFIG.get("preflight", {})
 DIAGNOSTICS_CONFIG = config.get("diagnostics", {})
+# FileDB legacy/barometry_pig: the in-situ Penning gauge archive (barometry.gauge.1).
+# Only the canonical FileDB layout has a legacy/ tree; `diagnostics.barometry_pig_root`
+# overrides it, and an empty value maps gauge.0 only.
+# Handed to rule generate_diagnostics_ods through the environment, not as a
+# param or input: a param would rerun every diagnostics product (and all that
+# depends on it) on the first run after this setting appeared or the root
+# moved.  A PIG upload is applied by pipeline 2's barometry update, and a
+# routine rebuild then keeps it.
+BAROMETRY_PIG_ROOT = str(
+    DIAGNOSTICS_CONFIG.get("barometry_pig_root")
+    or (f"{BASE_DIR}/legacy/barometry_pig" if PATHS.layout == FILEDB else "")
+)
+os.environ["VAFT_BAROMETRY_PIG_ROOT"] = BAROMETRY_PIG_ROOT
 IMPA_CONFIG = config.get("impa", {}) or {}
 EDDY_CONFIG = config.get("eddy", {})
 CONSTRAINTS_CONFIG = config.get("constraints", {})
@@ -69,8 +82,9 @@ EFIT_PRESET = EFIT_CONFIG.get("preset") or None
 if EFIT_PRESET:
     from vaft.code.efit import efit_preset as _efit_preset
     _efit_preset(EFIT_PRESET)
-# Current-ramp ladder (#2546): re-reconstruct the rise slices the default
-# loses with the RAMPUP_LADDER presets, per slice, and record which built each.
+# Ramp-up ladder (#2582/#2583): choose each slice's current model by the
+# time-monotone two-phase rule over the RAMPUP_LADDER presets and the default,
+# and record which built each.
 # Applies only when the primary configuration is the default.
 EFIT_RAMPUP_LADDER = bool(EFIT_CONFIG.get("rampup_ladder", False))
 # Per-era Green tables. `efit.table_dir` is the base table, and a shot of its
@@ -608,7 +622,11 @@ rule generate_diagnostics_ods:
         static=static_ods_for_shot
     output:
         ods=PATHS.shot_pattern("diagnostics_ods"),
-        manifest=PATHS.shot_pattern("diagnostics_manifest")
+        manifest=PATHS.shot_pattern("diagnostics_manifest"),
+        ec_power=(
+            [PATHS.shot_pattern("diagnostics_ec_power")] if DIAGNOSTICS_CONFIG.get("export_ec_power")
+            else []
+        )
     log:
         PATHS.shot_pattern("log", "generate_diagnostics_ods")
     params:
@@ -616,6 +634,11 @@ rule generate_diagnostics_ods:
         tend=DIAGNOSTICS_CONFIG.get("tend", 0.36),
         dt=DIAGNOSTICS_CONFIG.get("dt", 4e-5),
         run=DIAGNOSTICS_CONFIG.get("run", 1),
+        full_discharge=(
+            "--full-discharge-diagnostics" if DIAGNOSTICS_CONFIG.get("full_discharge_diagnostics")
+            else ""
+        ),
+        ec_power_option="--ec-power-output" if DIAGNOSTICS_CONFIG.get("export_ec_power") else "",
         vest_magnetics_processing=json.dumps(VEST_CONFIG.get("magnetics", {}).get("processing", {}))
     conda:
         CONDA if CONDA else None
@@ -633,6 +656,8 @@ rule generate_diagnostics_ods:
             --dt {params.dt} \
             --run {params.run} \
             --vest-magnetics-processing-json '{params.vest_magnetics_processing}' \
+            {params.full_discharge} \
+            {params.ec_power_option} {output.ec_power:q} \
             > {log} 2>&1
         """
 

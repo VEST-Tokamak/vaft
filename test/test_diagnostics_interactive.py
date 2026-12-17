@@ -180,7 +180,7 @@ def test_the_omas_entry_point_is_the_interactive_overview(sample):
 
 def test_the_imas_twins_offer_what_omas_offers(sample):
     imas = pytest.importorskip("imas")
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     result = vaft.imas.plot_diagnostics_time_interactive(entry, backend="none")
     assert [c.name for c in result.controls] == ["members", "selection", "x", "synthetic", "orientation", "validity", "theme"]
     assert result.axes.shape == (5,)
@@ -197,7 +197,7 @@ def test_omas_and_imas_agree_with_members(sample):
     imas = pytest.importorskip("imas")
     from vaft.imas.entries import normalize_entries as imas_entries
 
-    entry = imas.DBEntry(str(vaft.data.data_path("samples/39915/imas.nc")), "r", dd_version="3.41.0")
+    entry = imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
     options = dict(members=["flux_loop_time_flux", "b_field_probe_time_field"], selection="all")
     left = build_model(NAME, normalize_entries(sample), **options)
     right = build_model(NAME, imas_entries(entry), **options)

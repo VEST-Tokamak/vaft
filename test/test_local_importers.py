@@ -9,7 +9,6 @@ import vaft.database._local as _local_io
 DATA = Path(__file__).resolve().parents[1] / "vaft" / "data"
 GFILE = DATA / "efit" / "g039915.00317"
 GFILES = [DATA / "efit" / "g039915.00317", DATA / "efit" / "g039915.00319"]
-IMAS_NC = DATA / "samples" / "39915" / "imas.nc"
 
 
 def test_omas_load_detects_single_and_multiple_geqdsk():
@@ -121,7 +120,7 @@ def test_the_hdf5_spelling_is_written_by_the_hdf5_writer(tmp_path):
 
 
 def test_imas_handle_detects_netcdf_and_converts_omas_source(tmp_path):
-    with vaft.imas.load(IMAS_NC) as handle:
+    with vaft.imas.load(vaft.data.sample_file(39915, "imas.nc")) as handle:
         assert handle.info.format == "imas_netcdf"
         assert "equilibrium" in handle.ids
         assert "equilibrium" in handle.info.available_ids
@@ -155,6 +154,35 @@ def test_imas_hdf5_round_trip(tmp_path):
     vaft.imas.save(native, native_target, occurrence=2)
     with vaft.imas.load(native_target) as handle:
         assert type(handle.get("equilibrium", occurrence=2)).__name__ == "IDSToplevel"
+
+
+def test_imas_hdf5_discovers_nonzero_occurrence(tmp_path):
+    import imas
+
+    top = imas.IDSFactory("3.41.0").new("equilibrium")
+    top.ids_properties.homogeneous_time = 1
+    top.time = [0.25]
+    target = tmp_path / "entry"
+    vaft.imas.save(top, target, occurrence=2, imas_version="3.41.0")
+
+    with vaft.imas.load(target, imas_version="3.41.0") as handle:
+        assert handle.ids == handle.info.available_ids == ("equilibrium",)
+        entry = vaft.imas.IDSEntry(handle, occurrence=2)
+        assert list(entry.toplevel("equilibrium").time) == [0.25]
+        assert vaft.imas.IDSEntry(handle).toplevel("equilibrium") is None
+
+
+def test_imas_hdf5_mixed_occurrence_keys():
+    # An exact DD name takes precedence even if it looks like an occurrence.
+    known = {"equilibrium", "core_profiles", "core_profiles_3"}
+    unchanged = ("equilibrium_-1", "equilibrium_0", "equilibrium_2a", "unknown_2")
+    keys = ("equilibrium_2", "equilibrium", "core_profiles_12", "core_profiles_3")
+    assert _local_io._hdf5_ids_names(unchanged + keys, known) == (
+        "core_profiles",
+        "core_profiles_3",
+        "equilibrium",
+        *unchanged,
+    )
 
 
 def test_imas_netcdf_save_round_trip(tmp_path):
@@ -203,7 +231,8 @@ def test_partial_entry_reclaims_its_scratch_tree_when_staging_fails(monkeypatch)
     without that safety net a mid-loop copy failure would leak megabytes of
     staged IDS images for the life of the machine.
     """
-    images = [IMAS_NC.with_name("magnetics.h5"), IMAS_NC.with_name("wall.h5")]
+    # Never read: copy2 fails before the first file is touched.
+    images = [DATA / "staged" / "magnetics.h5", DATA / "staged" / "wall.h5"]
 
     def explode(*_args, **_kwargs):
         raise OSError("staging device is full")
@@ -215,10 +244,119 @@ def test_partial_entry_reclaims_its_scratch_tree_when_staging_fails(monkeypatch)
     assert _scratch_count("vaft-local-imas-") == before
 
 
+@pytest.fixture
+def fake_imas_handle(tmp_path, monkeypatch):
+    import sys
+    import tempfile
+    from functools import partial
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    from vaft.imas import omas_imas
+
+    source = tmp_path / "source.json"
+    source.write_text("{}")
+    handle = _local_io.open_imas(source, imas_version="3.41.0")
+    monkeypatch.setattr(_local_io, "load_ods", lambda *a, **kw: ({}, None))
+    monkeypatch.setattr(omas_imas, "save_omas_imas", lambda *a, **kw: None)
+    local_tempfile = SimpleNamespace(mkdtemp=partial(tempfile.mkdtemp, dir=tmp_path))
+    monkeypatch.setattr(_local_io, "tempfile", local_tempfile)
+    backend = MagicMock()
+    monkeypatch.setitem(sys.modules, "imas", backend)
+    entry = backend.DBEntry.return_value
+    entry.__exit__.side_effect = OSError("backend exit failed")
+    return handle, entry
+
+
+@pytest.mark.parametrize("explicit", [True, False], ids=["close", "clean-context"])
+def test_imas_handle_failed_exit_detaches_once_and_reopens(fake_imas_handle, explicit):
+    handle, entry = fake_imas_handle
+    handle.open()
+    scratch = handle._temporary
+    assert scratch.is_dir()
+
+    def fail_exit(*args):
+        assert handle._entry is handle._temporary is None
+        assert scratch.is_dir()
+        raise OSError("backend exit failed")
+
+    entry.__exit__.side_effect = fail_exit
+    with pytest.raises(OSError, match="backend exit failed"):
+        if explicit:
+            handle.close()
+        else:
+            with handle:
+                pass
+    assert not scratch.exists()
+    handle.close()
+    entry.__exit__.assert_called_once_with(None, None, None)
+
+    entry.__exit__.side_effect = None
+    with handle:
+        reopened = handle._temporary
+        assert reopened.is_dir() and reopened != scratch
+    assert not reopened.exists()
+    assert entry.__enter__.call_count == entry.__exit__.call_count == 2
+
+
+@pytest.mark.parametrize("stage", ["open", "body"])
+@pytest.mark.parametrize("error", [RuntimeError, KeyboardInterrupt])
+def test_imas_handle_failed_exit_preserves_primary(fake_imas_handle, tmp_path, stage, error):
+    handle, entry = fake_imas_handle
+    primary = error("primary failure")
+
+    def fail():
+        assert handle._temporary.is_dir()
+        raise primary
+
+    if stage == "open":
+        entry.__enter__.side_effect = fail
+    with pytest.raises(error) as caught, handle:
+        assert stage == "body"
+        fail()
+    assert caught.value is primary
+    assert caught.traceback[-1].name == "fail"
+    assert handle._entry is handle._temporary is None
+    assert not list(tmp_path.glob("vaft-imas-handle-*"))
+    handle.close()
+    entry.__exit__.assert_called_once_with(None, None, None)
+
+
+@pytest.mark.parametrize("stage", ["open", "body"])
+@pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit])
+def test_imas_handle_propagates_cleanup_interrupt(
+    fake_imas_handle, tmp_path, stage, interrupt
+):
+    handle, entry = fake_imas_handle
+    entry.__exit__.side_effect = interrupt("cleanup interrupted")
+    if stage == "open":
+        entry.__enter__.side_effect = RuntimeError("open failed")
+    with pytest.raises(interrupt, match="cleanup interrupted"), handle:
+        raise RuntimeError("body failed")
+    assert handle._entry is handle._temporary is None
+    assert not list(tmp_path.glob("vaft-imas-handle-*"))
+    entry.__exit__.assert_called_once_with(None, None, None)
+
+
+def test_imas_handle_failed_exit_survives_removal_error(fake_imas_handle, monkeypatch):
+    from unittest.mock import Mock
+
+    handle, entry = fake_imas_handle
+    handle.open()
+    scratch = handle._temporary
+    remove = Mock(side_effect=OSError("removal failed"))
+    monkeypatch.setattr(_local_io, "remove_directory", remove)
+    with pytest.raises(OSError, match="backend exit failed"):
+        handle.close()
+    handle.close()
+    entry.__exit__.assert_called_once_with(None, None, None)
+    remove.assert_called_once_with(scratch)
+
+
 def test_imas_handle_reclaims_its_scratch_tree_when_open_fails(monkeypatch):
     """`__enter__` raising means `__exit__` never runs, so open() must clean up."""
     handle = _local_io.open_imas(
-        DATA / "samples" / "39915" / "omas.json.gz", imas_version="3.41.0"
+        vaft.data.sample_file(39915, "omas.json.gz"), imas_version="3.41.0"
     )
 
     def explode(*_args, **_kwargs):

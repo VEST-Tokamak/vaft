@@ -19,7 +19,9 @@ except ImportError:
 
 ION_METADATA = {
     "C3+": {"a": 12, "z_ion": 3, "z_n": 6},
+    "C2+": {"a": 12, "z_ion": 2, "z_n": 6},
     "O2+": {"a": 16, "z_ion": 2, "z_n": 8},
+    "O+": {"a": 16, "z_ion": 1, "z_n": 8},
 }
 MODE_ALIASES = {
     "ces": "ces",
@@ -92,14 +94,18 @@ def _resolve_mode(options: str) -> str:
 def read_doppler_single(ods: Any, shotnumber: int, data_root: str | Path | None = None) -> None:
     pd = _require_pandas()
     filename = resolve_data_root(data_root) / "ion_doppler_spectroscophy" / f"{shotnumber}.csv"
+    df = pd.read_excel(filename, engine="xlrd")
 
     set_path(ods, "charge_exchange.channel.0.name", "Ion Doppler Spectroscopy")
-    _set_ion_metadata(ods, "charge_exchange.channel.0.ion.0", "C3+")
-    _set_ion_metadata(ods, "charge_exchange.channel.0.ion.1", "O2+")
+    # The fit tables identify C III and O II in the intensity headers.
+    # Other headers retain the historical mapping.
+    carbon = "C2+" if str(df.columns[2]).startswith("C III ") else "C3+"
+    oxygen = "O+" if str(df.columns[8]).startswith("O II ") else "O2+"
+    _set_ion_metadata(ods, "charge_exchange.channel.0.ion.0", carbon)
+    _set_ion_metadata(ods, "charge_exchange.channel.0.ion.1", oxygen)
     set_path(ods, "charge_exchange.channel.0.position.r.data", 0.39)
     set_path(ods, "charge_exchange.channel.0.position.phi.data", port_phi(ION_DOPPLER_PORT))
 
-    df = pd.read_excel(filename, engine="xlrd")
     # Keep charge_exchange.time in seconds for process/plot consistency.
     set_path(ods, "charge_exchange.time", np.array(df["Time [ms]"]) / 1e3)
     set_path(

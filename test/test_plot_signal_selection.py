@@ -31,7 +31,7 @@ from vaft.plot.selection import ACTIVE, ALL, PRESETS, SIGNAL_PRESETS, VALID
 def sample():
     with contextlib.redirect_stderr(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        return vaft.omas.load(str(vaft.data.data_path("samples/39915/omas.json.gz")))
+        return vaft.omas.load(str(vaft.data.sample_file(39915, "omas.json.gz")))
 
 
 def _three_probes():

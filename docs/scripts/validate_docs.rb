@@ -584,6 +584,37 @@ if plot_snapshot
     end
   end
 end
+# The discovery gallery (#2486) is a projection of the two catalogs above:
+# the built JSON must hold exactly one row per catalog object, unique, and every
+# preview it names must be a built file.  Search and facets are tested in the
+# browser (tests/visual/gallery.spec.js).
+{ "plot" => [plot_snapshot, "plots", "/reference/plot/"],
+  "diagram" => [diagram_snapshot, "builders", "/reference/diagram/"] }.each do |kind, (snapshot, key, page)|
+  next unless snapshot && (ROOT / "_data" / "gallery_projection.yml").file?
+  built = output_path("#{BASEURL}/assets/gallery/#{kind}.json")
+  if built.nil?
+    errors << "gallery #{kind}: assets/gallery/#{kind}.json was not built"
+    next
+  end
+  gallery = JSON.parse(built.read)
+  if gallery.nil? || !gallery["items"].is_a?(Array)
+    errors << "gallery #{kind}: built JSON holds no items"
+    next
+  end
+  ids = gallery["items"].map { |item| item["id"] }
+  errors << "gallery #{kind}: duplicate ids" unless ids.uniq.size == ids.size
+  expected = snapshot.fetch(key, []).map { |item| item["name"] }
+  errors << "gallery #{kind}: ids differ from the catalog (#{(expected - ids).first(3).join(', ')} | #{(ids - expected).first(3).join(', ')})" unless ids.sort == expected.sort
+  gallery["items"].each do |item|
+    src = item.dig("preview", "src")
+    next if src.to_s.empty?
+    errors << "gallery #{kind} #{item['id']}: preview #{src} is not built" unless output_path("#{BASEURL}/#{src}")
+  end
+  page_html = output_path("#{BASEURL}#{page}")
+  if page_html && Nokogiri::HTML(page_html.read).at_css("[data-vaft-gallery=\"#{kind}\"]").nil?
+    errors << "gallery #{kind}: #{page} does not mount the gallery"
+  end
+end
 if api_snapshot
   entries_by_page = api_snapshot.fetch("entries", []).group_by { |item| item["page"] }
   api_snapshot.fetch("pages", []).each do |page|

@@ -171,10 +171,7 @@ def test_the_core_profile_psi_grid_is_the_equilibrium_s_own_weber(tmp_path):
     """
     from vaft.omas.sample import sample_ods
 
-    try:
-        source = sample_ods(48224)
-    except FileNotFoundError:
-        pytest.skip("the 48224 sample is repository-only")
+    source = sample_ods(48224)
     product = tmp_path / "48224.json"
     source.save(str(product))
 
@@ -280,7 +277,8 @@ def _stage_inputs(tmp_path, monkeypatch, outcomes, slice_presets=None):
 
     monkeypatch.setattr(kinetic, "run_kinetic_chain", fake_chain)
     kwargs = dict(shot=39915, stage="electron_efit", core_profiles_product=paths["core_profiles"],
-                  constraints_product=paths["constraints"], efit_product=paths["efit"], workdir=tmp_path / "work")
+                  constraints_product=paths["constraints"], efit_product=paths["efit"], workdir=tmp_path / "work",
+                  kinetic_basis="magnetic")
     _stage_inputs.presets = presets
     return kwargs, tried
 

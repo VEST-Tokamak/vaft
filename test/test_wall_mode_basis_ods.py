@@ -143,10 +143,7 @@ def test_41672_shipped_em_coupling_is_symmetric_and_builds_without_remap():
     import vaft
     import vaft.omas
 
-    try:
-        path = vaft.data.sample(41672, "imas")
-    except (ValueError, FileNotFoundError):
-        pytest.skip("sample 41672 is not available in this checkout")
+    path = vaft.data.sample(41672, "imas")
     ods = vaft.omas.load(path)
     M = np.asarray(ods["em_coupling.mutual_passive_passive"], dtype=float)
     assert float(np.max(np.abs(M - M.T)) / np.max(np.abs(M))) == 0.0

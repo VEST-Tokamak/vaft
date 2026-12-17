@@ -23,7 +23,8 @@ from vaft.database.sources import STAGE_REPLICATION
 from vaft.process.signal_processing import SignalRepairError
 from vaft.database._local import load_ods
 from vaft.machine_mapping.barometry import barometry
-from vaft.machine_mapping.ec_launchers import ec_launchers
+from vaft.machine_mapping.ec_launchers import ec_launchers, vest_ec_directional_power
+from vaft.machine_mapping.gas_injection import gas_injection_static
 from vaft.machine_mapping.dataset_description import dataset_description
 from vaft.machine_mapping.em_coupling import DEFAULT_VERSIONED_COUPLING, em_coupling
 from vaft.machine_mapping.effective_config import vest_configuration_record
@@ -188,6 +189,7 @@ def build_static_ods(machine_version: str) -> tuple[ODS, dict[str, Any]]:
     # rather than copying it.
     vfit_magnetics_static(ods)
     vfit_tf_static(ods)
+    gas_injection_static(ods)
     ods["wall.ids_properties.comment"] = (
         f"VEST static wall; machine era {era.name}"
     )
@@ -223,6 +225,7 @@ def build_static_ods(machine_version: str) -> tuple[ODS, dict[str, Any]]:
             "em_coupling",
             "magnetics",
             "tf",
+            "gas_injection",
         ],
         "input": {
             "static_geometry": {
@@ -647,6 +650,7 @@ def _validate_diagnostics_time_coordinates(
         "native_mirnov": native_time_metadata,
         "native_flux_loop_voltage": native_flux_loop_metadata,
         "default_policy": default_policy.name,
+        "component_policies": {name: policy.name for name, policy in sorted(policies.items())},
         "policies": {
             name: {"tstart": window.tstart, "tend": window.tend, "dt": window.dt}
             for name, window in sorted(policies.windows.items())
@@ -1014,6 +1018,8 @@ def build_diagnostics_ods(
     run: int = 1,
     vest_magnetics_processing: dict[str, Any] | None = None,
     time_policies: Mapping[str, Any] | None = None,
+    barometry_pig_root: str | Path | None = None,
+    full_discharge_diagnostics: bool = False,
 ) -> tuple[ODS, dict[str, Any]]:
     """Build independent diagnostic IDSs without losing valid siblings.
 
@@ -1023,7 +1029,13 @@ def build_diagnostics_ods(
     for it.  Components whose physics spans the whole discharge -- TF,
     barometry, and EC power (``ec_launchers``) -- follow their own
     configured window instead, so the product carries more than one temporal
-    coverage.  ``time_policies`` overrides the whole policy document.
+    coverage. ``full_discharge_diagnostics`` also widens magnetics, filterscope,
+    and Langmuir probes for preionization studies. ``time_policies`` can override
+    that selection or retune its windows.
+
+    ``barometry_pig_root`` is the FileDB ``legacy/barometry_pig`` tree.  A shot
+    archived there also gets the in-situ Penning gauge as ``barometry.gauge.1``;
+    unset, or with nothing archived for the shot, barometry is gauge.0 only.
     """
     raw_path = Path(raw_source)
     static_path = Path(static_ods)
@@ -1036,6 +1048,7 @@ def build_diagnostics_ods(
     policies = resolve_diagnostics_time_policies(
         analysis_override={"tstart": tstart, "tend": tend, "dt": dt},
         overrides=time_policies,
+        full_discharge_diagnostics=full_discharge_diagnostics,
     )
     # `tstart`/`tend`/`dt` may be unset; report what was actually applied.
     analysis = policies.default
@@ -1173,27 +1186,40 @@ def build_diagnostics_ods(
             uv_policy.dt,
             raw_source=raw_path,
             target_time=policy_grid("spectrometer_uv"),
+            clip_to_source=uv_policy.name == "full_discharge",
         ),
     )
-    grids["spectrometer_uv"] = policy_grid("spectrometer_uv")
+    record_realized_grid("spectrometer_uv", "spectrometer_uv", "spectrometer_uv.time")
     # barometry and tf follow the full-discharge policy: the prefill history
     # before breakdown and the TF ramp-up/ramp-down are physical information
     # that the short analysis window would crop away.  They are given no
     # explicit target axis so the mapper clips their window to whatever the
     # source actually recorded instead of extrapolating past it.
     barometry_policy = policies["barometry"]
-    run_component(
-        "barometry",
-        ("barometry",),
-        lambda component: barometry(
+    # gauge.1 is the in-situ Penning gauge, archived only for the shots it was
+    # recorded on; `pig_summary` stays None when nothing is archived. Its own
+    # sample times are kept, so only gauge.0 follows the barometry grid.
+    pig_summary: dict[str, Any] | None = None
+    main_gauge_quality: dict[str, Any] = {}
+
+    def map_barometry(component: ODS) -> None:
+        nonlocal pig_summary
+        pig_summary = barometry(
             component,
             shot,
             barometry_policy.tstart,
             barometry_policy.tend,
             barometry_policy.dt,
             raw_source=raw_path,
-        ),
-    )
+            pig_data_root=barometry_pig_root,
+            main_gauge_quality=main_gauge_quality,
+        )
+
+    run_component("barometry", ("barometry",), map_barometry)
+    if main_gauge_quality:
+        statuses["barometry"].update(status="partial", main_gauge=main_gauge_quality)
+    if pig_summary is not None and statuses["barometry"]["status"] != "unavailable":
+        statuses["barometry"]["pig"] = pig_summary
     record_realized_grid("barometry", "barometry", "barometry.gauge.0.pressure.time")
     # EC power is full-discharge for the same reason: the ECH
     # pulse precedes breakdown and outlasts the analysis window.  The component
@@ -1240,7 +1266,22 @@ def build_diagnostics_ods(
             "unfiltered": langmuir_unfiltered,
         },
     )
-    grids["langmuir_probes"] = policy_grid("langmuir_probes")
+    langmuir_axes: dict[str, np.ndarray] = {}
+    if path_exists(ods, "langmuir_probes.embedded"):
+        for index in range(len(ods["langmuir_probes.embedded"])):
+            prefix = f"langmuir_probes.embedded.{index}"
+            name = str(ods[f"{prefix}.identifier"])
+            axis = np.asarray(ods[f"{prefix}.time"], dtype=float)
+            _validate_realized_axis(name, axis, langmuir_policy)
+            langmuir_axes[name] = axis
+    if langmuir_axes:
+        grids["langmuir_probes"] = max(langmuir_axes.values(), key=len)
+    elif statuses["langmuir_probes"]["status"] != "unavailable":
+        # Static setup alone is not an acquired trace or a realized time axis.
+        statuses["langmuir_probes"].update(
+            status="unavailable", optional=True,
+            reason="No probe assembly has samples in the requested window",
+        )
     tf_policy = policies["tf"]
     # Filled by the mapper: the TF-current acquisition excursions it replaced
     # so the manifest's `repaired` says what `tf.coil.0.current` no
@@ -1314,13 +1355,14 @@ def build_diagnostics_ods(
                 raw_source=raw_path,
                 target_time=policy_grid("magnetics"),
                 acquisition_report=magnetics_acquisition,
+                clip_to_source=magnetics_policy.name == "full_discharge",
             ) or {}),
         ),
         processing="VestMagneticsProcessingConfig",
         component_status="partial" if missing_magnetics_channels else "success",
         missing_channels=missing_magnetics_channels,
     )
-    grids["magnetics"] = policy_grid("magnetics")
+    record_realized_grid("magnetics", "magnetics", "magnetics.time")
     if magnetics_acquisition:
         # Report-only: a deviation is recorded, the processing is unchanged.
         statuses["magnetics"]["acquisition"] = summarize_sample_rate_checks(magnetics_acquisition)
@@ -1349,6 +1391,10 @@ def build_diagnostics_ods(
         != "unavailable"
     }
     time_grid = _validate_diagnostics_time_coordinates(ods, grids, policies=policies)
+    if langmuir_axes:
+        time_grid["langmuir_probe_axes"] = {
+            name: _realized_window(axis) for name, axis in langmuir_axes.items()
+        }
 
     # Magnetics signal quality, projected into the native IDS
     # validity nodes so every downstream stage reads one answer instead of
@@ -1412,6 +1458,7 @@ def build_diagnostics_ods(
                 json.dumps(magnetics_resolution.provenance, default=str)
             ),
             "time_policies": time_policies or {},
+            "full_discharge_diagnostics": full_discharge_diagnostics,
             # Effective vest.yaml configuration per diagnostic, its fingerprint,
             # the vest.yaml sha256 and the vaft version.
             "vest_configuration": vest_configuration_record(
@@ -1440,10 +1487,13 @@ def build_diagnostics_ods(
             ),
             "repaired": tf_repaired,
             "disabled": _disabled_pf_coils(shot),
-            "rejected": [],
+            "rejected": ["barometry:gauge.0"] if main_gauge_quality else [],
             "unavailable": unavailable,
         },
     }
+    if pig_summary is not None and pig_summary.get("status") == "success":
+        # The archived PIG file is an input of this product like the raw dump.
+        manifest["input"]["barometry_pig_sha256"] = pig_summary["sha256"]
     return ods, manifest
 
 
@@ -2535,7 +2585,7 @@ def _append_record_fields(
 def _volume_weights_on_grid(solution: ODS, index: int, rho: np.ndarray) -> np.ndarray | None:
     """``dV`` per ``rho_tor_norm`` point from the equilibrium's own ``V(rho)`` at ``index``.
 
-    :func:`vaft.process.profile.equilibrium_volume_weights` (issue #2270):
+    :func:`vaft.process.profile.equilibrium_volume_weights`:
     the composition normalisation is an ``n_e dV`` mean, so it needs the volume
     element of the surface each point sits on; ``None`` when the slice cannot
     weight the grid, and the composition then uses its stated stand-in.
@@ -2864,7 +2914,8 @@ def _magnetic_efit_lineage(efit_product: str | Path) -> str | None:
 
 
 #: What :func:`build_ti_inferred_ods` writes: the partition point by point, or one
-#: smooth ``T_i/T_e(rho)`` fitted to it (#1842 ``inferred_profile``).
+#: smooth ``T_i/T_e(rho)`` fitted to it (the same fit as the kinetic-state
+#: stages' ``ion_temperature="inferred_profile"`` mode).
 TI_INFERRED_FORMS = ("pointwise", "profile")
 
 #: Thomson channels assumed independent when a product carries no channel list.
@@ -2981,7 +3032,8 @@ def build_ti_inferred_ods(
     ``"profile"`` smooths the significant points into one ``T_i/T_e(rho)``
     polynomial of order 0-2 chosen by BIC
     (:func:`vaft.process.kinetic_closure.fit_ti_te_ratio_profile`, the
-    ``inferred_profile`` mode of #1842) and writes ``T_i = ratio * T_e`` on the
+    estimator behind ``ion_temperature="inferred_profile"`` in
+    :mod:`vaft.omas.kinetic_state_inference`) and writes ``T_i = ratio * T_e`` on the
     whole grid, with ``method=equilibrium_pressure_partition_profile`` and the
     order, coefficients and fitted span in the record.  Outside that span the
     ratio is extrapolated, and the record says so.
@@ -3613,7 +3665,8 @@ def _ion_density_ratio_function(
 
 
 def kinetic_efit_parameters(
-    stage: str, efit_preset: str | None, dilution: Mapping[str, Any] | None = None
+    stage: str, efit_preset: str | None, dilution: Mapping[str, Any] | None = None,
+    basis: Mapping[str, Any] | None = None,
 ) -> str:
     """The ``equilibrium.code.parameters`` payload of a kinetic EFIT product.
 
@@ -3627,6 +3680,10 @@ def kinetic_efit_parameters(
     ``dilution`` is the record of the ion-density correction the pressure
     constraint was built with (:func:`_ion_density_ratio_function`), so a
     reader can tell ``n_i = n_e`` from a diluted composition.
+
+    ``basis`` is the kinetic basis rule's summary (#2583 section 2): the
+    magnetic slice's preset, the kinetic preset chosen, its unconstrained
+    twin's verdict and the flags (``fallback``, ``review``).
     """
     from vaft.code.efit.presets import DEFAULT_PRESET
     from vaft.code.efit.presets import efit_preset as _efit_preset
@@ -3639,6 +3696,7 @@ def kinetic_efit_parameters(
             "kinetic_efit": {
                 "stage": stage, "efit_preset": record,
                 **({"dilution": dict(dilution)} if dilution is not None else {}),
+                **({"kinetic_basis": dict(basis)} if basis is not None else {}),
             },
             "uncertainty_model": scientific.constraints.uncertainty_mode,
         },
@@ -3694,6 +3752,22 @@ def magnetic_slice_preset(solution: Any, time_ms: float, tolerance_ms: float = 0
     except AttributeError:  # a provenance that is not a mapping records no preset
         return None
     return str(name) if isinstance(name, str) and name else None
+
+
+#: How the kinetic stage chooses its base k-file's current model: ``ladder``
+#: (default since 2026-12-04, #2583) tries the kinetic basis rule per slice;
+#: ``magnetic`` runs once on the stage preset or the magnetic slice's kinetic base.
+KINETIC_BASES = ("ladder", "magnetic")
+
+
+def _boundary_rout_m(geq: Any) -> float | None:
+    """max R of the LCFS of a g-file mapping, or None."""
+    try:
+        values = np.asarray(geq["RBBBS"], dtype=float)
+    except Exception:  # noqa: BLE001 - no boundary, no guard
+        return None
+    values = values[np.isfinite(values)]
+    return float(values.max()) if values.size else None
 
 
 def kinetic_base_for_slice(configured: str | None, magnetic: str | None) -> tuple[str | None, str]:
@@ -3799,6 +3873,7 @@ def build_kinetic_efit_ods(
     run: int = 1,
     efit_preset: str | None = None,
     dilution: str = "species",
+    kinetic_basis: str = "ladder",
 ) -> tuple[ODS, dict[str, Any]]:
     """Reconstruct a kinetic-pressure equilibrium from products already on disk.
 
@@ -3829,8 +3904,18 @@ def build_kinetic_efit_ods(
     composition falls back to ``n_i = n_e`` and the manifest says why.
     ``"none"`` is the legacy pressure.  Read the composed product
     (``composition``) to get the dilution; the measured one has none to apply.
+
+    ``kinetic_basis="ladder"`` (default, #2583 section 2) chooses the current
+    model per slice by the kinetic basis rule
+    (:func:`vaft.code.efit.kinetic.run_kinetic_basis_ladder`): (3,2) -> H2-wide
+    -> H2-thin -> STD, then H1-wide -> H1-thin flagged ``fallback``, each judged
+    with the ramp-up ladder's acceptance, independently of the magnetic slice's
+    preset.  ``"magnetic"`` is the earlier behaviour: one run on ``efit_preset``
+    (or the magnetic slice's kinetic base, :func:`kinetic_base_for_slice`).
+    ``efit_preset`` is only read with ``"magnetic"``.
     """
-    from vaft.code.efit.kinetic import KineticEFITConfig, run_kinetic_chain
+    from vaft.code.efit import kinetic as _kinetic
+    from vaft.code.efit.kinetic import KineticEFITConfig
     from vaft.data.eqdsk import from_equilibrium, to_omas
     from vaft.process.equilibrium import as_equilibrium
 
@@ -3838,6 +3923,17 @@ def build_kinetic_efit_ods(
         raise ValueError(f"stage must be electron_efit or kinetic_efit; got {stage!r}")
     if dilution not in KINETIC_DILUTIONS:
         raise ValueError(f"dilution must be one of {KINETIC_DILUTIONS}, got {dilution!r}")
+    if kinetic_basis not in KINETIC_BASES:
+        raise ValueError(f"kinetic_basis must be one of {KINETIC_BASES}, got {kinetic_basis!r}")
+    if kinetic_basis == "ladder" and encoding != "raw6":
+        # The rule's pressure floor is the raw6 edge anchor's SIGPRE; it was
+        # decided on raw6 only (#2583 section 2.3).
+        raise ValueError(f"kinetic_basis='ladder' needs encoding='raw6' (its edge anchor sets the pressure floor), "
+                         f"got {encoding!r}; use kinetic_basis='magnetic' for other encodings")
+    if kinetic_basis == "ladder" and efit_preset:
+        raise ValueError(
+            f"efit_preset {efit_preset!r} names one base preset, but kinetic_basis='ladder' chooses the basis "
+            "per slice; use kinetic_basis='magnetic' to run on a named preset")
 
     shot = int(shot)
     era = machine_era_for_shot(shot)
@@ -3849,6 +3945,7 @@ def build_kinetic_efit_ods(
     }
     manifest["configuration"]["encoding"] = encoding
     manifest["configuration"]["dilution"] = dilution
+    manifest["configuration"]["kinetic_basis_rule"] = kinetic_basis
     # Always: a product names the configuration that built it, the default
     # included (DEFAULT_PRESET when none was named).
     from vaft.code.efit.presets import DEFAULT_PRESET
@@ -3973,7 +4070,7 @@ def build_kinetic_efit_ods(
             # Nothing from a previous attempt may describe this one.
             for key in ("reconstruction", "traceback", "error"):
                 manifest.pop(key, None)
-            for key in ("magnetic_efit_preset", "efit_preset_reason"):
+            for key in ("magnetic_efit_preset", "efit_preset_reason", "kinetic_basis"):
                 manifest["configuration"].pop(key, None)
             manifest["configuration"]["efit_preset"] = stage_preset_record
             time_index = int(np.argmin(np.abs(eq_times - float(time_ms))))
@@ -4006,20 +4103,24 @@ def build_kinetic_efit_ods(
                 record(time_ms, status="unavailable", reason=message)
                 continue
 
-            # The base k-file's current model follows the magnetic slice (#2546 §7b).
             magnetic_preset = magnetic_slice_preset(
                 solution, float(eq_times[time_index]), equilibrium_tolerance_ms)
             manifest["configuration"]["magnetic_efit_preset"] = magnetic_preset
-            try:
-                base_preset, base_reason = kinetic_base_for_slice(efit_preset, magnetic_preset)
-                manifest["configuration"]["efit_preset"] = _efit_preset(base_preset or DEFAULT_PRESET).record()
-            except ValueError as error:  # a preset this vaft does not know: the slice's, not the stage's
-                message = f"no kinetic base for the magnetic slice: {error}"
-                if not retry:
-                    return unavailable(message)
-                manifest["status"], manifest["error"] = "unavailable", message
-                record(time_ms, status="unavailable", reason=message)
-                continue
+            if kinetic_basis == "ladder":
+                # The basis is chosen per slice below (#2583 section 2), not inherited.
+                base_preset, base_reason = None, "kinetic basis rule"
+            else:
+                # The base k-file's current model follows the magnetic slice (#2546 §7b).
+                try:
+                    base_preset, base_reason = kinetic_base_for_slice(efit_preset, magnetic_preset)
+                    manifest["configuration"]["efit_preset"] = _efit_preset(base_preset or DEFAULT_PRESET).record()
+                except ValueError as error:  # a preset this vaft does not know: the slice's, not the stage's
+                    message = f"no kinetic base for the magnetic slice: {error}"
+                    if not retry:
+                        return unavailable(message)
+                    manifest["status"], manifest["error"] = "unavailable", message
+                    record(time_ms, status="unavailable", reason=message)
+                    continue
             manifest["configuration"]["efit_preset_reason"] = base_reason
 
             if dilution == "species":
@@ -4039,8 +4140,29 @@ def build_kinetic_efit_ods(
                 efit_preset=base_preset,
                 ion_density_ratio=ion_density_ratio,
             )
+            basis_summary = None
             try:
-                chain = run_kinetic_chain(ods, geq, float(time_ms), efit_config=config)
+                if kinetic_basis == "ladder":
+                    chain = _kinetic.run_kinetic_basis_ladder(
+                        ods, geq, float(time_ms), efit_config=config, magnetic_rout_m=_boundary_rout_m(geq))
+                    basis = chain["basis"]
+                    base_preset = basis.get("preset")
+                    basis_summary = {
+                        "version": basis.get("version"),
+                        # None: the magnetic slice records no preset (not "it was the default").
+                        "magnetic_preset": magnetic_preset,
+                        "kinetic_preset": base_preset,
+                        "twin": basis.get("twin"),
+                        "flags": list(basis.get("flags", [])),
+                        "rout_m": basis.get("rout_m"),
+                        "magnetic_rout_m": basis.get("magnetic_rout_m"),
+                        "pressure_floor_pa": basis.get("pressure_floor_pa"),
+                    }
+                    manifest["configuration"]["kinetic_basis"] = basis
+                    manifest["configuration"]["efit_preset"] = (
+                        _efit_preset(base_preset).record() if base_preset else None)
+                else:
+                    chain = _kinetic.run_kinetic_chain(ods, geq, float(time_ms), efit_config=config)
             except Exception as error:  # noqa: BLE001 - recorded, one shot cannot fail a run
                 manifest["status"] = "failed"
                 manifest["error"] = f"{type(error).__name__}: {error}"
@@ -4068,7 +4190,8 @@ def build_kinetic_efit_ods(
             else:
                 verdict = "success"
             record(time_ms, **{**manifest["reconstruction"], "status": verdict,
-                               "efit_preset": base_preset or DEFAULT_PRESET})
+                               "efit_preset": base_preset or (None if kinetic_basis == "ladder" else DEFAULT_PRESET),
+                               **({"kinetic_basis_flags": basis_summary["flags"]} if basis_summary else {})})
             if result.status == "skipped":
                 return unavailable(result.reason or "EFIT executable is not configured")
             if not result.converged or result.gfile is None:
@@ -4082,7 +4205,7 @@ def build_kinetic_efit_ods(
             # the preset (or its absence) does.  Serialized, as `code.parameters`
             # is a STR_0D that a nested tree does not survive replication.
             out["equilibrium.code.parameters"] = kinetic_efit_parameters(
-                stage, base_preset, manifest.get("dilution")
+                stage, base_preset, manifest.get("dilution"), basis=basis_summary
             )
             manifest["status"] = "success"
             manifest["quality_summary"]["unavailable"] = []
@@ -4841,6 +4964,64 @@ def write_turbulent_transport_product(
     return native_path
 
 
+def _write_ec_power_companion(
+    *,
+    shot: int,
+    raw_source: str | Path,
+    output: str | Path,
+    diagnostics_manifest: dict[str, Any],
+) -> None:
+    """Save the native coupler traces and link their content hash to diagnostics."""
+    raw_path = Path(raw_source)
+    output_path = Path(output)
+    if output_path.resolve() == raw_path.resolve():
+        raise ValueError("EC power output must be separate from its raw source")
+    policy = diagnostics_manifest["time_grid"]["policies"]
+    name = diagnostics_manifest["time_grid"]["component_policies"]["ec_power"]
+    window = policy[name]
+    product = vest_ec_directional_power(
+        shot, raw_source=raw_path, tstart=window["tstart"], tend=window["tend"]
+    )
+    product["input"] = {"raw_sha256": diagnostics_manifest["input"]["raw_sha256"]}
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=output_path.parent) as temporary:
+        staged = Path(temporary) / output_path.name
+        _write_raw_payload(staged, product)
+        staged.replace(output_path)
+    diagnostics_manifest["ec_power_companion"] = {
+        "name": output_path.name,
+        "sha256": sha256_file(output_path),
+        "trace_status": {key: value["status"] for key, value in product["traces"].items()},
+    }
+
+
+def write_diagnostics_product(
+    ods: ODS,
+    manifest: dict[str, Any],
+    *,
+    output: str | Path,
+    metadata: str | Path,
+    raw_source: str | Path,
+    ec_power_output: str | Path | None = None,
+) -> None:
+    """Write the diagnostics ODS and optional sibling EC coupler archive."""
+    manifest = dict(manifest)
+    manifest.pop("ec_power_companion", None)
+    if ec_power_output is not None:
+        companion = Path(ec_power_output).resolve()
+        if companion in {Path(output).resolve(), Path(metadata).resolve()}:
+            raise ValueError("EC power output must be separate from the ODS and manifest")
+        if companion.parent != Path(output).resolve().parent:
+            raise ValueError("EC power output must be in the diagnostics ODS directory")
+        _write_ec_power_companion(
+            shot=manifest["shot"],
+            raw_source=raw_source,
+            output=companion,
+            diagnostics_manifest=manifest,
+        )
+    write_stage_product(ods, manifest, output=output, metadata=metadata)
+
+
 def write_stage_product(
     ods: ODS,
     manifest: dict[str, Any],
@@ -4963,6 +5144,7 @@ __all__ = [
     "build_static_ods",
     "machine_era",
     "machine_era_for_shot",
+    "write_diagnostics_product",
     "write_manifest",
     "write_stage_product",
 ]

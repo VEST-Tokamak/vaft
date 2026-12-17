@@ -99,6 +99,8 @@ def test_static_product_is_not_a_reference_shot_container():
         "em_coupling",
         "magnetics",
         "tf",
+        # Pipe exits only: machine geometry, no shot data.
+        "gas_injection",
     }
     assert "dataset_description" not in ods
     assert "pf_active.time" not in ods
@@ -175,10 +177,12 @@ def _write_raw_dump(path, shot, fields, pulse_datetime=None):
         json.dump(payload, handle)
 
 
-def test_unavailable_diagnostic_does_not_corrupt_valid_sibling(tmp_path):
+@pytest.mark.parametrize("stuck_at_rail", [False, True])
+def test_unavailable_diagnostic_does_not_corrupt_barometry_sibling(tmp_path, stuck_at_rail):
     shot = 43017
     raw = tmp_path / "raw.json.gz"
-    _write_raw_dump(raw, shot, {12: np.linspace(1.0, 2.0, 200).tolist()})
+    voltage = np.full(200, -5.0) if stuck_at_rail else np.linspace(1.0, 2.0, 200)
+    _write_raw_dump(raw, shot, {12: voltage.tolist()})
     static_path = tmp_path / "static.json.gz"
     static_manifest = tmp_path / "static-manifest.json"
     static, manifest = build_static_ods(machine_era_for_shot(shot).name)
@@ -199,7 +203,20 @@ def test_unavailable_diagnostic_does_not_corrupt_valid_sibling(tmp_path):
     )
 
     assert diagnostics_manifest["status"] == "partial"
-    assert diagnostics_manifest["channel_status"]["barometry"]["status"] == "success"
+    barometry = diagnostics_manifest["channel_status"]["barometry"]
+    rejected = diagnostics_manifest["quality_summary"]["rejected"]
+    pressure = np.asarray(ods["barometry.gauge.0.pressure.data"])
+    if stuck_at_rail:
+        assert barometry["status"] == "partial"
+        assert barometry["main_gauge"]["status"] == "invalid"
+        assert barometry["main_gauge"]["reason"] == "adc_rail_stuck"
+        assert rejected == ["barometry:gauge.0"]
+        assert pressure.size and np.isnan(pressure).all()
+    else:
+        assert barometry["status"] == "success"
+        assert "main_gauge" not in barometry
+        assert rejected == []
+        assert np.all(pressure > 0)
     for name in ("pf_active", "spectrometer_uv", "tf", "magnetics"):
         assert diagnostics_manifest["channel_status"][name]["status"] == "unavailable"
     # IMPA is not part of this product at all: it has its own
@@ -218,7 +235,6 @@ def test_unavailable_diagnostic_does_not_corrupt_valid_sibling(tmp_path):
     }.issubset(diagnostics_manifest["quality_summary"]["missing"])
     assert "barometry" in ods
     assert "tf" not in ods
-    assert np.all(np.asarray(ods["barometry.gauge.0.pressure.data"]) > 0)
     # No ECH detector fields (27/28) in the dump: EC power is unavailable, not
     # zero, and leaves no realized grid behind.
     ec_status = diagnostics_manifest["channel_status"]["ec_launchers"]
@@ -974,12 +990,14 @@ def test_langmuir_unfiltered_counts_reach_the_manifest(tmp_path, monkeypatch):
     without opening the ODS."""
     from vaft.omas import vest_upstream
 
-    shot = 42140
+    shot = 42145
     raw = tmp_path / "raw.json.gz"
     _write_raw_dump(raw, shot, {12: np.linspace(1.0, 2.0, 200).tolist()})
     counts = {"runs_unfiltered": 3, "samples_unfiltered": 40, "target_samples_invalidated": 4}
 
-    def fake_langmuir(component, *args, report=None, **kwargs):
+    def fake_langmuir(component, shot, tstart, tend, dt, *, report=None, **kwargs):
+        component["langmuir_probes.embedded.0.identifier"] = "langmuir_probes:mid"
+        component["langmuir_probes.embedded.0.time"] = _canonical_diagnostics_time(tstart, tend, dt)
         report["mid"] = {"n_e": dict(counts), "t_e": dict(counts)}
 
     monkeypatch.setattr(vest_upstream, "langmuir_probes", fake_langmuir)
@@ -994,6 +1012,7 @@ def test_langmuir_unfiltered_counts_reach_the_manifest(tmp_path, monkeypatch):
 
     langmuir = manifest["channel_status"]["langmuir_probes"]
     assert langmuir["status"] == "success"
+    assert manifest["time_grid"]["langmuir_probe_axes"]["langmuir_probes:mid"]["sample_count"] > 0
     assert "#915" in langmuir["anti_alias"]["policy"]
     assert langmuir["anti_alias"]["unfiltered"] == {"mid": {"n_e": counts, "t_e": counts}}
     json.dumps(manifest)  # the manifest is written as JSON

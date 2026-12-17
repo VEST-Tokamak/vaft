@@ -151,8 +151,12 @@ def equivalent_filaments(columns: int = _LUMP[0], rows: int = _LUMP[1]) -> dict:
     rm, zm = np.meshgrid(truth["r"], truth["z"], indexing="ij")
     cells = truth["cells"]
     lcfs = truth["lcfs"]
-    r_edges = np.linspace(lcfs[:, 0].min(), lcfs[:, 0].max(), columns + 1)
-    z_edges = np.linspace(lcfs[:, 1].min(), lcfs[:, 1].max(), rows + 1)
+    # Rounded so that grid points sitting on an edge are binned the same way on every
+    # platform: the LCFS extremes differ in the last ulp between libm builds, which put the
+    # midplane edge of this up-down symmetric equilibrium at +-1e-17 and moved the z = 0
+    # grid row between the two middle rows (Linux vs macOS), changing the diagrams.
+    r_edges = np.round(np.linspace(lcfs[:, 0].min(), lcfs[:, 0].max(), columns + 1), 12)
+    z_edges = np.round(np.linspace(lcfs[:, 1].min(), lcfs[:, 1].max(), rows + 1), 12)
     ir = np.clip(np.searchsorted(r_edges, rm, side="right") - 1, 0, columns - 1)
     iz = np.clip(np.searchsorted(z_edges, zm, side="right") - 1, 0, rows - 1)
     rf, zf, cur = [], [], []

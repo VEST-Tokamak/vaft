@@ -373,6 +373,12 @@ def test_kfile_clamps_bpol_probe_to_the_real_machine_probe_count(full_constraint
     config = _build_kfile_config(
         nbcoil=len(ods["equilibrium.time_slice.0.constraints.pf_current"])
     )
+    # A constraints product from before #2331 stores the packaged directory,
+    # which no longer holds the tables; the k-file writer resolves it too.
+    parameters = ods["equilibrium.code.parameters"]
+    for index in range(len(times)):
+        parameters[f"time_slice.{index}.IN1.INPUT_DIR"] = efit_table_dir + "/"
+        parameters[f"time_slice.{index}.IN1.TABLE_DIR"] = efit_table_dir + "/"
     kfile_dir = tmp_path / "magpri-kfile"
     generate_kfile(ods, SHOT, save_dir=str(kfile_dir), config=config)
     kfiles = sorted((kfile_dir / "kfile").glob("*"))
@@ -381,6 +387,12 @@ def test_kfile_clamps_bpol_probe_to_the_real_machine_probe_count(full_constraint
 
     expmp2 = _extract_array(text, "EXPMP2", "BITMPI")
     fwtmp2 = _extract_array(text, "FWTMP2", "PLASMA")
+
+    # vaft/data/efit holds no Green tables since #2331: the k-file names the
+    # verified baseline view resolved for its mhdin.dat.
+    from vaft.code.efit.tables import green_table_dir
+
+    assert f"TABLE_DIR = '{green_table_dir()}'" in text
 
     assert len(expmp2) == efit_probes
     assert len(fwtmp2) == efit_probes

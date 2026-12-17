@@ -8,6 +8,7 @@ selection corresponding to the requested OMAS leaf.
 from __future__ import annotations
 
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import suppress
 from dataclasses import dataclass
 import os
 from typing import Any, Iterable, Optional
@@ -495,7 +496,11 @@ class HSDSODS(omas.ODS):
         return self
 
     def __exit__(self, exc_type: Any, exc: Any, traceback: Any) -> None:
-        self.close()
+        if exc_type is None:
+            self.close()
+        else:
+            with suppress(Exception):
+                self.close()
 
     def close(self) -> None:
         self.store.close()
