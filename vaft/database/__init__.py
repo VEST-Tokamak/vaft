@@ -26,6 +26,8 @@ from importlib import import_module
 from typing import Literal
 import warnings
 
+from .._occurrence import _occurrence_map as _occurrence_map
+
 __all__ = [
     "raw",
     "ods",
@@ -82,38 +84,6 @@ def _root_ids(paths: list[str] | None) -> list[str] | None:
     if paths is None:
         return None
     return list(dict.fromkeys(path.split(".", 1)[0].split("[", 1)[0] for path in paths))
-
-
-def _occurrence_map(occurrence: int | Mapping[str, int] | None) -> dict[str, int]:
-    from numbers import Integral
-    from operator import index
-
-    if occurrence is None:
-        return {}
-
-    mapped = isinstance(occurrence, Mapping)
-    items = occurrence.items() if mapped else (("*", occurrence),)
-    result = {}
-    for key, value in items:
-        if not isinstance(key, str):
-            raise TypeError("occurrence keys must be strings")
-        # A str-backed enum can display its member name instead of the IDS name.
-        name = str.__str__(key)
-        if name in result:
-            raise ValueError(f"duplicate occurrence key {name!r}")
-        if isinstance(value, bool) or not isinstance(value, Integral):
-            raise TypeError("occurrence must be an integer or a mapping of IDS names to integers")
-        try:
-            # NumPy timedelta64 is Integral but is not an integer index.
-            number = index(value)
-        except TypeError as exc:
-            raise TypeError("occurrence must be an integer index") from exc
-        if number < 0:
-            if mapped:
-                raise ValueError("occurrence values must be non-negative")
-            raise ValueError("occurrence must be non-negative")
-        result[name] = number
-    return result
 
 
 def _discover_native_ids(source: str, shot: int, version: str) -> list[str]:

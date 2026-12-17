@@ -1,19 +1,32 @@
 """Native reads must select one integer occurrence before touching the source."""
 
+import sys
 from types import MappingProxyType
 from unittest.mock import Mock, PropertyMock
 
 import numpy as np
 import pytest
 
-from vaft.database._local import IMASHandle
+from vaft import database, imas
+from vaft.database import _local
 from vaft.imas.access import IDSEntry
+
+
+def test_imas_validates_without_database_helpers_or_backend(monkeypatch):
+    monkeypatch.delattr(database, "_occurrence_map")
+    monkeypatch.delattr(_local, "_read_occurrence")
+    monkeypatch.setitem(sys.modules, "imas", None)
+
+    with pytest.raises(TypeError, match="occurrence.*integer"):
+        IDSEntry({}, occurrence=0.0)
+    with pytest.raises(TypeError, match="occurrence.*integer"):
+        imas.save(object(), "unused", occurrence={"*": 0, "summary": False})
 
 
 @pytest.fixture
 def handle():
     # Skip file detection and observe both opening and reading independently.
-    handle = IMASHandle.__new__(IMASHandle)
+    handle = _local.IMASHandle.__new__(_local.IMASHandle)
     handle.open = Mock()
     handle._entry = Mock()
     return handle

@@ -18,6 +18,7 @@ import warnings
 
 import h5py
 
+from .._occurrence import _read_occurrence as _read_occurrence
 from ..compat import remove_directory, reopenable_temporary_file
 
 
@@ -56,21 +57,6 @@ def _as_paths(source: str | Path | Sequence[str | Path]) -> tuple[Path, ...]:
     if missing:
         raise FileNotFoundError("Local source does not exist: " + ", ".join(missing))
     return paths
-
-
-def _read_occurrence(occurrence: int) -> int:
-    """Validate a single native read selector before accessing the source."""
-    from collections.abc import Mapping
-
-    from . import _occurrence_map
-
-    if occurrence is None or isinstance(occurrence, Mapping):
-        raise TypeError("occurrence must be an integer")
-    try:
-        return _occurrence_map(occurrence)["*"]
-    except TypeError as exc:
-        # The general validator also advertises mappings, which reads reject.
-        raise TypeError("occurrence must be an integer") from exc
 
 
 def _decode(value: Any) -> str | None:

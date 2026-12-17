@@ -11,6 +11,7 @@ importing ``vaft.imas`` does not pull in Matplotlib.
 
 from pathlib import Path
 
+from .._occurrence import _occurrence_map
 from ..database._local import IMASHandle
 from .omas_imas import IMAS_DD_VERSION_CONVERSION
 
@@ -68,8 +69,6 @@ def _validate_occurrence(occurrence):
     """Validate all values while keeping None, scalars and mappings distinct."""
     from collections.abc import Mapping
 
-    from ..database import _occurrence_map
-
     if occurrence is None:
         return None
     validated = _occurrence_map(occurrence)
@@ -111,11 +110,12 @@ def _copy_entry(source_uri, target, ids_names, dd_version, *, occurrence=None):
 
 def save(data, target, *, imas_version=None, occurrence=None):
     """Write OMAS, native IDS, or an IMAS handle to local IMAS HDF5/NetCDF."""
+    occurrence = _validate_occurrence(occurrence)
+
     import imas
     from ..database._local import IMASHandle
     from .omas_imas import save_omas_imas
 
-    occurrence = _validate_occurrence(occurrence)
     target_path = Path(target).expanduser()
     version = imas_version or IMAS_DD_VERSION_CONVERSION
     if isinstance(data, IMASHandle):
