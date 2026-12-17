@@ -189,6 +189,25 @@ async function openOntology(page, hash = '') {
   await expect(count(page)).toContainText(/\d+ nodes/);
 }
 
+test('ontology search preserves discovery routes and distinguishes the explicit NUBEAM code ID', async ({ page }) => {
+  await openOntology(page);
+  const nodeId = page.locator('.vg-details .vg-meta code').first();
+  for (const [query, expectedId] of [
+    ['delta_prime', 'concept:ntms'],
+    ['bootstrap_current', 'concept:neoclassical'],
+    ['connection_length', 'concept:field_line_topology'],
+    ['linear_spectrum', 'concept:gyrokinetics'],
+    ['nubeam', 'machine:nbi'],
+    ['code:nubeam', 'code:nubeam'],
+    ['null_field', 'concept:vacuum'],
+  ]) {
+    await search(page, query);
+    await expect(nodeId).toBeVisible();
+    await expect(nodeId).toHaveText(expectedId);
+    await expect(page.locator('[data-vg-search-result]')).toBeEmpty();
+  }
+});
+
 test('the ontology explorer opens on the compact concepts view', async ({ page }) => {
   await openOntology(page);
   await expect(page.locator('input[name="vg-view"][value="concepts"]')).toBeChecked();
