@@ -210,6 +210,9 @@ class TokaMakerConfig:
     # COCOS 2 matches the VEST EFIT g-files and the ascending-psi assumption in
     # vaft.data.eqdsk (TokaMaker's own default is 7; only 2 and 7 are accepted).
     eqdsk_cocos: int = 2
+    # Reject exports whose LCFS flux or source derivatives disagree with the
+    # active equilibrium. Validation leaves the raw g-file in place.
+    eqdsk_validate_lcfs: bool = False
 
 
 @dataclass

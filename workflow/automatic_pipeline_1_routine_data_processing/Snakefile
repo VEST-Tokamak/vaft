@@ -622,7 +622,11 @@ rule generate_diagnostics_ods:
         static=static_ods_for_shot
     output:
         ods=PATHS.shot_pattern("diagnostics_ods"),
-        manifest=PATHS.shot_pattern("diagnostics_manifest")
+        manifest=PATHS.shot_pattern("diagnostics_manifest"),
+        ec_power=(
+            [PATHS.shot_pattern("diagnostics_ec_power")] if DIAGNOSTICS_CONFIG.get("export_ec_power")
+            else []
+        )
     log:
         PATHS.shot_pattern("log", "generate_diagnostics_ods")
     params:
@@ -630,6 +634,11 @@ rule generate_diagnostics_ods:
         tend=DIAGNOSTICS_CONFIG.get("tend", 0.36),
         dt=DIAGNOSTICS_CONFIG.get("dt", 4e-5),
         run=DIAGNOSTICS_CONFIG.get("run", 1),
+        full_discharge=(
+            "--full-discharge-diagnostics" if DIAGNOSTICS_CONFIG.get("full_discharge_diagnostics")
+            else ""
+        ),
+        ec_power_option="--ec-power-output" if DIAGNOSTICS_CONFIG.get("export_ec_power") else "",
         vest_magnetics_processing=json.dumps(VEST_CONFIG.get("magnetics", {}).get("processing", {}))
     conda:
         CONDA if CONDA else None
@@ -647,6 +656,8 @@ rule generate_diagnostics_ods:
             --dt {params.dt} \
             --run {params.run} \
             --vest-magnetics-processing-json '{params.vest_magnetics_processing}' \
+            {params.full_discharge} \
+            {params.ec_power_option} {output.ec_power:q} \
             > {log} 2>&1
         """
 

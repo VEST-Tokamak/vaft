@@ -76,6 +76,25 @@ def test_publication_preserves_stored_time_and_restores_caller_on_error(monkeypa
     assert legacy[PATH] == '2023-10-28T00:26:21'
 
 
+@pytest.mark.parametrize('env,occurrence,message', [
+    ('server', {'equilibrium': -1}, 'occurrence values must be non-negative'),
+    ('server', {'*': 0}, 'occurrence.*keyed by IDS name'),
+    ('local', {'equilibrium': -1}, 'occurrence values must be non-negative'),
+    ('local', {'*': 0}, 'occurrence.*keyed by IDS name'),
+    ('local', {'equilibrium': 0}, 'preserve_acquisition_time applies only to server writes'),
+])
+def test_save_validates_occurrence_before_clock_policy_and_io(monkeypatch, env, occurrence, message):
+    import vaft.database.ods as module
+
+    def unexpected_io(*args, **kwargs):
+        pytest.fail('save_ods must validate occurrence and clock policy before I/O')
+
+    for name in ('resolve_source', 'is_connect', 'require_source_exists', '_remote_pulse_time_begin'):
+        monkeypatch.setattr(module, name, unexpected_io)
+    with pytest.raises(ValueError, match=message):
+        module.save_ods(product(), 41524, env=env, occurrence=occurrence, preserve_acquisition_time=True)
+
+
 def test_pipeline_publication_checks_clock_under_lock_before_conversion(monkeypatch):
     import vaft.database.ods as module
     import vaft.database._master_lock as locking

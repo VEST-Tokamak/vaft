@@ -9,6 +9,7 @@ the supported IMAS-Python release by VAFT's optional dependency set.
 
 from __future__ import annotations
 
+from contextlib import suppress
 from dataclasses import dataclass
 from typing import Any, Iterable
 
@@ -242,14 +243,22 @@ class HSDSIMASHandle:
         domain = self._h5pyd.File(
             f"hdf5://{self.source}/{self.shot}/{ids_name}.h5", "r"
         )
-        self._domains[ids_name] = domain
         self._metrics["ids_domain_open_count"] += 1
-        self._indexes[ids_name] = _IDSIndex(self, ids_name, domain)
-        return self._indexes[ids_name]
+        try:
+            index = _IDSIndex(self, ids_name, domain)
+        except BaseException:
+            with suppress(Exception):
+                domain.close()
+            raise
+        self._domains[ids_name] = domain
+        self._indexes[ids_name] = index
+        return index
 
     def get(self, ids_name: str | None = None, occurrence: int | None = None):
         """Return a native, read-only, lazy ``IDSToplevel`` for an IDS."""
-        if occurrence not in (None, 0):
+        from ._local import _read_occurrence
+
+        if occurrence is not None and _read_occurrence(occurrence) != 0:
             raise NotImplementedError("HSDS native lazy IDS supports occurrence 0 only")
         if ids_name is None:
             if len(self.ids) != 1:
@@ -290,7 +299,11 @@ class HSDSIMASHandle:
         return self.open()
 
     def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close()
+        if exc_type is None:
+            self.close()
+        else:
+            with suppress(Exception):
+                self.close()
 
 
 def open_imas(
