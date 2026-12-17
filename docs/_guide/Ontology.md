@@ -70,6 +70,7 @@ Use it to trace a fact back to its owner.
 | `vaft.formula._taxonomy` | which quantity a formula reduces to which, through the vocabulary concept each reduction quantity declares; each formula's `Reduction` section (input and output representation, reduction kind, locality, physical role) as facets |
 | `Semantics` sections of formula and process docstrings | the vocabulary quantities a function consumes and produces, where nothing else connects it; an unknown term fails generation |
 | `vaft.validation.orderings` | each physical model's approximation contract, the ordering quantities it assumes small or large, and the formula kernels that compute them |
+| `vaft.validation.model_contracts` | the model contracts each adapter mode uses, their roles and the parts of the formalism no registered contract covers |
 | `vaft.formula.boundaries` | each published or derived operational boundary or design guideline, the quantity it *bounds* and the quantities it takes, through the vocabulary concept each boundary quantity declares, with the machine class, ranges, assumptions and references its source established it on |
 | `DATA_ROUTINES` of `vaft._ontology_graph` | data-facing routines that select inputs from an ODS: the Data Dictionary paths each *reads*, the formulas it *applies*, and its `Semantics` section, such as `vaft.omas.edge_q.edge_q_estimate` |
 
@@ -78,9 +79,19 @@ an edge only through the vocabulary concept its quantity declares (`s_hat` is `m
 and `j_phi_field` are both `j_tor` in two representations); a composite such as `q_features` declares
 none and is listed as unresolved, so the remaining gap is visible rather than assumed.
 
-Not consumed yet (Open: #1628, machine-readable applicability and assumption audits): of those contracts, the operational-boundary
-registry of `vaft.formula.boundaries` is read (above); contracts declared beside formulas, codes and
-workflows do not exist yet. A boundary quantity reaches a concept only through the concept it declares:
+In **Assessment**, follow **uses contract in listed modes** (`uses_contract`) from a
+code to a model, then **assumes** from the model to its ordering quantities. The two
+relations can be filtered independently. Each code-to-model link lists the adapter
+modes and their roles in both directions. A link does not imply support across all
+modes or establish that a run satisfies the model's assumptions.
+
+For example, GPEC's `rdcon_rmatch` uses ideal MHD for the outer solution and resistive
+MHD for the layer. The large Lundquist number assumption belongs to the ideal MHD
+contract. **Unmapped modes** lists gaps even when a mode uses a contract. TGLF
+inherits the gyrokinetic delta-f contract, but its own closure remains uncovered.
+
+Broader applicability and assumption audits remain open (#1628).
+A boundary quantity reaches a concept only through the concept it declares:
 a magnitude such as \|I_p\| in MA declares none, so it is not linked to the signed `plasma_current`
 and the boundary lists it as *unlinked*. Learned-model metadata (Open: #669, a VAFT-native model registry) lives in an external model checkout rather than in the
 package, so it cannot be read offline.
