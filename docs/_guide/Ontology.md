@@ -48,13 +48,16 @@ an edge only through the vocabulary concept its quantity declares (`s_hat` is `m
 and `j_phi_field` are both `j_tor` in two representations); a composite such as `q_features` declares
 none and is listed as unresolved, so the remaining gap is visible rather than assumed.
 
-In **Assessment**, follow *assumes* from a code to a model, then from that model to its
-ordering quantities. The first link applies only to the modes and roles in the code's
-**contract modes** list. For example, GPEC's `rdcon_rmatch` uses ideal MHD for the outer
-solution and resistive MHD for the layer. **Unmapped modes** explains any gaps, including
-partial coverage. TGLF inherits the gyrokinetic delta-f contract, but its own closure
-remains uncovered. These links describe model assumptions. They do not establish whether
-a particular run satisfies them.
+In **Assessment**, follow **uses contract in listed modes** (`uses_contract`) from a
+code to a model, then **assumes** from the model to its ordering quantities. The two
+relations can be filtered independently. Each code-to-model link lists the adapter
+modes and their roles in both directions. A link does not imply support across all
+modes or establish that a run satisfies the model's assumptions.
+
+For example, GPEC's `rdcon_rmatch` uses ideal MHD for the outer solution and resistive
+MHD for the layer. The large Lundquist number assumption belongs to the ideal MHD
+contract. **Unmapped modes** lists gaps even when a mode uses a contract. TGLF
+inherits the gyrokinetic delta-f contract, but its own closure remains uncovered.
 
 Broader applicability and assumption audits remain open (#1628).
 A boundary quantity reaches a concept only through the concept it declares:

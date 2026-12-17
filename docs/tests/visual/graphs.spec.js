@@ -242,6 +242,38 @@ test('adapter details show both the inherited TGLF contract and its uncovered cl
   await expect(details.locator('[data-focus="model:gyrokinetic_delta_f"]')).toHaveCount(1);
 });
 
+test('contract uses and physical assumptions have separate traversal labels and filters', async ({ page }) => {
+  await openOntology(page, '#view=assessment&focus=code:gpec&relations=uses_contract,assumes');
+  const details = page.locator('.vg-details');
+  const uses = page.getByRole('checkbox', { name: 'uses contract in listed modes', exact: true });
+  const assumes = page.getByRole('checkbox', { name: 'assumes', exact: true });
+  await expect(uses).toBeChecked();
+  await expect(assumes).toBeChecked();
+  await expect(details.locator('h4', { hasText: 'uses contract in listed modes' })).toHaveCount(1);
+  const ideal = details.locator('[data-focus="model:ideal_single_fluid_mhd"]');
+  await expect(ideal.locator('..')).toContainText('dcon_ideal (governing)');
+  await expect(ideal.locator('..')).toContainText('rdcon_rmatch (outer_solution)');
+  const layer = details.locator('[data-focus="model:resistive_mhd"]');
+  await expect(layer.locator('..')).toContainText('rdcon_rmatch (layer_solution)');
+  await expect(layer.locator('..')).not.toContainText('dcon_ideal');
+  await ideal.click();
+  await expect(details).toContainText('contract used by adapter modes of');
+  await expect(details.locator('[data-focus="code:gpec"]').locator('..')).toContainText('rdcon_rmatch (outer_solution)');
+  await expect(details.locator('h4', { hasText: /^assumes / })).toHaveCount(1);
+  const ordering = 'ordering_quantity:lundquist_number';
+  await assumes.uncheck();
+  expect(await shownIds(page)).toContain('code:gpec');
+  expect(await shownIds(page)).not.toContain(ordering);
+  await expect(details.locator(`[data-focus="${ordering}"]`)).toHaveCount(0);
+  await assumes.check();
+  await uses.uncheck();
+  expect(await shownIds(page)).not.toContain('code:gpec');
+  expect(await shownIds(page)).toContain(ordering);
+  await expect(details.locator('[data-focus="code:gpec"]')).toHaveCount(0);
+  await details.locator(`[data-focus="${ordering}"]`).click();
+  await expect(details).toContainText('assumed by');
+});
+
 test('in-site navigation between the explorers leaks no handlers or dividers', async ({ page }) => {
   await page.goto('workflows/start-here/');
   for (const label of ['Dependency explorer', 'Pipeline lineage explorer', 'Dependency explorer']) {

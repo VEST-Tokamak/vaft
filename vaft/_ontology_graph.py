@@ -108,8 +108,8 @@ RELATIONS = {
     "approximates": "a proxy estimates a quantity under its own assumptions; never identity",
     "applies": "a data routine evaluates a formula on inputs it selects from data",
     "constrained_by": "a reconstruction code fits or imposes a measured Data Dictionary path as a constraint",
-    "assumes": "a physical model requires an ordering quantity to be small or large, or a code uses a model "
-               "in the adapter modes and roles listed on the code",
+    "uses_contract": "a code uses a model contract only in the adapter modes and roles listed on this edge",
+    "assumes": "a physical model requires an ordering quantity to be small or large",
     "illustrated_by": "a code, or one capability of it, is explained by a canonical diagram in a reviewed role",
     "plottable_by": "a canonical plot can draw what a code, or one capability of it, is given or mapped into, in a "
                     "reviewed role: compatibility, never a rendered run or a validation",
@@ -221,7 +221,8 @@ class _Graph:
                 node["facets"].setdefault(key, value)
         return node
 
-    def edge(self, source: str, target: str, kind: str, origin: str, reference: Optional[dict] = None) -> None:
+    def edge(self, source: str, target: str, kind: str, origin: str, reference: Optional[dict] = None,
+             *, use: Optional[dict] = None) -> None:
         if kind not in RELATIONS:
             raise OntologyError(f"unknown relation {kind!r}")
         for end in (source, target):
@@ -233,6 +234,8 @@ class _Graph:
             edge["origins"].append(origin)
         if reference is not None:
             edge.setdefault("references", []).append(reference)
+        if use is not None:
+            edge.setdefault("uses", []).append(use)
 
     def miss(self, term: str, origin: str, context: str) -> None:
         row = self.unresolved.setdefault((term, origin), {"term": term, "origin": origin, "contexts": []})
@@ -905,7 +908,7 @@ def _model_contracts(graph: _Graph) -> None:
             target = f"model:{use.contract}"
             if target not in graph.nodes:
                 raise OntologyError(f"adapter mode {mode.key} names contract {use.contract}, which is no model")
-            graph.edge(code_id, target, "assumes", origin)
+            graph.edge(code_id, target, "uses_contract", origin, use={"mode": mode.mode, "role": use.role})
             mapped.setdefault(code_id, []).append(f"{mode.mode}: {use.contract} ({use.role})")
         # A reduced model can inherit a contract and still have an uncovered closure.
         for reason in reasons:
@@ -1018,6 +1021,8 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         edge["origins"] = sorted(edge["origins"])
         if "references" in edge:
             edge["references"] = sorted(edge["references"], key=lambda r: (r["role"], r["scope"], r["evidence"]))
+        if "uses" in edge:
+            edge["uses"].sort(key=lambda use: (use["mode"], use["role"]))
     unresolved = sorted(graph.unresolved.values(), key=lambda r: (r["origin"], r["term"]))
     snapshot: dict = {
         "schema_version": SCHEMA_VERSION,

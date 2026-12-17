@@ -37,8 +37,13 @@
     member_of: 'members', measures: 'measured by', derives: 'derived by', represented_by: 'represents',
     part_of: 'contains', mapped_by: 'maps', visualized_by: 'visualizes', reads: 'read by', assessed_by: 'assesses',
     provided_by: 'provides', uses_convention: 'used by', implemented_by: 'implements', produces: 'produced by',
-    consumes: 'consumed by', derived_from: 'reduces to', assumes: 'assumed by'
+    consumes: 'consumed by', derived_from: 'reduces to', assumes: 'assumed by',
+    uses_contract: 'contract used by adapter modes of'
   };
+
+  function relationLabel(kind) {
+    return kind === 'uses_contract' ? 'uses contract in listed modes' : kind.replace(/_/g, ' ');
+  }
 
   var g = null;
 
@@ -72,7 +77,7 @@
           return present[k];
         }).map(function (k) { return { value: k, label: KIND_LABEL[k] || k, checked: true, swatch: KIND_COLOR[k] }; }) },
         { id: 'relations', label: 'Relation', type: 'checks', options: Object.keys(g.data.relations).map(function (r) {
-          return { value: r, label: r.replace(/_/g, ' '), checked: true };
+          return { value: r, label: relationLabel(r), checked: true };
         }) }
       ];
     },
@@ -222,16 +227,21 @@
       (g.out[id] || []).forEach(function (e) { (groups[e.kind] = groups[e.kind] || []).push({ other: e.target, dir: 'out', e: e }); });
       (g.inn[id] || []).forEach(function (e) { (groups[e.kind] = groups[e.kind] || []).push({ other: e.source, dir: 'in', e: e }); });
       Object.keys(groups).sort().forEach(function (kind) {
+        if (state.relations.indexOf(kind) === -1) return;
         var rows = groups[kind];
         var outRows = rows.filter(function (r) { return r.dir === 'out'; });
         var inRows = rows.filter(function (r) { return r.dir === 'in'; });
-        var forward = kind === 'assumes' && n.kind === 'code' ? 'assumes in listed modes' : kind.replace(/_/g, ' ');
-        var inverse = kind === 'assumes' && n.kind === 'model' ? 'assumed by adapter modes of' : INVERSE[kind] || kind;
-        [[outRows, forward], [inRows, inverse]].forEach(function (pair) {
+        [[outRows, relationLabel(kind)], [inRows, INVERSE[kind] || kind]].forEach(function (pair) {
           if (!pair[0].length) return;
           html += '<h4>' + v.escape(pair[1]) + ' (' + pair[0].length + ')</h4><ul class="vg-list">' + pair[0].slice(0, 60).map(function (r) {
             var other = g.nodes[r.other];
-            return '<li>' + v.nodeButton(r.other, other ? other.label : r.other) + '</li>';
+            var link = v.nodeButton(r.other, other ? other.label : r.other);
+            if (kind === 'uses_contract') {
+              link += ' — ' + r.e.uses.map(function (use) {
+                return v.escape(use.mode) + ' (' + v.escape(use.role) + ')';
+              }).join(', ');
+            }
+            return '<li>' + link + '</li>';
           }).join('') + (pair[0].length > 60 ? '<li class="vg-meta">… ' + (pair[0].length - 60) + ' more</li>' : '') + '</ul>';
         });
       });

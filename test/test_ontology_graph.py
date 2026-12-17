@@ -308,11 +308,13 @@ def test_model_contracts_and_ordering_quantities_come_from_the_orderings_registr
 
     nodes = _nodes(snapshot)
     assumes, provided = _edges(snapshot, "assumes"), _edges(snapshot, "provided_by")
+    assert assumes == {
+        (f"model:{name}", f"ordering_quantity:{a.quantity}")
+        for name, contract in orderings.CONTRACTS.items() for a in contract.assumptions
+    }
     for name, contract in orderings.CONTRACTS.items():
         node = nodes[f"model:{name}"]
         assert node["facets"]["physical_model"] == contract.physical_model
-        assert {target for source, target in assumes if source == f"model:{name}"} == {
-            f"ordering_quantity:{a.quantity}" for a in contract.assumptions}
     for name, quantity in orderings.ORDERING_QUANTITIES.items():
         kernels = {f"api:{describe(k).module}.{describe(k).qualname.rsplit('.', 1)[-1]}" for k in quantity.kernels}
         assert {target for source, target in provided if source == f"ordering_quantity:{name}"} == kernels
@@ -321,35 +323,57 @@ def test_model_contracts_and_ordering_quantities_come_from_the_orderings_registr
         n.split(":", 1)[1] for n in nodes if n.startswith("concept:")}
 
 
-def test_code_assumptions_match_the_adapter_modes_and_roles(snapshot):
+def test_contract_uses_match_the_adapter_modes_and_roles(snapshot):
     from vaft.validation import model_contracts
 
     nodes = _nodes(snapshot)
-    expected = set()
+    expected = {}
     contracts, gaps = {}, {}
     for mode in model_contracts.ADAPTER_MODES:
         code = f"code:{mode.adapter}"
         assert model_contracts.__name__ in nodes[code]["origins"]
         uses, reasons = mode.contracts()
         for use in uses:
-            expected.add((code, f"model:{use.contract}"))
+            expected.setdefault((code, f"model:{use.contract}"), []).append((mode.mode, use.role))
             contracts.setdefault(code, []).append(f"{mode.mode}: {use.contract} ({use.role})")
         for reason in reasons:
             gaps.setdefault(code, set()).add(f"{mode.mode}: {reason}")
 
-    assert {(s, t) for s, t in _edges(snapshot, "assumes") if s.startswith("code:")} == expected
+    assert _edges(snapshot, "uses_contract") == set(expected)
+    for edge in snapshot["edges"]:
+        if edge["kind"] == "uses_contract":
+            assert edge["origins"] == [model_contracts.__name__]
+            pairs = sorted(expected[edge["source"], edge["target"]])
+            assert edge["uses"] == [{"mode": mode, "role": role} for mode, role in pairs]
+        else:
+            assert "uses" not in edge
     for code, node in nodes.items():
         if node["kind"] == "code":
             assert node["facets"].get("contract_modes", []) == sorted(contracts.get(code, ())), code
             assert node["facets"].get("unmapped_modes", []) == sorted(gaps.get(code, ())), code
 
 
+def test_gpec_modes_use_distinct_contracts_with_distinct_orderings(snapshot):
+    by_mode = {}
+    for edge in snapshot["edges"]:
+        if edge["source"] == "code:gpec" and edge["kind"] == "uses_contract":
+            for use in edge["uses"]:
+                by_mode.setdefault(use["mode"], set()).add((edge["target"], use["role"]))
+    ideal, resistive = "model:ideal_single_fluid_mhd", "model:resistive_mhd"
+    assert by_mode["dcon_ideal"] == {(ideal, "governing")}
+    assert by_mode["rdcon_rmatch"] == {(ideal, "outer_solution"), (resistive, "layer_solution")}
+    assert "thresholds" not in by_mode
+    assert any(row.startswith("thresholds: ") for row in _nodes(snapshot)["code:gpec"]["facets"]["unmapped_modes"])
+    assumes = _edges(snapshot, "assumes")
+    assert (ideal, "ordering_quantity:lundquist_number") in assumes
+    assert (resistive, "ordering_quantity:lundquist_number") not in assumes
+    assert (resistive, "ordering_quantity:ion_skin_depth_over_layer") in assumes
+    assert (ideal, "ordering_quantity:ion_skin_depth_over_layer") not in assumes
+
+
 def test_adapter_contracts_keep_partial_coverage_without_run_outcomes(snapshot):
     nodes = _nodes(snapshot)
-    assumes = _edges(snapshot, "assumes")
-    assert ("code:gpec", "model:ideal_single_fluid_mhd") in assumes
-    assert ("code:gacode", "model:gyrokinetic_delta_f") in assumes
-    assert "rdcon_rmatch: resistive_mhd (layer_solution)" in nodes["code:gpec"]["facets"]["contract_modes"]
+    assert ("code:gacode", "model:gyrokinetic_delta_f") in _edges(snapshot, "uses_contract")
     gacode = nodes["code:gacode"]["facets"]
     assert "tglf: gyrokinetic_delta_f (inherited)" in gacode["contract_modes"]
     assert any(row.startswith("tglf: ") for row in gacode["unmapped_modes"])
