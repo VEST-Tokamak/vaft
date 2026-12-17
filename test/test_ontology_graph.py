@@ -211,18 +211,65 @@ def test_dd_paths_are_canonical_and_carry_the_dd_resolvers_metadata(snapshot):
 
 def test_validation_and_conventions_come_from_their_registries(snapshot):
     from vaft.data import cocos
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
     from vaft.validation.registry import CHECKS
 
     nodes = _nodes(snapshot)
     provided = _edges(snapshot, "provided_by")
+    assert {n["id"] for n in nodes.values() if n["kind"] == "validation"} == {f"validation:{key}" for key in CHECKS}
     for key, spec in CHECKS.items():
-        assert (f"validation:{key}", f"api:{spec.provider}") in provided
+        check_id = f"validation:{key}"
+        facets = nodes[check_id]["facets"]
+        assert facets["category"] == spec.category
+        assert facets["axis"] == CHECK_AXES.get(key, CATEGORY_AXES[spec.category]), key
+        assert {"result", "status"}.isdisjoint(facets), key
+        assert (check_id, f"api:{spec.provider}") in provided
     assert ("concept:plasma_current", "validation:diagnostic_fit.ip") in _edges(snapshot, "assessed_by")
     conventions = _edges(snapshot, "uses_convention")
     for name in cocos.known_codes():
         number = cocos.convention_for(name).cocos
         source = f"data_format:{name}" if f"data_format:{name}" in nodes else f"code:{name}"
         assert ((source, f"convention:cocos_{number}") in conventions) == (number is not None), name
+
+
+def test_transformation_checks_override_the_verification_axis(snapshot):
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
+
+    nodes = _nodes(snapshot)
+    provided = _edges(snapshot, "provided_by")
+    for key, provider in (
+        ("verification.cocos_transform_invariants", "api:vaft.validation.cocos.check_cocos_transform"),
+        ("verification.harmonic_phase_convention", "api:vaft.validation.perturbation_phase.phase_convention_verdict"),
+    ):
+        assert CHECK_AXES[key] == "transformation" != CATEGORY_AXES["verification"]
+        assert nodes[f"validation:{key}"]["facets"]["axis"] == "transformation"
+        assert (f"validation:{key}", provider) in provided
+
+
+def test_fourier_kernels_use_their_declared_conventions(snapshot):
+    from vaft.data.fourier import CONVENTIONS
+
+    nodes = _nodes(snapshot)
+    links = _edges(snapshot, "uses_convention")
+    for key, source in (
+        ("coil_sector_decomposition", "vaft.process.coils_non_axisymmetric.toroidal_mode_decomposition"),
+        ("gpec_harmonic", "vaft.process.perturbation.toroidal_phase_audit"),
+        ("helical_harmonic", "vaft.formula.stability.helical_harmonic"),
+    ):
+        convention = CONVENTIONS[key]
+        node_id = f"convention:fourier_{key}"
+        node = nodes[node_id]
+        assert node["kind"] == "convention"
+        assert "vaft.data.fourier" in node["origins"]
+        assert convention.source == source
+        assert {api for api, target in links if target == node_id} == {f"api:{source}"}
+        facets = node["facets"]
+        assert facets["family"] == "toroidal Fourier"
+        assert facets["kernel_sign"] == convention.kernel_sign
+        assert facets["coefficient_scale"] == convention.coefficient_scale
+        assert facets["toroidal_angle"] == convention.toroidal_angle
+        assert facets["phase_origin"] == convention.phase_origin
+        assert facets.get("poloidal_angle") == convention.poloidal_angle
 
 
 def test_external_codes_come_from_the_ecosystem_catalog(snapshot):
@@ -344,7 +391,8 @@ def test_the_source_receipt_build_py_checks(snapshot):
     pairs = build._SOURCE_PAIR.findall(ontology._dump(snapshot))
     assert {path for path, _ in pairs} >= {"vaft/_ontology_graph.py", "vaft/plot/taxonomy.py",
                                            "vaft/machine_mapping/vest.yaml", "vaft/formula/_taxonomy.py",
-                                           "vaft/validation/orderings.py"}
+                                           "vaft/validation/orderings.py", "vaft/validation/credibility.py",
+                                           "vaft/data/fourier.py"}
     for relative, digest in pairs:
         assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == digest
     assert snapshot["provenance"] == PROVENANCE

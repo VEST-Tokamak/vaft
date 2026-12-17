@@ -63,7 +63,9 @@ Use it to trace a fact back to its owner.
 | `vaft.plot.registry` and `vaft.plot.backend.dd` | which concept each plot draws, the Data Dictionary paths it reads, with units, coordinates and lifecycle |
 | `vaft.machine_mapping.registry` | each VEST diagnostic, its IDS, what it measures and derives, and its mapping function |
 | `vaft.validation.registry` | named checks, what they check and the function that computes them |
+| `vaft.validation.credibility` | each check's credibility axis, with check-specific overrides taking precedence over category defaults |
 | `vaft.data.cocos` | the COCOS convention of each code and data format |
+| `vaft.data.fourier` | the toroidal Fourier convention each function uses, including kernel sign, coefficient scale, toroidal angle, phase origin and, where defined, poloidal angle |
 | `vaft._ecosystem` | external codes, their adapters, the IDS their results are mapped into, and the measured Data Dictionary paths a reconstruction code is *constrained by* (EFIT's k-file inputs) |
 | `vaft.formula._taxonomy` | which quantity a formula reduces to which, through the vocabulary concept each reduction quantity declares; each formula's `Reduction` section (input and output representation, reduction kind, locality, physical role) as facets |
 | `Semantics` sections of formula and process docstrings | the vocabulary quantities a function consumes and produces, where nothing else connects it; an unknown term fails generation |

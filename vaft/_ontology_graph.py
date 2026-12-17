@@ -77,7 +77,7 @@ KINDS = {
     "ids": "an IMAS IDS",
     "dd_path": "a Data Dictionary path",
     "validation": "a named validation check",
-    "convention": "a COCOS convention",
+    "convention": "a COCOS or toroidal Fourier convention",
     "model": "a physical model's approximation contract: the orderings it assumes",
     "ordering_quantity": "a dimensionless ordering quantity a model's validity is judged by",
     "boundary": "a published or derived operational boundary or guideline, with the domain it was established on",
@@ -97,7 +97,7 @@ RELATIONS = {
     "reads": "a plot or a data routine reads a Data Dictionary path",
     "assessed_by": "a concept is assessed by a named validation check",
     "provided_by": "a check or an ordering quantity is computed by a VAFT function",
-    "uses_convention": "a code or data format uses a COCOS convention",
+    "uses_convention": "a code, data format or function uses a COCOS or toroidal Fourier convention",
     "implemented_by": "an external code is integrated through a VAFT adapter",
     "produces": "an external code's result is mapped into an IDS; a formula or process computes a quantity",
     "consumes": "a formula, process or boundary takes a quantity as input",
@@ -445,12 +445,15 @@ def _measurements(graph: _Graph) -> None:
 
 
 def _validation(graph: _Graph) -> None:
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
     from vaft.validation.registry import CHECKS
 
     origin = "vaft.validation.registry"
     for key, spec in sorted(CHECKS.items()):
         check_id = f"validation:{key}"
-        graph.node(check_id, "validation", key, origin, category=spec.category, unit=spec.unit,
+        # The axis describes what the check assesses, independent of any run's outcome.
+        axis = CHECK_AXES.get(key, CATEGORY_AXES[spec.category])
+        graph.node(check_id, "validation", key, origin, category=spec.category, unit=spec.unit, axis=axis,
                    method=spec.method, measure=spec.measure,
                    tolerance=list(spec.tolerance) if spec.tolerance else None)
         graph.edge(check_id, _api(graph, spec.provider, origin, "validation provider"), "provided_by", origin)
@@ -492,6 +495,21 @@ def _conventions(graph: _Graph) -> None:
         convention_id = f"convention:cocos_{convention.cocos}"
         graph.node(convention_id, "convention", f"COCOS {convention.cocos}", origin)
         graph.edge(node_id, convention_id, "uses_convention", origin)
+
+
+def _fourier_conventions(graph: _Graph) -> None:
+    """Link each Fourier kernel to its declared toroidal convention."""
+    from vaft.data import fourier
+
+    origin = "vaft.data.fourier"
+    for name, convention in sorted(fourier.CONVENTIONS.items()):
+        node_id = f"convention:fourier_{name}"
+        graph.node(node_id, "convention", name.replace("_", " "), origin, family="toroidal Fourier",
+                   kernel_sign=convention.kernel_sign, coefficient_scale=convention.coefficient_scale,
+                   toroidal_angle=convention.toroidal_angle, phase_origin=convention.phase_origin,
+                   poloidal_angle=convention.poloidal_angle)
+        if convention.source:
+            graph.edge(_api(graph, convention.source, origin, "Fourier kernel"), node_id, "uses_convention", origin)
 
 
 def _external_codes(graph: _Graph) -> None:
@@ -947,19 +965,24 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
     _data_routines(graph)
     _orderings(graph)
     _boundaries(graph)
+    _fourier_conventions(graph)
     _ambiguous_aliases(graph)
     _views(graph)
 
     import vaft.data.cocos as cocos_module
+    import vaft.data.fourier as fourier_module
     import vaft.formula._taxonomy as reduction_module
     import vaft.formula.boundaries as boundaries_module
     import vaft.plot.taxonomy as taxonomy_module
+    import vaft.validation.credibility as credibility_module
     import vaft.validation.orderings as orderings_module
     import vaft.validation.registry as validation_module
 
     files = [
         Path(__file__).resolve(), Path(taxonomy_module.__file__).resolve(),
         Path(validation_module.__file__).resolve(), Path(cocos_module.__file__).resolve(),
+        Path(credibility_module.__file__).resolve(),
+        Path(fourier_module.__file__).resolve(),
         _ROOT / "vaft" / "machine_mapping" / "vest.yaml", _ROOT / "vaft" / "_ecosystem.py",
         _ROOT / "vaft" / "plot" / "registry.py", _ROOT / "vaft" / "plot" / "backend" / "dd.py",
         Path(reduction_module.__file__).resolve(), Path(orderings_module.__file__).resolve(),
