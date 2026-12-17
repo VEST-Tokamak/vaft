@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from contextlib import contextmanager, nullcontext
 import hashlib
 import json
@@ -17,6 +18,7 @@ import h5pyd
 
 from ..compat import reopenable_temporary_file, temporary_directory
 from ..imas.omas_imas import load_omas_imas, save_omas_imas
+from . import _occurrence_map
 from .transport import run_hsget, run_hsload, verify_uploaded_image
 from .h5image import is_derived_filename, publish_image
 from .sources import resolve as resolve_source
@@ -345,12 +347,26 @@ def _upload_local_shot(
     return uploaded
 
 
+def _ods_occurrences(
+    occurrence: Mapping[str, int] | Literal[0] | None,
+    *,
+    for_read: bool = False,
+) -> dict[str, int]:
+    """Preserve explicit scalar zero on reads and omit it on legacy writes."""
+    mapped = _occurrence_map(occurrence)
+    if occurrence is None or isinstance(occurrence, Mapping):
+        return mapped
+    if mapped["*"] == 0:
+        return mapped if for_read else {}
+    raise TypeError("occurrence must be a mapping of IDS names to integers or zero")
+
+
 def load_ods(
     shot: Union[int, list[int]],
     source: Optional[str] = None,
     *,
     directory: Optional[str] = None,
-    occurrence: Optional[dict] = None,
+    occurrence: Mapping[str, int] | Literal[0] | None = None,
     paths: Optional[list] = None,
     time: Optional[float] = None,
     imas_version: Optional[str] = None,
@@ -371,7 +387,10 @@ def load_ods(
         source: Named HSDS source holding the shot. Defaults to ``main``; pass
             ``"public"`` to read the legacy reference.
         directory: Deprecated alias for ``source``.
-        occurrence: Optional IDS occurrence mapping forwarded to ``load_omas_imas``.
+        occurrence: Map IDS names to non-negative Python or NumPy integers.
+            Named entries override the ``"*"`` default. All values, even unused
+            ones, are validated before I/O. ``None`` and ``{}`` pass no overrides.
+            Scalar integer zero explicitly selects ``{"*": 0}`` on reads.
         paths: Optional IMAS paths to fetch.
         time: Optional time slice in seconds.
         imas_version: Optional IMAS DD version for conversion.
@@ -392,10 +411,10 @@ def load_ods(
     Returns:
         One ``omas.ODS`` or a list of ``omas.ODS`` objects.
     """
+    occurrence = _ods_occurrences(occurrence, for_read=True)
     _quiet_http_loggers()
 
     source = resolve_source(source, directory=directory)
-    occurrence = occurrence or {}
 
     if isinstance(shot, list) and path is not None:
         raise ValueError("path can only be used when loading a single shot")
@@ -489,7 +508,8 @@ def _load_one_shot(
         ods.setdefault("dataset_description.data_entry.run", 0)
         return ods
 
-    if paths is None and time is None and transport != "canonical":
+    # The full-shot cache does not record which occurrences it contains.
+    if paths is None and time is None and transport != "canonical" and not occurrence:
         derived = _load_derived_omas_cache(directory, shot, consistency_check)
         if derived is not None:
             derived["dataset_description.data_entry.user"] = str(directory)
@@ -562,7 +582,7 @@ def save_ods(
     source: Optional[str] = None,
     directory: Optional[str] = None,
     path: Optional[Union[str, Path]] = None,
-    occurrence: Optional[dict] = None,
+    occurrence: Mapping[str, int] | Literal[0] | None = None,
     user: Optional[str] = None,
     machine: Optional[str] = None,
     run: Optional[int] = None,
@@ -586,7 +606,9 @@ def save_ods(
             to ``main``. Writing to the read-only legacy ``public`` source raises.
         directory: Deprecated alias for ``source``.
         path: Local target directory for ``env="local"``.
-        occurrence: Optional IDS occurrence mapping.
+        occurrence: Map individual IDS names to non-negative Python or NumPy
+            integers. All values, even unused ones, are validated before I/O.
+            ``"*"`` is read-only. ``None`` and integer zero pass no overrides.
         user: Optional IMAS user metadata override.
         machine: Optional IMAS machine metadata override.
         run: Optional IMAS run number. Defaults to ODS metadata or ``0``.
@@ -597,6 +619,9 @@ def save_ods(
         HSDS shot URI for ``env="server"`` or local directory path for ``env="local"``.
     """
     _ = filename
+    occurrence = _ods_occurrences(occurrence)
+    if "*" in occurrence:
+        raise ValueError("OMAS occurrence must be a mapping keyed by IDS name")
     if finalize_master is not None and env != "server":
         # The hook runs inside the upload loop, which only the server path
         # reaches. Raising beats the silent no-op a local write would otherwise
@@ -609,7 +634,6 @@ def save_ods(
     _quiet_http_loggers()
 
     source = resolve_source(source, directory=directory, writable=env == "server")
-    occurrence = occurrence or {}
     shot = int(shot)
     if derived_cache not in {"auto", "none", "imas-images", "omas", "both"}:
         raise ValueError(

@@ -1,4 +1,4 @@
-# Reference-sample consumer inventory (#2331 part a)
+# Reference-sample consumer inventory (#2331)
 
 Who reads the large reference-sample files, how they found them before #2331,
 and how they find them now. The goal is the precondition of the history purge
@@ -6,8 +6,9 @@ and how they find them now. The goal is the precondition of the history purge
 regressions, because every consumer obtains the files through the resolver of
 #2329 instead of opening `vaft/data/samples/<shot>/...` directly.
 
-Part (a) covers `test/`, the `vaft` package, `workflow/` and CI. Notebooks,
-tutorials and docs are part (b). The EFIT Green tables (#2330, PR #2601) and
+Part (a) (sections 1-6) covers `test/`, the `vaft` package, `workflow/` and
+CI. Part (b) (section 7) covers notebooks, tutorials, `docs/` and the docs
+build. The EFIT Green tables (#2330, PR #2601) and
 the legacy raw assets (#2598, PR #2602) are separate and not touched here.
 
 ## 1. The assets in scope
@@ -174,3 +175,140 @@ why CI runs the check on the full checkout first: the committed bytes are
 hashed against the lock before they are removed.
 
 The result of the local run on this branch is recorded in the pull request.
+
+## 7. Part (b): notebooks, tutorials and docs
+
+The scan covered every code cell of every notebook under `notebooks/`
+(recursively, including `notebooks/data/`) and `tutorial/`, every page and
+generator under `docs/`, and `workflow/` again, for any of the 19 file names
+or a `samples/<shot>/` path. Text that only names a file (provenance strings,
+captions, the audit script that reads git objects) needs no change.
+
+### 7.1 Consumers migrated
+
+| Consumer | Before | Now |
+| --- | --- | --- |
+| `notebooks/magnetic_diagnostics_processing.ipynb` (cells 2, 11) | `data_path("samples/{shot}/source/vest_{shot}_daq_raw.json.gz")` | `sample_file(shot, f"source/vest_{shot}_daq_raw.json.gz")` |
+| `notebooks/plotting_sample_using_vaft_plot_module.ipynb` (cell 69) | `data_path("samples/39915/imas.nc")` | `sample_file(39915, "imas.nc")` |
+| `notebooks/_plotting_revision_review.py` | checkout path of the 39915 OMAS | `sample_file(39915, "omas.json.gz")` |
+| `docs/_guide/Examples.md`, `Installation.md`, `Data_structures.md` | "`imas.nc` needs a repository checkout" | still checkout-only from a wheel (the projection's `imas.nc` differs from the released one and is not shipped); in a checkout without the bytes it is fetched once into the cache, SHA-256 checked, and offline with an empty cache the error names `vaft data fetch 39915` |
+| `docs/build.py` `_verify_generated_from_track` | a snapshot source missing from the track was a build error | a missing source that the track's Release lock pins for a current published reference is checked against the lock's SHA-256 instead of the file |
+| `vaft/data/reference_resolver.py` `expected_files` | an installed package's projection (`vest-39915-until-efit-v5-wheel`) exposed only the two files it ships | files the projection does not list fall back to the published assets of the reference it projects, under that reference's id and status; a file the projection lists (its own bytes) never does |
+
+Only source lines changed in the notebooks: outputs are byte-identical and
+`python notebooks/_clean_outputs.py --check --base-ref origin/develop` passes.
+The notebooks were not re-executed.
+
+The resolver change was needed for the installed-package proof: before it,
+`sample_file(39915, "source/vest_39915_daq_raw.json.gz")` in a wheel install
+raised `not a Release asset` although the lock publishes that file.
+
+### 7.2 Already resolver-clean or out of scope
+
+- Tutorials 01-06 use `sample_ods` / `vaft.data.sample` and never name a
+  released file; `test/verify_tutorial.py` (no stored outputs) still passes.
+- `notebooks/data/` (`pipeline_improvement_public_vs_main`, `tglf_nn_domain`)
+  reads no released sample.
+- Not lock-listed, left as package data: `vest_tier_a`, `vest_operational_history`,
+  the Tutorial 05 MHD-stability sample, the kinetic-EFIT reference ODS.
+- EFIT Green tables (`.ddd`, LFS) and `vaft/data/legacy`: separate issues
+  (#2330, #2598).
+
+### 7.3 Proof
+
+Built from a commit equal to this branch minus the 19 files (local only), with
+`VAFT_OFFLINE=1` and a cache filled by `vaft data fetch`:
+
+- **Docs build.** `docs/build.py` snapshots the development track with
+  `git archive` (the 19 files absent), verifies the snapshot sources against
+  the lock and regenerates every data page: `DOCS GENERATORS OK`.
+- **Installed package.** A wheel of this branch (it ships only the 39915
+  projection) installed in a clean virtual environment, run outside the
+  checkout through nbclient without writing back:
+  `notebooks/magnetic_diagnostics_processing.ipynb` (raw dumps of 39915,
+  41524 and 41672 from the cache), `tutorial/01_getting_started_with_vaft.ipynb`
+  and `tutorial/04_fluctuation_diagnostics_for_plasma_perturbations_and_transient_events.ipynb`
+  all execute. `plotting_sample_using_vaft_plot_module.ipynb` reads `imas.nc`
+  and so stays checkout-only (it resolves from the cache in a checkout without
+  the bytes, like the docs build).
+- **Regression found on the way.** Part (a) routed `vaft.omas.sample`'s
+  manifest-declared equilibria through `sample_file`, which refuses the 48224
+  manifest's `../../kineticEfit/...` paths; those (never Release assets) take
+  the checkout route again.
+
+## 8. EFIT Green tables (#2331 EFIT step)
+
+Since this step the six Green-table files of the published baseline
+(`ec129129.ddd`, `ep129129.ddd`, `rv129129.ddd`, `rfcoil.ddd`, `brzgfc.dat`,
+`mhdout.dat`, 164.1 MiB) are **not in the Git tree**. They are the
+`efit-baseline-v1` Release assets recorded in
+`vaft/data/efit/baseline_lock.yaml` (status `published`, #2330/#2636). The
+inputs EFIT reads beside them (`mhdin.dat`, `lim.dat`, `dprobe.dat`,
+`efund_table_manifest.json`) and the stored reference outputs (`a0*`, `g0*`)
+stay in `vaft/data/efit`. The `.gitattributes` LFS rules (including the stale
+`vaft/data/efit_table/**` one) are gone, and `.gitignore` keeps a materialized
+copy from being committed again. History purge stays #207.
+
+### 8.1 Resolution route
+
+| Route | Resolves through |
+| --- | --- |
+| `vaft.code.efit.tables.green_table_dir(table_dir=None)` | a directory that holds its own tables (every file its manifest lists; non-strict: any `ec*.ddd`) is used as given; otherwise the tables for its `mhdin.dat` identity: the baseline from `references/efit-baseline` (re-hashed against the lock) or the Release, another identity from `generated/efund`. Returns the `TABLE_DIR` text (trailing separator, 100-character check). EFIT gets a *view* entry: the verified tables plus this package's companions. |
+| `green_table_dir(table_dir, strict=False)` | the same, but anything it cannot resolve (an empty string, a placeholder, a directory without `mhdin.dat`) comes back unchanged. Used where a caller's directory is only passed on. |
+| `python -m vaft.code.efit.tables dir [table_dir]` | prints `green_table_dir()`; CI's prefetch |
+| `resolve_green_table(identity, era=...)` (#2330) | the full resolver, incl. EFUND generation for other eras |
+
+Offline (`VAFT_OFFLINE=1`, now read through `vaft.data.reference_resolver.offline()`)
+with an empty cache is a `GreenTableUnavailable` naming the variable, never a
+download and never a regeneration (#695).
+
+### 8.2 Consumers
+
+| Consumer | Before | Now |
+| --- | --- | --- |
+| `vaft.code.efit.kfile.generate_constraints_ods` (every k-file: pipeline 1 `generate_constraints_ods.py`, NICE, all `workflow/efit_*` studies, tests) | wrote the caller's `efit_table_dir` into `IN1.TABLE_DIR`/`INPUT_DIR` | resolves it with `green_table_dir(..., strict=False)` after the era check: `${VAFT_DATA_DIR}/efit/` (pipeline config) becomes the verified view; explicit and era tables are written as given. Snakemake params stay the configured directory, so no product reruns. |
+| `vaft.code.efit.kfile.generate_kfile` | wrote the stored `IN1.INPUT_DIR` | resolves it the same way, so a constraints product written before this step (storing `vaft/data/efit/`) still gives a runnable k-file |
+| `vaft/code/nice/validate_reference.py` `condition` | `repo/"vaft/data/efit"` | `green_table_dir(table_dir or None)` |
+| pipeline 1 `generate_efit_table.py`, `select_efit_table`, Snakefile base manifest | read `efund_table_manifest.json`, `dprobe.dat` from the base directory | unchanged: they need no table bytes |
+| `workflow/efit_numerics/{convergence_study,baseline_termination,seed_basin,termination_scan,make_iteration_history_sample}.py`, `workflow/efit_uncertainty_calibration/{sigma_calibration,weight_scan}.py`, `workflow/efit_kfile_ab/compare_kfiles.py`, `workflow/efit_profile_models/profile_model_study.py`, `workflow/efit_constraint_information/constraint_information_study.py`, `workflow/efit_diamagnetic_weight/diamagnetic_weight_scan.py`, `workflow/efit_tables/table_geometry_ab.py` | `Path(data_path("efit"))` as the table | `green_table_dir()` (explicit `--tables` still wins) |
+| `workflow/efit_temporal/run_cadence_study.py` | `--tables` defaulted to `vaft/data/efit/` at parse time | default resolved after parsing (`--help` never downloads) |
+| `workflow/efit_tables/ab_efit_table.py`, `compare_tables.py` | explicit arm directories | `green_table_dir(arm, strict=False)`: an arm pointed at `vaft/data/efit` reads the view; the stored a/g reference rows still come from the directory given |
+| `workflow/efit_tables/regenerate_legacy_table.py` | `base_table_dir=data_path("efit")` | unchanged (manifest and `dprobe.dat` only) |
+| `workflow/cluster_regeneration/setup_env.sh` | copied `$ROOT/efit-ddd/*.ddd` checked against the LFS pointer oids | materializes the six lock assets into the pinned worktree: pre-staged copies when they hash to the lock, else downloaded once into `$ROOT/vaft-cache`; `run_lane.sh` then stages a complete table as before |
+| `test/lfs_assets.py` (skip on an LFS pointer) | `test_efit_packaged_table`, `test_efund_adapter`, `test_efit_tables_workflow` skipped without LFS | deleted; those tests read `green_table_dir()` and fail, not skip, when the baseline is unavailable |
+| `test/test_efit_tables.py` (core) | lock vs LFS pointers in `HEAD` | lock `published`, current without the bytes, equal to the manifest pins; no tracked table, no LFS rule; `green_table_dir` branches against a local stand-in Release (no network) |
+| `test/test_efit_constraints_missing_channels.py` | -- | a k-file written from a product that stores `vaft/data/efit/` names the resolved view |
+| CI `core-test`, `test-matrix`, `tdst_gate.sh` | test-matrix: LFS cache + `git lfs pull` | no LFS step; `python -m vaft.code.efit.tables dir` after `vaft data fetch`, into the same `VAFT_CACHE_DIR` cache keyed on both locks' hashes; suites run with `VAFT_OFFLINE=1` |
+
+`vaft.code.efit.tables.build_baseline_lock` (and so `lock --check`) takes an
+absent file of a **published** baseline at the size and SHA-256 the manifest
+pins, which the comparison with the committed lock holds to the published
+bytes; a pending baseline still needs every file.
+
+Not migrated here: notebooks, tutorials and docs (PR #2631 is in that area),
+and `docs/architecture/data_assets/inventory.yaml`, a dated measurement of
+`audit_assets.py` whose next run records the removal.
+
+## 8. Distributions (#2331 sdist)
+
+The sdist used to require and carry the released `samples/39915/omas.json.gz`
+(`MANIFEST.in`, `pyproject.toml` package-data, `test/verify_dist.py`), so a
+build needed the released bytes: `tdst_gate.sh` restored them before
+`python -m build`, and a checkout after the history rewrite (#207) could not
+have built a release.
+
+Now the sdist carries only the 39915 projection (`wheel_samples/39915/`) that
+`setup.py`'s `build_py` hook copies into `samples/39915/` of the build. The
+wheel keeps exactly what it shipped before (the projection, SHA-256
+`85eb39ea...`). `test/verify_dist.py`:
+
+- requires `samples/39915/omas.json.gz` in the wheel and refuses it in the sdist;
+- checks that the wheel's copy is byte-for-byte the sdist's projection.
+
+The `package` job now drops the released bytes before it builds, and
+`tdst_gate.sh` no longer restores them, so both prove the bytes-free build.
+`release-pypi.yml` builds from a normal checkout and needs no change. Local
+proof on a scratch tree without the 19 files: `python -m build`, then
+`verify_dist.py` (wheel 17.9 MiB, 847 files; sdist 857 files). A wheel install
+outside the checkout loads `vaft.data.sample(39915)` (3 slices) and runs
+`vaft --help`.

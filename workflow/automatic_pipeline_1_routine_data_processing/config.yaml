@@ -34,6 +34,9 @@ raw:
     required_fields: [1, 12, 25, 59, 109]
     min_samples: 2
 diagnostics:
+  # Opt in for ECH startup studies. These settings do not retune EFIT windows.
+  full_discharge_diagnostics: false
+  export_ec_power: false
   tstart: 0.26
   tend: 0.36
   dt: 4.0e-5

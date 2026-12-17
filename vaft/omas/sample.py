@@ -40,13 +40,22 @@ def sample_ods(shot=39915):
 def _declared_ods(shot, label, record):
     """Load one manifest-declared equilibrium file after checking its SHA-256."""
     import hashlib
+    import posixpath
 
     from vaft.data import read_geqdsk
-    from vaft.data.resources import sample_file
+    from vaft.data.resources import data_path, require_repository_sample, sample_file
 
-    # The checkout or installed copy; a file the Release lock lists would also
-    # come from the verified cache (#2329). FileNotFoundError when absent.
-    path = sample_file(int(shot), str(record["path"]))
+    relative = str(record["path"])
+    if ".." in relative.replace("\\", "/").split("/"):
+        # Outside the sample directory (e.g. ../../kineticEfit/...): never a
+        # Release asset, so only the checkout or installed copy can hold it.
+        path = require_repository_sample(
+            data_path(posixpath.normpath(f"samples/{int(shot)}/{relative}"))
+        )
+    else:
+        # The checkout or installed copy; a file the Release lock lists also
+        # comes from the verified cache (#2329). FileNotFoundError when absent.
+        path = sample_file(int(shot), relative)
     if hashlib.sha256(path.read_bytes()).hexdigest() != record["sha256"]:
         raise ValueError(f"Checksum mismatch for sample {int(shot)} {label!r}: {path}")
     if record.get("format", "geqdsk") == "omas":

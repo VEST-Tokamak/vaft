@@ -1,4 +1,4 @@
-"""The recorded LHFW antenna geometry in vest.yaml stays self-consistent (#2619)."""
+"""Check the LHFW antenna design geometry recorded in vest.yaml."""
 
 import numpy as np
 
@@ -25,6 +25,7 @@ def test_reference_phi_is_midway_between_the_feed_ports():
 
 def test_reference_point_lies_on_the_plasma_facing_face():
     antenna = _antenna()
+    assert antenna["geometry_status"] == "design"
     point, face = antenna["reference_point"], antenna["face"]
     assert point["r"] == face["r"][0]
     assert face["phi_deg"][0] < point["phi_deg"] < face["phi_deg"][1]
@@ -32,3 +33,4 @@ def test_reference_point_lies_on_the_plasma_facing_face():
     assert np.isclose(point["z"], np.mean(face["z"]))
     assert np.isclose(np.linalg.norm(antenna["normal"]), 1.0)
     assert antenna["normal"][0] < 0  # faces the plasma, inward along -e_R
+    np.testing.assert_array_equal(antenna["normal"], [-1.0, 0.0, 0.0])

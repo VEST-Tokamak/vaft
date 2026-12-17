@@ -28,8 +28,8 @@ excluded_audit_paths:
 - test/test_legacy_registry.py
 - docs/architecture/data_assets/**
 totals:
-  files: 3679
-  bytes: 945639076
+  files: 3690
+  bytes: 945838746
 groups:
 - id: samples.shot.manifests
   paths:
@@ -354,8 +354,8 @@ groups:
     by_area:
       docs: 4
       notebooks: 1
-      test: 32
-      vaft: 7
+      test: 33
+      vaft: 9
       workflow: 16
     files:
     - docs/_guide/Pipelines.md
@@ -368,7 +368,6 @@ groups:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
-    - test/test_consolidation_baseline_capture.py
     - test/test_diagnostics_time_policies.py
     - test/test_diamagnetic_flux_saturation.py
     - test/test_diamagnetic_flux_sign.py
@@ -384,6 +383,8 @@ groups:
     - test/test_impa_stage.py
     - test/test_load_sample.py
     - test/test_magnetics_registry.py
+    - test/test_nbi_machine_mapping.py
+    - test/test_nbi_registered_plots.py
     - test/test_nice_adapter.py
     - test/test_pipeline1_paths.py
     - test/test_quality_gate.py
@@ -400,6 +401,8 @@ groups:
     - vaft/cli/raw_upgrade.py
     - vaft/code/nice/validate_reference.py
     - vaft/database/filedb.py
+    - vaft/machine_mapping/nbi.py
+    - vaft/machine_mapping/pulse_schedule/_linked_nbi.py
     - vaft/validation/studies/nice_issue_666/synthetic_equilibria/plot_overviews.py
     - vaft/validation/studies/nice_issue_666_superseded/README.md
     - workflow/architecture_audit/capture_baseline.py
@@ -1096,9 +1099,9 @@ groups:
       .github: 1
       docs: 7
       notebooks: 6
-      test: 12
+      test: 13
       vaft: 2
-      workflow: 2
+      workflow: 3
     files:
     - .github/workflows/package-ci.yml
     - docs/_data/notebook_outputs.yml
@@ -1120,6 +1123,7 @@ groups:
     - test/test_external_diagnostic_inventory.py
     - test/test_footprint_guard.py
     - test/test_interferometer_mapping.py
+    - test/test_legacy_release.py
     - test/test_mirnov_pipeline.py
     - test/test_packaging_issue45.py
     - test/test_plot_machine_overview.py
@@ -1128,6 +1132,7 @@ groups:
     - test/verify_dist.py
     - vaft/machine_mapping/langmuir_probes.py
     - vaft/process/soft_x_rays.py
+    - workflow/reference_samples/publish_legacy_release.py
     - workflow/reference_validation/audit/server_scan_20261011.json
     - workflow/reference_validation/build_unified_diagnostics.py
   notes: '193 MB: 45531 SXR digitizer CSVs and shot_44740/45531 DAQ JSON (raw acquisition), 41514.h5 (VFIT-era
@@ -1174,8 +1179,8 @@ groups:
   decision: decided
   history_only: false
   tree:
-    files: 90
-    bytes: 4844753
+    files: 92
+    bytes: 4881212
     largest:
     - path: vaft/data/geometry/VEST_em_coupling_pf_versions.npz
       bytes: 2434568
@@ -1189,8 +1194,8 @@ groups:
       bytes: 100823
     lfs_pointers: 0
     lfs_object_bytes: 0
-    wheel_files: 73
-    wheel_bytes: 4649036
+    wheel_files: 75
+    wheel_bytes: 4685484
   consumers: not searched
   notes: Machine geometry, code inputs, small registries, vaft/data Python modules and the public-data
     source registry (bytes are fetched to the public cache).
@@ -1269,7 +1274,7 @@ groups:
   history_only: false
   tree:
     files: 588
-    bytes: 54986476
+    bytes: 54987001
     largest:
     - path: docs/assets/diagrams/disruption_timeline.svg
       bytes: 631022
@@ -1488,7 +1493,7 @@ samples:
     by_area:
       docs: 7
       notebooks: 8
-      test: 111
+      test: 90
       tutorial: 2
       vaft: 1
       workflow: 4
@@ -1512,32 +1517,24 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
-    - test/test_camera_visible_image_api.py
     - test/test_channel_selection.py
-    - test/test_cli_plot.py
     - test/test_consolidation_baseline_capture.py
     - test/test_current_overview_reconstruction.py
-    - test/test_database_plot_adapters.py
     - test/test_database_summary_equilibrium_magnetics.py
     - test/test_diagnostics_interactive.py
     - test/test_diamagnetism_volume_normaliser.py
     - test/test_display_policy.py
     - test/test_eddy_vacuum_validation.py
     - test/test_edge_q_estimate.py
-    - test/test_emission_selection.py
     - test/test_equilibrium_camera_section.py
     - test/test_equilibrium_field_2d.py
-    - test/test_equilibrium_interactive.py
-    - test/test_equilibrium_psi_styles.py
     - test/test_equilibrium_psi_to_weber.py
-    - test/test_equilibrium_slice_overview.py
     - test/test_equilibrium_state.py
     - test/test_equilibrium_teaching_views.py
     - test/test_figure_options.py
     - test/test_figure_presentation_extras.py
     - test/test_fluctuation_diagnostics_plots.py
     - test/test_formula_scaling_default.py
-    - test/test_grad_shafranov_residual.py
     - test/test_gui_app.py
     - test/test_gui_diagnostics.py
     - test/test_gui_equilibrium.py
@@ -1548,7 +1545,6 @@ samples:
     - test/test_gui_shell.py
     - test/test_gui_state.py
     - test/test_gui_video_export.py
-    - test/test_imas_omas_plot_equivalence.py
     - test/test_imas_plot_adapters.py
     - test/test_impurity_plots.py
     - test/test_kinetic_overview_state.py
@@ -1567,30 +1563,22 @@ samples:
     - test/test_omas_plot_adapters.py
     - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
-    - test/test_plot_3d_adapters.py
     - test/test_plot_animation_contract.py
-    - test/test_plot_backend_access.py
     - test/test_plot_composition.py
     - test/test_plot_controls.py
     - test/test_plot_declared_bridge.py
     - test/test_plot_discovery.py
-    - test/test_plot_environment.py
     - test/test_plot_extract.py
-    - test/test_plot_geometry_sets.py
     - test/test_plot_intent.py
     - test/test_plot_line_time_range.py
     - test/test_plot_presentation.py
     - test/test_plot_recipe_reads.py
     - test/test_plot_science_consolidation_p2.py
-    - test/test_plot_signal_selection.py
     - test/test_plot_submodule.py
     - test/test_plot_video_pyav.py
-    - test/test_plotly_backend.py
     - test/test_power_balance_cache.py
     - test/test_power_balance_stored_energy.py
-    - test/test_probe_orientation_convention.py
     - test/test_profile_coordinates.py
-    - test/test_profile_gradient.py
     - test/test_psi_display_convention.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
@@ -1602,11 +1590,8 @@ samples:
     - test/test_sample_release.py
     - test/test_selection_validity.py
     - test/test_sequence_navigation.py
-    - test/test_signal_orientation.py
     - test/test_spectrogram_methods.py
     - test/test_summary_run_record.py
-    - test/test_synthetic_overlay.py
-    - test/test_table_text_views.py
     - test/test_tau_e_engineering_parameters_reads.py
     - test/test_tes_inputs.py
     - test/test_transients.py
@@ -1616,7 +1601,6 @@ samples:
     - test/test_vacuum_benchmark_negative_controls.py
     - test/test_vacuum_benchmark_plots.py
     - test/test_vacuum_mapping_check.py
-    - test/test_validation_verdict_table.py
     - test/test_verify_dist.py
     - test/verify_dist.py
     - tutorial/05_mhd_stability_and_perturbed_equilibria.ipynb
@@ -1770,7 +1754,7 @@ samples:
     by_area:
       docs: 1
       notebooks: 1
-      test: 16
+      test: 14
       workflow: 1
     files:
     - docs/_guide/API_reference.md
@@ -1779,9 +1763,7 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
-    - test/test_camera_visible_image_api.py
     - test/test_equilibrium_psi_to_weber.py
-    - test/test_equilibrium_slice_overview.py
     - test/test_gui_app.py
     - test/test_layout_contract.py
     - test/test_load_sample.py
@@ -1871,21 +1853,17 @@ samples:
   directory_bytes: 114932972
   consumers:
     by_area:
-      test: 14
+      test: 10
       vaft: 1
       workflow: 1
     files:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
-    - test/test_diagnostics_time_policies.py
     - test/test_eddy_vacuum_validation.py
-    - test/test_fl10_compensation_semantics.py
     - test/test_flux_exponent_ladder.py
     - test/test_layout_contract.py
-    - test/test_nice_adapter.py
     - test/test_packaging_issue45.py
-    - test/test_rogowski_coil_mapping.py
     - test/test_wall_mode_basis_ods.py
     - test/test_wall_reduction_packaged.py
     - test/verify_dist.py
@@ -2037,11 +2015,12 @@ samples:
   consumers:
     by_area:
       docs: 2
-      test: 3
+      test: 4
       workflow: 1
     files:
     - docs/_guide/Magnetics.md
     - docs/_guide/Processing.md
+    - test/test_legacy_release.py
     - test/test_load_sample.py
     - test/test_packaging_issue45.py
     - test/verify_dist.py
@@ -2255,7 +2234,7 @@ samples:
     by_area:
       docs: 7
       notebooks: 8
-      test: 111
+      test: 90
       tutorial: 2
       vaft: 1
       workflow: 4
@@ -2279,32 +2258,24 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
-    - test/test_camera_visible_image_api.py
     - test/test_channel_selection.py
-    - test/test_cli_plot.py
     - test/test_consolidation_baseline_capture.py
     - test/test_current_overview_reconstruction.py
-    - test/test_database_plot_adapters.py
     - test/test_database_summary_equilibrium_magnetics.py
     - test/test_diagnostics_interactive.py
     - test/test_diamagnetism_volume_normaliser.py
     - test/test_display_policy.py
     - test/test_eddy_vacuum_validation.py
     - test/test_edge_q_estimate.py
-    - test/test_emission_selection.py
     - test/test_equilibrium_camera_section.py
     - test/test_equilibrium_field_2d.py
-    - test/test_equilibrium_interactive.py
-    - test/test_equilibrium_psi_styles.py
     - test/test_equilibrium_psi_to_weber.py
-    - test/test_equilibrium_slice_overview.py
     - test/test_equilibrium_state.py
     - test/test_equilibrium_teaching_views.py
     - test/test_figure_options.py
     - test/test_figure_presentation_extras.py
     - test/test_fluctuation_diagnostics_plots.py
     - test/test_formula_scaling_default.py
-    - test/test_grad_shafranov_residual.py
     - test/test_gui_app.py
     - test/test_gui_diagnostics.py
     - test/test_gui_equilibrium.py
@@ -2315,7 +2286,6 @@ samples:
     - test/test_gui_shell.py
     - test/test_gui_state.py
     - test/test_gui_video_export.py
-    - test/test_imas_omas_plot_equivalence.py
     - test/test_imas_plot_adapters.py
     - test/test_impurity_plots.py
     - test/test_kinetic_overview_state.py
@@ -2334,30 +2304,22 @@ samples:
     - test/test_omas_plot_adapters.py
     - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
-    - test/test_plot_3d_adapters.py
     - test/test_plot_animation_contract.py
-    - test/test_plot_backend_access.py
     - test/test_plot_composition.py
     - test/test_plot_controls.py
     - test/test_plot_declared_bridge.py
     - test/test_plot_discovery.py
-    - test/test_plot_environment.py
     - test/test_plot_extract.py
-    - test/test_plot_geometry_sets.py
     - test/test_plot_intent.py
     - test/test_plot_line_time_range.py
     - test/test_plot_presentation.py
     - test/test_plot_recipe_reads.py
     - test/test_plot_science_consolidation_p2.py
-    - test/test_plot_signal_selection.py
     - test/test_plot_submodule.py
     - test/test_plot_video_pyav.py
-    - test/test_plotly_backend.py
     - test/test_power_balance_cache.py
     - test/test_power_balance_stored_energy.py
-    - test/test_probe_orientation_convention.py
     - test/test_profile_coordinates.py
-    - test/test_profile_gradient.py
     - test/test_psi_display_convention.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
@@ -2369,11 +2331,8 @@ samples:
     - test/test_sample_release.py
     - test/test_selection_validity.py
     - test/test_sequence_navigation.py
-    - test/test_signal_orientation.py
     - test/test_spectrogram_methods.py
     - test/test_summary_run_record.py
-    - test/test_synthetic_overlay.py
-    - test/test_table_text_views.py
     - test/test_tau_e_engineering_parameters_reads.py
     - test/test_tes_inputs.py
     - test/test_transients.py
@@ -2383,7 +2342,6 @@ samples:
     - test/test_vacuum_benchmark_negative_controls.py
     - test/test_vacuum_benchmark_plots.py
     - test/test_vacuum_mapping_check.py
-    - test/test_validation_verdict_table.py
     - test/test_verify_dist.py
     - test/verify_dist.py
     - tutorial/05_mhd_stability_and_perturbed_equilibria.ipynb
@@ -2472,63 +2430,29 @@ data_dependent_skips:
   method: git grep -E '(pytest\.skip|skipif)\(.*(sample|repository-only|not available|unavailable|not
     archived|lfs|LFS|pointer)' over test/ (one-line reasons only), plus users of test/lfs_assets.py
   files:
-  - path: test/_plasma_timing_fixtures.py
-    skip_sites: 2
   - path: test/test_adapter_ordering_provenance.py
     skip_sites: 1
-  - path: test/test_beta_volume.py
-    skip_sites: 1
   - path: test/test_camera_fluctuation_real.py
-    skip_sites: 1
-  - path: test/test_database_summary.py
     skip_sites: 1
   - path: test/test_diagram_density_semantics.py
     skip_sites: 1
   - path: test/test_digitizer_hdf5.py
     skip_sites: 1
-  - path: test/test_eddy_vacuum_validation.py
-    skip_sites: 3
   - path: test/test_efit_tables.py
     skip_sites: 2
-  - path: test/test_equilibrium_2d_current.py
-    skip_sites: 2
-  - path: test/test_equilibrium_derived_profiles.py
-    skip_sites: 1
-  - path: test/test_equilibrium_global_scalars.py
-    skip_sites: 3
-  - path: test/test_fast_objective.py
-    skip_sites: 2
-  - path: test/test_flux_surface_convergence.py
-    skip_sites: 1
   - path: test/test_genray_integration.py
-    skip_sites: 1
-  - path: test/test_kinetic_stage_alignment.py
-    skip_sites: 1
-  - path: test/test_kinetic_state_inference.py
-    skip_sites: 1
-  - path: test/test_magnetics_array_review.py
     skip_sites: 1
   - path: test/test_magnetics_geometry_registry.py
     skip_sites: 1
-  - path: test/test_magnetics_signal_quality.py
-    skip_sites: 2
   - path: test/test_mcp_phase2.py
     skip_sites: 1
   - path: test/test_mitim_adapter.py
     skip_sites: 1
   - path: test/test_notebook_reliability.py
     skip_sites: 4
-  - path: test/test_operational_space_atlas_base.py
-    skip_sites: 1
   - path: test/test_plot_declared_bridge.py
     skip_sites: 1
-  - path: test/test_psi_weber_convention.py
-    skip_sites: 1
   - path: test/test_public_confinement.py
-    skip_sites: 1
-  - path: test/test_quality_gate.py
-    skip_sites: 2
-  - path: test/test_resistive_zeff_stage.py
     skip_sites: 1
   - path: test/test_shafranov_integral.py
     skip_sites: 2
@@ -2540,16 +2464,8 @@ data_dependent_skips:
     skip_sites: 1
   - path: test/test_tutorial05_mhd_sample.py
     skip_sites: 1
-  - path: test/test_vacuum_benchmark.py
-    skip_sites: 1
   - path: test/test_validation_credibility.py
     skip_sites: 1
-  - path: test/test_wall_mode_basis_ods.py
-    skip_sites: 1
-  - path: test/test_wall_reduction_packaged.py
-    skip_sites: 1
-  - path: test/test_wall_resistance.py
-    skip_sites: 2
   lfs_pointer_skip_users:
   - test/test_efit_packaged_table.py
   - test/test_efit_tables.py

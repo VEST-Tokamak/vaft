@@ -52,8 +52,16 @@ Offline
 -------
 
 ``VAFT_OFFLINE=1`` (or ``true``/``yes``/``on``) forbids the download step; see
-:func:`offline`. The reference-sample resolver (#2329) is expected to share
-one helper with this module.
+:func:`offline`, the same switch as the reference-sample resolver (#2329).
+
+Callers
+-------
+
+Code that hands a table directory to EFIT asks :func:`green_table_dir`, never
+``vaft/data/efit`` directly: since #2331 the Green tables are not in the Git
+tree, only the inputs EFIT reads beside them, so that directory resolves to a
+verified cache view. An explicit directory that holds its own tables is used
+as given.
 """
 
 from __future__ import annotations
@@ -107,6 +115,7 @@ __all__ = [
     "compare_green_tables",
     "dump_baseline_lock",
     "entry_key",
+    "green_table_dir",
     "load_baseline_lock",
     "lock_path",
     "main",
@@ -144,7 +153,6 @@ _LOCK_HEADER = (
     "# status: pending = not uploaded yet; published = uploaded, downloaded again and\n"
     "# verified by workflow/efit_tables/publish_baseline.py. The bytes never change.\n"
 )
-_TRUE = {"1", "true", "yes", "on"}
 
 #: Tolerance under which a regenerated table may stand in for the baseline in a
 #: regression test (storage policy §5.3). Per record, the largest absolute
@@ -163,10 +171,12 @@ class GreenTableUnavailable(LookupError):
 def offline() -> bool:
     """``True`` when ``VAFT_OFFLINE`` asks VAFT not to use the network.
 
-    Same variable and semantics as ``vaft.data.reference_resolver.offline()``
-    (#2329, PR #2599); switch to that once it is on develop.
+    The reference-sample resolver's switch (#2329), so one variable governs
+    every Release download.
     """
-    return os.environ.get(OFFLINE_ENV, "").strip().lower() in _TRUE
+    from vaft.data.reference_resolver import offline as _offline
+
+    return _offline()
 
 
 def packaged_table_dir() -> Path:
@@ -232,6 +242,12 @@ def build_baseline_lock(
     ``mhdin.dat`` beside them gives a calculation identity; and a ``previous``
     lock, if any, records the same identity and bytes -- the baseline never
     changes, and ``status`` is carried over.
+
+    Once ``previous`` is *published*, the tables are no longer in the tree
+    (#2331): an absent file is then taken at the size and SHA-256 the
+    manifest pins, which the comparison with ``previous`` holds to the
+    published bytes. A file that is present is still hashed. Before
+    publication every file must be present.
     """
     root = Path(table_dir).expanduser() if table_dir else packaged_table_dir()
     manifest = read_table_manifest(root)
@@ -239,13 +255,19 @@ def build_baseline_lock(
         raise BaselineLockError(f"{root} has no {TABLE_MANIFEST_NAME}")
     table = manifest.get("table") or {}
     recorded = table.get("files") or {}
+    published = ((previous or {}).get("baseline") or {}).get("status") == "published"
     assets = []
     hashes = {}
     for name in sorted(recorded):
         path = root / name
         if not path.is_file():
-            raise BaselineLockError(f"{path} is missing")
-        size, digest = path.stat().st_size, _sha256(path)
+            if not published:
+                raise BaselineLockError(
+                    f"{path} is missing; only a published baseline may leave the tree (#2331)"
+                )
+            size, digest = int(recorded[name]["size"]), str(recorded[name]["sha256"])
+        else:
+            size, digest = path.stat().st_size, _sha256(path)
         if size != recorded[name]["size"] or digest != recorded[name]["sha256"]:
             raise BaselineLockError(
                 f"{name} is {size} bytes / {digest[:12]}, the manifest records "
@@ -700,6 +722,94 @@ def resolve_green_table(
 
 
 # -- regeneration vs baseline ----------------------------------------------
+def _holds_tables(directory: Path) -> bool:
+    """Whether ``directory`` carries its own Green tables (not only the inputs beside them).
+
+    A manifested directory must hold every file its manifest's ``table.files``
+    lists, at the recorded size (an LFS pointer or a stub does not count); a
+    directory without a manifest -- a hand-made or legacy table -- counts when
+    it has an ``ec*.ddd`` file, and is the caller's responsibility.
+    """
+    manifest = read_table_manifest(directory)
+    files = ((manifest or {}).get("table") or {}).get("files") or {}
+    if files:
+        for name, entry in files.items():
+            path = directory / name
+            if not path.is_file() or path.stat().st_size != entry.get("size"):
+                return False
+        return True
+    return manifest is None and any(directory.glob("ec*.ddd"))
+
+
+def green_table_dir(
+    table_dir: str | os.PathLike[str] | None = None,
+    *,
+    download: bool = True,
+    base_url: str | None = None,
+    baseline_cache: str | os.PathLike[str] | None = None,
+    generated_cache: str | os.PathLike[str] | None = None,
+    lock: Mapping[str, Any] | None = None,
+    strict: bool = True,
+) -> str:
+    """The ``TABLE_DIR`` text to give EFIT for ``table_dir`` (default: the packaged table).
+
+    * A directory that holds its own Green tables (:func:`_holds_tables`) is
+      used as given: an explicit user or era table keeps working unchanged.
+    * Otherwise -- the packaged ``vaft/data/efit`` since #2331, or any copy of
+      its inputs without the tables -- the tables are resolved for the
+      identity of its ``mhdin.dat`` (:func:`resolve_green_table`): the
+      baseline from the cache or the Release, anything else from the
+      ``generated/efund`` cache.
+
+    Returns the directory with a trailing separator, checked against EFIT's
+    100-character field. Raises :class:`GreenTableUnavailable` when the
+    tables cannot be had (for example offline with an empty cache) or the
+    resolved directory still lacks an input EFIT reads.
+
+    ``strict=False`` is for code that merely passes a caller's directory on
+    (the k-file writer): ``table_dir`` comes back *unchanged* unless it is a
+    directory whose ``mhdin.dat`` names a table it does not hold, so an
+    explicit table, an empty string or a placeholder path is never rewritten.
+    """
+    from .efund import table_dir_text
+
+    directory = Path(table_dir).expanduser() if table_dir is not None else packaged_table_dir()
+    if not strict and (table_dir is None or not os.fspath(table_dir)):
+        raise ValueError("strict=False needs the caller's table_dir")
+    if not directory.is_dir():
+        if not strict:
+            return os.fspath(table_dir)
+        raise GreenTableUnavailable(f"EFIT table directory {directory} does not exist")
+    if _holds_tables(directory):
+        return table_dir_text(directory) if strict else os.fspath(table_dir)
+    if not strict and any(directory.glob("ec*.ddd")):
+        # Tables of its own, if not every file its manifest lists (a user copy
+        # without brzgfc.dat/mhdout.dat): the caller's to vouch for, as before.
+        return os.fspath(table_dir)
+    identity = table_calculation_identity(directory)
+    if identity is None:
+        if not strict:
+            return os.fspath(table_dir)
+        raise GreenTableUnavailable(
+            f"{directory} holds neither Green tables nor a {MHDIN_NAME} naming the table it needs"
+        )
+    resolved = resolve_green_table(
+        identity,
+        table_dir=directory,
+        generate=False,
+        download=download,
+        base_url=base_url,
+        baseline_cache=baseline_cache,
+        generated_cache=generated_cache,
+        lock=lock,
+    )
+    if not resolved.runnable:
+        raise GreenTableUnavailable(
+            f"the resolved table {resolved.directory} lacks {', '.join(resolved.missing)}, which EFIT reads"
+        )
+    return table_dir_text(resolved.directory)
+
+
 def _records(path: Path) -> list[np.ndarray]:
     first_int = path.name.startswith(_RECORD_FILES_INT32_FIRST) and path.suffix == ".ddd"
     return read_fortran_arrays(path, int32_records=(0,) if first_int else ())
@@ -789,6 +899,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     resolve_cmd.add_argument("--era")
     resolve_cmd.add_argument("--no-download", action="store_true")
     resolve_cmd.add_argument("--no-generate", action="store_true")
+    dir_cmd = commands.add_parser(
+        "dir", help="print the TABLE_DIR EFIT gets for a directory (default: the packaged table); prefetches it"
+    )
+    dir_cmd.add_argument("table_dir", nargs="?", type=Path)
     compare_cmd = commands.add_parser("compare", help="compare a table against a reference table")
     compare_cmd.add_argument("candidate", type=Path)
     compare_cmd.add_argument("reference", type=Path)
@@ -816,6 +930,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"error: {error}", file=sys.stderr)
             return 1
         print(json.dumps({**{k: str(v) if isinstance(v, Path) else v for k, v in resolved.__dict__.items()}}, indent=2))
+        return 0
+    if arguments.command == "dir":
+        try:
+            print(green_table_dir(arguments.table_dir))
+        except (GreenTableUnavailable, ValueError) as error:
+            print(f"error: {error}", file=sys.stderr)
+            return 1
         return 0
     report = compare_green_tables(arguments.candidate, arguments.reference, tolerance=arguments.tolerance)
     if arguments.json:

@@ -9,13 +9,13 @@ from __future__ import annotations
 import json
 import os
 import struct
+from pathlib import Path
 
 import f90nml
 import numpy as np
 import pytest
 
 from external_code_stubs import write_launchable_stub
-from lfs_assets import skip_unless_materialized
 from vaft import compat
 from vaft.code.efit import efund as efund_module
 from vaft.code.efit.efund import (
@@ -250,10 +250,9 @@ def test_read_fortran_records_detects_byte_order_and_refuses_torn_files(tmp_path
 
 
 def test_packaged_tables_are_big_endian_and_frame_as_their_counts_say():
-    from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
-    path = data_path("efit/rfcoil.ddd")
-    skip_unless_materialized(path)
+    path = Path(green_table_dir()) / "rfcoil.ddd"
     assert fortran_byte_order(path) == ">"
     arrays = read_fortran_arrays(path)
     # nsilop x nfsum and magpri x nfsum; nfsum is 26 because every

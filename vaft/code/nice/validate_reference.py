@@ -77,6 +77,7 @@ def condition(ods, shot, times, work, repo, table_dir=None):
 
     from vaft.code.efit import generate_constraints_ods
     from vaft.code.efit.recovery import gaussian_probe_recovery, probe_families
+    from vaft.code.efit.tables import green_table_dir
     from vaft.validation.efit_channels import decide_efit_channels, efit_probe_count
     from vaft.validation.magnetics import validate_magnetics_signals
     from vaft.validation.model import ValidationStatus
@@ -118,7 +119,7 @@ def condition(ods, shot, times, work, repo, table_dir=None):
         ods,
         shot,
         str(work),
-        str(table_dir or repo / "vaft/data/efit") + "/",
+        green_table_dir(table_dir or None),
         grid,
         [1e-4, 1e-4, 5e-2, 3e-2, 1e-2, 1e-1, 1e-2, 1e-1, 1e-2],
         [1, 1, 1, 0.1, 0.1, 0.1, 0.01, 0.01],
