@@ -14,6 +14,7 @@ prune docs
 prune vaft/validation/studies/ec_launcher_cad_266
 prune vaft/validation/studies/nice_issue_666
 prune vaft/validation/studies/nice_issue_666_superseded
+prune vaft/validation/studies/vest_cad_mesh_1100
 exclude vaft/validation/studies/fixed_free_1608/README.md
 exclude vaft/validation/studies/fixed_free_1608/measured_matrix.json
 global-exclude *.py[cod]

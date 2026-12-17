@@ -36,6 +36,10 @@ PENDING: frozenset[str] = frozenset()
 
 #: Pure numerics and bookkeeping: no source adds anything.
 DEFINITIONAL = frozenset({
+    # machine_mesh: geometry on a triangle mesh -- no source adds anything
+    "merge_meshes",
+    "transform_mesh",
+    "toroidal_section",
     "line_average_density",
     "linear_baseline",
     "quadratic_baseline",
@@ -378,6 +382,10 @@ STATEFUL = frozenset({
 
 #: Sign, phase, coordinate or normalisation choices change the number.
 CONVENTION_SENSITIVE = frozenset({
+    # machine_mesh: component matching, rotation handedness, cut side,
+    # GGD index base and coordinate identifiers, VTK units
+    "merge_meshes", "transform_mesh", "toroidal_section",
+    "write_wall_description_ggd", "read_wall_description_ggd", "write_vtk_polydata",
     # camera_geometry: which frame the clicked points were taken in
     "solve_camera_pose",
     # Hamada harmonics are not a fixed-phi section until zeta is shifted by q(theta_H - theta_PEST)
