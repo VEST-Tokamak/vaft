@@ -46,8 +46,10 @@ each. Their remaining jobs use the measured requests from the successful
 pilots. The individual job IDs and any blocked pilot group are recorded in
 `physics-submission.json`.
 
-The source checkout is based on `fce00edee4fa27e31e6d1d9b57bc58a8e2fbc4b4`
-with the issue workflow overlaid.
+The recorded base was `fce00edee4fa27e31e6d1d9b57bc58a8e2fbc4b4`, with
+the issue workflow overlaid and the HDF5 loader changed after the first
+smoke pass. This history does not establish the exact source tree executed
+by each job.
 
 `resolution_3dst.sh` accepts a stage (`tables`, `smoke`, or `full`), a task
 list and the study root. Each row gives the grid tag, shot (or `-` for
@@ -96,13 +98,18 @@ short because EFIT truncates `TABLE_DIR` at 100 characters.
 
 ## Qualification record
 
-Before evaluating reduced-grid outcomes, record each metric's units, accepted
-absolute or relative change, source uncertainty or measured reference solver
-error, and the margin for classifying a transition as near-marginal. Mark
+**Proposed preregistration.** Before evaluating reduced-grid outcomes,
+record each metric's units, accepted absolute or relative change, source
+uncertainty or measured reference solver error, and the margin for
+classifying a transition as near-marginal. Mark
 unavailable bounds and missing solver inputs as unassessed. Preserve the
 reference cohort in each denominator. A grid or box recommendation requires
 the paired validation and downstream evidence as well as the measured cost.
 This study hands its configuration to #468 for the separate cadence study.
+
+The record documents the vacuum tolerance, native coverage and LCFS gate,
+DCON sign rule and RDCON heuristic. It does not establish that all metric
+thresholds and near-marginal bounds were fixed before evaluation.
 
 ## Results on 2026-12-05
 
@@ -111,7 +118,8 @@ otherwise usable reference slices, and both changed the robust DCON n=1
 full-edge verdict for shot 42929 at 332 ms from unstable to stable.
 Use the routine box as the cadence control and add **b02**, with
 (R=[0.05,1.20]) m and (Z=[-1.30,1.30]) m, as the reduced-domain test
-arm. b02 clears the full-discharge and DCON sign gates on this cohort.
+arm. b02 passed the native full-discharge gate and preserved all robust
+DCON signs in the subsequent physics comparison on this cohort.
 Its transport differences need an independent numerical-error bound
 before a physics-equivalence claim.
 
@@ -157,6 +165,16 @@ The 81 configurations combine three values for each of the four edges.
 Of these, 24 had less area than the 3.450 m² routine box and passed the
 geometric constraints at 129×129. The first five by area were tested.
 
+In `resolution_domain_verify.py`, `check_box` requires no lost usable
+reference slices and at least one usable pair. The total LCFS RMS count
+must equal the usable pair count, and the worst RMS displacement must be
+strictly below 1 mm. `resolution_physics_compare.py` records separate DCON
+verdicts for the reference and candidate. Within each arm, `dcon_sign_class`
+requires finite `W_t_min` values with matching nonzero signs at mpsi 256
+and 512 for a robust verdict, with no magnitude margin. Preservation requires
+the same robust sign in both arms. The workflow applies no automatic
+cross-arm DCON gate.
+
 | Box | R (m) | Z (m) | Area (m²) | Disposition |
 | --- | --- | --- | ---: | --- |
 | b00 | 0.03–1.15 | −1.30–1.30 | 2.912 | Lost 42962 at 330 ms |
@@ -165,9 +183,15 @@ geometric constraints at 129×129. The first five by area were tested.
 | b03 | 0.03–1.15 | −1.40–1.30 | 3.024 | Lost four usable 39916 slices. Stopped at that gate |
 | b04 | 0.03–1.15 | −1.30–1.40 | 3.024 | Lost seven usable 42962 slices. Stopped at that gate |
 
-b02 reduces the box area by 13.3%. All four EFUND PF/passive-to-loop/probe
-vacuum response vectors agree exactly with the routine box. The paired
-physics runs completed for all six slices. The local ballooning sign
+b02 reduces the box area by 13.3%. The study reported exact agreement with
+the routine box for all four fixed-location EFUND PF/passive-to-loop/probe
+vacuum response vectors. For each vector, `resolution_vacuum.py` checks
+`max(abs(candidate - reference)) <= 2e-9 * max(abs(reference))`.
+Passing this tolerance check alone proves neither exact equality nor box
+validity. The checked-in record lacks per-vector `max_abs_error` values,
+so exact equality cannot be independently verified from that record.
+
+The paired physics runs completed for all six slices. The local ballooning sign
 agreed at both resolutions on five of six cases. For 39916 at 318 ms,
 the routine sign disagreed between 256 and 512, while b02 was non-negative
 at both meshes. The GPEC response phase median was 0.92° over 206 matched

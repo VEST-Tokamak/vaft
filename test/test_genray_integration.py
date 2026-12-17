@@ -54,22 +54,10 @@ def test_the_ec_iter_regression_case_reproduces_upstream_gold(tmp_path):
 def vest_48224_with_launcher():
     import vaft.data
     import vaft.omas
+    from vaft.machine_mapping import ec_launchers_from_geometry
 
     ods = vaft.omas.load(vaft.data.sample(48224))
-    beam = "ec_launchers.beam.0"
-    ods["ec_launchers.ids_properties.homogeneous_time"] = 0
-    ods[f"{beam}.name"] = "ECH 6 kW 2.45 GHz"
-    ods[f"{beam}.time"] = np.array([0.3])
-    for path, value in {
-        "launching_position.r": 0.8021,
-        "launching_position.z": -0.36,
-        "launching_position.phi": math.radians(210.0),
-        "steering_angle_pol": 0.0,
-        "steering_angle_tor": 0.0,
-    }.items():
-        ods[f"{beam}.{path}"] = np.array([value])
-    ods[f"{beam}.frequency.time"] = np.array([0.3])
-    ods[f"{beam}.frequency.data"] = np.array([2.45e9])
+    ec_launchers_from_geometry(ods, 48224, [0.3])
     return ods
 
 

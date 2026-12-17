@@ -1,5 +1,7 @@
-from types import ModuleType
+from types import ModuleType, SimpleNamespace
 from unittest.mock import Mock, patch
+
+import pytest
 
 import vaft.database as database
 
@@ -37,6 +39,50 @@ def test_database_load_preserves_global_occurrence_for_full_omas_load():
         database.load(39915, occurrence=2, imas_version="3.41.0")
 
     assert load_ods.call_args.kwargs["occurrence"] == {"*": 2}
+
+
+@pytest.mark.parametrize(
+    "paths, expected",
+    [
+        (None, {"*": 2, "equilibrium": 0, "magnetics": 3}),
+        (
+            ["equilibrium", "magnetics", "pf_active"],
+            {"equilibrium": 0, "magnetics": 3, "pf_active": 2},
+        ),
+        (
+            ["equilibrium.time_slice[0].time", "pf_active.time"],
+            {"equilibrium": 0, "pf_active": 2},
+        ),
+    ],
+)
+def test_database_load_omas_explicit_occurrences_override_wildcard(paths, expected):
+    load_ods = Mock()
+    fake_ods = _fake_module("vaft.database.ods", load_ods=load_ods)
+    selectors = {"*": 2, "equilibrium": 0, "magnetics": 3}
+    with patch.dict("sys.modules", {"vaft.database.ods": fake_ods}):
+        database.load(39915, paths=paths, occurrence=selectors, imas_version="3.41.0")
+
+    assert load_ods.call_args.kwargs["occurrence"] == expected
+    assert load_ods.call_args.kwargs["paths"] == paths
+    assert selectors == {"*": 2, "equilibrium": 0, "magnetics": 3}
+
+
+@pytest.mark.parametrize(
+    "occurrence, expected",
+    [
+        (2, {"equilibrium": 2}),
+        ({"magnetics": 3}, {"magnetics": 3}),
+    ],
+)
+def test_database_load_omas_scopes_only_wildcard_selectors(occurrence, expected):
+    load_ods = Mock()
+    fake_ods = _fake_module("vaft.database.ods", load_ods=load_ods)
+    with patch.dict("sys.modules", {"vaft.database.ods": fake_ods}):
+        database.load(
+            39915, paths="equilibrium.time", occurrence=occurrence, imas_version="3.41.0"
+        )
+
+    assert load_ods.call_args.kwargs["occurrence"] == expected
 
 
 def test_database_load_accepts_legacy_positional_source():
@@ -234,6 +280,49 @@ def test_database_save_accepts_the_deprecated_target_alias():
             database.save(object(), 39915, target="vfit-gse")
 
     assert save_ods.call_args.kwargs["source"] == "vfit-gse"
+
+
+@pytest.fixture
+def native_save():
+    data = SimpleNamespace(metadata=SimpleNamespace(name="equilibrium"))
+    writer = Mock(return_value="uri")
+    fake_ids = _fake_module("vaft.database.ids", save=writer)
+    with (
+        patch.dict("sys.modules", {"vaft.database.ids": fake_ids}),
+        patch.object(database, "_is_imas_ids", return_value=True),
+    ):
+        yield data, writer
+
+
+@pytest.mark.parametrize(
+    "occurrence, message",
+    [
+        (-1, "non-negative"),
+        ({"*": -1, "equilibrium": 0}, "non-negative"),
+        (1, "occurrence 0 only"),
+        ({"*": 2, "magnetics": 0}, "occurrence 0 only"),
+        ({"*": 0, "equilibrium": 3}, "occurrence 0 only"),
+    ],
+)
+def test_native_save_rejects_invalid_occurrence_before_write(
+    native_save, occurrence, message
+):
+    data, writer = native_save
+    with pytest.raises(ValueError, match=message):
+        database.save(data, 39915, occurrence=occurrence)
+    writer.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "occurrence",
+    [None, 0, {"equilibrium": 0}, {"*": 2, "equilibrium": 0}, {"magnetics": 3}],
+)
+def test_native_save_accepts_zero_for_the_supplied_ids(native_save, occurrence):
+    data, writer = native_save
+    assert database.save(data, 39915, occurrence=occurrence) == "uri"
+    writer.assert_called_once_with(
+        data, 39915, source="main", dd_version=None, derived_cache="auto"
+    )
 
 
 def test_native_save_rejects_omas_derived_cache_before_io():

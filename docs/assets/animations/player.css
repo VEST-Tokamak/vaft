@@ -5,8 +5,11 @@
 .va-controls button,[data-activate],.va-enlarge-link{min-height:44px;padding:.4rem .8rem;border:1px solid #b5c4d8;border-radius:6px;background:#f5f8fc;color:#172337;font:inherit;cursor:pointer}
 .va-controls input[type=range]{max-width:100%;min-width:0;width:180px;min-height:44px}
 .va-controls button:focus-visible,[data-activate]:focus-visible,.va-controls input:focus-visible{outline:3px solid #1c67d2;outline-offset:2px}
-.va-animation{min-width:0;margin:1rem 0;padding:1rem;border:1px solid #d7e0eb;border-radius:8px;container-type:inline-size}
-.va-poster{display:block;max-width:100%;height:auto;max-height:340px;margin:auto}
+.va-animation{--poster-max-height:340px;min-width:0;margin:1rem 0;padding:1rem;border:1px solid #d7e0eb;border-radius:8px;container-type:inline-size}
+/* Cap the link at the same scaled width as the lazy SVG, even before decode. */
+.va-poster-link{display:block;width:min(var(--poster-width),calc(var(--poster-max-height) * var(--poster-ratio)));max-width:100%;margin:auto}
+.va-poster{display:block;max-width:100%;height:auto;max-height:var(--poster-max-height);margin:auto}
+.va-poster-link > .va-poster{width:100%;aspect-ratio:var(--poster-ratio)}
 .va-stage{display:block;width:100%;height:auto;min-height:220px;max-height:550px;background:white}
 .va-readout{display:block;font:14px system-ui;overflow-wrap:anywhere;margin:.7rem 0}
 .va-trace{display:block;width:100%;max-height:140px}.va-trace-label{font-size:14px}

@@ -6,23 +6,75 @@ category: guide
 layout: post
 permalink: /reference/scientific-contracts/
 guide:
-  architecture: "Where VAFT's scientific contracts are defined: quantity identity, units, COCOS and machine polarity, Fourier conventions, applicability, validation evidence and provenance. Records who owns each, how it is enforced, and the gaps the scientific-contracts interoperability work closes."
+  architecture: Where VAFT defines quantity identity, units, COCOS and machine polarity, Fourier conventions and model assumptions. How to check those definitions against the evidence for a result and how to read the Phase A audit.
   prerequisites: The Scientific architecture and Credibility and applicability pages.
-  expected: Which module is authoritative for a definition, a transformation and a verdict; which conventions are machine-readable and which are prose only; and why VAFT extends its existing taxonomy instead of adding a quantity registry.
+  expected: How to find the owner of a definition, trace a conversion and tell which checks support a particular result.
 related:
   api: [formula, process, validation, mapping, code]
 ---
 
-VAFT already defines most of its scientific contracts. They live in the modules that own the
-science, though, and nothing connects them. This page is the Phase A audit of the Scientific Contracts
-initiative (provenance: umbrella #2160). It inventories the contracts, names an owner for each one, traces
-five representative paths end to end, and records the minimal work Phase B has to do. Phase B has
-since added `vaft.formula.units`, `vaft.data.fourier` and `vaft.data.representation`; the tables
-below record the state at the audited commit.
+## How to verify a contract today
 
-It audits `develop` at `7b1fcf192`. Symbols are cited by name so that line drift does not break the
-references. When this page and an owning module disagree, the module wins, and the disagreement is a
-documentation bug.
+Use the catalogs and ontology to find definitions. Follow the caller to verify a result.
+`vaft.data.representation.assess_compatibility` compares declarations without changing any values.
+For a particular result, the optional `vaft.validation.context.ScientificContext` brings together
+transformation records, applicability evaluations, evidence and unresolved upstream assumptions.
+The examples follow traces A–E. Test files are under `test/`.
+
+**A. Was the COCOS conversion checked?** In `test_scientific_provenance.py`, follow
+`vaft.process.equilibrium.convert_cocos` with `vaft.validation.cocos.check_cocos_transform`.
+`vaft.data.representation.TransformationRecord.executed` tells you whether the conversion ran.
+`vaft.validation.credibility.transformation_evidence` gives no evidence for a proposed conversion.
+For an executed conversion, it uses the supplied report's status. Without a report, it raises
+`ValueError` if the record names checks and returns `NOT_AVAILABLE` if it names none.
+A pass leaves the VEST source polarity unresolved.
+
+**B. Which current reaches the Greenwald formula?** In `vaft.formula.catalog`,
+`parameter_representation("greenwald_density", "I_p", quantity="plasma_current")` reads MA
+from the unit tag. Omitting `quantity` leaves the identity unresolved. Comparing
+`Representation("plasma_current", "A")` with the declared parameter gives `REQUIRES_TRANSFORM`
+with factor 10⁻⁶ (`test_scientific_compatibility.py`).
+`test_formula_units.py` applies `vaft.formula.units.convert_unit` before calling `greenwald_density`.
+The profile caller `vaft.process._synthetic_kinetic_profiles._measure` passes
+`abs(geom["ip"]) / 1e6` directly. `greenwald_density` returns a density in units of `1e19 m^-3`.
+The caller multiplies it by `1e19` to get m⁻³ (`test_synthetic_kinetic_profiles.py`).
+
+**C. Does the field follow the declared kernel?** Compare the entries under `coil_sector_decomposition`
+and `gpec_harmonic` in `vaft.data.fourier.CONVENTIONS`. Both use the same toroidal angle and
+phase origin. For a real field, their kernel signs and scales give the GPEC coefficient
+`2 * conj(C_n)`, where `C_n` is the coil-sector coefficient (`test_data_fourier_convention.py`).
+For a file, `vaft.validation.perturbation_phase.phase_convention_verdict` reports whether an
+independent audit distinguished the stored kernel from its conjugate. Only the comparison with
+the declared sign in `vaft.validation.credibility.phase_verdict_evidence` can give `FAIL`.
+An inconclusive audit stays `INDETERMINATE`.
+
+For both A and C, look up `verification.cocos_transform_invariants` and
+`verification.harmonic_phase_convention` in `vaft.validation.registry.CHECKS`.
+`vaft.validation.credibility.CHECK_AXES` assigns both to the transformation axis (T).
+`test_scientific_provenance.py` checks the providers, axis and verdicts.
+
+**D. Which assumptions hold for this run?** In `vaft.validation.model_contracts`,
+`mode = adapter_mode("gacode:tglf")` selects a mode from `ADAPTER_MODES`. `mode.contracts()`
+lists `gyrokinetic_delta_f` as inherited and explains why the closure remains unmapped.
+Use `advisory_ordering_check(mode.formalism, state, points)` for each contract's status and margins.
+`test_validation_model_contracts.py` covers mode roles, missing inputs and local evaluations.
+
+**E. Can two densities share an axis?** In `vaft.formula.boundaries`, compare
+`get_boundary("martin_2008_lh").inputs[0]` with `get_boundary("giacomin_edge").target`.
+Both use `1e20 m^-3`. Their names differ, so `same_quantity` returns false and
+`quantity_conversion_factor` refuses the conversion (`test_scientific_compatibility.py`).
+Follow `BoundaryQuantity.concept` in `vaft._ontology_graph._boundaries`. The input named
+`line_average_density` links through `consumes` to `line_averaged_density`, while the target
+links through `bounds` to `edge_density`. A missing concept leaves the quantity `unlinked`
+(`test_ontology_graph.py`). Representations of these two distinct concepts are `INCOMPATIBLE`
+even in the same unit.
+
+## Phase A audit
+
+The Scientific Contracts initiative audited `develop` at `7b1fcf192` (umbrella #2160).
+All tables and the five traces below describe that revision. Coverage labels, gaps and open
+questions reflect the audit date. The Phase B specification records the work proposed then.
+For current behaviour, the owning modules take precedence.
 
 ## Four questions kept apart
 
@@ -147,6 +199,9 @@ consolidating the COCOS transform paths, and COCOS checks at the GPEC, EFIT and 
 
 ## Five traces
 
+These traces record the Phase A findings at `7b1fcf192`. For the current checks, see
+[How to verify a contract today](#how-to-verify-a-contract-today).
+
 Each step is marked **reliable** (machine-checked), **implicit** (correct, but resting on caller
 knowledge or prose), **verifiable** (an independent check exists and can be run), or **gap** (Phase B
 work).
@@ -221,8 +276,8 @@ work).
 
 ## Phase B specification
 
-Each item names its gap, owner, behaviour, tests and constraints. Everything is opt-in: no formula
-signature, return type or import cost changes.
+The audit proposed the following opt-in changes, keeping formula signatures, return types and
+import costs unchanged.
 
 1. **Unit scale** (`vaft.formula.units`, new).
    - Gap: unparsed unit tags and about 15 hand-written conversions.
@@ -263,10 +318,6 @@ signature, return type or import cost changes.
      term, so a caller can assess before calling `greenwald_density` or a β_N function.
    - Tests: the Greenwald `I_p` parameter is MA; a value in A is `REQUIRES_TRANSFORM` with factor
      10⁻⁶; a value with no unit is `UNRESOLVED`.
-
-Phase C (Open: #2165) then adds a transformation record, the first producers of `transformation` (T)
-evidence, and an opt-in result context. Phase D (Open: #2167) exposes all of it through the generated
-catalogs and ontology.
 
 ## Related reference
 

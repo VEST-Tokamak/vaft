@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
@@ -102,6 +103,64 @@ def test_native_lazy_leaf_cache_and_close_contract():
     np.testing.assert_allclose(equilibrium.time, first)
     with pytest.raises(LazyIMASClosedError):
         _ = equilibrium.time_slice
+
+
+@pytest.mark.parametrize("close_raises", [False, True])
+def test_native_index_failure_releases_only_new_domain_and_allows_retry(close_raises):
+    backend = _fake_hsds()
+    backend.File = Mock(wraps=backend.File)
+    owned = backend.domains["equilibrium"]
+    retry = backend.domains["magnetics"]
+    error = OSError("metadata traversal failed")
+    broken = _Group()
+    broken.items = Mock(side_effect=error)
+    failed = _File(magnetics=broken)
+    backend.domains["magnetics"] = failed
+    for domain in (owned, failed, retry):
+        domain.close = Mock(wraps=domain.close)
+    if close_raises:
+        failed.close.side_effect = RuntimeError("cleanup failed")
+
+    with HSDSIMASHandle(
+        1, ids=["equilibrium", "magnetics"], imas_version="3.41.0", h5pyd_module=backend
+    ) as handle:
+        equilibrium = handle.get("equilibrium")
+        with pytest.raises(OSError) as caught:
+            handle.get("magnetics")
+        assert caught.value is error
+        failed.close.assert_called_once_with()
+        owned.close.assert_not_called()
+        assert "magnetics" not in handle._domains
+        assert "magnetics" not in handle._indexes
+        assert "magnetics" not in handle._objects
+        assert backend.File.call_count == handle.metrics["ids_domain_open_count"] == 2
+        np.testing.assert_allclose(equilibrium.time, [0.1, 0.2])
+
+        backend.domains["magnetics"] = retry
+        magnetics = handle.get("magnetics")
+        np.testing.assert_allclose(magnetics.time, [0.1, 0.2, 0.3])
+        assert handle.get("magnetics") is magnetics
+        assert handle._index("magnetics") is handle._indexes["magnetics"]
+        assert backend.File.call_count == handle.metrics["ids_domain_open_count"] == 3
+        retry.close.assert_not_called()
+
+    for domain in (owned, failed, retry):
+        domain.close.assert_called_once_with()
+
+
+@pytest.mark.parametrize("interrupt", [KeyboardInterrupt, SystemExit])
+def test_native_index_failure_propagates_interrupt_during_close(interrupt):
+    backend = _fake_hsds()
+    domain = backend.domains["magnetics"]
+    domain["magnetics"].items = Mock(side_effect=OSError("metadata traversal failed"))
+    domain.close = Mock(side_effect=interrupt)
+
+    with HSDSIMASHandle(
+        1, ids="magnetics", imas_version="3.41.0", h5pyd_module=backend
+    ) as handle:
+        with pytest.raises(interrupt):
+            handle.get()
+        domain.close.assert_called_once_with()
 
 
 @pytest.mark.integration

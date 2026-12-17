@@ -44,6 +44,10 @@ def fake_hsds(monkeypatch, remote_entry):
         shutil.copy2(remote_entry / calls[-1], target)
         return target
 
+    def remote_info(_self, uri: str):
+        return {"remote_uri": uri, "last_modified": "revision-1", "backend_version": "1.0"}
+
+    monkeypatch.setattr(staging.HSDSDomainCache, "_remote_info", remote_info)
     monkeypatch.setattr(staging, "run_hsget", fake_hsget)
     monkeypatch.setattr(staging, "ensure_imas_hdf5_userblock", lambda *_: None)
     monkeypatch.setattr(
