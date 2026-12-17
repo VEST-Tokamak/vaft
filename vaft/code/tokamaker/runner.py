@@ -266,9 +266,8 @@ def _apply_vsc(mygs, config: TokaMakerConfig) -> None:
 
     The named coil's halves are separate coil sets (see the geometry builder);
     they get gains +1/-1 and the virtual ``'#VSC'`` amplitude is regularized
-    toward zero. NOTE: the ``V0`` target this enables is silently ignored by
-    TokaMaker whenever isoflux/flux constraints are active — the forward
-    adapter never sets those.
+    toward zero. TokaMaker ignores a hard ``Z0`` target (alias ``V0``) with
+    isoflux or flux constraints. The forward solve sets neither constraint.
     """
     if config.vsc_coil is None:
         return
@@ -411,6 +410,10 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
     named ``g<shot>.<time_ms>`` (COCOS per ``config.eqdsk_cocos``). A failed
     solve is reported through ``result.ok``/``result.error`` rather than
     raised, mirroring the subprocess adapters.
+
+    Shape refinement always installs isoflux constraints, so an active
+    hard vertical target in ``inputs.targets`` raises ``ValueError`` before
+    setup. The ``init_z0`` initial guess remains independent of this target.
     """
     if verify_refinement and refinement is None:
         raise ValueError("frozen verification requires shape refinement")
@@ -422,6 +425,16 @@ def run_tokamaker(inputs: TokaMakerInputs, config: TokaMakerConfig, *, refinemen
             raise ValueError("refinement reference currents must match prescribed initial PF circuits")
         if config.vsc_coil or inputs.vessel_loop_currents:
             raise ValueError("shape refinement requires no VSC or imposed vessel currents")
+        # OFT set_targets gives the deprecated V0 alias precedence, even at zero.
+        z0 = inputs.targets.get("V0")
+        if z0 is None:
+            z0 = inputs.targets.get("Z0")
+        # Match grad_shaf.F90's active-target check (disabled sentinel -1e99).
+        if z0 is not None and z0 > -1e98:
+            raise ValueError(
+                "The hard vertical target (Z0/V0) is incompatible with shape refinement's "
+                "isoflux constraints. Remove the target or run without refinement."
+            )
     oft = import_oft()
     env = get_oft_env(config.nthreads)
 
