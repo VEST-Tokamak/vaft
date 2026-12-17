@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 40,
   "legacy": 8,
-  "unverified": 406
+  "unverified": 407
  },
  "entry_modules": {
   "pipeline1": [
@@ -710,6 +710,7 @@
     "workflow.efit_numerics.domain_grid.prepare_shot",
     "workflow.efit_numerics.seed_basin.prepare_shot",
     "workflow.efit_tables.ab_efit_table.main",
+    "workflow.efit_temporal.qualify_468.main",
     "workflow.efit_temporal.run_cadence_study.run_case"
    ],
    "classification": "intentional_specialization",
@@ -16077,6 +16078,7 @@
     "workflow.efit_numerics.convergence_study.prepare_constraints",
     "workflow.efit_numerics.domain_grid.prepare_shot",
     "workflow.efit_numerics.seed_basin.prepare_shot",
+    "workflow.efit_temporal.qualify_468.main",
     "workflow.magnetics_quality.scan_magnetics_quality.scan_shot"
    ],
    "classification": "canonical",
@@ -17117,6 +17119,39 @@
    "resolved_by": "",
    "scientific_risk": "low",
    "source_file": "workflow/efit_profile_models/profile_model_study.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(flux, (psi - psi[0]) / (psi[-1] - psi[0]), row[key])"
+    }
+   ],
+   "callers": [
+    "workflow.efit_temporal.compare_468.compare"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "workflow.efit_temporal.compare_468.paired_geometry",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "workflow_study",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "research/study script outside the production Snakefiles; not migrated unless promoted.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "low",
+   "source_file": "workflow/efit_temporal/compare_468.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp (not curated)",

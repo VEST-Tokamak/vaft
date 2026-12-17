@@ -226,6 +226,9 @@ def _specs() -> tuple[OptionSpec, ...]:
         OptionSpec("show_wall", "bool"), OptionSpec("sigma", "float"), OptionSpec("time_resolution", "float"),
         OptionSpec("title", "str"), OptionSpec("use_wall_boundary", "bool"), OptionSpec("window"),
         OptionSpec("window_size", "float"), OptionSpec("x_limits", "range"), OptionSpec("z0", "float"),
+        # Camera images' colour range; the default is a percentile clip (#2533).
+        OptionSpec("vmin", "float", description="lower colour limit of a camera image; overrides the percentile default"),
+        OptionSpec("vmax", "float", description="upper colour limit of a camera image; overrides the percentile default"),
         # Island and coil-spectrum views.
         OptionSpec("unit", "str", description="display unit of a coil current or perturbed field; 'auto' picks one"),
         OptionSpec("modes", description="toroidal mode numbers of a coil-current spectrum; None draws all"),
@@ -316,6 +319,8 @@ DECLARED_ONLY_OPTIONS: frozenset[str] = frozenset({
     # The kinetic state's inference stages.
     "stage", "stages",
     "dn_tolerance", "native_overlay",
+    # The camera images' colour limits.
+    "vmin", "vmax",
     "filedb_root", "time_reference",
 })
 
