@@ -648,7 +648,7 @@ def save_omas_imas(
 
     :param run: IMAS run (reads ods['dataset_description.data_entry.run'] if run is None and finally fallsback on 0)
 
-    :param occurrence: dictinonary with the occurrence to save for each IDS
+    :param occurrence: integer for all IDSs or a mapping by IDS name with optional "*" default
 
     :param new: whether the open should create a new IMAS tree
 
@@ -709,6 +709,13 @@ def save_omas_imas(
     ]
     set_paths = paths
 
+    # Resolve selectors after adding dataset_description so fetching existing
+    # fields and writing the updated IDS use the same occurrence.
+    if isinstance(occurrence, int):
+        occurrence = dict.fromkeys(ods, occurrence)
+    elif "*" in occurrence:
+        occurrence = {ds: _occurrence_for(occurrence, ds) for ds in ods}
+
     try:
         # open IMAS tree: by URI (AL5) or by legacy (user/machine/pulse/run)
         if uri is not None:
@@ -767,6 +774,25 @@ def save_omas_imas(
 
     else:
         try:
+            if (
+                not new
+                and isinstance(ids, IDS)
+                and isinstance(uri, str)
+                and uri.startswith("imas:hdf5?path=")
+            ):
+                # Cache every target before imas_set uses hasattr. IDS.__getattr__
+                # otherwise treats a failed read as permission to start empty.
+                entry = ids.DBentry
+                for ds in ods.keys():
+                    occ = ids.occurrence.get(ds, ods.get("ids_properties.occurrence", 0))
+                    if occ in entry.list_all_occurrences(ds):
+                        existing = entry.get(ds, occ)
+                        if existing is None:
+                            raise OSError(f"Could not read stored {ds} occurrence {occ}")
+                    else:
+                        existing = getattr(entry.factory, ds)()
+                    setattr(ids, ds, existing)
+
             # allocate memory
             # NOTE: for how memory allocation works it is important to traverse the tree in reverse
             set_paths = []
@@ -1006,19 +1032,27 @@ def _write_toplevel(ods, native, ds, *, requested_paths=None, skip_uncertainties
 
 
 @codeparams_xml_load
-def ods_from_toplevels(toplevels, *, imas_version=None, skip_uncertainties=False, consistency_check=True):
+def ods_from_toplevels(
+    toplevels, *, imas_version=None, skip_uncertainties=False, consistency_check=True, occurrence=0
+):
     """An ODS holding the given native toplevels, keyed by IDS name.
 
     The same walk :func:`load_omas_imas` performs per IDS, for toplevels the
     caller already holds -- no backend, no file.  ``code.parameters`` XML
     becomes a parameter tree as it does on load.  This is what the plotting
     adapters use for the code-backed plots that need an ODS.
+
+    ``occurrence`` is the numeric index used to fetch all supplied toplevels.
+    It defaults to zero and is recorded only where IDS properties exist.
     """
+    from .access import _validate_native_root
+
     ods = ODS(imas_version=imas_version, consistency_check=False)
     for ds, native in toplevels.items():
+        _validate_native_root(ds, native)
         _write_toplevel(ods, native, ds, skip_uncertainties=skip_uncertainties)
         if "ids_properties" in ods[ds]:
-            ods[ds]["ids_properties.occurrence"] = 0
+            ods[ds]["ids_properties.occurrence"] = occurrence
     try:
         ods.consistency_check = consistency_check
     except LookupError as exc:
@@ -1072,6 +1106,22 @@ def _load_al5_ods(
     except LookupError as exc:
         printe(repr(exc))
     return ods
+
+
+@codeparams_xml_load
+def _ods_from_open_entry(entry, *, imas_version):
+    """Read a fresh ODS at occurrence zero, leaving the entry open for its owner."""
+    ids = IDS(entry, {})
+    return _load_al5_ods(
+        ids,
+        occurrence=ids.occurrence,
+        paths=None,
+        time=None,
+        imas_version=imas_version,
+        skip_uncertainties=False,
+        consistency_check=True,
+        verbose=False,
+    )
 
 
 @codeparams_xml_load

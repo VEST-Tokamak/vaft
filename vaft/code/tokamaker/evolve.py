@@ -39,7 +39,7 @@ from .config import (
     TokaMakerStepRecord,
 )
 from .mesh import build_tokamaker_mesh
-from .outputs import EVOLUTION_SIDECAR_NAME, _merge_equilibrium
+from .outputs import EVOLUTION_SIDECAR_NAME, _merge_equilibrium, _usable_gfile
 from .runner import (
     _apply_profiles,
     _apply_vsc,
@@ -101,7 +101,9 @@ def run_tokamaker_evolution(
     shot = int(base.shot)
     probes = list(config.evolve_field_probes or ())
     records: list[TokaMakerStepRecord] = []
+    digests: dict[int, str] = {}
     aborted_error = ""
+    export_error = ""
 
     mygs = oft.TokaMaker(env)
     try:
@@ -123,7 +125,8 @@ def run_tokamaker_evolution(
             }
             mygs.set_coil_currents(currents)
 
-            converged = False
+            state_ready = False
+            gs_solved = False
             error = ""
             stats: dict[str, Any] = {}
             gfile = None
@@ -134,7 +137,7 @@ def run_tokamaker_evolution(
                     psi_new = mygs.vac_solve()
                     mygs.set_psi(psi_new)   # vac_solve does not update internal state
                     psi0, t_ref = psi_new, time
-                    converged = True
+                    state_ready = True
                 else:
                     targets = dict(base.targets)
                     targets["Ip"] = float(inputs.ip_targets[index])
@@ -147,18 +150,24 @@ def run_tokamaker_evolution(
                     elif config.evolve_eddy:
                         mygs.set_psi_dt(psi0, time - t_ref)
                     mygs.solve()
+                    gs_solved = True
                     psi0, t_ref = mygs.get_psi(False), time
-                    converged = True
+                    state_ready = True
                     stats = dict(mygs.get_stats())
                     stats.update(_wall_check(mygs, base.geometry["limiter"]))
-                    gfile = base.workdir / f"g{shot:06d}.{ms:05d}"
-                    _save_eqdsk(mygs, gfile, config, f"# {shot} {ms}ms")
+                    gpath = base.workdir / f"g{shot:06d}.{ms:05d}"
+                    digest = _save_eqdsk(mygs, gpath, config, f"# {shot} {ms}ms")
+                    if digest is not None:
+                        digests[index] = digest
+                    gfile = gpath
             except Exception as exc:
                 error = str(exc)
                 _log.warning(
                     "TokaMaker evolution slice %d (t=%.4f s) failed: %s", index, time, exc
                 )
-                if psi0 is not None:
+                if config.eqdsk_validate_lcfs and gs_solved:
+                    export_error = export_error or error or "LCFS export unavailable"
+                if psi0 is not None and not (config.eqdsk_validate_lcfs and state_ready):
                     # a failed solve() leaves its diverged iterate in the solver;
                     # restore the last converged flux so "continue" mode really
                     # steps from the last good state instead of cascading
@@ -170,10 +179,13 @@ def run_tokamaker_evolution(
 
             vessel_currents: dict[str, float] = {}
             probe_fields: dict[str, list[float]] = {}
-            if converged and psi0 is not None:
+            if state_ready and psi0 is not None:
                 vessel_currents = _vessel_currents(mygs, psi0, cond_regions)
                 probe_fields = _probe_fields(mygs, probes)
 
+            # A failed flux readback leaves no new state for diagnostics or
+            # continuation, but the GS solve itself still converged.
+            converged = state_ready or (config.eqdsk_validate_lcfs and gs_solved)
             records.append(TokaMakerStepRecord(
                 index=index,
                 time=time,
@@ -186,7 +198,7 @@ def run_tokamaker_evolution(
                 probe_fields=probe_fields,
             ))
 
-            if not converged and config.evolve_on_failure == "stop":
+            if (not converged or export_error) and config.evolve_on_failure == "stop":
                 aborted_error = error or f"slice {index} failed"
                 break
 
@@ -201,6 +213,7 @@ def run_tokamaker_evolution(
 
     sidecar_payload = {
         "shot": shot,
+        "eqdsk_validate_lcfs": config.eqdsk_validate_lcfs,
         "vacuum": inputs.vacuum,
         "times": list(inputs.times),
         "probes": [[float(r), float(z)] for r, z in probes],
@@ -219,6 +232,15 @@ def run_tokamaker_evolution(
             for rec in records
         ],
     }
+    # Later writes can invalidate a slice before the first merge. Keep the
+    # original name and digest in the sidecar even when excluding its path.
+    for index, digest in digests.items():
+        entry = sidecar_payload["steps"][index]
+        entry["gfile_sha256"] = digest
+        rec = records[index]
+        if not _usable_gfile(rec.gfile, True, entry):
+            export_error = export_error or f"LCFS export changed before merge: {rec.gfile}"
+            rec.gfile = None
     sidecar_file = base.workdir / EVOLUTION_SIDECAR_NAME
     sidecar_file.write_text(json.dumps(_json_safe(sidecar_payload), indent=2, sort_keys=True), encoding="utf-8")
 
@@ -237,14 +259,14 @@ def run_tokamaker_evolution(
         scalars["_merge_error"] = merge_error
 
     return TokaMakerEvolutionResult(
-        returncode=0 if (n_failed == 0 and all_ran) else 1,
+        returncode=0 if (n_failed == 0 and all_ran and not export_error) else 1,
         workdir=base.workdir,
         times=tuple(inputs.times),
         steps=tuple(records),
         gfiles=gfiles,
         sidecar_file=sidecar_file,
         mesh_file=base.mesh_file if base.mesh_file.is_file() else None,
-        error=aborted_error,
+        error=aborted_error or export_error,
         ods=ods,
         scalars=scalars,
     )

@@ -5,7 +5,7 @@ import numpy as np
 import pytest
 from tokamaker_fakes import make_fake_oft, make_inputs
 from vaft.code.tokamaker import TokaMakerConfig, prepare_shape_refinement, run_tokamaker, fixed_to_free
-from vaft.code.tokamaker import closure
+from vaft.code.tokamaker import closure, runner
 from vaft.code.tokamaker._oft import import_oft
 from vaft.code.tokamaker.config import TokaMakerResult
 from vaft.process.equilibrium import solovev_example
@@ -42,6 +42,62 @@ def test_arclength_and_saddle_constraints_use_physical_bounds(tmp_path, monkeypa
 def test_refinement_requires_complete_finite_bounds_containing_start(bounds):
     with pytest.raises(ValueError):
         prepare_shape_refinement(solovev_example(resolution=33), {'PF1': 123.}, current_bounds=bounds)
+
+
+@pytest.fixture
+def limited_refinement():
+    return prepare_shape_refinement(solovev_example(resolution=33), {'PF1': 0.},
+                                    current_bounds={'PF1': (-1., 1.)}, x_points=[])
+
+
+@pytest.mark.parametrize('vertical, verify', [
+    ({'V0': 0.}, False),
+    ({'Z0': 0.}, True),
+    ({'Z0': -.02}, False),
+    ({'V0': None, 'Z0': .02}, True),
+    ({'V0': 0., 'Z0': -1.e99}, False),
+])
+def test_refinement_rejects_vertical_target_before_oft(
+        tmp_path, monkeypatch, limited_refinement, vertical, verify):
+    calls, _ = make_fake_oft(monkeypatch)
+    inputs = make_inputs(tmp_path, coil_currents={'PF1': 0.}, mesh_file=tmp_path/'missing.h5')
+    inputs.targets.update(vertical)
+    monkeypatch.setattr(runner, 'import_oft', lambda: pytest.fail('unexpected OFT import'))
+    monkeypatch.setattr(runner, 'build_tokamaker_mesh', lambda *a: pytest.fail('unexpected mesh build'))
+    with pytest.raises(ValueError, match='vertical target .*isoflux'):
+        run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path),
+                      refinement=limited_refinement, verify_refinement=verify)
+    assert calls == []
+
+
+@pytest.mark.parametrize('vertical', [
+    {}, {'V0': None, 'Z0': None}, {'Z0': -1.e99}, {'Z0': -1.e98},
+    {'V0': -1.e99, 'Z0': .02},
+])
+def test_refinement_allows_inactive_vertical_target_and_initial_guess(
+        tmp_path, monkeypatch, limited_refinement, vertical):
+    calls, _ = make_fake_oft(monkeypatch)
+    cls = import_oft().TokaMaker
+    monkeypatch.setattr(cls, 'set_isoflux', lambda self, points, **kw: None, raising=False)
+    monkeypatch.setattr(cls, 'set_coil_bounds', lambda self, bounds: None, raising=False)
+    inputs = make_inputs(tmp_path, coil_currents={'PF1': 0.})
+    inputs.targets.update(vertical)
+    config = TokaMakerConfig(workdir=tmp_path, init_z0=-.03, v0_target=.02)
+    result = run_tokamaker(inputs, config, refinement=limited_refinement)
+    assert result.ok
+    assert ('set_targets', {'Ip': 51.e3, **vertical}) in calls
+    assert next(call for call in calls if call[0] == 'init_psi')[2] == config.init_z0
+    assert ('solve', 1) in calls
+
+
+@pytest.mark.parametrize('key', ['V0', 'Z0'])
+def test_forward_preserves_vertical_target(tmp_path, monkeypatch, key):
+    calls, _ = make_fake_oft(monkeypatch)
+    inputs = make_inputs(tmp_path, targets={'Ip': 51.e3, key: 0.})
+    result = run_tokamaker(inputs, TokaMakerConfig(workdir=tmp_path))
+    assert result.ok
+    assert ('set_targets', {'Ip': 51.e3, key: 0.}) in calls
+    assert ('solve', 1) in calls
 
 
 def test_initial_and_refined_results_remain_separate(tmp_path, monkeypatch):

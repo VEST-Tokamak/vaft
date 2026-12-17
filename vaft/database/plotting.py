@@ -41,7 +41,9 @@ ODS -- pass one to :func:`vaft.omas.available_plots`.
 from __future__ import annotations
 
 import contextlib
-from typing import Any, Sequence
+from collections.abc import Callable, Sequence
+from functools import partial
+from typing import Any
 
 __all__ = [
     "available_plots",
@@ -113,6 +115,15 @@ def _stored_subset(
     return [root for root in ids if root in stored]
 
 
+def _close_lazy(close: Callable[[], None], exc_type: Any, _exc: Any, _tb: Any) -> None:
+    """Preserve the exception unwinding this stack, including an earlier close failure."""
+    try:
+        close()
+    except Exception:
+        if exc_type is None:
+            raise
+
+
 def _open_all(
     stack: contextlib.ExitStack, shots: Sequence[int], source: str, ids: Sequence[str],
     *, lazy: bool, occurrence: Any, name: str,
@@ -125,7 +136,7 @@ def _open_all(
         if lazy:
             ods = open(shot, source=source, paths=present)
             if hasattr(ods, "close"):
-                stack.callback(ods.close)
+                stack.push(partial(_close_lazy, ods.close))
         else:
             ods = load(shot, source=source, paths=present, occurrence=occurrence)
         objects.append(ods)

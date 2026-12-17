@@ -158,6 +158,9 @@ def load(
     ``"public"`` to read the legacy reference. ``directory`` is a deprecated
     alias for ``source``.
 
+    ``occurrence`` accepts an integer or a mapping by IDS name. Explicit
+    entries, including zero, take precedence over the ``"*"`` default.
+
     ``cache="auto"`` keeps validated HSDS domains in a local cache bounded by
     ``cache_max`` (bytes or e.g. ``"500M"``; ``0`` disables caching, ``"none"``
     removes the cap). When ``cache_max`` is not given the cap comes from
@@ -173,18 +176,14 @@ def load(
     if representation == "omas":
         from .ods import load_ods
 
-        mapped = {name: value for name, value in occurrences.items() if name != "*"}
-        if "*" in occurrences:
-            roots = _root_ids(selected_paths)
-            mapped = (
-                {name: occurrences["*"] for name in roots}
-                if roots is not None
-                else {"*": occurrences["*"]}
-            )
+        roots = _root_ids(selected_paths)
+        mapped = occurrences
+        if roots is not None and "*" in occurrences:
+            mapped = {name: occurrences.get(name, occurrences["*"]) for name in roots}
         version = _infer_remote_imas_version(
             source,
             int(shot[0] if isinstance(shot, list) else shot),
-            _root_ids(selected_paths),
+            roots,
             imas_version,
         )
         return load_ods(
@@ -292,6 +291,9 @@ def save(
     a lineage cannot be overwritten by falling back to it. ``target`` and
     ``directory`` are deprecated aliases for ``source``.
 
+    Native IDS writes support only occurrence 0. An explicit entry for
+    the supplied IDS takes precedence over the ``"*"`` default.
+
     ``finalize_master`` is handed the local ``master.h5`` after the payload is
     remote and immediately before the master replaces the one already there.
     Replication uses it to merge the pre-write master's links in locally, so a
@@ -313,6 +315,14 @@ def save(
                 "finalize_master applies to the OMAS write path only; the native "
                 "IDS writer manages its own master. Passing it here would be a "
                 "silent no-op."
+            )
+        occurrences = _occurrence_map(occurrence)
+        metadata = getattr(data, "metadata", None)
+        name = getattr(metadata, "name", None) or type(data).__name__
+        selected = occurrences.get(name, occurrences.get("*", 0))
+        if selected != 0:
+            raise ValueError(
+                f"native IDS save supports occurrence 0 only, got {selected} for {name}"
             )
         from .ids import save as save_ids
 
