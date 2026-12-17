@@ -160,7 +160,7 @@ def impurity_mixture_moments(weights, charges, masses=None):
     -------
     MixtureMoments
         ``S1`` and ``S2`` [-], and ``A_bar`` or ``None`` [u], each with the
-        species axis removed [-].
+        species axis removed. Units vary by component [varies].
 
     Raises
     ------
@@ -308,7 +308,7 @@ def reduce_impurity_mixture(densities, charges, masses=None):
     EffectiveImpurity
         ``charge`` $Z_{I,\mathrm{eff}}$ [-], ``density`` $n_{I,\mathrm{eff}}$
         in the unit of ``densities`` [m^-3], and ``mass`` $A_{I,\mathrm{eff}}$
-        or ``None`` [u].
+        or ``None`` [u]. Units vary by component [varies].
 
     Raises
     ------

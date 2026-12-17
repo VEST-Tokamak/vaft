@@ -7,7 +7,7 @@ content-based detector so callers never have to pre-classify a local artifact.
 
 from __future__ import annotations
 
-from contextlib import AbstractContextManager
+from contextlib import AbstractContextManager, suppress
 from dataclasses import dataclass, replace
 import gzip
 from pathlib import Path
@@ -18,6 +18,7 @@ import warnings
 
 import h5py
 
+from .._occurrence import _read_occurrence as _read_occurrence
 from ..compat import remove_directory, reopenable_temporary_file
 
 
@@ -419,6 +420,24 @@ def _promote_code_parameters(ods) -> None:
     promote_in_place(ods)
 
 
+def _hdf5_ids_names(keys: Iterable[str], known: set[str]) -> tuple[str, ...]:
+    """Collapse HDF5's <IDS>_<occurrence> keys using the entry's Data Dictionary."""
+    names = set()
+    for key in keys:
+        stem, _, suffix = key.rpartition("_")
+        if (
+            key not in known
+            and stem in known
+            and suffix.isascii()
+            and suffix.isdecimal()
+            and not suffix.startswith("0")
+        ):
+            names.add(stem)
+        else:
+            names.add(key)
+    return tuple(sorted(names))
+
+
 class IMASHandle(AbstractContextManager["IMASHandle"]):
     """A native IMAS entry with ownership of any temporary conversion store."""
 
@@ -457,7 +476,8 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
             # `__enter__` raising means `__exit__` never runs, and the scratch
             # tree below has no finalizer of its own, so it would survive for
             # the life of the machine. Release what was already acquired.
-            self.close()
+            with suppress(Exception):
+                self.close()
             raise
 
     def _open(self) -> "IMASHandle":
@@ -468,7 +488,7 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
             uri = "imas:hdf5?path=" + str(descriptor.entry_path)
             master = descriptor.entry_path / "master.h5"
             with h5py.File(master, "r") as handle:
-                ids_hint = tuple(sorted(handle.keys()))
+                ids_hint = tuple(handle.keys())
         elif descriptor.format == "imas_netcdf":
             assert descriptor.entry_path is not None
             uri = str(descriptor.entry_path)
@@ -494,18 +514,27 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
 
         self._entry = imas.DBEntry(uri, "r", dd_version=self._version)
         self._entry.__enter__()
+        if descriptor.format == "imas_hdf5":
+            ids_hint = _hdf5_ids_names(ids_hint, set(self._entry.factory.ids_names()))
         self._ids = ids_hint
         self.info = replace(self.info, available_ids=ids_hint)
         return self
 
     def get(self, ids_name: str, occurrence: int | None = None):
+        number = 0 if occurrence is None else _read_occurrence(occurrence)
         self.open()
         assert self._entry is not None
-        return self._entry.get(ids_name, 0 if occurrence is None else int(occurrence))
+        return self._entry.get(ids_name, number)
 
     def to_omas(self):
         self.open()
         assert self._entry is not None
+        if self._descriptor.format == "imas_netcdf":
+            # Reopening a live NetCDF file can segfault in netCDF4 (#1132).
+            from ..imas.omas_imas import _ods_from_open_entry
+
+            return _ods_from_open_entry(self._entry, imas_version=self._version)
+
         # Reuse the detector-backed reader for a stable, complete conversion.
         if self._temporary is not None:
             source: Path = self._temporary
@@ -517,22 +546,35 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
         return ods
 
     def close(self) -> None:
-        if self._entry is not None:
-            self._entry.__exit__(None, None, None)
-            self._entry = None
-        if self._temporary is not None:
+        # Detach first so even a failed or reentrant exit cannot run twice.
+        entry, temporary = self._entry, self._temporary
+        self._entry = self._temporary = None
+        try:
+            if entry is not None:
+                entry.__exit__(None, None, None)
+        except BaseException:
+            # A removal error must not mask the backend failure or interrupt.
+            if temporary is not None:
+                with suppress(Exception):
+                    remove_directory(temporary)
+            raise
+        if temporary is not None:
             # Not TemporaryDirectory.cleanup(): imas_core's HDF5 backend keeps
             # large IDS files open after DBEntry.close() returns, and Windows
             # refuses to unlink an open file. Closing the handle is what this
             # method promises; reclaiming the scratch space is best-effort.
-            remove_directory(self._temporary)
-            self._temporary = None
+            remove_directory(temporary)
 
     def __enter__(self) -> "IMASHandle":
         return self.open()
 
     def __exit__(self, exc_type, exc, traceback) -> None:
-        self.close()
+        if exc_type is None:
+            self.close()
+        else:
+            # Keep the body's traceback, but let cleanup interrupts propagate.
+            with suppress(Exception):
+                self.close()
 
 
 def open_imas(

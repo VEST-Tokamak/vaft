@@ -246,10 +246,54 @@ def test_publishing_only_ever_forces_with_a_pinned_lease():
 
 
 # --------------------------------------------------------------------------
-# publishing, against a real repository
+# source export
 # --------------------------------------------------------------------------
 
 pytest_git = pytest.mark.skipif(shutil.which("git") is None, reason="git is not installed")
+
+
+@pytest_git
+@pytest.mark.parametrize("name", ["stable", "development"])
+def test_export_source_omits_only_legacy_efit_tables(build, tmp_path, monkeypatch, name):
+    monkeypatch.setenv("GIT_CONFIG_GLOBAL", os.devnull)
+    monkeypatch.setenv("GIT_CONFIG_SYSTEM", os.devnull)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    build._git(repo, "init", "--quiet")
+
+    keep = {
+        "docs/index.md": "# Docs\n",
+        "vaft/version.py": '__version__ = "1.0"\n',
+        "vaft/data/efit/other.ddd": "other",
+        "vaft/data/efit/rfcoil.txt": "coil",
+        "vaft/data/efit/nested/ec129129.ddd": "nested",
+        "vaft/data/other/rfcoil.ddd": "outside",
+    }
+    files = keep.copy()
+    if name == "stable":  # Development already removed these tables in #2639.
+        for table in ("ec129129", "ep129129", "rfcoil", "rv129129"):
+            files[f"vaft/data/efit/{table}.ddd"] = "legacy"
+    for relative, content in files.items():
+        path = repo / relative
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(content, encoding="utf-8")
+
+    build._git(repo, "add", ".")
+    tree = build._git(repo, "write-tree").stdout.strip()
+    track = build.Track(spec=build.TRACKS[name], ref="fixture", commit=tree, commit_date="")
+    (repo / "docs/index.md").write_text("uncommitted", encoding="utf-8")
+
+    root = build.export_source(track, tmp_path / "export", repo)
+    assert {
+        path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
+        for path in root.rglob("*") if path.is_file()
+    } == keep
+    assert track.root == root and track.vaft_version == "1.0"
+
+
+# --------------------------------------------------------------------------
+# publishing, against a real repository
+# --------------------------------------------------------------------------
 
 
 @pytest.fixture

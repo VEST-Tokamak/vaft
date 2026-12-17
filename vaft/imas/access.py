@@ -37,6 +37,7 @@ from typing import Any, Iterable, Mapping
 
 import numpy as np
 
+from vaft._occurrence import _read_occurrence
 from vaft.ods_access import register_accessor
 
 __all__ = ["IDSEntry", "IDS_ACCESSOR", "is_native_ids", "is_native_entry"]
@@ -51,6 +52,14 @@ def _module_root(obj: Any) -> str:
 def is_native_ids(obj: Any) -> bool:
     """Whether ``obj`` is an imas-python ``IDSToplevel``."""
     return _module_root(obj) == "imas" and type(obj).__name__ == "IDSToplevel"
+
+
+def _validate_native_root(expected: str, native: Any) -> None:
+    """Check the IDS type, independent of the user-defined ids_properties.name."""
+    if is_native_ids(native):
+        actual = str(native.metadata.name)
+        if actual != expected:
+            raise ValueError(f"Expected IDS {expected!r}, got native metadata.name {actual!r}")
 
 
 def is_native_entry(obj: Any) -> bool:
@@ -82,12 +91,13 @@ class IDSEntry:
     """
 
     def __init__(self, source: Any, *, occurrence: int = 0) -> None:
-        self._occurrence = int(occurrence)
+        self._occurrence = _read_occurrence(occurrence)
         self._toplevels: dict[str, Any] = {}
         self._absent: set[str] = set()
         self._ods_cache: dict[frozenset, Any] = {}
         self._parameters: dict[str, Any] = {}
         self._getter = None
+        self._lookup_skip_exceptions = (Exception,)
         self._full_getter = None
         self._full: dict[str, Any] = {}
         self._names: tuple[str, ...] | None = None
@@ -96,6 +106,9 @@ class IDSEntry:
             self._toplevels[name] = source
             self._names = (name,)
         elif is_native_entry(source):
+            from vaft.imas.omas_imas import _IDS_SKIP_EXCEPTIONS
+
+            self._lookup_skip_exceptions = _IDS_SKIP_EXCEPTIONS
             self._getter = lambda name: source.get(name, self._occurrence, lazy=True)
             # A fully loaded copy for the code-backed plots' conversion: the
             # native walk reads lazily, but a conversion must see every node.
@@ -107,6 +120,7 @@ class IDSEntry:
                     raise TypeError(
                         f"IDSEntry mapping values must be IDSToplevel objects; got {type(toplevel).__name__} for {name!r}"
                     )
+                _validate_native_root(str(name), toplevel)
                 self._toplevels[str(name)] = toplevel
             self._names = tuple(str(n) for n in source)
         elif hasattr(source, "get") and hasattr(source, "ids"):
@@ -123,7 +137,11 @@ class IDSEntry:
 
     # -- toplevels ------------------------------------------------------------
     def toplevel(self, name: str) -> Any:
-        """The native toplevel for IDS ``name``, or ``None`` when the source lacks it."""
+        """Return the native toplevel, or ``None`` for a missing IDS or occurrence.
+
+        Unexpected errors from a bare ``DBEntry`` propagate without marking
+        the IDS absent, so the next lookup retries the read.
+        """
         if name in self._toplevels:
             return self._toplevels[name]
         if name in self._absent or self._getter is None:
@@ -133,12 +151,18 @@ class IDSEntry:
             return None
         try:
             toplevel = self._getter(name)
-        except Exception:
-            self._absent.add(name)
-            return None
+        except self._lookup_skip_exceptions:
+            toplevel = None
+        except IndexError:
+            # Only bare DBEntry lookups reach here. Some NetCDF readers raise
+            # IndexError for a gap in the stored occurrences.
+            if self._occurrence in self._entry.list_all_occurrences(name):
+                raise
+            toplevel = None
         if toplevel is None:
             self._absent.add(name)
             return None
+        _validate_native_root(name, toplevel)
         self._toplevels[name] = toplevel
         return toplevel
 
@@ -163,7 +187,9 @@ class IDSEntry:
         """An OMAS ODS holding only ``ids_names``, converted from the native toplevels.
 
         Used solely for the OMAS-bound computed views whose builders take an ODS.
-        Cached per name set; IDS the source lacks are simply left out.
+        Results are cached per name set, omitting missing IDS and occurrences.
+        Unexpected errors on the first ``DBEntry`` lookup and failures on an
+        eager reread propagate without caching a partial ODS.
         """
         wanted = frozenset(str(n) for n in ids_names)
         if wanted in self._ods_cache:
@@ -175,7 +201,9 @@ class IDSEntry:
             top = self._full_toplevel(name)
             if top is not None:
                 toplevels[name] = top
-        ods = ods_from_toplevels(toplevels)
+        # Preloaded toplevels and mappings never used a retrieval selector.
+        occurrence = self._occurrence if self._getter is not None else 0
+        ods = ods_from_toplevels(toplevels, occurrence=occurrence)
         self._ods_cache[wanted] = ods
         return ods
 
@@ -209,10 +237,13 @@ class IDSEntry:
                     "lazily loaded handle cannot supply one; load the shot eagerly "
                     "(vaft.database.load / vaft.imas.load) for the code-backed plots"
                 )
-            try:
-                top = self._full_getter(name)
-            except Exception:
-                return None
+            top = self._full_getter(name)
+            if top is None:
+                raise RuntimeError(
+                    f"Eager read of IDS {name!r} at occurrence {self._occurrence} "
+                    "returned None after a successful lazy lookup"
+                )
+            _validate_native_root(name, top)
         self._full[name] = top
         return top
 

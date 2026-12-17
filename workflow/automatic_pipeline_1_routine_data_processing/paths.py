@@ -725,6 +725,10 @@ class PipelinePaths:
             return str(self._shot_dir(shot, "omas") / f"{shot}_diagnostics.json")
         return str(self._filedb.omas_product("diagnostics", shot=shot, **self._lineage("diagnostics")))
 
+    def diagnostics_ec_power(self, shot) -> str:
+        name = f"{shot}_ec_power.json.gz" if self.layout == SHOT_FIRST else "ec_power.json.gz"
+        return str(PurePosixPath(self.diagnostics_ods(shot)).with_name(name))
+
     def diagnostics_manifest(self, shot) -> str:
         if self.layout == SHOT_FIRST:
             return str(self._shot_dir(shot, "metadata") / "diagnostics_manifest.json")

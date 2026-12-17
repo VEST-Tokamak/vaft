@@ -207,6 +207,29 @@ def test_no_tooling_is_published(site):
             assert not (destination / unwanted).exists(), f"{track} published {unwanted}"
 
 
+def test_reference_units_keep_printed_tags_and_show_si_only_when_parsed(site):
+    _, builds = site
+    destination, _ = builds["development"]
+
+    def entry_bodies(kind, category, name):
+        page = destination / "reference" / kind / category / "index.html"
+        html = page.read_text(encoding="utf-8")
+        marker = f'id="{name}" data-catalog="{kind}"'
+        assert marker in html
+        entry = html.split(marker, 1)[1].split("</section>", 1)[0]
+        params, returns = entry.split('<tbody class="ref-returns">', 1)
+        return params.split('<tbody class="ref-params">', 1)[1], returns.split("</tbody>", 1)[0]
+
+    params, returns = entry_bodies("formula", "stability", "greenwald_density")
+    assert '<td class="ref-unit" title="SI: 1000000 A">MA</td>' in params
+    assert '<td class="ref-unit" title="SI: 1e+19 m^-3">1e19 m^-3</td>' in returns
+
+    params, returns = entry_bodies("process", "signal_processing", "butterworth_lowpass")
+    assert '<td class="ref-unit" title="SI: 1 s^-1">Hz</td>' in params
+    assert '<td class="ref-unit">any</td>' in params
+    assert '<td class="ref-unit">any</td>' in returns
+
+
 @pytest.mark.parametrize("page, entry, message", [
     ("reference/plot/index.html", "plasma_current_time",
      "plot plasma_current_time is in the catalog but not rendered on /vaft/develop/reference/plot/"),

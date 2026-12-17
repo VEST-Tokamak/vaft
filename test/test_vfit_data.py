@@ -315,6 +315,31 @@ def test_vfit_plot_helpers_cover_equilibrium_profiles_wall_and_residuals(tmp_pat
         fem.plot_equilibrium(quantity="pressure")
 
 
+def test_gse_plot_profiles_defaults_to_first_time_and_honors_time_index(tmp_path):
+    import vaft.data
+
+    payload = _gse_payload(count=2)
+    payload["ProfFitProfile"]["q"][1] = [4.0, 5.0]
+    result = vaft.data.read_vfit(_write(tmp_path / "Equilibrium.mat", payload))
+
+    for kwargs, expected_q in [({}, [1.0, 2.0]), ({"time_index": 1}, [4.0, 5.0])]:
+        figure, axes = plt.subplots(2, 2)
+        try:
+            returned_figure, returned_axes = result.plot_profiles(axes=axes, **kwargs)
+            assert returned_figure is figure
+            np.testing.assert_array_equal(returned_axes, axes)
+
+            q_ax, pressure_ax = axes[:, 0]
+            (q_line,) = q_ax.lines
+            (pressure_line,) = pressure_ax.lines
+            np.testing.assert_allclose(q_line.get_xdata(), [0.0, 1.0])
+            np.testing.assert_allclose(q_line.get_ydata(), expected_q)
+            np.testing.assert_allclose(pressure_line.get_ydata(), [1000.0, 0.0])
+            assert pressure_ax.get_ylabel() == "Pressure [Pa]"
+        finally:
+            plt.close(figure)
+
+
 def test_rejects_unknown_or_mismatched_result_kind(tmp_path):
     invalid = _write(tmp_path / "unknown.mat", {"not_vfit": 1})
     with pytest.raises(ValueError, match="Unsupported VFIT MAT result"):

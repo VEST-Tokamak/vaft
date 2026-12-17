@@ -17,6 +17,7 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from xml.etree import ElementTree
 
 import pytest
 import yaml
@@ -165,6 +166,22 @@ def test_the_diagram_catalog_holds_every_canonical_asset(snapshots):
         assert record is not None and row["source_sha256"] == record["source_sha256"]
         assert (DOCS / row["svg"]).is_file()
         assert row["asset"] in next(b for b in snapshot["builders"] if b["name"] == row["builder"])["assets"]
+
+
+def test_animation_poster_sizes_match_canonical_svgs_without_changing_rows(snapshots):
+    from vaft.diagram._replay import catalog_rows
+
+    snapshot = snapshots["diagram"]
+    rows = catalog_rows()
+    for builder in snapshot["builders"]:
+        assert builder["animations"] == [row for row in rows if row["builder"] == builder["name"]]
+    sizes = snapshot["poster_sizes"]
+    assert set(sizes) == {row["poster"] for row in rows}
+    for poster, size in sizes.items():
+        svg = ElementTree.parse(DOCS / "assets" / "diagrams" / poster).getroot()
+        _, _, width, height = map(float, svg.attrib["viewBox"].split())
+        assert size["width_pt"] == float(svg.attrib["width"].removesuffix("pt"))
+        assert size["ratio"] == width / height
 
 
 def test_the_diagram_catalog_lists_the_formats_diagram_save_writes(snapshots, tmp_path):
