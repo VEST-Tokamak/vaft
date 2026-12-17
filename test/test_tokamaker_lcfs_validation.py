@@ -11,7 +11,7 @@ from types import SimpleNamespace
 import numpy as np
 import pytest
 
-from tokamaker_fakes import make_fake_oft, make_inputs
+from tokamaker_fakes import FAKE_NP, make_fake_oft, make_inputs
 from vaft.code.tokamaker import (
     TokaMakerConfig,
     collect_tokamaker_evolution_outputs,
@@ -54,8 +54,9 @@ def _solver(pp=12.0, f=-2.0, fp=3.0):
 
 def _fake_exports(monkeypatch, *pressures, **options):
     """Write parseable exports with the requested successive PPRIME endpoints."""
-    make_fake_oft(monkeypatch, **options)
+    calls, _ = make_fake_oft(monkeypatch, **options)
     fake = sys.modules["OpenFUSIONToolkit.TokaMaker"].TokaMaker
+    fake.calls = calls
     solver = _solver()
     fake.psi_bounds, fake.psi_convention = solver.psi_bounds, solver.psi_convention
     fake.get_profiles = staticmethod(solver.get_profiles)
@@ -721,6 +722,35 @@ def test_evolution_reload_skips_rejections_including_later_overwrite(tmp_path, m
     assert collect_tokamaker_outputs(tmp_path).gfile is None and not parsed
 
 
+def test_evolution_keeps_flux_and_time_after_lcfs_rejection(tmp_path, monkeypatch):
+    fake = _fake_exports(monkeypatch, -12, 0, -12)
+    base = make_inputs(tmp_path, time=0.1)
+    evolution = TokaMakerEvolutionInputs(base, (0.1, 0.2, 0.5), {}, [1., 2., 3.])
+    cfg = replace(CHECK, include_vessel=True, evolve_eddy=True, evolve_on_failure="continue")
+    result = run_tokamaker_evolution(evolution, cfg)
+
+    first, middle, third = result.steps
+    assert not result.ok and result.scalars["n_failed"] == 0
+    assert all(step.converged for step in result.steps)
+    assert not first.error and not third.error
+    assert "PPRIME" in middle.error and result.error == middle.error
+    assert middle.stats["Ip"] == 51000 and middle.vessel_currents_A == {"W1": 500.}
+    assert middle.gfile is None
+    assert result.gfiles == (first.gfile, third.gfile) == (
+        tmp_path / "g039915.00100", tmp_path / "g039915.00500",
+    )
+
+    # The fake stamps get_psi(False) with the solve number. Ignore final eddy cleanup.
+    events = [call for call in fake.calls if call[0] in ("init_psi", "solve", "set_psi", "set_psi_dt")
+              and not (call[0] == "set_psi_dt" and call[2] < 0)]
+    assert [call[0] for call in events] == [
+        "init_psi", "solve", "set_psi_dt", "solve", "set_psi_dt", "solve",
+    ]
+    np.testing.assert_array_equal(events[2][1], np.full(FAKE_NP, 1.))
+    np.testing.assert_array_equal(events[4][1], np.full(FAKE_NP, 2.))
+    assert (events[2][2], events[4][2]) == pytest.approx((0.1, 0.3))
+
+
 def test_failed_evolution_readback_preserves_gs_status(tmp_path, monkeypatch):
     fake = _fake_exports(monkeypatch)
 
@@ -779,11 +809,30 @@ def test_checked_evolution_rechecks_before_first_merge(tmp_path, monkeypatch):
     assert not collect_tokamaker_evolution_outputs(tmp_path).gfiles
 
 
-def _scan(tmp_path, monkeypatch, config=CHECK):
+def _scan(tmp_path, monkeypatch, config=CHECK, *, offsets=(0., 1.)):
     inputs = make_inputs(tmp_path)
     monkeypatch.setattr(free_boundary, "prepare_tokamaker_inputs", lambda *args: inputs)
-    return free_boundary.scan(None, controls={"PF1": {"offset_A": [0., 1.]}},
+    return free_boundary.scan(None, controls={"PF1": {"offset_A": offsets}},
                               config=config, workdir=tmp_path)
+
+
+def test_warm_scan_restores_last_success_after_lcfs_rejection(tmp_path, monkeypatch):
+    fake = _fake_exports(monkeypatch, -12, 0, -12)
+    scan = _scan(tmp_path, monkeypatch, offsets=(0., 1., 2.))
+    first, middle, third = scan.run().cases
+
+    assert first.ok and third.ok and first.gfile.is_file() and third.gfile.is_file()
+    record = json.loads(middle.manifest.read_text())
+    assert record["status"] == "failed" and record["gs_converged"] is True
+    assert "PPRIME" in middle.error and record["error"] == middle.error
+    assert middle.achieved["Ip"] == 51000
+    assert middle.gfile is None and record["gfile"] is None
+    assert middle.continuation_from == third.continuation_from == first.case_id
+
+    # Restore solve 1's flux after solve 2, with no cold start before solve 3.
+    events = [call for call in fake.calls if call[0] in ("init_psi", "solve", "set_psi")]
+    assert [call[0] for call in events] == ["init_psi", "solve", "solve", "set_psi", "solve"]
+    np.testing.assert_array_equal(events[3][1], np.full(FAKE_NP, 1.))
 
 
 def _assert_preview(scan, monkeypatch, expected):
