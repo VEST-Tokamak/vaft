@@ -56,23 +56,39 @@ def test_axis_target_reset(solver, axis, coordinate, scalar):
         assert solver.get_targets() == {}
 
 
-def test_axis_target_round_trip(solver, axis, coordinate, scalar):
+class _OFT269AxisGetterError(Exception):
+    """OFT 26.9 tried to read .value from the requested axis scalar."""
+
+
+def test_axis_target_round_trip(solver, axis, coordinate, scalar, request):
     import OpenFUSIONToolkit as oft
 
     value = scalar(coordinate)
     solver.set_targets(**{axis: value})
+    expect_getter_error = (
+        getattr(oft, "__version__", None) == "26.9" and not request.config.getoption("runxfail")
+    )
+    if expect_getter_error:
+        request.node.add_marker(
+            pytest.mark.xfail(
+                reason=f"OFT 26.9 {axis}_target reads .value from a scalar",
+                raises=_OFT269AxisGetterError,
+                strict=True,
+            )
+        )
+
     try:
         targets = solver.get_targets()
     except AttributeError as exc:
         frames = traceback.extract_tb(exc.__traceback__)
         if (
-            getattr(oft, "__version__", None) == "26.9"
+            expect_getter_error
             and [frame.name for frame in frames[-2:]] == ["get_targets", f"{axis}_target"]
             and exc.name == "value"
             and type(exc.obj) is scalar
             and exc.obj == value
         ):
-            pytest.xfail(f"OFT 26.9 {axis}_target: {exc}")
+            raise _OFT269AxisGetterError(f"{axis}_target: {exc}") from exc
         raise
 
     assert targets[axis] == value
