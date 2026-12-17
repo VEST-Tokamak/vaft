@@ -204,9 +204,9 @@ def predator_prey_fixed_point(gamma_eff, coupling_suppression, coupling_drive, g
     Returns
     -------
     turbulence_star : float or np.ndarray
-        $N_*$ [N].
+        $N_*$ in the units of $N$ [a.u.].
     zonal_star : float or np.ndarray
-        $E_*$ [E].
+        $E_*$ in the units of $E$ [a.u.].
 
     Raises
     ------

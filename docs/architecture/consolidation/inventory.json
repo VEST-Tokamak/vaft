@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 40,
   "legacy": 8,
-  "unverified": 402
+  "unverified": 406
  },
  "entry_modules": {
   "pipeline1": [
@@ -710,6 +710,7 @@
     "workflow.efit_numerics.domain_grid.prepare_shot",
     "workflow.efit_numerics.seed_basin.prepare_shot",
     "workflow.efit_tables.ab_efit_table.main",
+    "workflow.efit_temporal.qualify_468.main",
     "workflow.efit_temporal.run_cadence_study.run_case"
    ],
    "classification": "intentional_specialization",
@@ -5233,7 +5234,8 @@
     }
    ],
    "callers": [
-    "vaft.machine_mapping.ec_launchers._ec_power_on"
+    "vaft.machine_mapping.ec_launchers._ec_power_on",
+    "vaft.machine_mapping.ec_launchers.vest_ec_directional_power"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -5557,7 +5559,7 @@
    "call_sites": [
     {
      "call": "numpy.interp",
-     "snippet": "np.interp(target_time, source_time, values)"
+     "snippet": "np.interp(target_time, source_time, values, left=outside, right=outside)"
     }
    ],
    "callers": [
@@ -10968,7 +10970,8 @@
     "vaft.process._equilibrium_moments.derive_current_moments",
     "vaft.process.equilibrium.grad_shafranov_residual",
     "vaft.process.equilibrium.plasma_cell_weights",
-    "vaft.process.equilibrium.virial_alpha_conformal_annulus"
+    "vaft.process.equilibrium.virial_alpha_conformal_annulus",
+    "workflow.efit_numerics.resolution_domains.domain_candidates"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -11013,7 +11016,8 @@
     }
    ],
    "callers": [
-    "vaft.process.equilibrium.grad_shafranov_residual"
+    "vaft.process.equilibrium.grad_shafranov_residual",
+    "workflow.efit_numerics.resolution_operations.evaluate"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -11156,7 +11160,8 @@
    ],
    "callers": [
     "vaft.omas.process_wrapper.compute_field_line_trace",
-    "vaft.process.particle_fields.equilibrium_particle_field"
+    "vaft.process.particle_fields.equilibrium_particle_field",
+    "workflow.efit_numerics.resolution_operations.evaluate"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -11594,7 +11599,8 @@
    "callers": [
     "vaft.diagram._equilibrium_geometry.EquilibriumGeometry.__init__",
     "vaft.process.equilibrium.straight_field_line_angle_on_grid",
-    "vaft.process.magnetic_island.magnetic_island_topology"
+    "vaft.process.magnetic_island.magnetic_island_topology",
+    "workflow.efit_numerics.resolution_operations.evaluate"
    ],
    "classification": "unverified",
    "configuration_source": "caller arguments / module literals (not curated)",
@@ -16039,6 +16045,7 @@
     "workflow.efit_numerics.convergence_study.prepare_constraints",
     "workflow.efit_numerics.domain_grid.prepare_shot",
     "workflow.efit_numerics.seed_basin.prepare_shot",
+    "workflow.efit_temporal.qualify_468.main",
     "workflow.magnetics_quality.scan_magnetics_quality.scan_shot"
    ],
    "classification": "canonical",
@@ -16920,6 +16927,132 @@
    "call_sites": [
     {
      "call": "numpy.interp",
+     "snippet": "np.interp(rho, (psi - psi[0]) / (psi[-1] - psi[0]), value)"
+    }
+   ],
+   "callers": [
+    "workflow.efit_numerics.resolution_compare.compare"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "workflow.efit_numerics.resolution_compare.compare_profiles",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "workflow_study",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "research/study script outside the production Snakefiles; not migrated unless promoted.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "low",
+   "source_file": "workflow/efit_numerics/resolution_compare.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.gradient, numpy.interp, numpy.polyfit, scipy.interpolate.RegularGridInterpolator (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.gradient",
+     "snippet": "np.gradient(q, rho)"
+    },
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(SHEAR_RADII, rho, shear)"
+    },
+    {
+     "call": "numpy.polyfit",
+     "snippet": "np.polyfit(psin[near], q[near], 1)"
+    },
+    {
+     "call": "scipy.interpolate.RegularGridInterpolator",
+     "snippet": "RegularGridInterpolator((eq.r, eq.z), current, bounds_error=False)"
+    }
+   ],
+   "callers": [
+    "workflow.efit_numerics.resolution_operations.compare_operations"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "workflow.efit_numerics.resolution_operations.evaluate",
+   "operation": [
+    "differentiation",
+    "polynomial_fit",
+    "resampling"
+   ],
+   "owning_layer": "workflow_study",
+   "primitives": [
+    "numpy.gradient",
+    "numpy.interp",
+    "numpy.polyfit",
+    "scipy.interpolate.RegularGridInterpolator"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "research/study script outside the production Snakefiles; not migrated unless promoted.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "low",
+   "source_file": "workflow/efit_numerics/resolution_operations.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.gradient, numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.gradient",
+     "snippet": "np.gradient(a, x)"
+    },
+    {
+     "call": "numpy.gradient",
+     "snippet": "np.gradient(b, x)"
+    },
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(rho, radius, values, left=np.nan, right=np.nan)"
+    }
+   ],
+   "callers": [
+    "workflow.efit_numerics.resolution_physics_compare.main"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "workflow.efit_numerics.resolution_physics_compare.compare_kinetic",
+   "operation": [
+    "differentiation",
+    "resampling"
+   ],
+   "owning_layer": "workflow_study",
+   "primitives": [
+    "numpy.gradient",
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "research/study script outside the production Snakefiles; not migrated unless promoted.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "low",
+   "source_file": "workflow/efit_numerics/resolution_physics_compare.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
      "snippet": "np.interp(0.8, psi_n, jphi)"
     },
     {
@@ -16953,6 +17086,39 @@
    "resolved_by": "",
    "scientific_risk": "low",
    "source_file": "workflow/efit_profile_models/profile_model_study.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(flux, (psi - psi[0]) / (psi[-1] - psi[0]), row[key])"
+    }
+   ],
+   "callers": [
+    "workflow.efit_temporal.compare_468.compare"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "workflow.efit_temporal.compare_468.paired_geometry",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "workflow_study",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "research/study script outside the production Snakefiles; not migrated unless promoted.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "low",
+   "source_file": "workflow/efit_temporal/compare_468.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp (not curated)",

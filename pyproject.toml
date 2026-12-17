@@ -264,10 +264,9 @@ vaft = [
   "data/efit/mhdin.dat",
   "data/efit/lim.dat",
   "data/efit/dprobe.dat",
-  # Only the OMAS form of 39915 ships (release 0.8.0): its IMAS netCDF twin,
-  # samples/39915/imas.nc, is the same product and stays repository-only so
-  # the wheel keeps under the size budget test/verify_dist.py enforces.
-  "data/samples/39915/omas.json.gz",
+  # samples/39915/omas.json.gz is not listed: it is a Release asset (#2331).
+  # setup.py's build_py hook writes the compact projection
+  # (wheel_samples/39915) there; its IMAS netCDF twin stays repository-only.
   # The authored TikZ template vaft.diagram renders every scene into.
   "diagram/templates/*.tex",
   # packaged pictures a diagram embeds (the VEST machine render)

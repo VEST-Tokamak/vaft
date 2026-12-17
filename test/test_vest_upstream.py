@@ -990,12 +990,14 @@ def test_langmuir_unfiltered_counts_reach_the_manifest(tmp_path, monkeypatch):
     without opening the ODS."""
     from vaft.omas import vest_upstream
 
-    shot = 42140
+    shot = 42145
     raw = tmp_path / "raw.json.gz"
     _write_raw_dump(raw, shot, {12: np.linspace(1.0, 2.0, 200).tolist()})
     counts = {"runs_unfiltered": 3, "samples_unfiltered": 40, "target_samples_invalidated": 4}
 
-    def fake_langmuir(component, *args, report=None, **kwargs):
+    def fake_langmuir(component, shot, tstart, tend, dt, *, report=None, **kwargs):
+        component["langmuir_probes.embedded.0.identifier"] = "langmuir_probes:mid"
+        component["langmuir_probes.embedded.0.time"] = _canonical_diagnostics_time(tstart, tend, dt)
         report["mid"] = {"n_e": dict(counts), "t_e": dict(counts)}
 
     monkeypatch.setattr(vest_upstream, "langmuir_probes", fake_langmuir)
@@ -1010,6 +1012,7 @@ def test_langmuir_unfiltered_counts_reach_the_manifest(tmp_path, monkeypatch):
 
     langmuir = manifest["channel_status"]["langmuir_probes"]
     assert langmuir["status"] == "success"
+    assert manifest["time_grid"]["langmuir_probe_axes"]["langmuir_probes:mid"]["sample_count"] > 0
     assert "#915" in langmuir["anti_alias"]["policy"]
     assert langmuir["anti_alias"]["unfiltered"] == {"mid": {"n_e": counts, "t_e": counts}}
     json.dumps(manifest)  # the manifest is written as JSON

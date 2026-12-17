@@ -173,8 +173,9 @@ step fetch vaft data fetch || FAIL=1
 step fetch_efit python -m vaft.code.efit.tables dir || FAIL=1   # the EFIT baseline, same cache (#2331)
 step core env VAFT_OFFLINE=1 python -m pytest -q -m "core and not perf" --durations=25 -p no:cacheprovider --basetemp=\$TMPDIR/pytest || FAIL=1
 unset VAFT_CACHE_DIR
-# The package job builds from a full checkout.
-git checkout -q -- vaft/data/samples || FAIL=1
+# The package job builds from this same checkout without the released bytes:
+# the sdist carries only the 39915 projection the build hook reads (#2331), as
+# a checkout after the history rewrite (#207) will.
 
 # package
 step build python -m build --outdir \$RUN/dist || FAIL=1

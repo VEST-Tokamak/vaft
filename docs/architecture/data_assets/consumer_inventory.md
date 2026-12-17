@@ -288,3 +288,27 @@ bytes; a pending baseline still needs every file.
 Not migrated here: notebooks, tutorials and docs (PR #2631 is in that area),
 and `docs/architecture/data_assets/inventory.yaml`, a dated measurement of
 `audit_assets.py` whose next run records the removal.
+
+## 8. Distributions (#2331 sdist)
+
+The sdist used to require and carry the released `samples/39915/omas.json.gz`
+(`MANIFEST.in`, `pyproject.toml` package-data, `test/verify_dist.py`), so a
+build needed the released bytes: `tdst_gate.sh` restored them before
+`python -m build`, and a checkout after the history rewrite (#207) could not
+have built a release.
+
+Now the sdist carries only the 39915 projection (`wheel_samples/39915/`) that
+`setup.py`'s `build_py` hook copies into `samples/39915/` of the build. The
+wheel keeps exactly what it shipped before (the projection, SHA-256
+`85eb39ea...`). `test/verify_dist.py`:
+
+- requires `samples/39915/omas.json.gz` in the wheel and refuses it in the sdist;
+- checks that the wheel's copy is byte-for-byte the sdist's projection.
+
+The `package` job now drops the released bytes before it builds, and
+`tdst_gate.sh` no longer restores them, so both prove the bytes-free build.
+`release-pypi.yml` builds from a normal checkout and needs no change. Local
+proof on a scratch tree without the 19 files: `python -m build`, then
+`verify_dist.py` (wheel 17.9 MiB, 847 files; sdist 857 files). A wheel install
+outside the checkout loads `vaft.data.sample(39915)` (3 slices) and runs
+`vaft --help`.

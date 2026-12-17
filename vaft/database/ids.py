@@ -198,7 +198,10 @@ def load(
         shot: shot number.
         ids_name: IDS name (str) or list of IDS names to load.
         source: Named HSDS source holding the shot. Defaults to ``main``.
-        occurrence: IDS occurrence index.
+        occurrence: Non-negative Python or NumPy integer (default 0), or a
+            dict of IDS names to such integers. Named entries override
+            ``"*"``, which defaults to 0. All values, including unused ones,
+            are validated before staging. Explicit ``None`` is invalid.
         dd_version: IMAS DD version passed to DBEntry.
         local_dir: optional local staging directory. If omitted, temp dir is used.
         cache: ``"auto"`` (default) stores validated domains locally, ``"off"``
@@ -210,6 +213,15 @@ def load(
     Returns:
         Native IMAS IDS object, or dict of IDS objects for list input.
     """
+    from collections.abc import Mapping
+
+    from . import _occurrence_map
+
+    if occurrence is None or (isinstance(occurrence, Mapping) and not isinstance(occurrence, dict)):
+        raise TypeError("occurrence must be an integer or a dict of IDS names to integers")
+    occurrences = _occurrence_map(occurrence)
+    default = occurrences.get("*", 0)
+
     _quiet_http_loggers()
 
     source = resolve_source(source, directory=directory)
@@ -261,19 +273,9 @@ def load(
         try:
             with imas.DBEntry(uri, "r", dd_version=dd_version) as dbentry:
                 if isinstance(ids_name, str):
-                    value = (
-                        occurrence.get(ids_name, occurrence.get("*", 0))
-                        if isinstance(occurrence, dict)
-                        else occurrence
-                    )
-                    return dbentry.get(ids_name, value)
+                    return dbentry.get(ids_name, occurrences.get(ids_name, default))
                 return {
-                    name: dbentry.get(
-                        name,
-                        occurrence.get(name, occurrence.get("*", 0))
-                        if isinstance(occurrence, dict)
-                        else occurrence,
-                    )
+                    name: dbentry.get(name, occurrences.get(name, default))
                     for name in ids_name
                 }
         except Exception as exc:
