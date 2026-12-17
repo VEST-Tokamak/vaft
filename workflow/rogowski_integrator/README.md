@@ -340,7 +340,10 @@ The original study reports a survey selection of consistent shots with
 `peak_abs_109_v >= 1`. The aggregate `hybrid_summary.json` records 929
 reconstructions and 50 failures. It does not list individual shots.
 
-![hybrid population](figures/hybrid_population.png)
+**Archival figure** [Hybrid population](figures/hybrid_population.png).
+The right-hand panel title offers an unverified interpretation. The comparison
+does not establish the timing or mechanism of the step.
+
 ![hybrid shots](figures/hybrid_shots.png)
 
 ### Q1: where 275 never saturates, does its digital integral remove the tail?

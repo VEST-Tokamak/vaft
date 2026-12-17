@@ -342,7 +342,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--figures", type=Path)
     parser.add_argument("--summary", type=Path)
     parser.add_argument("--plot-shots", default="",
-                        help="comma-separated held-out shots to draw; default picks large ones")
+                        help="plot only the listed shot numbers (comma-separated). No automatic selection.")
     args = parser.parse_args(argv)
     logging.disable(logging.WARNING)
     raw_db.init_pool()

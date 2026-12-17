@@ -25,19 +25,12 @@ The reconstruction runs on the 275 grid (0.26-0.36 s):
 * After the 275 record, the hybrid continues as leak-corrected 109 plus the
   offset between the two at the end of the 275 record.
 
-**Why this matters.** The post-discharge level of the hybrid comes from 275,
-not from an assumption that the current is zero after the discharge. Comparing
-it with 109 locates the step:
+**Diagnostic limits.** The hybrid uses 109 samples to estimate jumps across
+clipped clusters and follows 109 after handover. Because the two estimates
+share these samples, agreement between their tails cannot establish when
+the step formed or what caused it.
 
-* the step forms where 275 is reliable: the hybrid returns to about zero
-  while 109 does not, so the step is in the 109 path and the hybrid removes
-  it;
-* the step forms inside clusters: the hybrid inherits it. Both channels are
-  unreliable there, so the shot is reported as unresolved, not corrected.
-
-A step that forms in 109 after the 275 record ends (about 0.357 s) is also
-inherited, through the handover offset, so this test only covers steps that
-form before the handover window. ``leak_minus_hybrid_ka`` (109 minus hybrid,
+``leak_minus_hybrid_ka`` (109 minus hybrid,
 30-80 ms after the end) and ``cluster_jump_sum_ka`` (the 109 jumps the hybrid
 took across clusters from the peak on) are the per-shot quantities.
 """
@@ -429,7 +422,7 @@ def plot_population(rows: list[dict], path: Path) -> None:
     axes[2].scatter(step[~unsat], hyb[~unsat], s=6, alpha=0.5)
     lim = [min(step.min(), hyb.min()), max(step.max(), hyb.max())]
     axes[2].plot(lim, lim, color="0.5", lw=0.6)
-    axes[2].set_title("saturated shots: hybrid inherits the step\n(the step is already in 109 where the hybrid borrows it)", fontsize=9)
+    axes[2].set_title("saturated shots: hybrid tail vs leak-corrected 109 tail", fontsize=9)
     axes[2].set_xlabel("109 tail [kA]")
     axes[2].set_ylabel("hybrid tail [kA]")
     for ax in axes[:2]:

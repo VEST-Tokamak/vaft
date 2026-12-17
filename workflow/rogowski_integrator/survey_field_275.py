@@ -9,7 +9,8 @@ The SQL ``shotDataField`` table labels 275 ``HI_PlasmaCurrent`` with unit
 units or meaning from it. The label is recorded in the output only as
 provenance.
 
-The survey answers WP1's questions without fitting any model:
+The WP1 survey fits the relative correspondence between 275 and 109.
+It does not identify a physical integrator model.
 
 * which shots store a 275 row at all, and in which waveform table;
 * which of those rows hold a usable waveform, as opposed to a placeholder,
