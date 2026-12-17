@@ -1,47 +1,38 @@
-"""Candidate correction of the plasma-current integrator tail, with validation (#2516).
+"""Study the field-109 tail and evaluate a candidate correction (#2516).
 
-**Not a production correction.** This is a study script: production
-``magnetics.ip`` is unchanged. Its output is the evidence an approval
-decision would rest on.
+Some high-current shots show a negative offset of order 10 kA after the
+detected discharge end. The slow return toward zero constrains an effective
+decay time. It does not identify the cause of the offset or establish a
+hardware RC constant.
 
-What the data show (field 109, shots >= 44795, offset from the pre-shot window
-only):
+This study uses calibration-only 109 with a pre-shot offset removed.
+The production comparison calls the current ``vfit_plasma_current``, which
+may apply its own correction. This script does not change production.
 
-* After a discharge, calibration-only 109 holds a negative offset that decays
-  toward zero with a time constant of about 1.8 s. That is far longer than a
-  passive-structure L/R, which points to the integrator's memory.
-* Below about 150 kA the offset is a fraction of a percent of the peak, close
-  to what a leaky integrator with that time constant gives
-  (:math:`-\\tau^{-1}\\int I\\,dt`). From about 200 kA a **step** of about
-  -10 kA appears on top of it. The step does not scale with
-  :math:`\\int I\\,dt`, the quench slew or the peak (R^2 < 0.04), so it is
-  not leakage.
-
-The correction therefore has two stages. Each one is validated separately:
-
-1. **Leak inversion.** For :math:`\\dot y = -K u - y/\\tau`, the ideal
-   integral is :math:`y + \\tau^{-1}\\int y\\,dt`. :math:`\\tau` is estimated
-   on even shots, from the post-discharge decay of a zero-anchored
-   exponential.
+1. **Leak inversion.** Under the single-pole approximation
+   :math:`\\dot y = -K u - y/\\tau`, the ideal integral is
+   :math:`y + \\tau^{-1}\\int y\\,dt` for a zero initial baseline.
+   The committed summary gives a median of 1.73 s from 137 resolved
+   zero-anchored post-step exponential fits on even shots. Another 59
+   fits reached the upper-bound criterion. An independent exploratory
+   in-pulse fit against integrated field 275 gave about 0.76 s (README).
+   This script does not reproduce that estimate. The discrepancy limits
+   confidence in using one time constant throughout the discharge.
 2. **Step removal.** :math:`S` is the mean of the leak-corrected trace 30-80 ms
    after the discharge end. It is subtracted from the discharge end onward.
-   This *assumes* the true current there is zero. That is the post-discharge
-   anchor #2516 warns about, so the script does not claim it as a
-   measurement. It reports S, and it tests only what does not depend on the
-   anchor:
+   This assumes zero post-discharge current and could erase a real residual.
 
-   * flatness: the residual from 80 ms after the end to the end of the
-     record, a window disjoint
-     from the one S comes from, on held-out (odd) shots. If the leak model is
-     right, the corrected trace is flat there.
-   * before the discharge end, the correction changes the trace only through
-     the leak term. Its largest pre-end change is reported.
+Odd shots are held out of the decay fit. Each still supplies its own S.
+The later window (80 ms after the end to 10 ms before the record ends)
+tests residual mean and RMS about zero. Improvement cannot independently
+verify the zero-current assumption or the physical mechanism. The maximum
+pre-end change measures the effect of leak inversion alone.
 
 Usage (live VEST SQL)::
 
     PYTHONPATH=$PWD python workflow/rogowski_integrator/correct_ip_tail.py \\
         --shots 44795-49289 --min-peak-ka 30 \\
-        --cache /tmp/ip_tail.json --figures workflow/rogowski_integrator/figures
+        --cache /tmp/ip_tail.json --figures /tmp/ip_tail_figures
 """
 
 from __future__ import annotations

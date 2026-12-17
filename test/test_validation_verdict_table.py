@@ -32,6 +32,10 @@ from vaft.validation.registry import CHECKS
 
 NAME = "equilibrium_table_validation"
 ORDER = ("pass", "warn", "fail", "indeterminate", "not_available")
+TRANSFORMATION_CHECKS = {
+    "verification.cocos_transform_invariants",
+    "verification.harmonic_phase_convention",
+}
 
 
 def _quiet(function, *args, **kwargs):
@@ -65,7 +69,7 @@ def model_column(name: str) -> int:
 
 
 def _direct(ods, index: int) -> dict[str, str]:
-    """Every check's status from the validation functions themselves, one by one."""
+    """Direct validation statuses plus the two unevaluated transformation rows."""
     statuses = {
         "verification.structure": V.verify_structure(ods, time_slice=index)["status"],
         "verification.continuity": V.verify_continuity(ods)["status"],
@@ -78,7 +82,14 @@ def _direct(ods, index: int) -> dict[str, str]:
         ("independent_validation", V.validate_independent(ods, time_slice=index)),
     ):
         statuses.update({f"{category}.{check}": result["status"] for check, result in results.items()})
+    assert set(statuses) == set(CHECKS) - TRANSFORMATION_CHECKS
+    statuses.update(dict.fromkeys(TRANSFORMATION_CHECKS, "not_available"))
     return {key: str(ValidationStatus(value)) for key, value in statuses.items()}
+
+
+@pytest.fixture(scope="module")
+def direct(sample):
+    return _quiet(_direct, sample, resolve_time_slice(sample)[0])
 
 
 # ---------------------------------------------------------------------------
@@ -107,18 +118,18 @@ def test_discovery_offers_it_on_the_sample(sample):
 def test_every_registered_check_appears_exactly_once_in_registry_order(table):
     keys = [f"{row[0].value}.{row[1].value}" for row in table.rows]
     assert keys == list(CHECKS)
-    assert len(set(keys)) == len(CHECKS) == 22
+    assert len(set(keys)) == len(CHECKS) == 24
 
 
 def test_every_registered_check_names_its_measure_or_none():
     from vaft.plot.backend.tables import _VERDICT_MEASURE
 
     assert set(_VERDICT_MEASURE) == set(CHECKS)
+    for key in TRANSFORMATION_CHECKS:
+        assert _VERDICT_MEASURE[key] is None
 
 
-def test_the_statuses_are_the_validation_functions_own(sample, table):
-    index = resolve_time_slice(sample)[0]
-    direct = _quiet(_direct, sample, index)
+def test_the_statuses_are_the_validation_functions_own(direct, table):
     assert set(direct) == set(CHECKS)
     shown = {key: _status(row) for key, row in _rows(table).items()}
     assert shown == direct
@@ -127,8 +138,16 @@ def test_the_statuses_are_the_validation_functions_own(sample, table):
 def test_the_rows_agree_with_the_unified_report(sample, table):
     index = resolve_time_slice(sample)[0]
     report = _quiet(V.validate_equilibrium, sample, time_slice=index)
-    for key, row in _rows(table).items():
+    rows = _rows(table)
+    reason = "not evaluated by validate_equilibrium"
+    assert {key for key, row in rows.items() if row[model_column("Note")].value == reason} == TRANSFORMATION_CHECKS
+    for key, row in rows.items():
         category, check = key.split(".", 1)
+        if key in TRANSFORMATION_CHECKS:
+            assert check not in report[category]
+            assert _status(row) == "not_available"
+            assert row[model_column("Value")].value is None
+            continue
         if key == "verification.continuity":
             # One slice has no continuity; the table judges the whole IDS.
             assert report[category][check]["status"] == "not_available"
@@ -163,20 +182,21 @@ def test_not_available_rows_carry_their_reason(table):
     unavailable = [row for row in table.rows if _status(row) == "not_available"]
     # 39915: no solver convergence record, the unknown uncertainty model
     # on all six fit checks, no core_profiles and no Thomson scattering.
-    assert len(unavailable) == 9
+    assert len(unavailable) == 9 + len(TRANSFORMATION_CHECKS)
     for row in unavailable:
         note = row[model_column("Note")]
         assert (note.value or note.note), f"{row[0].value}.{row[1].value} gives no reason"
 
 
-def test_the_caption_is_the_aggregate_of_the_rows(table):
-    statuses = [_status(row) for row in table.rows]
+def test_the_caption_is_the_aggregate_of_the_rows(table, direct):
+    statuses = [direct[key] for key in CHECKS]
+    assert [_status(row) for row in table.rows] == statuses
     overall = str(V.aggregate_status(statuses))
     counts = ", ".join(f"{statuses.count(status)} {status.upper()}" for status in ORDER)
     assert table.caption == (
-        f"overall {overall.upper()} (aggregate of 22 checks, continuity over the whole IDS): {counts}"
+        f"overall {overall.upper()} (aggregate of 24 checks, continuity over the whole IDS): {counts}"
     )
-    assert sum(statuses.count(status) for status in ORDER) == 22
+    assert sum(statuses.count(status) for status in ORDER) == 24
 
 
 def test_a_failing_slice_reads_as_fail(sample):

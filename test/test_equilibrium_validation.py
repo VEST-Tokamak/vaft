@@ -30,6 +30,7 @@ from omas import ODS
 
 from vaft.omas.sample import sample_ods
 from vaft.validation import validate_equilibrium
+from vaft.validation.credibility import CHECK_AXES
 from vaft.validation.equilibrium import (
     EQUILIBRIUM_CATEGORIES,
     aggregate_status,
@@ -47,6 +48,10 @@ from vaft.validation.registry import CHECKS, CheckSpec, checks_in, describe
 
 PASS, WARN, FAIL = str(ValidationStatus.PASS), str(ValidationStatus.WARN), str(ValidationStatus.FAIL)
 INDETERMINATE, NOT_AVAILABLE = str(ValidationStatus.INDETERMINATE), str(ValidationStatus.NOT_AVAILABLE)
+TRANSFORMATION_CHECKS = {
+    "verification.cocos_transform_invariants",
+    "verification.harmonic_phase_convention",
+}
 
 #: The packaged shot-39915 sample: nine EFIT slices, the last a dead one with
 #: no boundary and zero current, magnetics with a diamagnetic loop, and
@@ -85,7 +90,9 @@ def test_one_call_answers_every_category_separately(report):
     assert set(report["summary"]) == set(EQUILIBRIUM_CATEGORIES)
     assert report["time_slices"] == list(range(9))
     for category in EQUILIBRIUM_CATEGORIES:
-        expected = {spec.key.split(".", 1)[1] for spec in checks_in(category)}
+        expected = {
+            spec.key.split(".", 1)[1] for spec in checks_in(category) if spec.key not in TRANSFORMATION_CHECKS
+        }
         assert set(report[category]) == expected, category
         for entry in report[category].values():
             assert entry["status"] in {PASS, WARN, FAIL, INDETERMINATE, NOT_AVAILABLE}
@@ -464,14 +471,17 @@ def test_thomson_pressure_is_mapped_through_the_2d_psi(sample):
 # contract: compact results, one registry, no side effects
 # ---------------------------------------------------------------------------
 
-def test_every_check_in_the_report_is_registered_and_vice_versa(report):
-    seen = set()
+def test_report_covers_every_registered_check_except_transformations(report):
+    assert {key for key, axis in CHECK_AXES.items() if axis == "transformation"} == TRANSFORMATION_CHECKS
+    assert len(CHECKS) == 24
+    seen = []
     for category in EQUILIBRIUM_CATEGORIES:
         for check in report[category]:
             key = f"{category}.{check}"
             assert describe(key).category == category
-            seen.add(key)
-    assert seen == set(CHECKS)
+            seen.append(key)
+    assert seen == [key for key in CHECKS if key not in TRANSFORMATION_CHECKS]
+    assert len(seen) == 22
     with pytest.raises(KeyError, match="no registered validation check"):
         describe("physical_validity.nonexistent")
 

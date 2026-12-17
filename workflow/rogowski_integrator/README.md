@@ -1,8 +1,8 @@
 # Inner Rogowski: raw field 275 vs integrated field 109 (#2516)
 
 Production `magnetics.ip` is built from field 109 (RC03), the inner Rogowski
-coil after an analog integrator. On high-current shots it ends with a
-**negative tail**: the current reads about −10 kA after the plasma is gone.
+coil after an analog integrator. In the original study, some high-current
+shots showed a **negative tail** of about −10 kA after the detected end.
 VEST operations say SQL field 275 holds the same Rogowski signal *before*
 integration. This directory asks, read-only, what 275 can tell us about that
 tail:
@@ -10,27 +10,23 @@ tail:
 1. **WP1 survey**: on which shots does 275 exist, and on which of them does it
    behave like the input of the chain whose output is 109?
 2. **Tail physics**: how large is the 109 tail, and what does it scale with?
-3. **Tail correction**: a leak-inversion + step-removal correction, validated
-   on held-out shots with time–Ip plots.
-4. **Hybrid 109+275**: each phase takes the channel that is reliable there.
+3. **Tail correction**: how flat is the corrected trace in a later window
+   on shots held out of the decay fit?
+4. **Hybrid 109+275**: integrate 275 and use 109 to bridge clipped stretches.
    Answers Q1 (does digitally integrating unsaturated 275 remove the tail?) and
    Q2 (does the 275 clipping size correlate with the 109 step size?).
 
-**Short answer.** The tail is not an integrator drift that grows with time. It
-is a **near-constant step created around the current quench**, and its size
-follows **how many samples 275 spent on its positive rail** in the quench
-(Spearman −0.69) better than it follows peak current (−0.48). On the 28
-shots where 275 never reaches a rail, the hybrid has no tail (median
-0.00 kA, against −0.69 kA in 109), but all 28 are below 150 kA, so 275
-cannot test the −10 kA step where it matters. On clipped shots the hybrid
-inherits most of the step, i.e. the step is already in 109 by the end of
-the 275 record and sits where the hybrid has to borrow 109. A bound test on
-single-rail clipped stretches finds 13 where 109 changes at least 5 kA (plus
-3σ) less than the clipped 275 record allows: candidates for the 109 chain
-limiting harder than the ADC, not proof, because the test's systematic error
-is a few kA. The physical cause of the step is not identified. The
-step-removal correction flattens the tail but relies on the assumption that
-the current is zero after the discharge. No production path changes.
+**Short answer.** Exploratory timing measurements suggest a step near the
+quench followed by slow decay. Across 929 reconstructions, the leak-corrected
+109 tail correlates more strongly with positive-rail sample count in 275
+(Spearman −0.69) than with peak current (−0.48). The 28 unclipped shots have
+a median hybrid tail of 0.00 kA versus −0.69 kA in 109. All 28 are below
+150 kA, so they cannot test the large high-current tail. The hybrid borrows
+109 across clipping and after the 275 record ends. Neither the timing nor
+the physical cause of the step can be established from that comparison.
+Step removal assumes zero post-discharge current.
+
+## Reproducing the analysis
 
 | script | question | test (no SQL) |
 | --- | --- | --- |
@@ -38,24 +34,61 @@ the current is zero after the discharge. No production path changes.
 | `correct_ip_tail.py` | tail correction and its held-out validation | `test/test_rogowski_integrator_tail_correction.py` |
 | `hybrid_ip.py` | hybrid reconstruction, Q1, Q2, cluster bound test | `test/test_rogowski_integrator_hybrid.py` |
 
-All three need live VEST SQL access. Each is resumable through `--cache` (or
-`--from-json`), and disjoint `--shots` ranges can run in parallel into
-separate caches that are then concatenated.
+For offline review, use the committed WP1 survey CSV and metadata, the two
+aggregate summaries and the figures. The following **live VEST SQL** examples
+run from the repository root and write to a fresh directory. They illustrate
+the current scripts. The hybrid example uses **`--tau 1.73`** in seconds,
+the rounded post-step estimate in `ip_tail_summary.json`. The committed
+`hybrid_summary.json` does not record the original run's tau or command line.
 
 ```bash
+run=$(mktemp -d)
 PYTHONPATH=$PWD python workflow/rogowski_integrator/survey_field_275.py \
-    --shots 41000-49289 --cache /tmp/f275.jsonl \
-    --table workflow/rogowski_integrator/field_275_survey.csv \
-    --meta  workflow/rogowski_integrator/field_275_survey_meta.json
+    --shots 41000-49289 --cache "$run/f275.jsonl" \
+    --table "$run/field_275_survey.csv" --meta "$run/field_275_survey_meta.json"
 PYTHONPATH=$PWD python workflow/rogowski_integrator/correct_ip_tail.py \
-    --shots 44795-49289 --cache /tmp/ipt.json \
-    --summary workflow/rogowski_integrator/ip_tail_summary.json \
-    --figures workflow/rogowski_integrator/figures
+    --shots 44795-49289 --survey "$run/field_275_survey.csv" \
+    --cache "$run/ipt.json" --summary "$run/ip_tail_summary.json" --figures "$run"
 PYTHONPATH=$PWD python workflow/rogowski_integrator/hybrid_ip.py \
-    --shots 44795-49289 --out /tmp/hyb.json \
-    --summary workflow/rogowski_integrator/hybrid_summary.json \
-    --population-figure workflow/rogowski_integrator/figures/hybrid_population.png
+    --shots 44795-49289 --tau 1.73 --survey "$run/field_275_survey.csv" \
+    --out "$run/hyb.json" --summary "$run/hybrid_summary.json" \
+    --population-figure "$run/hybrid_population.png"
 ```
+
+To resume a cached run, reuse the same directory and settings. Keep each
+population together. Splitting the tail fit can change the median used on all
+shots. Do not concatenate JSON files.
+
+* **Survey** appends one JSONL row per shot to `--cache`. It skips saved
+  shots (including errors) but still queries SQL for dates and inventory.
+* **Tail correction** saves a single JSON object after each pass. It reuses
+  cached decay fits, recomputes the median for the selected range and clears
+  cached correction rows if that median changes. It still initializes SQL.
+  Use a fresh cache for changed inputs or thresholds.
+* **Hybrid** writes a JSON array of per-shot metrics and errors with `--out`
+  after reconstruction. It has no restart cache. A range selects consistent
+  survey rows with `peak_abs_109_v >= 1`. An explicit shot list bypasses that
+  filter. The default minimum reconstructed peak is 100 kA.
+
+For **offline hybrid replay**, use an existing `--out` array such as the one
+above. Neither committed summary contains those rows. The parser still
+requires `--shots` and `--tau`, but replay summarizes all saved rows without
+filtering by those arguments, refitting or accessing SQL.
+
+```bash
+PYTHONPATH=$PWD python workflow/rogowski_integrator/hybrid_ip.py \
+    --shots 44795-49289 --tau 1.73 --from-json "$run/hyb.json" \
+    --summary "$run/replay.json" --population-figure "$run/replay.png"
+```
+
+The examples generate population plots. For individual traces, supply
+`--plot-shots` with a comma-separated list during a live run, together with
+`--figures` for the tail study (use odd shots) or `--figure` for the hybrid.
+The original plot selections are not encoded in the aggregate summaries.
+
+The tables preserve the study's production comparison. A fresh run calls
+the current `vfit_plasma_current`, which can already apply its own guarded
+correction under `vest.yaml`. Its production values may therefore differ.
 
 ## Provenance of what is known
 
@@ -127,14 +160,14 @@ is **not** WP3's transfer-function identification.
 
 Over the whole range (8,286 shots): 6,045 stored 275 records (4,127 active,
 1,914 flat, 4 load failures), 2,241 shots without a 275 row, no read errors.
-A recurring pattern after 44795: large discharges whose 275 record is only
-about 0.2 V peak-to-peak (e.g. 45665–45676) fail the fit, while their
+A recurring pattern after 44795: large discharges whose 275 extrema are
+near ±0.2 V (e.g. 45665–45676) fail the fit, while their
 neighbours clip normally and are consistent.
 
 In the paired era, a 275 record is **intermittent shot by shot**. It is not
 bounded by eras. Flat runs and runs with no 275 row interleave with good
-records, and most flat records are real discharges: "flat" means the channel
-did not record, not that the shot had no plasma. Every judgement, including
+records. A flat 275 trace can coincide with an active 109 trace and does
+not establish whether plasma was present. Every judgement, including
 missing and unjudged shots, is a row of `field_275_survey.csv`.
 
 ### Timebase and acquisition
@@ -181,34 +214,32 @@ out). $K$ in $\mathrm{s^{-1}}$:
   on 42 shots with a wide IQR. This survey does not say whether it is
   electronics, a gain change or residual pickup.
 
-### A high-frequency pickup the slow 109 DAQ aliases (representative shots)
+### Exploratory pickup observations
 
 46497 and 46500 show a 630–645 kHz band in 275 after about 0.31 s. In 109 it
 appears as a 10 kHz line (635 − 25 × 25 kHz) of 0.1–0.3 V. An ideal
 integrator with $K \approx 480\ \mathrm{s^{-1}}$ would leave about
-$5\times10^{-5}$ V of it, so the 109 path carries this band some other way
-(pickup after the integrator, or op-amp feedthrough), and the slow DAQ
-samples it without visible anti-aliasing. This is checked on three shots,
-not on the population. It is why the fit uses 1 ms bins: unbinned, $R^2$
-measures the alias. The test file pins this effect.
+$5\times10^{-5}$ V of it. Pickup after the integrator or op-amp feedthrough
+could explain the larger line. The original check covered three shots.
+The WP1 CSV does not contain spectra. This observation motivated the
+1 ms bins used to reduce the effect of aliasing on $R^2$.
 
 ### Open observations
 
 * **Low-current and PF-dominated shots.** Many `inconsistent` records have
   $K > 0$ and a 109 excursion of a few tenths of a volt (e.g. 44900, 44917).
-  The breakdown spike integrates with the right sign, but the slow PF-driven
-  part of 109 is in antiphase with $K\int v_{275}$. A plain polarity swap
-  would keep $R^2$ high, so this is not one.
+  Exploratory waveform inspection suggested a breakdown spike with the
+  expected sign but a slow component in antiphase with $K\int v_{275}$.
+  A simple polarity swap alone would not explain the low $R^2$.
 * **47114–47117** are vacuum/commissioning shots, and 47118–47120 have no 275
   row, so the carbon change (47114) and the legacy processing switch (47117)
   cannot be told apart on 275.
 
-## 2. The 109 tail: what it is
+## 2. The 109 tail and two estimates of the decay time
 
-*Exploratory: the numbers in this section come from scratch scripts run
-during the analysis, not from the committed scripts, and are not
-regenerated by them.* The committed, reproducible view of the same tail is
-the held-out table in section 3 (`ip_tail_summary.json`).
+**Exploratory observations.** The production ratios, scaling checks, timing
+and in-pulse fit below come from scratch analyses. The committed scripts
+do not regenerate them. Section 3 reports a separate held-out sample.
 
 On 1,732 production shots from 44795 onward (tail = mean of `magnetics.ip`
 30–80 ms after the discharge end):
@@ -219,36 +250,39 @@ On 1,732 production shots from 44795 onward (tail = mean of `magnetics.ip`
 | 150–200 kA | −2.2 % |
 | 200–250 kA | −4.7 % (−10.5 kA) |
 
-* It does **not** scale with $\int I\,dt$, ramp rate or peak inside a current
-  bin ($R^2 < 0.04$ each). A leaky integrator would make it scale with
-  $\int I\,dt$.
-* It is a **step**, not a ramp: the tail at +50 ms is 1.0× the tail at +5 ms,
-  and at +300 ms still 0.92×.
-* After the step, the 109 output decays back toward zero with
-  $\tau = $ 1.73 s (IQR 1.40–2.21 s, 137 resolved fits on even
-  shots; 59 further fits saw no decay and hit the fit bound).
-* **Unresolved.** Fitting a leak term during the discharge, on 28 unsaturated
-  consistent shots, against the 275 integral, gives
-  $\lambda = 1.31 \pm 0.03\ \mathrm{s^{-1}}$ ($\tau \approx 0.76$ s), robust to
-  adding a drift term. The post-step decay is about twice as slow. A
-  single-pole leaky integrator cannot produce both, so the integrator model
-  is incomplete (WP3).
+* Within a current bin, $\int I\,dt$, ramp rate and peak each explained
+  little of the variation ($R^2 < 0.04$). This weakens a simple leakage-only
+  explanation but does not exclude a leak contribution.
+* The tail at +50 ms was 1.0× the tail at +5 ms and at +300 ms still 0.92×.
+  That timing suggests a step followed by slow decay.
+* An independent **in-pulse** fit against the 275 integral on 28 unsaturated
+  consistent shots gave $\lambda = 1.31 \pm 0.03\ \mathrm{s^{-1}}$
+  ($\tau \approx 0.76$ s), similar with an added drift term.
+
+**Committed post-step estimate.** In `ip_tail_summary.json`, a zero-asymptote
+exponential fitted to calibration-only 109 after the discharge gave a median
+$\tau = 1.73$ s (IQR 1.40–2.21 s) over 137 resolved even-shot fits. Another
+59 fits approached the upper bound and did not resolve a decay time.
+The two estimates use different signals, windows and selection criteria.
+Their discrepancy calls a common single-pole model into question. Neither
+estimate establishes the circuit's RC constant or the origin of the step.
 
 ## 3. Correction of the tail (`correct_ip_tail.py`)
 
 The correction acts on calibration-only 109 (`vest_plasma_rogowski_current`)
 in two steps:
 
-1. **Leak inversion** from $t_0 = 0.20$ s:
+1. **Leak inversion** under a provisional single-pole model from $t_0 = 0.20$ s:
    $y_c = y + \tau^{-1}\int_{t_0}^{t} y\,dt'$, with $\tau$ the median post-step
    decay fitted on **even** shots only.
 2. **Step removal**: $S$ = mean of $y_c$ 30–80 ms after the discharge end
    (Ip below 5 % of peak). $S$ is subtracted from the end onward. Nothing
    before the end changes except through the leak term.
 
-Validation is on **odd** shots, in a window the step was not fitted on:
-from +80 ms to the end of the record minus 10 ms. A wrong $\tau$ leaves a
-slope there (the test file pins this). Numbers are in `ip_tail_summary.json`.
+**Odd** shots are held out of the decay fit only. Each supplies its own
+$S$. The later window runs from +80 ms to 10 ms before the record ends.
+Mean and RMS about zero there measure residuals after both operations.
+Numbers are in `ip_tail_summary.json`.
 
 Held-out odd shots (n = 1,239), medians by peak current, kA:
 
@@ -260,18 +294,18 @@ Held-out odd shots (n = 1,239), medians by peak current, kA:
 | 200–250 kA | 105 | −8.98 | −7.37 | −7.77 | **−0.60** | 10.82 → **1.17** |
 | ≥ 250 kA | 69 | −0.49 | −0.20 | −5.81 | −0.83 | 14.2 → 1.53 |
 
-On the shots that have a tail (≥ 150 kA) the correction brings the
-disjoint window from −5…−8 kA to within about 1 kA of zero, and its RMS
-from 7–14 kA to 1.2–1.5 kA. Below 150 kA it changes little, as it should.
-A residual of about −1 to −1.5 kA remains in every bin; the leak inversion
-alone does not remove it, and it is the size of the open τ question. Before
+In the bins above 150 kA the median later-window mean moves from
+−5…−8 kA to within about 1 kA of zero, and the median RMS falls
+from 7–14 kA to 1.2–1.5 kA. In the lowest bin RMS rises slightly.
+The remaining negative medians do not isolate an error in $\tau$. Before
 the discharge end the correction changes Ip only through the leak term;
 the per-shot maximum change has a median of 0.5–1.3 kA in the bins at or
-above 100 kA. About 50–60 glitched records (a spike read as the peak, e.g.
-48767 at "699 kA") fall outside the plotted range. They are in the medians,
-and they likely dominate the ≥ 250 kA row: on consistent shots in the same
-bin the 109 tail is −11 kA (section 4), not −0.5 kA. Read that row as
-contaminated, not as physics.
+above 100 kA. The original exploratory review flagged about 50–60 possible
+peak glitches outside the plotted range (e.g. a spike reported as 699 kA
+on 48767). They were retained in the medians. Treat the ≥ 250 kA bin
+with caution. Section 4 uses a different selection and a leak-corrected
+109 trace, so its −11 kA median cannot establish how much glitches
+affected the production median here.
 
 ![held-out shots](figures/ip_tail_shots.png)
 ![held-out population](figures/ip_tail_population.png)
@@ -288,10 +322,10 @@ not identified.
 
 | phase | 109 | 275 | hybrid uses |
 | --- | --- | --- | --- |
-| before the discharge | baseline | baseline, quiet window | 275 integral (starts at 0) |
+| before the discharge | baseline | baseline, quiet window | leak-corrected 109 before 275 starts, then 275 integral anchored to the quiet mean of 109 |
 | ramp-up, flat-top | analog integral, aliased pickup | dI/dt at 2 MHz, unsaturated | 275 integral × fitted gain |
-| quench, 275 on its rail | analog integral | clipped (a lower bound on area) | jump of 109 across the stretch |
-| after the 275 record (0.36 s) | the only record | none | 109 + offset at handover |
+| quench, 275 on its rail | analog integral | clipped | jump of leak-corrected 109 relative to $J$ |
+| after the 275 record (0.36 s) | the only record | none | leak-corrected 109 + offset at handover |
 
 * $J = G\int (v_{275} - b)$ over unsaturated samples only. Saturated samples
   (at a rail of the record's ADC range) are widened by 5 µs, and stretches
@@ -302,36 +336,37 @@ not identified.
 * Across each cluster the hybrid takes the change of $(109 - J)$, from means
   over ±0.5 ms windows on either side.
 
-Population: 929 reconstructed consistent shots with a 109 excursion of at
-least 1 V (50 more failed). Numbers are in `hybrid_summary.json`.
+The original study reports a survey selection of consistent shots with
+`peak_abs_109_v >= 1`. The aggregate `hybrid_summary.json` records 929
+reconstructions and 50 failures. It does not list individual shots.
 
 ![hybrid population](figures/hybrid_population.png)
 ![hybrid shots](figures/hybrid_shots.png)
 
 ### Q1: where 275 never saturates, does its digital integral remove the tail?
 
-**Yes, but only where there was little tail to remove.** 28 consistent
-shots have no rail sample anywhere in the 275 record, all between 100 and
-150 kA. On them the hybrid is the 275 integral with no 109 jump up to the
-handover (0.349–0.354 s), and 109 plus that offset afterwards. The tail
-window (30–80 ms after the end) lies partly after the handover, so Q1
-compares 109 with 109 corrected by what 275 says happened up to 0.354 s.
+**The median hybrid tail is close to zero in the unclipped subset.** All
+28 shots with no detected rail sample fall between 100 and 150 kA. During
+the 275 record the hybrid uses its integral without a 109 jump. The script
+estimates the offset 8–3 ms before that record ends and uses 109 plus the
+offset afterwards. The original notes quote 0.349–0.354 s for the offset
+window. Use the record-relative rule above for the current script.
+The 30–80 ms tail window can therefore include 109.
 
-| peak Ip | n | 109 tail (leak-corrected) | hybrid tail (275 integral) |
+| peak Ip | n | 109 tail (leak-corrected) | hybrid tail |
 | --- | --- | --- | --- |
 | 100–150 kA | 28 | −0.69 kA (IQR −0.93 … −0.31) | **0.00 kA** (IQR −0.05 … +0.31) |
 | ≥ 150 kA | 0 | — | — |
 
-The small sub-kA tail of 109 is absent once 275 is used. But **no
-unsaturated shot exists at 150 kA or above**, and the −10 kA step lives at
-200 kA and above, so 275 cannot test the large step directly. For
+There are **no unclipped shots at 150 kA or above in this sample**.
+The comparison cannot test the large step directly. For
 contrast, on clipped shots the 109 tail is +0.15 kA at 100–150 kA (n=334)
 and −5.0 kA at 150–200 kA (n=322).
 
 ### Q2: does the 275 clipping size correlate with the 109 step?
 
-**Yes, and more strongly than with peak current.** Spearman correlation of
-the 109 tail with:
+The step proxy here is the mean leak-corrected 109 tail, distinct from
+the measured cluster jumps. Its Spearman correlations are given below.
 
 | subset | n | positive-rail samples | saturation duration | negative-rail samples | peak Ip |
 | --- | --- | --- | --- | --- | --- |
@@ -340,34 +375,29 @@ the 109 tail with:
 | 150–200 kA, clipped | 322 | −0.62 | **−0.71** | −0.71 | |
 | ≥ 200 kA, clipped | 245 | −0.16 | −0.17 | −0.17 | |
 
-All saturation measures count samples within 2 ms of the peak and the
-discharge end.
+The counting window runs from 2 ms before the peak to 2 ms after the
+discharge end. Duration uses the widened mask, while rail counts use
+the original samples.
 
-The correlation holds at fixed current up to 200 kA. Above 200 kA almost
-every shot saturates for hundreds of samples, so the clipping measure has no
-range left (a ceiling effect), and the weak correlation there is not
-evidence against the link. Correlation is not mechanism: a harder quench
-both clips 275 longer and may drive whatever produces the step.
+The association persists within the two lower current bins and weakens
+above 200 kA. A ceiling effect is possible. Quench severity could affect
+both signals, so the correlations alone cannot identify a mechanism.
 
-### Where the step forms, and the cluster bound test
+### What the cluster bound test can resolve
 
-On clipped shots the hybrid tail is close to the 109 tail (−10.5 vs
-−11.7 kA at 200–250 kA, n=164; the hybrid is about 1.3 kA less negative at
-≥ 200 kA). Before the handover the hybrid follows 275 except across
-clusters, where it copies the change of 109. So the part of the step that
-is in 109 by 0.354 s formed **inside the clipped stretches**, where 275
-cannot check it. A step forming in 109 after 0.354 s would be inherited
-through the handover offset too, and this test cannot see it; the
-exploratory finding that the tail is already full 5 ms after the end
-(section 2) argues against a late step, but that is not a committed
-result.
+On clipped shots the median hybrid tail is close to the median 109 tail
+(−10.5 vs −11.7 kA at 200–250 kA, n=164). The original notes report about
+1.3 kA less negative overall above 200 kA, while the summary gives separate
+bins. The hybrid could inherit a step
+across a clipped cluster or through its later reliance on 109. Agreement
+cannot locate the step. The exploratory +5 ms observation in section 2
+argues for early onset but does not resolve individual clusters.
 
-A clipped sample is a lower bound on $|v|$. For a cluster whose clipping is
-all on the positive rail, the true change of current must be at least
-$G\int v_{275}$ over the cluster with the clipped samples kept, and
-analogously for the negative rail. If 109 changes by less than that bound,
-109 lost more area than the clipped 275 record did. A 109 chain that clips
-at the same rail as 275 sits exactly on the bound.
+Assuming hard clipping and a valid positive gain, a clipped sample gives
+a lower bound on $|v|$. Keeping those samples in $G\int (v_{275}-b)\,dt$
+gives a lower bound on the current change for positive-only clipping and
+an upper bound for negative-only clipping. A violation could indicate
+additional signal loss in 109.
 
 σ is statistical only (the scatter in the ±0.5 ms bracket windows). The
 test assumes zero relative lag between 109 and 275 and the fitted gain.
@@ -380,52 +410,71 @@ $-(3\sigma + m)$ on the bound's side):
 | --- | --- | --- |
 | 0 | 61 (51 positive, 10 negative) | 250 |
 | 2 kA | 34 | 130 |
-| 5 kA | **13** (all positive) | 55 |
+| 5 kA | **13** | 55 |
 | 10 kA | 0 | 30 |
 
 Without a margin: 367 positive-only and 437 negative-only clusters satisfy
 the bound, and 1104 clipped on both rails bound nothing. The allowed side
 is physically allowed (the true change may exceed the bound), so it is a
-scale, not a null. The 13 clusters that violate by more than 5 kA (e.g.
-44823, excess −8.8 kA at σ 0.5 kA) are **candidates** for the 109 chain
-limiting or losing signal harder than 275's ADC. They are not proof until
-the lag and gain errors are propagated per cluster. The bound cannot be
-checked on the mixed clusters, where most of the step probably forms. 47517 (498 kA,
-5 clusters) is an exception: the 109 tail is −8.6 kA, the hybrid's −0.1 kA.
+scale, not a null. The 13 clusters beyond 3σ plus 5 kA are candidates
+for further checks of lag and gain. The original notes describe all 13
+as positive-only. The summary gives the count at this margin without a
+polarity breakdown or shot IDs. Mixed clusters give no one-sided bound.
 
-## Representative shots
+## Shot examples and evidence
 
-Chosen before any model fit, as WP1 requires:
+### WP1 survey examples
+
+`field_275_survey.csv` records channel status, rail counts, gain and pair
+verdict per shot. Labels such as `consistent` and `inconsistent` come from
+the WP1 fit. They describe outcomes and provide no independent evidence
+that the examples were selected before fitting.
 
 | shot | role |
 | --- | --- |
 | 46495, 46497 | pre-carbon, unclipped, consistent |
 | 46502, 46504 | pre-carbon, clipped, consistent |
 | 47122, 47125 | carbon era, unclipped, consistent |
-| 48088, 48090 | carbon era, clipped, consistent (clipping bias visible in $K$) |
+| 48088, 48090 | carbon era, clipped, consistent |
 | 47110–47113 → 47114–47117 | across the carbon change |
-| 44350 | discharge with 275 flat (channel not recording) |
-| 45670 | large discharge, 275 only about 0.2 V, inconsistent |
-| 44900, 44917 | low current / PF-dominated, antiphase slow component |
-| 45869 | no rail in the quench, consistent: no tail in 109 or the hybrid |
-| 44825 | 5 V range, 277 kA, positive-rail cluster below the bound |
-| 47517 | 498 kA: the hybrid removes the step |
+| 44350 | 275 flat, 109 active |
+| 45670 | 275 extrema near ±0.2 V, inconsistent |
+| 44900, 44917 | positive fitted gain, inconsistent |
+| 45869 | no detected rail hits, consistent |
+| 44823, 44825 | 5 V range, clipped, consistent |
+| 47517 | 2 V range, clipped, consistent |
+
+### Exploratory tail and hybrid examples
+
+These original observations lack committed per-shot tail or hybrid metrics.
+The WP1 rows and aggregate summaries cannot verify the following values.
+
+| shot | reported observation |
+| --- | --- |
+| 45869 | no appreciable tail in 109 or the hybrid |
+| 44823 | cluster example in the bound discussion, excess −8.8 kA at σ 0.5 kA |
+| 44825 | separate example in the shot list, 277 kA and a positive-rail cluster below the bound |
+| 47517 | reported peak 498 kA, five clusters, 109 tail −8.6 kA and hybrid tail −0.1 kA |
+
+The two 5 V shot references remain distinct. Resolving their cluster
+assignments requires per-shot output. For 47517, neither peak amplitude
+nor WP1 consistency establishes waveform validity or successful correction.
 
 ## What this does not change
 
-No production path reads anything here. `magnetics.ip`, the FL10 shot eras,
-`vest.yaml` and the EFIT/VFIT inputs are unchanged. No 275 mapping is added,
-and no shot boundary is written into configuration.
+Running these study scripts does not change `magnetics.ip`, the FL10 shot
+eras, `vest.yaml` or EFIT/VFIT inputs. The study adds no 275 mapping or
+shot boundary. Its step subtraction differs from the guarded correction
+in the current production mapping.
 
 ## Open questions and next steps (#2516)
 
-* **Two time constants.** 0.76 s during the discharge against about 1.7 s
-  after the step. WP3 should fit a two-pole (or leak + dielectric
-  absorption) model at full time resolution on unsaturated shots.
-* **What loses area in the quench.** The candidate clusters suggest the 109
-  chain limits harder than 275; propagating the lag and gain errors per
-  cluster would settle it. Candidates are integrator op-amp slew or
-  output limiting, and the V/F stage; WP5 (bench) can tell them apart.
+* **Decay estimates.** WP3 could compare single- and two-pole models on
+  matched unsaturated shots at full resolution and test sensitivity to
+  the chosen time windows.
+* **Possible quench losses.** Propagate lag and gain errors per cluster.
+  WP5 bench tests could check op-amp slew, output limiting and the V/F
+  stage as possible mechanisms.
 * **Mixed clusters.** Most clipped stretches hit both rails, where the
   bound test says nothing.
 * **A tail-free reference above 200 kA** needs 275 on a wider range (the
