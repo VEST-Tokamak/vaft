@@ -223,7 +223,11 @@ def _quantised_bytes(array) -> bytes:
 #: recorded: left out of ``model_sha256`` while they hold their dataclass
 #: default, so a new optional field does not make every thumbnail of that
 #: model stale.  A value other than the default is hashed as usual.
-HASH_NEUTRAL_FIELDS = frozenset({("Profile1D", "y_limits")})
+HASH_NEUTRAL_FIELDS = frozenset({
+    ("Profile1D", "y_limits"),
+    ("LineSeries", "reference_lines"),
+    ("ReferenceLine", "axis"),
+})
 
 
 def _feed(value: Any, digest) -> None:
