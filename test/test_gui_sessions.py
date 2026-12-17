@@ -102,15 +102,6 @@ def server(ods, monkeypatch, request):
         thread.stop()
 
 
-def _wait(condition, timeout=30.0):
-    deadline = time.time() + timeout
-    while time.time() < deadline:
-        if condition():
-            return True
-        time.sleep(0.1)
-    return condition()
-
-
 def test_two_sessions_share_nothing_a_reader_changes(server):
     open_session, _shells = server
     first, second = open_session(), open_session()
@@ -145,15 +136,28 @@ def test_session_activity_leaves_the_process_wide_registry_alone(server):
 
 
 @pytest.mark.parametrize("server", [8000], indirect=True)
-def test_a_discarded_session_releases_its_data_figures_and_uploads(server):
+def test_a_discarded_session_releases_its_data_figures_and_uploads(server, monkeypatch):
     import gc
     import weakref
+    from threading import Event
 
     import matplotlib.pyplot as plt
 
     open_session, shells = server
     baseline = set(plt.get_fignums())
     shell = open_session()
+    shell_ref = weakref.ref(shell)
+    closed = Event()
+    real_close = type(shell).close
+
+    # close() empties workspaces before cleanup. Only this shell's return
+    # counts, since the readiness probe also created a session.
+    def track_close(self):
+        real_close(self)
+        if self is shell_ref():
+            closed.set()
+
+    monkeypatch.setattr(type(shell), "close", track_close)
     explorer = shell.workspaces["plots"].app
     assert explorer.load(Source("sample", 39915))
     explorer.renderer.value = "matplotlib"  # a pyplot figure, which must be closed
@@ -162,15 +166,16 @@ def test_a_discarded_session_releases_its_data_figures_and_uploads(server):
     assert uploaded and folder.exists() and explorer.session.ods is not None
 
     # No browser ever connected: the server discards the session like a closed tab.
-    assert _wait(lambda: not shell.workspaces, timeout=25), "the shell was closed when its session ended"
+    assert closed.wait(timeout=25), "the shell was closed when its session ended"
     closed_after = time.time() - open_session.opened[-1]
     assert closed_after < 14, f"closed {closed_after:.1f} s after opening: the 8 s lifetime was not applied"
+    assert not shell.workspaces
     assert explorer.session.ods is None and explorer.session.figure is None
     assert not folder.exists(), "uploads are deleted with the session"
     assert set(plt.get_fignums()) <= baseline, "no figure outlives its session"
 
     # Nothing in the process keeps the closed session's shell or data alive.
-    shell_ref, session_ref = weakref.ref(shell), weakref.ref(explorer.session)
+    session_ref = weakref.ref(explorer.session)
     shells.clear()
     del shell, explorer
     gc.collect()
