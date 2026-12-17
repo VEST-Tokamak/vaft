@@ -489,7 +489,8 @@ def _load_one_shot(
         ods.setdefault("dataset_description.data_entry.run", 0)
         return ods
 
-    if paths is None and time is None and transport != "canonical":
+    # The full-shot cache does not record which occurrences it contains.
+    if paths is None and time is None and transport != "canonical" and not occurrence:
         derived = _load_derived_omas_cache(directory, shot, consistency_check)
         if derived is not None:
             derived["dataset_description.data_entry.user"] = str(directory)
