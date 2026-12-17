@@ -851,6 +851,9 @@ class FreeBoundaryScan:
         on_case: Optional[Callable[[FreeBoundaryCaseResult], None]] = None,
     ) -> FreeBoundaryScanResult:
         """Execute the scan with one TokaMaker instance across all cases."""
+        if self.config.profile_mode == "power_law":
+            from .profiles import validate_power_law_targets
+            validate_power_law_targets(self.base_inputs.targets)
         oft = import_oft()
         env = get_oft_env(self.config.nthreads)
         base = self.base_inputs
