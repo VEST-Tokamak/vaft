@@ -17,7 +17,7 @@ import numpy as np
 from ..models import LineSeries, Series
 from ..style import LEGEND_MAX_ENTRIES, UNCERTAINTY_MODES, VALIDITY_MODES, _invalid_runs, _run_extent, trace_labels
 from . import require_plotly
-from ._style import INVALID_COLOR, cell_refs, plain_axis_label, plain_text, translate_style
+from ._style import INVALID_COLOR, add_reference_lines, cell_refs, plain_axis_label, plain_text, translate_style
 
 __all__ = ["add_line_series", "add_series", "render_line_series"]
 
@@ -218,6 +218,7 @@ def add_line_series(
             for trace in figure.data[before:]:
                 trace.update(xaxis=secondary[0], yaxis=secondary[1])
     _apply_legend_policy(figure, judged, labelled, legend, legend_title, cell, start)
+    add_reference_lines(figure, model.reference_lines, cell, log_y=model.log_y)
     figure.update_xaxes(title_text=plain_axis_label(model.x_label, model.x_unit) if x_title else None,
                         range=list(model.x_limits) if model.x_limits else None, **cell)
     yaxis: dict[str, Any] = {"title_text": plain_axis_label(model.y_label, model.y_unit)}

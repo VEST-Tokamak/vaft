@@ -12670,7 +12670,7 @@ def _lay_out(
     # layout used to drop both, so x_limits/time_range/log_y worked only overlaid.
     common = dict(x_label=model.x_label, x_unit=model.x_unit, y_label=model.y_label,
                   y_unit=model.y_unit, display=model.display, x_limits=model.x_limits,
-                  log_y=model.log_y)
+                  log_y=model.log_y, reference_lines=model.reference_lines)
 
     if layout == "subplots":
         # One panel per channel, in resolved order; several shots of one channel

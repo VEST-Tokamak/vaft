@@ -167,11 +167,23 @@ def _series_dataset(series: Sequence[Any]) -> "xr.Dataset":
     return xr.Dataset(data_vars, coords=coords)
 
 
+def _reference_lines_attr(lines: Any) -> Any:
+    # ``axis`` is written only for a horizontal marker, so a profile's
+    # vertical markers export exactly as they did before it existed.
+    return _plain(
+        [{"x": line.x, "label": line.label, "style": dict(line.style),
+          **({} if line.x_end is None else {"x_end": line.x_end}),
+          **({} if getattr(line, "axis", "x") == "x" else {"axis": line.axis})} for line in lines]
+    )
+
+
 def line_series_dataset(model: Any, **extra: Any) -> "xr.Dataset":
     ds = _series_dataset(model.series)
     ds.attrs.update(dataset_attrs(
         model, "x_label", "y_label", "x_unit", "y_unit", "title", "x_limits", "y_limits", "log_y", **extra,
     ))
+    if getattr(model, "reference_lines", ()):
+        ds.attrs["reference_lines"] = _reference_lines_attr(model.reference_lines)
     return ds
 
 
@@ -179,10 +191,7 @@ def profile_dataset(model: Any, **extra: Any) -> "xr.Dataset":
     ds = _series_dataset(model.series)
     ds.attrs.update(dataset_attrs(model, "coordinate_label", "y_label", "y_unit", "title", "x_limits", "y_limits",
                                  **extra))
-    ds.attrs["reference_lines"] = _plain(
-        [{"x": line.x, "label": line.label, "style": dict(line.style),
-          **({} if line.x_end is None else {"x_end": line.x_end})} for line in model.reference_lines]
-    )
+    ds.attrs["reference_lines"] = _reference_lines_attr(model.reference_lines)
     metadata = getattr(model, "metadata", None)
     if metadata:
         # JSON text: json.loads(ds.attrs["metadata"]) is the model's record
