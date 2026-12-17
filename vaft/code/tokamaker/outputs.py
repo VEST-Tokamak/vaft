@@ -60,7 +60,7 @@ def parse_stats_sidecar(path: Path) -> dict[str, Any]:
     """Flatten the ``tokamaker_result.json`` sidecar into a scalar dict.
 
     ``stats`` entries listed in ``_STATS_KEYS`` are promoted to top-level keys;
-    the coil currents, targets, and run metadata are kept under their own keys.
+    coil currents, targets, target diagnostics and run metadata keep their own keys.
     """
     payload = json.loads(path.read_text(encoding="utf-8"))
     scalars: dict[str, Any] = {}
@@ -68,7 +68,8 @@ def parse_stats_sidecar(path: Path) -> dict[str, Any]:
     for key in _STATS_KEYS:
         if key in stats:
             scalars[key] = stats[key]
-    for key in ("converged", "free_boundary", "profile_mode", "source_profiles", "shape_refinement", "shape_constraints_cleared", "coil_currents_A", "targets", "f0", "cocos",
+    for key in ("converged", "free_boundary", "profile_mode", "source_profiles", "shape_refinement",
+                "shape_constraints_cleared", "coil_currents_A", "targets", "target_diagnostics", "f0", "cocos",
                 "o_point", "diverted", "lim_point", "active_x_point", "native_active_x_points_m",
                 "gs_converged", "native_x_flux_tolerance_fraction", "native_x_points_reason", "native_all_x_points",
                 "lcfs_inside_wall", "lcfs_wall_excursion_m",
