@@ -184,16 +184,49 @@ def profile_targets(profiles: TokaMakerProfiles | None, targets: Mapping[str, fl
         result.setdefault("Ip", profiles.ip_A)
     if "R0" in result or "Ip_ratio" in result:
         raise ValueError("tabulated pressure normalization conflicts with R0/Ip_ratio targets")
-    if np.any(profiles.pprime):
+    has_pressure = np.any(profiles.pprime)
+    if has_pressure:
         result.setdefault("pax", profiles.axis_pressure_Pa)
-    else:
-        if result.get("pax", 0) != 0:
+    elif result.get("pax") == 0:
+        result.pop("pax")
+
+    active = []
+    for name in ("pax", "estore", "Dflux"):
+        value = result.get(name)
+        if value is None:
+            continue
+        if not np.isfinite(value):
+            raise ValueError(f"tabulated {name} target must be finite")
+        # OFT 26.9 checks Dflux in Fortran and pax/estore via Python float_is_disabled.
+        if name == "Dflux":
+            if value > -1e98:
+                active.append(name)
+            continue
+        if value < -1e98:
+            continue
+        if name == "pax" and not has_pressure:
             raise ValueError("nonzero axis pressure target conflicts with zero pressure source")
-        result.pop("pax", None)
+        if value > 0:
+            active.append(name)
+    if active and not has_pressure:
+        # Zero pprime leaves no stored energy or independent pressure scale for Dflux.
+        raise ValueError(f"zero pressure source conflicts with active {', '.join(active)}. "
+                         "Remove these targets or supply nonzero pprime.")
+    if len(active) > 1:
+        raise ValueError(
+            f"tabulated pressure normalization conflicts with multiple active targets ({', '.join(active)}). "
+            "Keep only one active target. Tables supply pax by default."
+        )
+
     if not np.any(profiles.ffprime):
         # With FF'=0, Ip+pax gives two equations for one source amplitude.
         # Pressure fixes the unique source; Ip is an independently checked output.
         result.pop("Ip", None)
+    if "Dflux" in active:
+        # Without Ip the first hard equation fixes the same FF scale as Dflux.
+        ip = result.get("Ip")
+        if ip is None or not np.isfinite(ip) or ip <= 0:
+            raise ValueError("active Dflux requires an active Ip target and nonzero ffprime and pprime")
     return result
 
 
