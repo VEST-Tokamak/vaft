@@ -18,6 +18,7 @@ import warnings
 
 import h5py
 
+from .._occurrence import _read_occurrence as _read_occurrence
 from ..compat import remove_directory, reopenable_temporary_file
 
 
@@ -520,9 +521,10 @@ class IMASHandle(AbstractContextManager["IMASHandle"]):
         return self
 
     def get(self, ids_name: str, occurrence: int | None = None):
+        number = 0 if occurrence is None else _read_occurrence(occurrence)
         self.open()
         assert self._entry is not None
-        return self._entry.get(ids_name, 0 if occurrence is None else int(occurrence))
+        return self._entry.get(ids_name, number)
 
     def to_omas(self):
         self.open()

@@ -26,6 +26,8 @@ from importlib import import_module
 from typing import Literal
 import warnings
 
+from .._occurrence import _occurrence_map as _occurrence_map
+
 __all__ = [
     "raw",
     "ods",
@@ -82,19 +84,6 @@ def _root_ids(paths: list[str] | None) -> list[str] | None:
     if paths is None:
         return None
     return list(dict.fromkeys(path.split(".", 1)[0].split("[", 1)[0] for path in paths))
-
-
-def _occurrence_map(occurrence: int | Mapping[str, int] | None) -> dict[str, int]:
-    if occurrence is None:
-        return {}
-    if isinstance(occurrence, int):
-        if occurrence < 0:
-            raise ValueError("occurrence must be non-negative")
-        return {"*": occurrence}
-    result = {str(name): int(value) for name, value in occurrence.items()}
-    if any(value < 0 for value in result.values()):
-        raise ValueError("occurrence values must be non-negative")
-    return result
 
 
 def _discover_native_ids(source: str, shot: int, version: str) -> list[str]:

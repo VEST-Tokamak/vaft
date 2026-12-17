@@ -143,13 +143,16 @@ def _open_all(
     return objects
 
 
-def _asks_for_another_occurrence(occurrence: Any) -> bool:
-    """Whether ``occurrence`` names anything but occurrence 0."""
-    if occurrence is None:
-        return False
-    if isinstance(occurrence, dict):
-        return any(int(value) != 0 for value in occurrence.values())
-    return int(occurrence) != 0
+def _validate_occurrence(occurrence: Any, *, lazy: bool) -> None:
+    """Validate every selector before listing the shot's stored IDS."""
+    from . import _occurrence_map
+
+    occurrences = _occurrence_map(occurrence)
+    if lazy and any(occurrences.values()):
+        raise ValueError(
+            "occurrence is available with lazy=False only: every source stores one "
+            "occurrence per IDS, so the lazy path reads occurrence 0 by construction"
+        )
 
 
 def render(
@@ -176,7 +179,7 @@ def render(
         # once instead, with the eager path's whole contract (an occurrence
         # is honoured).
         lazy = False
-    _refuse_lazy_occurrence(lazy, occurrence)
+    _validate_occurrence(occurrence, lazy=lazy)
     resolved = _resolve_source(source)
     shots = _shots(shot)
     ids = _declared_ids(name)
@@ -215,6 +218,7 @@ def compose(
     from . import load
 
     composition = as_composition(composition)
+    _validate_occurrence(occurrence, lazy=False)
     resolved = _resolve_source(source)
     shots = _shots(shot)
     objects = []
@@ -231,14 +235,6 @@ def compose(
         composition, entries, backend=backend, show=show,
         namespace="vaft.database", subject="vaft.database.load(shot)", **presentation,
     )
-
-
-def _refuse_lazy_occurrence(lazy: bool, occurrence: Any) -> None:
-    if lazy and _asks_for_another_occurrence(occurrence):
-        raise ValueError(
-            "occurrence is available with lazy=False only: every source stores one "
-            "occurrence per IDS, so the lazy path reads occurrence 0 by construction"
-        )
 
 
 def extract(
@@ -268,7 +264,7 @@ def extract(
     from vaft.plot.backend.recipes import build_model
     from vaft.plot.backend.render import refuse_when_unsupported
 
-    _refuse_lazy_occurrence(lazy, occurrence)
+    _validate_occurrence(occurrence, lazy=lazy)
     refuse_render_options(name, options)
     resolved = _resolve_source(source)
     shots = _shots(shot)
@@ -308,6 +304,7 @@ def _load_for_interaction(
     shots = _shots(shot)
     if len(shots) != 1:
         raise ValueError(f"an interactive entry point explores one shot at a time; got {len(shots)}")
+    _validate_occurrence(occurrence, lazy=False)
     resolved = _resolve_source(source)
     present = _stored_subset(shots[0], resolved, ids, name)
     return load(shots[0], source=resolved, paths=present, occurrence=occurrence)

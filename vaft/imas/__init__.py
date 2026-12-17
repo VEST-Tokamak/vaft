@@ -15,6 +15,7 @@ from contextlib import ExitStack, contextmanager, nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from .._occurrence import _occurrence_map
 from ..database._local import IMASHandle
 from .omas_imas import IMAS_DD_VERSION_CONVERSION
 
@@ -66,6 +67,16 @@ def load(source, *, imas_version=None):
     from ..database._local import open_imas
 
     return open_imas(source, imas_version=imas_version)
+
+
+def _validate_occurrence(occurrence):
+    """Validate all values while keeping None, scalars and mappings distinct."""
+    from collections.abc import Mapping
+
+    if occurrence is None:
+        return None
+    validated = _occurrence_map(occurrence)
+    return validated if isinstance(occurrence, Mapping) else validated["*"]
 
 
 def _occurrence_for(occurrence, ids_name: str) -> int:
@@ -190,6 +201,8 @@ def save(data, target, *, imas_version=None, occurrence=None):
 
     NetCDF saves replace the entire file even when ``occurrence`` is explicit.
     """
+    occurrence = _validate_occurrence(occurrence)
+
     import imas
 
     from ..database._local import IMASHandle

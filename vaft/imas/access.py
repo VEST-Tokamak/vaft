@@ -37,6 +37,7 @@ from typing import Any, Iterable, Mapping
 
 import numpy as np
 
+from vaft._occurrence import _read_occurrence
 from vaft.ods_access import register_accessor
 
 __all__ = ["IDSEntry", "IDS_ACCESSOR", "is_native_ids", "is_native_entry"]
@@ -90,7 +91,7 @@ class IDSEntry:
     """
 
     def __init__(self, source: Any, *, occurrence: int = 0) -> None:
-        self._occurrence = int(occurrence)
+        self._occurrence = _read_occurrence(occurrence)
         self._toplevels: dict[str, Any] = {}
         self._absent: set[str] = set()
         self._ods_cache: dict[frozenset, Any] = {}
