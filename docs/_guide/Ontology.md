@@ -15,18 +15,47 @@ related:
 ---
 
 {%- assign o = site.data.ontology_graph -%}
-This is the third generated graph of VAFT. The
-[dependency explorer]({{ site.baseurl }}/reference/dependency-graph/) shows which module imports
-which; the [pipeline lineage explorer]({{ site.baseurl }}/reference/pipeline-graph/) shows what
-produced what. This one shows **what things mean**: plasma current, the diagnostics that measure
-it, the Data Dictionary path that represents it, the plots that draw it and the checks that assess
-it. The three never share edges, and an import or a pipeline dependency is never read as a
-scientific relation. How the three views relate is mapped on
-[Scientific architecture]({{ site.baseurl }}/reference/scientific-architecture/); which research modes and
-physics domains its concepts serve is set out on [Research domains]({{ site.baseurl }}/reference/research-domains/).
+Use the generated **ontology graph** to find which diagnostics measure plasma current, which
+paths represent it, which plots draw it and which checks assess it. Use the guidance below
+to decide where to propose a change.
 
-Nothing here is written by hand. Every node and edge comes from a registry that already owns the
-fact and says which (*From* in the detail panel):
+The [dependency explorer]({{ site.baseurl }}/reference/dependency-graph/) traces source imports.
+The [pipeline lineage explorer]({{ site.baseurl }}/reference/pipeline-graph/) traces execution
+dependencies and artifacts. The ontology shows typed scientific relations. These three graphs
+share no edges. Connectivity alone cannot establish a scientific relation or validate a result.
+See [Scientific architecture]({{ site.baseurl }}/reference/scientific-architecture/) and
+[Research domains]({{ site.baseurl }}/reference/research-domains/) for context.
+
+## Where to make a change
+
+| What do you want to change? | Where to propose it |
+| --- | --- |
+| A shared concept ID or strict alias | `vaft.plot.taxonomy` owns the vocabulary today. `vaft._ontology_graph.resolve_term` resolves graph references against it. |
+| A scientific definition or assumption | Edit the canonical definition in [`vaft.formula` or `vaft.process`]({{ site.baseurl }}/reference/computational-layers/). Follow the [scientific contracts]({{ site.baseurl }}/reference/scientific-contracts/) for units and conventions. |
+| A data path or state selection | Check paths against the [IMAS Data Dictionary]({{ site.baseurl }}/reference/imas-concepts/). Select the IDS occurrence through `vaft.imas`. The planned `DDView` would select one state from a `DD`. |
+| A working representation | Change the domain record, such as [`vaft.data.EquilibriumData`]({{ site.baseurl }}/reference/equilibrium-representations/), or its conversion in `vaft.process.as_equilibrium`. |
+| What a solver supports | Record [integration capabilities]({{ site.baseurl }}/reference/external-codes/) in `vaft._ecosystem`. |
+| How VAFT interprets a run | Check the actual inputs and provenance. For example, `vaft.code.gpec` derives the run's [`PlasmaFormalism`]({{ site.baseurl }}/reference/plasma-model-guide/) from its namelists. |
+| A validation verdict | Change how `vaft.validation` [assesses evidence]({{ site.baseurl }}/reference/credibility-applicability/). The workflow decides how to act on the verdict. |
+| How a fact appears in the graph | Change the projection in `vaft._ontology_graph`. Review any candidate relation at the source that owns the fact before projecting it. |
+| How researchers find or display a result | Adapt the relevant interface (`vaft.help`, plots, [GUI]({{ site.baseurl }}/workflows/gui/) or [MCP]({{ site.baseurl }}/reference/mcp/)) to read the owner's definition. |
+
+**Should a passing DCON check be labelled “stable”?** No.
+`vaft.validation.stability.validate_stability` checks whether the calculation ran as intended.
+Keep that verdict separate from a physical criterion such as
+[`ballooning_stability_criterion`]({{ site.baseurl }}/reference/formula/stability/),
+the [solver settings]({{ site.baseurl }}/workflows/mhd-stability/) in `dcon.in` and a mode
+number estimated from coil signals by [`toroidal_mode_analysis`]({{ site.baseurl }}/reference/process/magnetics/).
+None is an alias for the others.
+
+**Planned Phase B.** Move shared identity and aliases into a lightweight `vaft.ontology`
+while preserving existing IDs and import paths. Avoid importing domain packages when the
+vocabulary loads. Collect their registries only on demand.
+
+## How the graph is generated
+
+The *From* field in the detail panel identifies the source of each generated node or edge.
+Use it to trace a fact back to its owner.
 
 | Source | Contributes |
 | --- | --- |
