@@ -110,7 +110,7 @@ def sample(eq, method, requested, *, padded=False):
     return record
 
 
-def _native(convention):
+def _native(convention, grid_name=None):
     import OpenFUSIONToolkit as oft
 
     eq, state = _solve(convention)
@@ -120,17 +120,24 @@ def _native(convention):
                  lcfs=grid[s > 0], both=grid)
     report = dict(version=oft.__version__, convention=eq.psi_convention, state=state)
     for method in ("get_profiles", "get_q"):
+        # Isolate a single trace for pytest so its native warnings are attributable.
+        if method == "get_q" and grid_name is not None:
+            grids = {grid_name: grids[grid_name]}
+            report["grid"] = grid_name
         report[method] = {name: sample(eq, method, x, padded=name == "padded")
                           for name, x in grids.items()}
     Path("report.json").write_text(json.dumps(report, allow_nan=False))
 
 
-def probe(convention):
+def probe(convention, grid_name=None):
     with tempfile.TemporaryDirectory() as work:
         env = dict(os.environ, OMP_NUM_THREADS="1", OPENBLAS_NUM_THREADS="1",
                    MKL_NUM_THREADS="1", VECLIB_MAXIMUM_THREADS="1", TMPDIR=work, MPLCONFIGDIR=work)
+        args = [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--child", str(convention)]
+        if grid_name is not None:
+            args.append(grid_name)
         child = subprocess.run(
-            [sys.executable, "-I", "-B", str(Path(__file__).resolve()), "--child", str(convention)],
+            args,
             env=env, cwd=work, timeout=30, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
         )
         path = Path(work, "report.json")
@@ -141,6 +148,6 @@ def probe(convention):
 
 if __name__ == "__main__":
     if sys.argv[1:2] == ["--child"]:
-        _native(int(sys.argv[2]))
+        _native(int(sys.argv[2]), *sys.argv[3:])
     else:
         print(json.dumps([probe(0), probe(1)], indent=2))
