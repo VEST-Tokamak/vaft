@@ -1541,17 +1541,31 @@ def _volume_average_rho_tor_norm(ods, equil_idx, eq_profiles_1d):
 
     # Interpolation uses the caller's psi_norm. Legacy slices may have
     # only that grid, while the canonical resolver uses psi.
-    psi_norm = None
-    if 'psi_norm' in eq_profiles_1d:
-        try:
-            psi_norm = np.asarray(eq_profiles_1d['psi_norm'], float)
-        except (TypeError, ValueError):
-            return None
-        if not np.all(np.isfinite(psi_norm)):
-            return None
-    shape = np.shape(eq_profiles_1d['psi']) if 'psi' in eq_profiles_1d else np.shape(psi_norm)
+    try:
+        psi = np.asarray(eq_profiles_1d['psi'], float) if 'psi' in eq_profiles_1d else None
+        psi_norm = np.asarray(eq_profiles_1d['psi_norm'], float) if 'psi_norm' in eq_profiles_1d else None
+    except (TypeError, ValueError):
+        return None
+    shape = psi.shape if psi is not None else np.shape(psi_norm)
     if len(shape) != 1 or shape[0] < 2 or (psi_norm is not None and psi_norm.shape != shape):
         return None
+    if psi_norm is not None and (not np.all(np.isfinite(psi_norm)) or np.any(np.diff(psi_norm) <= 0)):
+        return None
+    if psi is not None:
+        # Match psi_to_rz's global normalization. Without global limits the
+        # canonical 1-D table uses the profile ends, in either flux direction.
+        ts = ods[f'equilibrium.time_slice.{equil_idx}']
+        axis, edge = psi[0], psi[-1]
+        if 'global_quantities.psi_axis' in ts and 'global_quantities.psi_boundary' in ts:
+            axis = _scalar_or_nan(ts, 'global_quantities.psi_axis')
+            edge = _scalar_or_nan(ts, 'global_quantities.psi_boundary')
+        if not np.isfinite(edge - axis) or edge == axis or not np.all(np.isfinite(psi)):
+            return None
+        expected = (psi - axis) / (edge - axis)
+        if np.any(np.diff(expected) <= 0):
+            return None
+        if psi_norm is not None and not np.allclose(psi_norm, expected, rtol=1e-6, atol=1e-8):
+            return None
 
     try:
         _, resolved = equilibrium_rho_tor_norm_table(ods, equil_idx)

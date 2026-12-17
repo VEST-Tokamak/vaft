@@ -315,7 +315,7 @@ def test_volume_average_rejects_invalid_radius_without_q(stored):
     assert _volume_average_rho_tor_norm(ods, 0, profiles) is None
 
 
-@pytest.mark.parametrize("psi_norm", [[0, 1], [0, np.inf, 1], [[0, 0.5, 1]]])
+@pytest.mark.parametrize("psi_norm", [[0, 1], [0, np.inf, 1], [[0, 0.5, 1]], [0, 0.7, 0.5], [0, 0, 1]])
 @pytest.mark.parametrize("with_q", [False, True])
 def test_volume_average_rejects_unpaired_psi_norm(psi_norm, with_q):
     from omas import ODS
@@ -330,6 +330,73 @@ def test_volume_average_rejects_unpaired_psi_norm(psi_norm, with_q):
     else:
         profiles["rho_tor_norm"] = np.array([0.0, 0.6, 1.0])
     assert _volume_average_rho_tor_norm(ods, 0, profiles) is None
+
+
+@pytest.mark.parametrize("with_q", [False, True])
+def test_volume_average_skips_stale_psi_norm(with_q, capsys):
+    """On a circular torus dV/dx is constant and n/n0 = 1 - (x + x**2)/2."""
+    from omas import ODS
+    from vaft.omas.update import update_core_profiles_global_quantities_volume_average
+
+    ods = ODS(consistency_check=False)
+    x = np.linspace(0, 1, 101)
+    rho = np.sqrt((x + x**2) / 2)
+    z = np.linspace(-1.2, 1.2, 121)
+    theta = np.linspace(0, 2 * np.pi, 181)
+    for i, grid in enumerate((x, x**2)):
+        eq = ods[f"equilibrium.time_slice.{i}"]
+        cp = ods[f"core_profiles.profiles_1d.{i}"]
+        eq["time"] = cp["time"] = float(i)
+        eq["global_quantities.psi_axis"] = 0.0
+        eq["global_quantities.psi_boundary"] = 1.0
+        eq["profiles_1d.psi"] = x
+        eq["profiles_1d.psi_norm"] = grid
+        if with_q:
+            eq["profiles_1d.q"] = 1 + 2 * x
+        else:
+            eq["profiles_1d.rho_tor_norm"] = rho
+        eq["profiles_2d.0.grid.dim1"] = 2 + z
+        eq["profiles_2d.0.grid.dim2"] = z
+        eq["profiles_2d.0.psi"] = z[:, None]**2 + z[None, :]**2
+        eq["boundary.outline.r"] = 2 + np.cos(theta)
+        eq["boundary.outline.z"] = np.sin(theta)
+        cp["grid.rho_tor_norm"] = rho
+        cp["electrons.density"] = 1 - rho**2
+        cp["electrons.temperature"] = np.ones_like(rho)
+
+    update_core_profiles_global_quantities_volume_average(ods)
+    valid, stale = ods["core_profiles.global_quantities.n_e_volume_average"]
+    assert valid == pytest.approx(7 / 12, abs=0.002)
+    assert np.isnan(stale)
+    assert "no usable rho_tor_norm and psi_norm pair" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("with_q", [False, True])
+def test_volume_average_checks_decreasing_psi_against_mapping_grid(with_q):
+    from omas import ODS
+    from vaft.omas.update import _volume_average_rho_tor_norm
+
+    ods = ODS(consistency_check=False)
+    eq = ods["equilibrium.time_slice.0"]
+    profiles = eq["profiles_1d"]
+    profiles["psi"] = np.array([3.0, 2.0, 1.0])
+    expected = np.array([0.0, np.sqrt(3 / 8), 1.0])
+    if with_q:
+        profiles["q"] = np.array([1.0, 2.0, 3.0])
+    else:
+        profiles["rho_tor_norm"] = expected
+
+    profiles["psi_norm"] = np.array([0.0, 0.25, 1.0])
+    assert _volume_average_rho_tor_norm(ods, 0, profiles) is None
+    profiles["psi_norm"] = np.array([0.0, 0.5, 1.0])
+    np.testing.assert_allclose(_volume_average_rho_tor_norm(ods, 0, profiles), expected)
+
+    # The R,Z mapping uses the global limits even for a partial 1-D grid.
+    eq["global_quantities.psi_axis"] = 4.0
+    eq["global_quantities.psi_boundary"] = 0.0
+    assert _volume_average_rho_tor_norm(ods, 0, profiles) is None
+    profiles["psi_norm"] = np.array([0.25, 0.5 + 1e-10, 0.75])
+    np.testing.assert_allclose(_volume_average_rho_tor_norm(ods, 0, profiles), expected)
 
 
 def test_volume_average_accepts_legacy_psi_norm_only(capsys):
