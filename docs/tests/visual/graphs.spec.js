@@ -189,6 +189,25 @@ async function openOntology(page, hash = '') {
   await expect(count(page)).toContainText(/\d+ nodes/);
 }
 
+test('ontology search preserves discovery routes and distinguishes the explicit NUBEAM code ID', async ({ page }) => {
+  await openOntology(page);
+  const nodeId = page.locator('.vg-details .vg-meta code').first();
+  for (const [query, expectedId] of [
+    ['delta_prime', 'concept:ntms'],
+    ['bootstrap_current', 'concept:neoclassical'],
+    ['connection_length', 'concept:field_line_topology'],
+    ['linear_spectrum', 'concept:gyrokinetics'],
+    ['nubeam', 'machine:nbi'],
+    ['code:nubeam', 'code:nubeam'],
+    ['null_field', 'concept:vacuum'],
+  ]) {
+    await search(page, query);
+    await expect(nodeId).toBeVisible();
+    await expect(nodeId).toHaveText(expectedId);
+    await expect(page.locator('[data-vg-search-result]')).toBeEmpty();
+  }
+});
+
 test('the ontology explorer opens on the compact concepts view', async ({ page }) => {
   await openOntology(page);
   await expect(page.locator('input[name="vg-view"][value="concepts"]')).toBeChecked();
@@ -204,10 +223,10 @@ test('an alias resolves to its canonical concept, and a family member stays itse
   await expect(page.locator('.vg-details')).toContainText('Aliases');
   await search(page, 'beta_n');
   await expect(page.locator('.vg-title')).toHaveText('beta_n');
+  await expect(page.locator('.vg-details')).toContainText('member of');
   // case is part of a name: "IP" is not the registered alias "ip"
   await search(page, 'IP');
   await expect(page.locator('.vg-title')).not.toHaveText('plasma_current');
-  await expect(page.locator('.vg-details')).toContainText('member of');
 });
 
 test('the representations view shows where a concept lives in the Data Dictionary', async ({ page }) => {
@@ -222,6 +241,18 @@ test('the assessment view links a concept to the check that assesses it', async 
   await expect(page.locator('.vg-details')).toContainText('diagnostic_fit.ip');
 });
 
+test('assessment details show the transformation axis and Fourier convention', async ({ page }) => {
+  await openOntology(page, '#view=assessment&focus=validation:verification.harmonic_phase_convention');
+  const details = page.locator('.vg-details');
+  await expect(details).toContainText('axis: transformation');
+
+  await openOntology(page, '#view=assessment&focus=convention:fourier_helical_harmonic');
+  await expect(details.locator('li')).toContainText([
+    'kernel sign: 1', 'coefficient scale: 2', 'toroidal angle: imas_phi',
+    'phase origin: phi = 0', 'poloidal angle: pest',
+  ]);
+});
+
 test('a physical model lists the ordering quantities it assumes, and each names its kernel', async ({ page }) => {
   await openOntology(page);
   await search(page, 'ideal_single_fluid_mhd');
@@ -232,6 +263,46 @@ test('a physical model lists the ordering quantities it assumes, and each names 
   await search(page, 'lundquist_number');
   await expect(page.locator('.vg-details')).toContainText('assumed by');
   await expect(page.locator('.vg-details')).toContainText('provided by');
+});
+
+test('adapter details show both the inherited TGLF contract and its uncovered closure', async ({ page }) => {
+  await openOntology(page, '#view=assessment&focus=code:gacode');
+  const details = page.locator('.vg-details');
+  await expect(details).toContainText('tglf: gyrokinetic_delta_f (inherited)');
+  await expect(details).toContainText('tglf: a reduced model adds its own closure or fit');
+  await expect(details.locator('[data-focus="model:gyrokinetic_delta_f"]')).toHaveCount(1);
+});
+
+test('contract uses and physical assumptions have separate traversal labels and filters', async ({ page }) => {
+  await openOntology(page, '#view=assessment&focus=code:gpec&relations=uses_contract,assumes');
+  const details = page.locator('.vg-details');
+  const uses = page.getByRole('checkbox', { name: 'uses contract in listed modes', exact: true });
+  const assumes = page.getByRole('checkbox', { name: 'assumes', exact: true });
+  await expect(uses).toBeChecked();
+  await expect(assumes).toBeChecked();
+  await expect(details.locator('h4', { hasText: 'uses contract in listed modes' })).toHaveCount(1);
+  const ideal = details.locator('[data-focus="model:ideal_single_fluid_mhd"]');
+  await expect(ideal.locator('..')).toContainText('dcon_ideal (governing)');
+  await expect(ideal.locator('..')).toContainText('rdcon_rmatch (outer_solution)');
+  const layer = details.locator('[data-focus="model:resistive_mhd"]');
+  await expect(layer.locator('..')).toContainText('rdcon_rmatch (layer_solution)');
+  await expect(layer.locator('..')).not.toContainText('dcon_ideal');
+  await ideal.click();
+  await expect(details).toContainText('contract used by adapter modes of');
+  await expect(details.locator('[data-focus="code:gpec"]').locator('..')).toContainText('rdcon_rmatch (outer_solution)');
+  await expect(details.locator('h4', { hasText: /^assumes / })).toHaveCount(1);
+  const ordering = 'ordering_quantity:lundquist_number';
+  await assumes.uncheck();
+  expect(await shownIds(page)).toContain('code:gpec');
+  expect(await shownIds(page)).not.toContain(ordering);
+  await expect(details.locator(`[data-focus="${ordering}"]`)).toHaveCount(0);
+  await assumes.check();
+  await uses.uncheck();
+  expect(await shownIds(page)).not.toContain('code:gpec');
+  expect(await shownIds(page)).toContain(ordering);
+  await expect(details.locator('[data-focus="code:gpec"]')).toHaveCount(0);
+  await details.locator(`[data-focus="${ordering}"]`).click();
+  await expect(details).toContainText('assumed by');
 });
 
 test('in-site navigation between the explorers leaks no handlers or dividers', async ({ page }) => {

@@ -982,7 +982,9 @@ def _prepare_magnetics_context(
     )
 
 
-def _interpolate_signal(target_time: np.ndarray, source_time: np.ndarray, values: np.ndarray) -> np.ndarray:
+def _interpolate_signal(
+    target_time: np.ndarray, source_time: np.ndarray, values: np.ndarray, *, clip_to_source: bool = False
+) -> np.ndarray:
     if source_time.size <= 1 or values.size <= 1:
         raise ValueError("Cannot interpolate a signal with fewer than two samples")
     # Not anti-aliased for every caller. The probes and flux loops
@@ -998,7 +1000,8 @@ def _interpolate_signal(target_time: np.ndarray, source_time: np.ndarray, values
     # (Open: #2166, independent validation of the consolidated preprocessing);
     # no filter is added without it.
     # anti-alias: same-grid for probes/loops; unverified for Ip/diamagnetic (above).
-    return np.interp(target_time, source_time, values)
+    outside = np.nan if clip_to_source else None
+    return np.interp(target_time, source_time, values, left=outside, right=outside)
 
 
 def _raw_time_data_with_validity(
@@ -2156,6 +2159,7 @@ def _map_flux_loops(
     *,
     tstart: float | None = None,
     tend: float | None = None,
+    clip_to_source: bool = False,
 ) -> None:
     """Map flux-loop terminal voltage and integrated flux.
 
@@ -2178,7 +2182,9 @@ def _map_flux_loops(
         _map_flux_loop_voltage(ods, context, index, tstart=tstart, tend=tend)
         if np.asarray(values).size < 2:
             continue
-        data = _interpolate_signal(context.target_time, context.source_time, values) * 2 * math.pi
+        data = _interpolate_signal(
+            context.target_time, context.source_time, values, clip_to_source=clip_to_source
+        ) * 2 * math.pi
         set_path(ods, f"magnetics.flux_loop.{index}.flux.time", context.target_time)
         set_path(ods, f"magnetics.flux_loop.{index}.flux.data", data)
 
@@ -2392,6 +2398,7 @@ def _map_probes(
     raw_source: raw_db.RawSource | None = None,
     tstart: float | None = None,
     tend: float | None = None,
+    clip_to_source: bool = False,
 ) -> None:
     _set_magnetics_time(ods, context.target_time)
     # Static geometry assets may carry scalar NaN placeholders for probes that
@@ -2425,7 +2432,9 @@ def _map_probes(
                 np.array([], dtype=float),
             )
             continue
-        data = _interpolate_signal(context.target_time, context.source_time, values)
+        data = _interpolate_signal(
+            context.target_time, context.source_time, values, clip_to_source=clip_to_source
+        )
         set_path(ods, f"magnetics.b_field_pol_probe.{index}.field.time", context.target_time)
         set_path(ods, f"magnetics.b_field_pol_probe.{index}.field.data", data)
     vfit_mirnov_raw_dynamic(
@@ -2780,6 +2789,8 @@ def _map_diamagnetic_flux(
     ip_time: np.ndarray,
     ip: np.ndarray,
     raw_source: raw_db.RawSource | None = None,
+    *,
+    clip_to_source: bool = False,
 ) -> None:
     # A shot with no sensor raises here, before H-alpha is read for a window
     # nothing will use -- the same error vest_diamagnetic_flux_detailed raises,
@@ -2790,7 +2801,8 @@ def _map_diamagnetic_flux(
     time_dia, dia_flux, report = vest_diamagnetic_flux_detailed(
         shot, window.start, window.end, raw_source=raw_source
     )
-    set_path(ods, "magnetics.diamagnetic_flux.0.data", _interpolate_signal(target_time, time_dia, dia_flux))
+    data = _interpolate_signal(target_time, time_dia, dia_flux, clip_to_source=clip_to_source)
+    set_path(ods, "magnetics.diamagnetic_flux.0.data", data)
     set_path(ods, "magnetics.diamagnetic_flux.0.time", target_time)
     # The IMAS DD has no `validity` under `magnetics.diamagnetic_flux`, so the
     # saturation outcome is recorded in the one string field it does offer.
@@ -2810,6 +2822,7 @@ def vfit_magnetics_dynamic(
     raw_source: raw_db.RawSource | None = None,
     target_time: np.ndarray | None = None,
     acquisition_report: dict | None = None,
+    clip_to_source: bool = False,
 ) -> dict[str, str]:
     """Populate dynamic magnetics nodes from required raw waveforms.
 
@@ -2835,6 +2848,18 @@ def vfit_magnetics_dynamic(
         allow_missing_channels=True,
         acquisition_report=acquisition_report,
     )
+    ip_report: dict[str, Any] = {}
+    ip_time, ip = vfit_plasma_current(shot, raw_source=raw_source, acquisition_report=ip_report)
+    if clip_to_source:
+        grid = context.target_time if target_time is None else np.asarray(target_time, dtype=float)
+        # Ip and terminal voltages cover the discharge. The processed
+        # equilibrium probes/loops can have a much shorter analysis record;
+        # keep that gap on the shared grid without extending endpoint values.
+        target_time = grid[(grid >= ip_time[0] - 1e-12) & (grid <= ip_time[-1] + 1e-12)]
+        if target_time.size == 0:
+            raise raw_db.RawSignalUnavailableError(
+                shot, "magnetics", "No Ip samples in the requested window"
+            )
     if target_time is not None:
         context = _MagneticsContext(
             source_time=context.source_time,
@@ -2844,12 +2869,10 @@ def vfit_magnetics_dynamic(
             flux_loop_voltage_time=context.flux_loop_voltage_time,
             flux_loop_voltage=context.flux_loop_voltage,
         )
-    _map_flux_loops(ods, context, tstart=tstart, tend=tend)
-    _map_probes(ods, shot, context, raw_source, tstart=tstart, tend=tend)
+    _map_flux_loops(ods, context, tstart=tstart, tend=tend, clip_to_source=clip_to_source)
+    _map_probes(ods, shot, context, raw_source, tstart=tstart, tend=tend, clip_to_source=clip_to_source)
     vfit_limiter_shunts_dynamic(ods, shot, raw_source=raw_source)
     _map_rogowski_coils(ods, shot, raw_source=raw_source, tstart=tstart, tend=tend)
-    ip_report: dict[str, Any] = {}
-    ip_time, ip = vfit_plasma_current(shot, raw_source=raw_source, acquisition_report=ip_report)
     _map_ip(
         ods,
         context.target_time,
@@ -2859,7 +2882,9 @@ def vfit_magnetics_dynamic(
     )
     left_out: dict[str, str] = {}
     try:
-        _map_diamagnetic_flux(ods, shot, context.target_time, ip_time, ip, raw_source)
+        _map_diamagnetic_flux(
+            ods, shot, context.target_time, ip_time, ip, raw_source, clip_to_source=clip_to_source
+        )
     except (raw_db.RawSignalUnavailableError, SignalRepairError) as error:
         # _map_diamagnetic_flux writes nothing before its last step, so there
         # is no partial node to remove. Only the loop's own field (and its

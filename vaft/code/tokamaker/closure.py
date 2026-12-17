@@ -17,7 +17,10 @@ from vaft.process.equilibrium import (
 from .bridge import fit_free_boundary_coils_vfixed
 from .config import TokaMakerConfig, TokaMakerResult
 from .inputs import prepare_tokamaker_inputs
-from .runner import _json_safe, run_tokamaker
+from .runner import (
+    _PF_CURRENT_ATOL_A, _json_safe, _pf_current_delta, _pf_json_currents, _pf_snapshot,
+    _valid_pf_currents, run_tokamaker,
+)
 
 
 @dataclass(frozen=True)
@@ -215,6 +218,8 @@ def fixed_to_free(
     refinement = None
     if refine_shape:
         from .refinement import prepare_shape_refinement
+        if not _valid_pf_currents(currents):
+            raise ValueError('invalid initial PF currents for shape refinement')
         refine_options = dict(refinement_options or {})
         refine_options.setdefault('current_bounds', options.get('current_bounds', {}))
         refinement = prepare_shape_refinement(eq, currents, **refine_options)
@@ -232,12 +237,12 @@ def fixed_to_free(
                                     (points[np.argmax(points[:, 1]), 0] + points[np.argmin(points[:, 1]), 0])/2)/radius))
     inputs = prepare_tokamaker_inputs(machine, cfg)
     forward = run_tokamaker(inputs, cfg)
-    realized = dict(forward.scalars.get('coil_currents_A', {})) if forward.ok else {}
-    delta = max(abs(realized[n] - currents[n]) for n in currents) if set(realized) == set(currents) else None
+    realized = _pf_snapshot(forward.scalars.get('coil_currents_A')) if forward.ok else {}
+    delta = _pf_current_delta(currents, realized, allow_zero_defaults=True)
     comparison = {}
     status = 'solver_failed'
     if forward.ok:
-        status = 'currents_changed' if delta is None or delta > 1e-6 else 'converged'
+        status = 'currents_changed' if delta is None or delta > _PF_CURRENT_ATOL_A else 'converged'
         try:
             solved = as_equilibrium(forward.gfile, convention=cfg.eqdsk_cocos)
             comparison = compare_equilibria(eq, solved)
@@ -247,6 +252,7 @@ def fixed_to_free(
     refined = None
     refined_comparison = {}
     refined_currents = {}
+    valid_refined_currents = False
     refinement_status = None
     refinement_diagnostics = {}
     if refine_shape:
@@ -258,20 +264,27 @@ def fixed_to_free(
                                 **({'verify_refinement': True} if verify_refinement else {}))
         refinement_status = 'solver_failed'
         if refined.ok:
-            refined_currents = dict(refined.scalars.get('coil_currents_A', {}))
-            bounded = set(refined_currents) == set(currents) and all(
-                refinement.current_bounds_A[n][0] - 1e-6 <= value <= refinement.current_bounds_A[n][1] + 1e-6
-                for n, value in refined_currents.items())
-            refinement_status = 'converged' if bounded else 'bounds_violated'
-            if set(refined_currents) == set(currents):
-                changes = {n: refined_currents[n] - currents[n] for n in currents}
+            refined_currents = _pf_snapshot(refined.scalars.get('coil_currents_A'))
+            valid_refined_currents = _valid_pf_currents(refined_currents, currents)
+            refinement_status = 'bounds_violated'
+            if valid_refined_currents:
+                bounds = refinement.current_bounds_A
+                # Omitted sets have a zero prescription, no fitted bounds.
+                extra = refined_currents.keys() - bounds.keys()
+                bounded = all(
+                    lo - _PF_CURRENT_ATOL_A <= refined_currents[n] <= hi + _PF_CURRENT_ATOL_A
+                    for n, (lo, hi) in bounds.items()
+                ) and all(abs(refined_currents[n]) <= _PF_CURRENT_ATOL_A for n in extra)
+                if bounded:
+                    refinement_status = 'converged'
+                changes = {n: float(value) - currents.get(n, 0.) for n, value in refined_currents.items()}
                 refinement_diagnostics = {
                     'current_changes_A': changes,
                     'max_current_change_A': max(abs(v) for v in changes.values()),
                     'scaled_current_deviation_norm': float(np.linalg.norm(list(changes.values()))/refinement.current_scale_A),
-                    'active_bounds': [n for n, value in refined_currents.items() if any(
-                        np.isclose(value, bound, rtol=0, atol=1e-6) for bound in refinement.current_bounds_A[n])],
-                    'bounds_complete': True, 'currents_within_bounds': bool(bounded),
+                    'active_bounds': [n for n in bounds if any(
+                        np.isclose(refined_currents[n], bound, rtol=0, atol=_PF_CURRENT_ATOL_A) for bound in bounds[n])],
+                    'bounds_complete': not extra, 'currents_within_bounds': bool(bounded),
                     'regularization': refinement.regularization, 'current_scale_A': refinement.current_scale_A,
                 }
             try:
@@ -286,10 +299,9 @@ def fixed_to_free(
     if verify_refinement:
         verification_status = 'solver_failed'
         if verified is not None and verified.ok:
-            measured = dict(verified.scalars.get('coil_currents_A', {}))
-            if set(measured) != set(refined_currents) or any(
-                abs(measured[name] - current) > 1e-6 for name, current in refined_currents.items()
-            ):
+            measured = verified.scalars.get('coil_currents_A')
+            change = _pf_current_delta(refined_currents, measured)
+            if not valid_refined_currents or change is None or change > _PF_CURRENT_ATOL_A:
                 verification_status = 'currents_changed'
             else:
                 try:
@@ -299,12 +311,14 @@ def fixed_to_free(
                 except Exception as exc:
                     verified_comparison = {'error': str(exc)}
                     verification_status = 'comparison_failed'
+    initial_evidence = _pf_json_currents(currents)
     manifest = {'fit_backend': fit_backend, 'fit_status': fit.status, 'fit_accepted': fit.accepted,
-                'fit': fit.__dict__, 'initial_currents_A': currents, 'realized_currents_A': realized,
+                'fit': {**fit.__dict__, 'currents_A': initial_evidence}, 'initial_currents_A': initial_evidence,
+                'realized_currents_A': _pf_json_currents(realized),
                 'current_max_change_A': delta, 'status': status, 'forward_error': forward.error,
                 'comparison': comparison, 'free_boundary': True, 'refine_shape': refine_shape,
                 'refinement_status': refinement_status, 'refined_comparison': refined_comparison,
-                'refined_currents_A': refined_currents, 'refinement_diagnostics': refinement_diagnostics,
+                'refined_currents_A': _pf_json_currents(refined_currents), 'refinement_diagnostics': refinement_diagnostics,
                 'refined_error': refined.error if refined else None,
                 'verification_status': verification_status,
                 'verified_comparison': verified_comparison,

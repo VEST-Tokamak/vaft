@@ -265,6 +265,86 @@ def test_the_volume_average_replaces_the_stand_in_radius(sample):
     np.testing.assert_array_equal(_volume_average_rho_tor_norm(sample, 3, profiles), expected)
 
 
+@pytest.mark.parametrize("psi", [[1.0, 0.5, 0.0], [0.0, 0.5, 1.0]], ids=["decreasing", "increasing"])
+@pytest.mark.parametrize(
+    "stored",
+    [
+        pytest.param([0.0, 0.0, 0.0], id="all-zero"),
+        pytest.param([0.0, 0.54, 0.1], id="nonmonotonic"),
+        pytest.param([0.0, np.nan, 1.0], id="nan"),
+        pytest.param(None, id="missing"),
+    ],
+)
+def test_volume_average_uses_q_for_invalid_or_missing_radius(psi, stored):
+    from omas import ODS
+    from vaft.omas.update import _volume_average_rho_tor_norm
+
+    ods = ODS(consistency_check=False)
+    base = "equilibrium.time_slice.0.profiles_1d"
+    ods[f"{base}.psi"] = np.asarray(psi)
+    ods[f"{base}.q"] = np.array([1.0, 2.0, 3.0])
+    if stored is not None:
+        ods[f"{base}.rho_tor_norm"] = np.asarray(stored)
+
+    # For x = psi_N, q(x) = 1 + 2x gives Phi(x)/Phi(1) = (x + x**2)/2.
+    result = _volume_average_rho_tor_norm(ods, 0, ods[base])
+    np.testing.assert_allclose(result, [0.0, np.sqrt(3 / 8), 1.0])
+
+
+@pytest.mark.parametrize(
+    "stored",
+    [
+        pytest.param([0, 0, 0, 0], id="all-zero"),
+        pytest.param([0, np.nan, 0.7, 1], id="nan"),
+        pytest.param([0, 0.7, 0.4, 1], id="reversal"),
+        pytest.param([0.1, 0.4, 0.7, 1], id="off-axis"),
+        pytest.param([0, 0.4, 0.7, 0.9], id="off-edge"),
+        pytest.param([0, 0.4, 1], id="wrong-length"),
+        pytest.param([[0, 0.4, 0.7, 1]], id="not-vector"),
+    ],
+)
+def test_volume_average_rejects_invalid_radius_without_q(stored):
+    from omas import ODS
+    from vaft.omas.update import _volume_average_rho_tor_norm
+
+    ods = ODS(consistency_check=False)
+    profiles = ods["equilibrium.time_slice.0.profiles_1d"]
+    profiles["psi"] = np.linspace(1, 0, 4)
+    profiles["psi_norm"] = np.linspace(0, 1, 4)
+    profiles["rho_tor_norm"] = np.asarray(stored, float)
+    assert _volume_average_rho_tor_norm(ods, 0, profiles) is None
+
+
+@pytest.mark.parametrize("psi_norm", [[0, 1], [0, np.inf, 1], [[0, 0.5, 1]]])
+@pytest.mark.parametrize("with_q", [False, True])
+def test_volume_average_rejects_unpaired_psi_norm(psi_norm, with_q):
+    from omas import ODS
+    from vaft.omas.update import _volume_average_rho_tor_norm
+
+    ods = ODS(consistency_check=False)
+    profiles = ods["equilibrium.time_slice.0.profiles_1d"]
+    profiles["psi_norm"] = np.asarray(psi_norm, float)
+    if with_q:
+        profiles["psi"] = np.array([1.0, 0.5, 0.0])
+        profiles["q"] = np.array([1.0, 2.0, 3.0])
+    else:
+        profiles["rho_tor_norm"] = np.array([0.0, 0.6, 1.0])
+    assert _volume_average_rho_tor_norm(ods, 0, profiles) is None
+
+
+def test_volume_average_accepts_legacy_psi_norm_only(capsys):
+    from omas import ODS
+    from vaft.omas.update import _volume_average_rho_tor_norm
+
+    ods = ODS(consistency_check=False)
+    profiles = ods["equilibrium.time_slice.0.profiles_1d"]
+    profiles["psi_norm"] = np.array([0.0, 0.25, 1.0])
+    stored = np.sqrt(profiles["psi_norm"])
+    profiles["rho_tor_norm"] = stored
+    np.testing.assert_array_equal(_volume_average_rho_tor_norm(ods, 0, profiles), stored)
+    assert "no q to check it against" in capsys.readouterr().out
+
+
 def test_an_authentic_radius_is_used_as_stored(sample):
     from vaft.omas.update import _volume_average_rho_tor_norm
     from vaft.process.profile import equilibrium_rho_tor_norm_table

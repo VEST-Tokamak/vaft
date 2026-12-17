@@ -55,6 +55,69 @@ def test_run_lifecycle_order_and_outputs(tmp_path, monkeypatch):
     assert "_geqdsk_error" in result.scalars
 
 
+def _fake_seed_binding(monkeypatch, version, nargs, has_vcoil):
+    calls, _ = make_fake_oft(monkeypatch)
+    if version is not None:
+        monkeypatch.setattr(sys.modules["OpenFUSIONToolkit"], "__version__", version, raising=False)
+    interface = types.ModuleType("OpenFUSIONToolkit.TokaMaker._interface")
+    if nargs is not None:
+        interface.tokamaker_set_psi_dt = types.SimpleNamespace(argtypes=[object] * nargs)
+    interface.oftpy_lib = types.SimpleNamespace()
+    if has_vcoil:
+        interface.oftpy_lib.tokamaker_set_vcoil = object()
+    monkeypatch.setitem(sys.modules, interface.__name__, interface)
+    return calls
+
+
+@pytest.mark.parametrize("version,nargs,scales_in_oft", [
+    (None, 4, False),  # 43a328db
+    ("1.0.0-beta7.dev1", 4, False),
+    ("1.0.0-beta7.dev1", 6, True),
+    ("@CMAKE_PROJECT_VERSION@", 6, True),
+    ("26.6", 6, True),
+    ("26.9", 6, True),
+])
+def test_equilibrium_seed_integrates_to_mu0_ip(tmp_path, monkeypatch, version, nargs, scales_in_oft):
+    from vaft.process.equilibrium import solovev_example
+
+    calls = _fake_seed_binding(monkeypatch, version, nargs, scales_in_oft)
+    eq = solovev_example(resolution=33, plasma_current=74000.)
+    # Use the grid on which the analytic example normalizes its total current.
+    points = np.array([(r, z) for r in eq.r for z in eq.z])
+    area = (eq.r[1] - eq.r[0]) * (eq.z[1] - eq.z[0])
+    mu0 = 4e-7 * np.pi
+
+    def setup_mesh(self, *args):
+        self.r = points
+        self.np = len(points)
+
+    def vac_solve(self, *, rhs_source):
+        load = rhs_source * mu0 if scales_in_oft else rhs_source
+        calls.append(("load", load.sum() * area))
+        return np.zeros(self.np)
+
+    solver = import_oft().TokaMaker
+    monkeypatch.setattr(solver, "setup_mesh", setup_mesh)
+    monkeypatch.setattr(solver, "vac_solve", vac_solve)
+    config = TokaMakerConfig(workdir=tmp_path, init_equilibrium=eq)
+    result = run_tokamaker(make_inputs(tmp_path), config)
+    assert result.ok, result.error
+    assert [call[1] for call in calls if call[0] == "load"] == pytest.approx([mu0 * 74000.])
+
+
+@pytest.mark.parametrize("version,nargs,has_vcoil", [
+    (None, 4, True), (None, 6, False), (None, 5, True), ("26.9", 4, False), (None, None, False),
+])
+def test_ambiguous_seed_units_stop_before_solve(tmp_path, monkeypatch, version, nargs, has_vcoil):
+    calls = _fake_seed_binding(monkeypatch, version, nargs, has_vcoil)
+    config = TokaMakerConfig(workdir=tmp_path, init_equilibrium=object())
+    result = run_tokamaker(make_inputs(tmp_path), config)
+    assert not result.ok
+    assert "vac_solve(rhs_source) units" in result.error
+    assert not any(call[0] in ("vac_solve", "solve") for call in calls)
+    assert calls[-1][0] == "reset"
+
+
 def test_vsc_coil_wires_the_stability_pair(tmp_path, monkeypatch):
     calls, _ = make_fake_oft(monkeypatch)
     config = TokaMakerConfig(

@@ -1533,31 +1533,56 @@ def update_equilibrium_stored_energy(ods, time_slice=None):
 def _volume_average_rho_tor_norm(ods, equil_idx, eq_profiles_1d):
     """The slice's rho_tor_norm on its profiles_1d grid, or None.
 
-    The stored leaf when it is authentic (unchanged behaviour); the q-derived
-    radius of :func:`vaft.process.profile.equilibrium_rho_tor_norm_table` when
-    the leaf is missing or the sqrt(psi_N) stand-in (issue #2270).
+    Use the canonical table's authentic stored radius or its q-derived
+    replacement for a missing, invalid or sqrt(psi_N) leaf (issue #2270).
     """
     from vaft.data._derived import is_rho_pol_proxy
     from vaft.process.profile import CoordinateUnavailableError, equilibrium_rho_tor_norm_table
 
-    stored = (
-        np.asarray(eq_profiles_1d['rho_tor_norm'], float)
-        if 'rho_tor_norm' in eq_profiles_1d else None
-    )
+    # Interpolation uses the caller's psi_norm. Legacy slices may have
+    # only that grid, while the canonical resolver uses psi.
+    psi_norm = None
+    if 'psi_norm' in eq_profiles_1d:
+        try:
+            psi_norm = np.asarray(eq_profiles_1d['psi_norm'], float)
+        except (TypeError, ValueError):
+            return None
+        if not np.all(np.isfinite(psi_norm)):
+            return None
+    shape = np.shape(eq_profiles_1d['psi']) if 'psi' in eq_profiles_1d else np.shape(psi_norm)
+    if len(shape) != 1 or shape[0] < 2 or (psi_norm is not None and psi_norm.shape != shape):
+        return None
+
     try:
-        own_psi_norm, resolved = equilibrium_rho_tor_norm_table(ods, equil_idx)
+        _, resolved = equilibrium_rho_tor_norm_table(ods, equil_idx)
     except CoordinateUnavailableError:
-        # Nothing to derive from, so the stored leaf is used as before.  A leaf
-        # equal to sqrt(psi_N) may be the stand-in -- or the true radius of a
-        # flat-q plasma, which no check without q can tell apart -- so it is
-        # used with a warning rather than declined.
-        if stored is not None and is_rho_pol_proxy(stored):
+        if 'rho_tor_norm' not in eq_profiles_1d:
+            return None
+        try:
+            stored = np.asarray(eq_profiles_1d['rho_tor_norm'], float)
+        except (TypeError, ValueError):
+            return None
+        # Match the canonical stored-coordinate criteria, allowing the proxy.
+        if not (
+            stored.shape == shape and np.all(np.isfinite(stored))
+            and abs(stored[0]) < 1e-6 and abs(stored[-1] - 1.0) < 1e-6
+            and np.all(np.diff(stored) >= 0.0)
+        ):
+            return None
+        # Without q a proxy cannot be distinguished from a true flat-q radius.
+        if is_rho_pol_proxy(stored, psi_norm):
             print(f"Warning: equilibrium.time_slice[{equil_idx}].profiles_1d.rho_tor_norm equals "
                   "sqrt(psi_N) and the slice has no q to check it against; using it as rho_tor_norm")
         return stored
-    if stored is not None and stored.size == own_psi_norm.size and not is_rho_pol_proxy(stored, own_psi_norm):
-        return stored
-    return np.asarray(resolved, float)
+    except ValueError:
+        # A matrix can fail the resolver's scalar endpoint comparisons.
+        if 'rho_tor_norm' in eq_profiles_1d and np.ndim(eq_profiles_1d['rho_tor_norm']) > 1:
+            return None
+        raise
+
+    if resolved.shape != shape or not np.all(np.isfinite(resolved)):
+        return None
+    return resolved
 
 
 def update_core_profiles_global_quantities_volume_average(ods, time_slice=None):
@@ -1680,8 +1705,8 @@ def update_core_profiles_global_quantities_volume_average(ods, time_slice=None):
         # (issue #2270).  An authentic stored radius is used as before.
         rho_tor_norm_eq = _volume_average_rho_tor_norm(ods, equil_idx, eq_profiles_1d)
         if rho_tor_norm_eq is None:
-            print(f"Warning: no usable rho_tor_norm in equilibrium.profiles_1d for time_slice[{equil_idx}] "
-                  "(missing, or the sqrt(psi_N) stand-in with no q to derive one), skipping")
+            print(f"Warning: no usable rho_tor_norm and psi_norm pair in equilibrium.profiles_1d "
+                  f"for time_slice[{equil_idx}], skipping")
             n_e_vol_list.append(np.nan)
             T_e_vol_list.append(np.nan)
             for ion_idx in ion_vol_dict.keys():

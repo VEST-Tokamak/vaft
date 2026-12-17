@@ -292,7 +292,10 @@ def prepare_tokamaker_inputs(ods: Any, config: TokaMakerConfig) -> TokaMakerInpu
     time = _resolve_time(ods, config)
 
     geometry = tokamaker_geometry_from_ods(ods, config)
-    targets = profile_targets(profiles, _resolve_targets(ods, source_config, time))
+    # Preserve requested power-law targets for inspection until the solve.
+    targets = _resolve_targets(ods, source_config, time)
+    if profiles is not None:
+        targets = profile_targets(profiles, targets)
     f0 = _f0_from_ods(ods, source_config, time)
     coil_currents = _coil_currents_from_ods(ods, config, geometry, time)
     vessel_loop_currents: dict[str, dict[int, float]] = {}

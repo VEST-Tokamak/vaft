@@ -12,6 +12,7 @@ are done.
 
 from __future__ import annotations
 
+import hashlib
 import inspect
 import subprocess
 import sys
@@ -190,6 +191,17 @@ def test_touching_describe_loads_the_catalog_and_nothing_processing():
     assert loaded == {"vaft.process.catalog", "vaft.process._docstring", "vaft._docstring"}
 
 
+def test_units_are_loaded_only_when_serializing_a_row():
+    _run(
+        "import sys\n"
+        "from vaft.process import catalog\n"
+        "spec = catalog.describe('signal_processing.butterworth_lowpass')\n"
+        "assert 'vaft.formula.units' not in sys.modules\n"
+        "spec.as_dict()\n"
+        "assert 'vaft.formula.units' in sys.modules\n"
+    )
+
+
 def test_listing_one_category_imports_only_that_submodule():
     loaded = _loaded_after(
         "from vaft.process.catalog import list_processes; list_processes(category='numerical')"
@@ -225,12 +237,17 @@ _CATEGORY_KEYS = {
 
 def test_snapshot_schema():
     snapshot = catalog.documentation_snapshot()
-    assert snapshot["schema_version"] == catalog.SCHEMA_VERSION
+    assert snapshot["schema_version"] == catalog.SCHEMA_VERSION == 4
     assert set(snapshot) == {"schema_version", "generator", "source", "categories", "functions"}
     assert "vaft.process.catalog" in snapshot["generator"]
     paths = [entry["path"] for entry in snapshot["source"]]
     assert "vaft/process/_equilibrium_parametric.py" in paths, "the private module must be checksummed too"
     assert "vaft/process/__init__.py" not in paths
+    root = Path(__file__).resolve().parents[1]
+    checksums = {entry["path"]: entry["sha256"] for entry in snapshot["source"]}
+    for path in ("vaft/_docstring.py", "vaft/formula/units.py", "vaft/formula/dimensional.py",
+                 "vaft/formula/constants.py"):
+        assert checksums[path] == hashlib.sha256((root / path).read_bytes()).hexdigest()
     for entry in snapshot["source"]:
         assert len(entry["sha256"]) == 64
     assert [doc["name"] for doc in snapshot["categories"]] == list(catalog.CATEGORIES)
@@ -240,6 +257,8 @@ def test_snapshot_schema():
     assert len(ids) == len(set(ids))
     for row in snapshot["functions"]:
         assert set(row) == _ROW_KEYS, row["id"]
+        for item in (*row["parameters"], *row["returns"]):
+            assert "unit_spec" in item, row["id"]
         assert row["conforming"] == (row["errors"] == [])
         assert row["machine_scope"] in (None, "independent", "vest")
         for section in row["sections"]:
@@ -248,6 +267,37 @@ def test_snapshot_schema():
         prose = {**row, "source": {k: v for k, v in row["source"].items() if k != "code"}}
         assert ":func:" not in yaml.safe_dump(prose), row["id"]
         assert "Raises" not in [section["title"] for section in row["sections"]], row["id"]
+
+
+def test_process_snapshot_preserves_unknown_tags_and_parses_frequency():
+    row = catalog.describe("signal_processing.butterworth_lowpass").as_dict()
+    data, cutoff = row["parameters"][:2]
+    for item in (data, row["returns"][0]):
+        assert item["unit"] == "any"
+        assert item["unit_spec"] is None
+    assert cutoff["unit"] == "Hz"
+    assert cutoff["unit_spec"]["si"] == "1 s^-1"
+    window, = catalog.describe("signal_processing.detect_active_window").as_dict()["returns"]
+    assert window["unit_spec"]["si"] == "1 s"
+
+
+@pytest.mark.parametrize("name", ["predator_prey_cycle_metrics", "fit_predator_prey_model"])
+def test_predator_prey_intensities_have_no_physical_unit(name):
+    row = catalog.describe(f"gyrokinetics.{name}").as_dict()
+    intensities = [p for p in row["parameters"] if p["name"] in ("turbulence", "zonal")]
+    assert [p["unit"] for p in intensities] == ["a.u.", "a.u."]
+    assert all(p["unit_spec"] is None for p in intensities)
+
+
+@pytest.mark.parametrize("name, tag", [
+    ("equilibrium.resistive_layer_at", "Ohm m"),
+    ("magnetics.rogowski_coil_quench_step_removal", "s"),
+    ("transport_state.chang_hinton_heat_flux", "W/m^2"),
+])
+def test_mixed_returns_keep_the_tag_without_assigning_it_to_the_record(name, tag):
+    result, = catalog.describe(name).as_dict()["returns"]
+    assert result["unit"] == tag
+    assert result["unit_spec"] is None
 
 
 def test_snapshot_rows_point_at_their_definition():

@@ -106,6 +106,41 @@ Outside `record_io` nothing is patched; behaviour is unchanged.
 * h5pyd stays pinned at 0.24.0 (`pyproject.toml`); 1.0.0 silently empties
   attributes on this HSDS (Open: #1271, blocks the 1.x upgrade).
 
+## Attribute fidelity controls (#1271)
+
+Run from the repository root with two unused local paths. Creation uses exclusive
+mode. The read-only check also accepts a pair of local `hsget` downloads and exits
+nonzero on failure. Neither command connects to HSDS.
+
+```bash
+python workflow/hsds_benchmark/check_attributes.py create populated.h5 empty.h5
+python workflow/hsds_benchmark/check_attributes.py check populated.h5 empty.h5
+```
+
+Both v1 files contain `/`, `/control_v1` and `/control_v1/data`. The populated
+file has fixed bytes `HDF5_BACKEND_VERSION` at the root, int32 scalars at all
+three levels and float32 vectors on the group and dataset. The empty file has
+zero attributes at every level. Always check both against the built-in schema
+so a client reporting every attribute set as empty fails.
+
+For caller-owned read-only h5pyd-like handles, call
+`check_attributes.check_controls(populated, empty)` from
+`workflow.hsds_benchmark`. It raises `ValueError` on failure and leaves both
+handles open. Checks cover object kinds, dataset shape and dtype, exact attribute
+keys and the dtype, shape and values exposed by `np.asarray`.
+
+For local h5py files, the checker also compares `attrs.get_id(key).dtype` with
+the schema. This catches changes in fixed string width or numeric byte order
+that scalar reads can hide. For h5pyd-like handles, the checker uses only the
+attributes the client exposes and does not require `get_id`. Neither check
+verifies HDF5 string padding or encoding.
+
+**Offline success does not qualify a client/server pair.** For staging, record
+UTC time, control version and commit, source and download SHA-256 hashes, staging
+server ID/build, domain paths and revisions, uploader, h5pyd, hsget, h5py and
+NumPy versions, and results or errors for both controls on each read path.
+Exclude credentials.
+
 ## First smoke result (2026-10-11, vestserver, production HSDS 0.9.0.alpha0, 4 nodes, h5pyd 0.24.0)
 
 Shot 39915, one client, one repeat, taken while a production backfill was

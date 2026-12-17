@@ -58,7 +58,12 @@ def _every_ids_stored(monkeypatch):
         fake = getattr(lazy_ods, "h5pyd", None)
         return listed(shot, source) if hasattr(fake, "folder_calls") else everything
 
+    def infer_version(source, shot, ids, requested):
+        # DD discovery probes HSDS metadata separately from the fake listing and loaders.
+        return requested if requested is not None else "3.41.0"
+
     monkeypatch.setattr(plotting, "stored_ids", stored_ids)
+    monkeypatch.setattr(database, "_infer_remote_imas_version", infer_version)
 
 
 # ---------------------------------------------------------------------------
