@@ -42,6 +42,7 @@ import hashlib
 import json
 import logging
 import os
+import pathlib
 import re
 import stat
 import tempfile
@@ -57,6 +58,7 @@ from ._oft import get_oft_env, import_oft
 from .config import TokaMakerConfig, TokaMakerInputs
 from .inputs import prepare_tokamaker_inputs
 from .mesh import build_tokamaker_mesh
+from .outputs import _usable_gfile
 from .runner import (
     _apply_profiles,
     _apply_vsc,
@@ -192,8 +194,13 @@ def _config_sha(config: TokaMakerConfig) -> str:
     # workdir/mesh_file paths, so moving or renaming a scan directory (or
     # switching between relative and absolute workdir spellings) invalidates
     # resume and re-solves the affected cases.
+    fields = asdict(config)
+    # Preserve pre-validation scan keys, but never resume an unchecked case
+    # when the caller requires LCFS validation.
+    if not config.eqdsk_validate_lcfs:
+        del fields["eqdsk_validate_lcfs"]
     payload = json.dumps(
-        _json_safe(asdict(config)), sort_keys=True, separators=(",", ":"), default=str
+        _json_safe(fields), sort_keys=True, separators=(",", ":"), default=str
     )
     return hashlib.sha256(payload.encode("utf-8")).hexdigest()
 
@@ -350,6 +357,41 @@ def _case_id(index: int, requested: Mapping[str, Mapping[str, float]]) -> str:
         for mode, value in spec.items()
     ]
     return f"case_{index:03d}_" + "-".join(parts) if parts else f"case_{index:03d}"
+
+
+def _valid_checked_gfile_name(name: object) -> bool:
+    """Reject path separators and drive prefixes even on POSIX."""
+    return (
+        isinstance(name, str)
+        and name not in ("", ".", "..")
+        and "\x00" not in name
+        and pathlib.PureWindowsPath(name).name == name
+    )
+
+
+def _gs_allows_success(record: Mapping[str, Any]) -> bool:
+    """Legacy manifests omit the flag. An explicit value must be JSON true."""
+    return record.get("gs_converged", True) is True
+
+
+def _checked_export_usable(manifest: Path, record: dict[str, Any]) -> bool:
+    """Verify a successful case's own export without restoring solver state."""
+    name = record.get("gfile")
+    if not _valid_checked_gfile_name(name):
+        return False
+    return _usable_gfile(manifest.parent / name, require_validation=True, run=record)
+
+
+def _preview_success_usable(manifest: Path, validate_lcfs: bool) -> bool:
+    try:
+        record = json.loads(manifest.read_text(encoding="utf-8"))
+        if not isinstance(record, dict) or record.get("status") != CaseStatus.SUCCEEDED.value:
+            return False
+        if not _gs_allows_success(record):
+            return False
+        return not validate_lcfs or _checked_export_usable(manifest, record)
+    except (OSError, ValueError):
+        return False
 
 
 def _parse_controls(controls: Mapping[str, Mapping[str, Sequence[float]]]) -> tuple[CoilControl, ...]:
@@ -717,6 +759,13 @@ class FreeBoundaryScan:
                 manifest = _write_json_atomic(
                     manifest, self._case_payload_base(case, CaseStatus.PENDING, mesh_sha256)
                 )
+            if (
+                status is CaseStatus.SUCCEEDED
+                and not _preview_success_usable(manifest, self.config.eqdsk_validate_lcfs)
+            ):
+                # Keep the original evidence on disk for resume and diagnostics.
+                status = CaseStatus.PENDING
+                manifest = None
             statuses[case.case_id] = status.value
             results.append(FreeBoundaryCaseResult(
                 case_id=case.case_id, index=case.index, status=status,
@@ -765,8 +814,12 @@ class FreeBoundaryScan:
         if payload.get("status") != CaseStatus.SUCCEEDED.value:
             return None
         gfile_name = payload.get("gfile")
+        if not _gs_allows_success(payload):
+            return None
+        if self.config.eqdsk_validate_lcfs and not _valid_checked_gfile_name(gfile_name):
+            return None
         gfile = case.workdir / gfile_name if gfile_name else None
-        if gfile is None or not gfile.is_file():
+        if not _usable_gfile(gfile, self.config.eqdsk_validate_lcfs, payload):
             return None
         result = FreeBoundaryCaseResult(
             case_id=case.case_id,
@@ -1002,12 +1055,15 @@ class FreeBoundaryScan:
             error=error,
         )
 
-        if status is CaseStatus.SUCCEEDED:
+        gs_converged = status is CaseStatus.SUCCEEDED
+        digest = None
+        if gs_converged:
             # post-solve bookkeeping must not abort the scan: a case whose
             # results cannot be extracted/exported is recorded FAILED and the
             # chain continues (its manifest below stays visible either way)
             try:
                 stats = dict(mygs.get_stats())
+                result.achieved = stats
                 stats.update(_wall_check(mygs, self.base_inputs.geometry["limiter"]))
                 materialized = _checked_materialized_currents(
                     mygs.get_coil_currents()[0], case.commanded
@@ -1022,13 +1078,30 @@ class FreeBoundaryScan:
                         solver_xp, diverted = (), None
                 except Exception:
                     solver_xp, diverted = (), None
-                gfile = case.workdir / f"g{shot:06d}.{ctime:05d}"
-                _save_eqdsk(mygs, gfile, self.config, f"# {shot} {ctime}ms")
-                report = classify_boundary(gfile, **self.classify_kwargs)
-                result.achieved = stats
                 result.materialized_currents = materialized
                 result.solver_x_points = solver_xp
                 result.solver_diverted = None if diverted is None else bool(diverted)
+                gfile = case.workdir / f"g{shot:06d}.{ctime:05d}"
+                try:
+                    before = None if self.config.eqdsk_validate_lcfs else gfile.stat()
+                except FileNotFoundError:
+                    before = None
+                digest = _save_eqdsk(mygs, gfile, self.config, f"# {shot} {ctime}ms")
+                after = gfile.stat() if gfile.is_file() else None
+                if after is None or after.st_size == 0:
+                    raise RuntimeError(f"OFT did not write a nonempty g-file at {gfile}")
+                # Coarse timestamps can hide a real rewrite. Fail conservatively
+                # when unchanged. Metadata changes do not prove content integrity.
+                if (
+                    before is not None
+                    and before.st_dev == after.st_dev
+                    and before.st_ino == after.st_ino
+                    and before.st_size == after.st_size
+                    and before.st_mtime_ns == after.st_mtime_ns
+                    and before.st_ctime_ns == after.st_ctime_ns
+                ):
+                    raise RuntimeError(f"Unchanged g-file at {gfile}, cannot confirm freshness")
+                report = classify_boundary(gfile, **self.classify_kwargs)
                 result.gfile = gfile
                 result._set_topology(report)
                 result.discontinuity = self._discontinuity(last_good, result)
@@ -1041,6 +1114,7 @@ class FreeBoundaryScan:
         if result.report is not None:
             payload["requested_contact_tolerance"] = self.classify_kwargs.get("contact_tolerance")
         payload.update({
+            "gs_converged": gs_converged,
             "materialized_currents_A": result.materialized_currents,
             "achieved": result.achieved,
             "topology": result.topology,
@@ -1053,6 +1127,8 @@ class FreeBoundaryScan:
             "gfile": result.gfile.name if result.gfile else None,
             "error": error,
         })
+        if digest is not None:
+            payload["gfile_sha256"] = digest
         result.manifest = _write_json_atomic(case.workdir / CASE_MANIFEST_NAME, payload)
         # Only the committed case status supersedes an interrupted export.
         export_marker.unlink(missing_ok=True)

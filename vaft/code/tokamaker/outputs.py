@@ -1,16 +1,19 @@
 """Collect and parse TokaMaker outputs from a working directory.
 
-The runner leaves two artefacts: an EFIT g-file (``g<shot>.<time_ms>``) and a
+The runner leaves an EFIT g-file (``g<shot>.<time_ms>``) and a
 ``tokamaker_result.json`` sidecar with convergence status, global statistics,
-and the solved coil currents. The g-file round-trips into an ODS equilibrium
+and the solved coil currents. Opt-in LCFS checks also leave a per-file
+``.g<shot>.<time_ms>.lcfs.json`` verdict. The g-file round-trips into an ODS equilibrium
 subtree through ``vaft.data.eqdsk`` — exactly like the EFIT/TES adapters —
 and the sidecar is flattened into ``TokaMakerResult.scalars``.
 """
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
+import math
 from pathlib import Path
 from typing import Any, Optional
 
@@ -28,6 +31,17 @@ SIDECAR_NAME = "tokamaker_result.json"
 EVOLUTION_SIDECAR_NAME = "tokamaker_evolution.json"
 STABILITY_SIDECAR_NAME = "tokamaker_stability.json"
 
+# OFT 26.9 rounds to REAL4 and then writes E16.9. Use file units and no
+# absolute tolerance: even a tiny nonzero derivative lost to zero must fail.
+_EQDSK_RTOL = 2**-24 + 5e-9
+_EQDSK_TRUNCATE = False
+_LCFS_UNITS = {
+    "SIMAG": "Wb/rad",
+    "SIBRY": "Wb/rad",
+    "PPRIME": "Pa/(Wb/rad)",
+    "FFPRIM": "(T m)^2/(Wb/rad)",
+}
+
 # get_stats() keys surfaced as flat scalars when present in the sidecar.
 _STATS_KEYS = (
     "Ip", "Ip_centroid", "kappa", "kappaU", "kappaL", "delta", "deltaU", "deltaL",
@@ -42,6 +56,110 @@ def _find_one(workdir: Path, patterns: list[str], last: bool = False) -> Optiona
         if hits:
             return hits[-1] if last else hits[0]
     return None
+
+
+def _lcfs_record(gfile: Path) -> Path:
+    # The same filename can be written by static, evolution, scan or stability
+    # runs. Keep its verdict beside the raw file, outside the legacy g* glob.
+    return gfile.with_name(f".{gfile.name}.lcfs.json")
+
+
+def _finite_number(value: Any) -> bool:
+    # JSON booleans compare equal to 0 and 1. Oversized integers can overflow
+    # math.isfinite's float conversion and are rejected by _usable_gfile.
+    return type(value) in (int, float) and math.isfinite(value)
+
+
+def _consistent_lcfs_validation(validation: Any) -> bool:
+    """Replay the writer's checks in file units without parsing the export."""
+    if not isinstance(validation, dict):
+        return False
+    version = validation.get("oft_version")
+    if not isinstance(version, str) or not version.strip():
+        return False
+    for key in ("nr", "nz"):
+        size = validation.get(key)
+        if type(size) is not int or size < 2 or not math.isfinite(size):
+            return False
+    if not _finite_number(validation.get("lcfs_pad")):
+        return False
+
+    cocos = validation.get("writer_cocos")
+    if type(cocos) is not int or cocos not in (2, 7) or validation.get("truncate_eq") is not _EQDSK_TRUNCATE:
+        return False
+    convention = validation.get("psi_convention")
+    sample = validation.get("sample_psi_n")
+    if type(convention) is not int or convention not in (0, 1):
+        return False
+    if not _finite_number(sample) or sample != 1 - convention:
+        return False
+
+    rtol, atol = validation.get("rtol"), validation.get("atol")
+    if not _finite_number(rtol) or not 0 <= rtol <= _EQDSK_RTOL:
+        return False
+    if not _finite_number(atol) or atol != 0:
+        return False
+    comparisons = validation.get("comparisons")
+    if not isinstance(comparisons, dict):
+        return False
+    for name, unit in _LCFS_UNITS.items():
+        pair = comparisons.get(name)
+        if not isinstance(pair, dict) or pair.get("unit") != unit:
+            return False
+        expected, observed = pair.get("expected"), pair.get("observed")
+        if not _finite_number(expected) or not _finite_number(observed):
+            return False
+        if abs(observed - expected) > rtol * abs(expected):
+            return False
+    return all(comparisons["SIMAG"][key] != comparisons["SIBRY"][key] for key in ("expected", "observed"))
+
+
+def _usable_gfile(gfile: Path | None, require_validation: bool, run: dict[str, Any]) -> bool:
+    """Check the run, current verdict and file contents before parsing or reuse."""
+    if gfile is None or not gfile.is_file():
+        return False
+    # A later producer can replace both the file and its verdict. Older checked
+    # runs without their own digest cannot establish which bytes they exported.
+    bound = require_validation or "gfile_sha256" in run
+    record = _lcfs_record(gfile)
+    if not record.exists():
+        return not bound
+    try:
+        verdict = json.loads(record.read_text(encoding="utf-8"))
+        if not isinstance(verdict, dict) or verdict.get("accepted") is not True:
+            return False
+        digest = verdict.get("sha256")
+        if bound and run.get("gfile_sha256") != digest:
+            return False
+        # Legacy verdicts have only an acceptance flag and digest.
+        if "validation" in verdict and not _consistent_lcfs_validation(verdict["validation"]):
+            return False
+        return isinstance(digest, str) and digest == hashlib.sha256(gfile.read_bytes()).hexdigest()
+    except (OSError, ValueError, OverflowError) as exc:
+        _log.warning("Could not verify LCFS export %s: %s", gfile, exc)
+        return False
+
+
+def _collect_gfile(
+    base: Path, record: dict[str, Any], config: Optional[TokaMakerConfig], *, stability=False
+) -> Optional[Path]:
+    """A recorded null means no export. Only legacy runs need discovery."""
+    required = bool(record.get("eqdsk_validate_lcfs") or (config and config.eqdsk_validate_lcfs))
+    if "gfile" in record:
+        name = record["gfile"]
+        if not isinstance(name, str) or not name or Path(name).name != name:
+            return None
+        gfile = base / name
+    elif not stability and (record.get("converged") is False or record.get("error")):
+        # A failed legacy static run may have left an older export in place.
+        return None
+    elif required or any(base.glob(".g*.lcfs.json")):
+        # No run-specific selection. A glob could pick another run's export.
+        return None
+    else:
+        patterns = ["g[0-9]*.[0-9]*"] if stability else ["g[0-9]*.[0-9]*", "g[0-9]*"]
+        gfile = _find_one(base, patterns, last=not stability)
+    return gfile if _usable_gfile(gfile, required, record) else None
 
 
 def _parse_gfile(gfile: Path):
@@ -73,7 +191,8 @@ def parse_stats_sidecar(path: Path) -> dict[str, Any]:
                 "o_point", "diverted", "lim_point", "active_x_point", "native_active_x_points_m",
                 "gs_converged", "native_x_flux_tolerance_fraction", "native_x_points_reason", "native_all_x_points",
                 "lcfs_inside_wall", "lcfs_wall_excursion_m",
-                "vessel_currents_A", "vessel_current_total_A", "error", "shot", "time_s"):
+                "vessel_currents_A", "vessel_current_total_A", "error", "shot", "time_s",
+                "gfile", "gfile_sha256", "eqdsk_validate_lcfs"):
         if key in payload:
             # Frozen gs_converged records only the native solve outcome (null if
             # skipped, false if it raised, true if it returned), regardless of
@@ -97,21 +216,9 @@ def collect_tokamaker_outputs(
     """
     base = Path(workdir).expanduser()
 
-    # Requiring a digit after the leading "g" keeps unrelated files (e.g.
-    # ``gpec_*`` outputs or ``geometry.json`` in a reused workdir) from being
-    # mistaken for a g-file. In a workdir holding several runs the NEWEST
-    # (latest-time) g-file is picked; the runner overrides this with the exact
-    # file it wrote, so the heuristic only governs post-hoc collection.
-    gfile = _find_one(base, ["g[0-9]*.[0-9]*", "g[0-9]*"], last=True)
     stats_file = _find_one(base, [SIDECAR_NAME])
     mesh_file = _find_one(base, ["vest_gs_mesh_*.h5"])
     logs = tuple(sorted(p for p in base.glob("*.log") if p.is_file()))
-
-    geqdsk: tuple[Any, ...] = ()
-    ods = None
-    geqdsk_error: Optional[str] = None
-    if gfile is not None:
-        geqdsk, ods, geqdsk_error = _parse_gfile(gfile)
 
     scalars: dict[str, Any] = {}
     if stats_file is not None:
@@ -120,8 +227,14 @@ def collect_tokamaker_outputs(
         except Exception as exc:
             scalars = {"_parse_error": f"{stats_file.name}: {exc}"}
             _log.warning("Could not parse TokaMaker sidecar %s: %s", stats_file, exc)
-    if geqdsk_error is not None:
-        scalars["_geqdsk_error"] = geqdsk_error
+
+    gfile = _collect_gfile(base, scalars, config)
+    geqdsk: tuple[Any, ...] = ()
+    ods = None
+    if gfile is not None:
+        geqdsk, ods, geqdsk_error = _parse_gfile(gfile)
+        if geqdsk_error is not None:
+            scalars["_geqdsk_error"] = geqdsk_error
 
     return TokaMakerResult(
         returncode=None,
@@ -179,6 +292,7 @@ def collect_tokamaker_evolution_outputs(
             payload = json.loads(sidecar_file.read_text(encoding="utf-8"))
             times = tuple(float(t) for t in payload.get("times", ()))
             vacuum = bool(payload.get("vacuum", False))
+            required = bool(payload.get("eqdsk_validate_lcfs") or (config and config.eqdsk_validate_lcfs))
             for entry in payload.get("steps", ()):
                 gfile_name = entry.get("gfile")
                 gfile = base / gfile_name if gfile_name else None
@@ -187,7 +301,7 @@ def collect_tokamaker_evolution_outputs(
                     time=float(entry["time"]),
                     converged=bool(entry["converged"]),
                     error=str(entry.get("error", "")),
-                    gfile=gfile if (gfile is not None and gfile.is_file()) else None,
+                    gfile=gfile if _usable_gfile(gfile, required, entry) else None,
                     stats=entry.get("stats", {}),
                     coil_currents_A=entry.get("coil_currents_A", {}),
                     vessel_currents_A=entry.get("vessel_currents_A", {}),
@@ -227,7 +341,7 @@ def collect_tokamaker_stability_outputs(
     base = Path(workdir).expanduser()
     stats_file = _find_one(base, [STABILITY_SIDECAR_NAME])
     eig_file = _find_one(base, ["tokamaker_eig_td.npz", "tokamaker_eig_wall.npz"])
-    gfile = _find_one(base, ["g[0-9]*.[0-9]*"])
+    vertical = {}
 
     tau_wall: tuple[float, ...] = ()
     gamma = None
@@ -236,7 +350,10 @@ def collect_tokamaker_stability_outputs(
         try:
             payload = json.loads(stats_file.read_text(encoding="utf-8"))
             wall = payload.get("wall", {})
-            vertical = payload.get("vertical", {})
+            if isinstance(payload.get("vertical"), dict):
+                vertical = payload["vertical"]
+            if "gs_converged" in vertical:
+                scalars["gs_converged"] = vertical["gs_converged"]
             tau_wall = tuple(float(t) for t in wall.get("tau_wall_s", ()))
             if tau_wall:
                 scalars["tau_wall_s"] = list(tau_wall)
@@ -259,7 +376,7 @@ def collect_tokamaker_stability_outputs(
         gamma_s=gamma,
         eig_file=eig_file,
         stats_file=stats_file,
-        gfile=gfile,
+        gfile=_collect_gfile(base, vertical, config, stability=True),
         scalars=scalars,
     )
 
