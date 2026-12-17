@@ -117,7 +117,7 @@ def _specs() -> tuple[OptionSpec, ...]:
         OptionSpec("time_reference", "choice", description="clock used for NBI scope traces"),
         OptionSpec("projection", "any", description="camera projection method"),
         OptionSpec("theta_deg_range", "range",
-                   description="toroidal sweep of a camera overlay, in degrees"),
+                   description="toroidal sweep of a camera overlay, IMAS phi in degrees"),
         # Spectroscopy: emission= names the species or line, line_index= the
         # position in the stored processed_line array beneath it.  The
         # vocabulary is the input's own labels, not a module constant, so it

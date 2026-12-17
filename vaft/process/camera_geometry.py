@@ -308,9 +308,168 @@ def trajectory_world_points(r_m: np.ndarray, z_m: np.ndarray, phi_rad: np.ndarra
     return np.stack([x, y, z], axis=1) * 100.0
 
 
+#: Click-point conventions :func:`solve_camera_pose` accepts.
+POSE_CONVENTIONS = ("distorted", "undistorted_full")
+
+
+@dataclass(frozen=True)
+class CameraPoseFit:
+    """A camera pose recovered from matched world and image points.
+
+    ``residual_px`` holds one reprojection distance per point, measured in the
+    frame the image points were given in; ``new_origin`` is the recovered
+    offset of a MATLAB ``undistortImage(..., 'OutputView', 'full')`` frame and
+    is ``None`` for points clicked on the original image.
+    """
+
+    rvec: np.ndarray
+    tvec: np.ndarray
+    residual_px: np.ndarray
+    convention: str
+    new_origin: np.ndarray | None = None
+
+    @property
+    def camera_centre_cm(self) -> np.ndarray:
+        """Camera centre in the world frame, ``-R^T t`` [cm]."""
+        import cv2
+
+        rotation_matrix, _ = cv2.Rodrigues(np.asarray(self.rvec, dtype=np.float64).reshape(3, 1))
+        return (-rotation_matrix.T @ np.asarray(self.tvec, dtype=np.float64).reshape(3, 1)).reshape(3)
+
+
+def solve_camera_pose(
+    world_xyz_cm: np.ndarray,
+    image_uv: np.ndarray,
+    camera_matrix: np.ndarray,
+    dist_coeffs: np.ndarray,
+    *,
+    convention: str = "distorted",
+) -> CameraPoseFit:
+    """Recover the camera pose that maps known world landmarks onto their clicked pixels.
+
+    Parameters
+    ----------
+    world_xyz_cm : array_like
+        Landmark positions as ``(N, 3)`` in the machine frame, ``N >= 6`` [cm].
+    image_uv : array_like
+        Clicked pixel positions of the same landmarks, ``(N, 2)``, column then
+        row, in the frame ``convention`` names [-].
+    camera_matrix : array_like
+        Intrinsic matrix, ``3x3`` [-].
+    dist_coeffs : array_like
+        Brown-Conrady distortion coefficients of the camera [-].
+    convention : str, optional
+        ``"distorted"`` for points clicked on the original image, or
+        ``"undistorted_full"`` for points clicked on a MATLAB
+        ``undistortImage(..., 'OutputView', 'full')`` image [-].
+
+    Returns
+    -------
+    CameraPoseFit
+        Rotation and translation of the pose, the per-point residual and, for
+        ``"undistorted_full"``, the recovered frame offset [-].
+
+    Raises
+    ------
+    ValueError
+        Unknown ``convention``, mismatched point counts, or fewer than six points.
+
+    Processing steps
+    ----------------
+    1. ``"distorted"``: an iterative PnP solve with the full distortion model,
+       then a Levenberg-Marquardt refinement of that pose.
+    2. ``"undistorted_full"``: the clicked points sit in an undistorted canvas
+       shifted by an unknown global offset (MATLAB's ``newOrigin``). The
+       offset is first set so the points centre on the principal point, an
+       undistorted PnP solve gives the starting pose, and the six pose
+       parameters and the two offset components are then fitted together by
+       Levenberg-Marquardt least squares.
+    3. The residual is the distance between each clicked point and its
+       reprojection, in the clicked frame.
+
+    Convention
+    ----------
+    **The returned pose is the physical camera attitude in whichever world
+    frame the landmarks are given in**, for both click conventions, so
+    :func:`project_points` with the full distortion model maps world points onto
+    the original image either way. The world frame is right-handed with ``Z``
+    up and coordinates in centimetres, as everywhere in this module.
+
+    Defaults
+    --------
+    ``convention = "distorted"`` is a validated-workflow default: points clicked
+    directly on a stored camera frame.
+
+    Applicability
+    -------------
+    Machine-independent. The landmarks and clicks that make it a VEST
+    calibration are supplied by the caller.
+
+    Limitations
+    -----------
+    A landmark set that is mirror-symmetric about a plane through the camera is
+    fitted equally well by the mirrored world; the residual cannot tell the two
+    apart, so which landmark is which must come from outside the fit. The
+    offset in ``"undistorted_full"`` is a global translation of the clicked
+    points; a canvas that MATLAB also rescaled would not be represented.
+
+    Requires OpenCV, and SciPy for ``"undistorted_full"``, imported at call time.
+
+    Provenance
+    ----------
+    .. [1] The VEST FAST camera diagnostics repository's ``CALIBRATION.md``
+       (sections on the two calibration-point conventions and the multi-shot
+       calibration), where the joint offset-and-pose fit recovered shot 34764
+       from the points of ``VirtualCamera_Equilibrium_v11_wall3D_auto_34764.m``.
+    """
+    import cv2
+
+    if convention not in POSE_CONVENTIONS:
+        raise ValueError(f"convention must be one of {POSE_CONVENTIONS}, got {convention!r}.")
+    world = np.asarray(world_xyz_cm, dtype=np.float64).reshape(-1, 3)
+    image = np.asarray(image_uv, dtype=np.float64).reshape(-1, 2)
+    if world.shape[0] != image.shape[0]:
+        raise ValueError(f"{world.shape[0]} world points but {image.shape[0]} image points.")
+    if world.shape[0] < 6:
+        raise ValueError("At least six landmarks are needed for a stable pose.")
+    camera_matrix = np.asarray(camera_matrix, dtype=np.float64).reshape(3, 3)
+    dist_coeffs = np.asarray(dist_coeffs, dtype=np.float64).reshape(-1)
+
+    if convention == "distorted":
+        ok, rvec, tvec = cv2.solvePnP(world, image, camera_matrix, dist_coeffs, flags=cv2.SOLVEPNP_ITERATIVE)
+        if not ok:
+            raise RuntimeError("solvePnP did not converge.")
+        rvec, tvec = cv2.solvePnPRefineLM(world, image, camera_matrix, dist_coeffs, rvec, tvec)
+        reprojected, _ = cv2.projectPoints(world, rvec, tvec, camera_matrix, dist_coeffs)
+        residual = np.linalg.norm(reprojected.reshape(-1, 2) - image, axis=1)
+        return CameraPoseFit(rvec.reshape(3), tvec.reshape(3), residual, convention)
+
+    from scipy.optimize import least_squares
+
+    no_distortion = np.zeros(5)
+    offset0 = camera_matrix[:2, 2] - image.mean(axis=0)
+    ok, rvec0, tvec0 = cv2.solvePnP(world, image + offset0, camera_matrix, no_distortion,
+                                    flags=cv2.SOLVEPNP_ITERATIVE)
+    if not ok:
+        raise RuntimeError("solvePnP did not converge for the starting pose.")
+
+    def residuals(params: np.ndarray) -> np.ndarray:
+        projected, _ = cv2.projectPoints(world, params[:3].reshape(3, 1), params[3:6].reshape(3, 1),
+                                         camera_matrix, no_distortion)
+        return (projected.reshape(-1, 2) - (image + params[6:8])).ravel()
+
+    fit = least_squares(residuals, np.concatenate([rvec0.ravel(), tvec0.ravel(), offset0]),
+                        method="lm", max_nfev=20000)
+    residual = np.linalg.norm(fit.fun.reshape(-1, 2), axis=1)
+    return CameraPoseFit(fit.x[:3].copy(), fit.x[3:6].copy(), residual, convention, fit.x[6:8].copy())
+
+
 __all__ = [
+    "CameraPoseFit",
     "CameraProjection",
+    "POSE_CONVENTIONS",
     "project_points",
+    "solve_camera_pose",
     "sweep_toroidal",
     "toroidal_ring",
     "trajectory_world_points",

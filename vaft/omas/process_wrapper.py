@@ -4364,7 +4364,7 @@ def compute_camera_visible_efit_overlay(
     detector: int = 0,
     frame_index: int | None = None,
     frame_time: float | None = None,
-    theta_deg_range: tuple[float, float] = (-90.0, 90.0),
+    theta_deg_range: tuple[float, float] = (180.0, 360.0),
     n_theta: int = 181,
     flux_surface_levels: tuple[float, ...] = _DEFAULT_FLUX_SURFACE_LEVELS,
     pose_path: str | Path | None = None,
@@ -4384,6 +4384,11 @@ def compute_camera_visible_efit_overlay(
     derived from the equilibrium's 2D psi grid at the requested normalized-psi
     ``flux_surface_levels`` (not the LCFS-only ``boundary.outline``, which is
     used directly as the LCFS overlay).
+
+    Axisymmetric surfaces are swept over the IMAS toroidal angles
+    ``theta_deg_range`` [deg], the machine frame the packaged poses are solved
+    in.  The default half-torus, 180-360 degrees, starts at the camera's own
+    port (6MR, 180 degrees) and runs through 2MR (300 degrees).
     """
     if projection is None:
         projection = camera_projection_for(shot, pose_path=pose_path, intrinsics_path=intrinsics_path)

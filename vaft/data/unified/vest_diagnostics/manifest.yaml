@@ -343,4 +343,4 @@ camera_calibration_reference:
   - path: geometry/camera_visible/intrinsics.json
     sha256: 85610fb8d537f3d642c88887db6977e0a2a7bed14b3adbdf5fb13ae6baa14b08
   - path: geometry/camera_visible/pose_39915.json
-    sha256: 3e5c5357eb442e3a034eba801337910c6c26b2072f7e9d4972ed2d419da5909c
+    sha256: 15443b1155d4746c4b16cceb564a90bb183a457f895b53c59abb73c3e9e38ee5

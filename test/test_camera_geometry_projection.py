@@ -114,59 +114,30 @@ def test_extract_flux_surface_contours_rejects_wrong_shape():
         extract_flux_surface_contours(psi_grid, R, Z, psi_axis=0.0, psi_boundary=1.0, levels_norm=[0.5])
 
 
-# --- Validation against the real VEST_Fast Camera_Diagnostics calibration data ---
+# --- Validation against the real calibration data ---
 #
-# These hardcode literal values extracted directly from
-# camera_geometry.ipynb (compute_port_world_points, cell 14) and real clicked
-# calibration pixel coordinates (calib_points_39915.json / the v11 MATLAB
-# script's hardcoded corners for 34764, cell 45) -- not read from the external
-# repo at test time, so these tests have no runtime dependency on it. They
-# confirm vaft.process.camera_geometry.project_points reproduces the
-# notebook's own self-reported reprojection error using the packaged
-# intrinsics/pose.
-
-def _compute_port_world_points() -> np.ndarray:
-    Zport_up = 0.57 - 0.2355
-    Zport_down = Zport_up - 0.692
-    Rport = 0.803
-    angle_port_width = np.arccos(1 - 0.24**2 / (2 * Rport**2))
-
-    def port_corners(base_angle: float) -> np.ndarray:
-        a0, a1, ac = base_angle, base_angle + angle_port_width, base_angle + angle_port_width / 2
-        Xl, Yl = Rport * np.cos(a0), Rport * np.sin(a0)
-        Xr, Yr = Rport * np.cos(a1), Rport * np.sin(a1)
-        Xc, Yc = Rport * np.cos(ac), Rport * np.sin(ac)
-        Zm = (Zport_up + Zport_down) / 2
-        return np.array(
-            [
-                [Xr, Yr, Zport_up], [Xr, Yr, Zport_down], [Xl, Yl, Zport_down], [Xl, Yl, Zport_up],
-                [Xr, Yr, Zm], [Xc, Yc, Zport_down], [Xl, Yl, Zm], [Xc, Yc, Zport_up],
-            ]
-        ) * 100.0
-
-    a1 = np.deg2rad(30.0) - angle_port_width / 2
-    a2 = a1 + np.deg2rad(120.0)
-    return np.vstack([port_corners(a1), port_corners(a2)])
+# The clicked port-corner pixels are packaged with the geometry
+# (camera_visible/calib_points_<shot>.json, from calib_points_39915.json and
+# the v11 MATLAB script of the VEST_Fast Camera_Diagnostics repository) and
+# the landmarks are the CAD port apertures, so these tests need nothing from
+# that repository at run time.  They confirm project_points reproduces each
+# packaged pose's recorded reprojection error.
 
 
-# calib_points_39915.json, in the exact point-order the notebook pairs with
-# world_pts (cell 16): world_pts[0:8] <-> E*_2 (port 1, ~30 deg), world_pts[8:16] <-> E* (port 2, ~150 deg).
-_CLICKED_39915 = {
-    "E1": [221, 521], "E2": [226, 790], "E3": [296, 776], "E4": [292, 535],
-    "E12": [216, 658], "E23": [263, 779], "E34": [289, 651], "E41": [262, 525],
-    "E1_2": [733, 529], "E2_2": [741, 765], "E3_2": [807, 776], "E4_2": [802, 511],
-    "E12_2": [744, 647], "E23_2": [780, 770], "E34_2": [813, 648], "E41_2": [773, 522],
-}
+def _packaged(shot: int):
+    import json
+
+    from vaft.machine_mapping import resolve_geometry_asset
+    from vaft.machine_mapping.camera_visible import camera_calibration_clicks, vest_port_corner_points
+
+    with open(resolve_geometry_asset(f"camera_visible/pose_{shot}.json")) as handle:
+        record = json.load(handle)
+    clicks = camera_calibration_clicks(shot)
+    return vest_port_corner_points(), np.asarray(clicks["image_uv"], dtype=float), record
 
 
-def test_project_points_reproduces_notebook_reprojection_error_for_39915():
-    world_pts = _compute_port_world_points()
-    order = [
-        "E1_2", "E2_2", "E3_2", "E4_2", "E12_2", "E23_2", "E34_2", "E41_2",
-        "E1", "E2", "E3", "E4", "E12", "E23", "E34", "E41",
-    ]
-    clicked = np.array([_CLICKED_39915[key] for key in order], dtype=float)
-
+def test_project_points_reproduces_the_recorded_reprojection_error_for_39915():
+    world_pts, clicked, record = _packaged(39915)
     intrinsics = _load_camera_intrinsics()
     pose = _load_camera_pose(39915)
     uv, valid = project_points(
@@ -174,89 +145,156 @@ def test_project_points_reproduces_notebook_reprojection_error_for_39915():
     )
     assert valid.all()
     errors = np.linalg.norm(uv - clicked, axis=1)
-    # Notebook's own reported reprojection error for this shot: mean 3.487 px, max 5.511 px.
-    assert errors.mean() == pytest.approx(3.487, abs=0.05)
-    assert errors.max() == pytest.approx(5.511, abs=0.05)
+    assert errors.mean() == pytest.approx(record["reproj_mean_px"], abs=1e-6)
+    assert errors.max() == pytest.approx(record["reproj_max_px"], abs=1e-6)
+    # Within the click scatter of the original notebook calibration (3.5 px mean).
+    assert errors.mean() < 4.0
 
 
-def test_project_points_reproduces_notebook_self_consistency_for_34764():
+def test_project_points_reproduces_the_undistorted_frame_self_consistency_for_34764():
+    """The 34764 clicks sit on a MATLAB 'full' canvas: pinhole pixel = click + newOrigin."""
     import cv2
 
-    world_pts = _compute_port_world_points()
-    # v11 MATLAB script's hardcoded undistorted-frame port-corner pixels (cell 45).
-    clicked_undistorted = np.array(
-        [
-            [1391, 1059], [1394, 1313], [1472, 1334], [1478, 1039],
-            [1394, 1187], [1433, 1331], [1475, 1187], [1433, 1049],
-            [827, 1043], [827, 1343], [918, 1319], [916, 1065],
-            [827, 1194], [876, 1332], [919, 1193], [873, 1056],
-        ],
-        dtype=float,
-    )
-
+    world_pts, clicked_undistorted, record = _packaged(34764)
     intrinsics = _load_camera_intrinsics()
     pose = _load_camera_pose(34764)
-    # newOrigin is packaged in pose_34764.json alongside rvec/tvec but is not
-    # exposed by _load_camera_pose (only used to *derive* this pose, not to
-    # project with it -- see module docstring). Read it directly here only to
-    # reproduce the notebook's own self-consistency check in the
-    # UNDISTORTED-frame coordinate system the click points were recorded in.
-    from vaft.machine_mapping import resolve_geometry_asset
-    import json
-
-    with open(resolve_geometry_asset("camera_visible/pose_34764.json")) as handle:
-        raw_pose = json.load(handle)
-    new_origin = np.array(raw_pose["newOrigin"], dtype=float)
+    new_origin = np.array(record["newOrigin"], dtype=float)
 
     proj, _ = cv2.projectPoints(
         world_pts.astype(np.float64),
         pose["rvec"].reshape(3, 1),
         pose["tvec"].reshape(3, 1),
         intrinsics["camera_matrix"],
-        np.zeros(5),  # undistorted frame -> zero distortion, matching the notebook's solve
+        np.zeros(5),  # undistorted frame -> zero distortion, as in the solve
     )
-    proj = proj.reshape(-1, 2)
-    errors = np.linalg.norm(proj - (clicked_undistorted + new_origin), axis=1)
-    # Notebook's own reported reprojection error for this shot's calibration solve.
-    assert errors.mean() == pytest.approx(2.928, abs=0.05)
-    assert errors.max() == pytest.approx(6.255, abs=0.05)
+    errors = np.linalg.norm(proj.reshape(-1, 2) - (clicked_undistorted + new_origin), axis=1)
+    assert errors.mean() == pytest.approx(record["reproj_mean_px"], abs=1e-6)
+    assert errors.max() == pytest.approx(record["reproj_max_px"], abs=1e-6)
+    assert errors.mean() < 4.0
 
 
-def test_the_camera_ports_are_machine_geometry_not_a_notebook_formula():
-    """VEST's port corners come from the machine mapping.
+def test_the_camera_landmarks_are_the_cad_port_apertures():
+    """VEST's camera landmarks are the CAD bores of 2MR and 10MR, in the IMAS frame.
 
-    Sixteen markers -- eight per port, four corners then the edge midpoints --
-    in the centimeter world frame `project_points` expects, with the two ports
-    120 degrees apart.
+    Sixteen markers -- eight per port -- centred on each port's IMAS toroidal
+    angle, spanning the 242 x 692 mm bore, centred on Z = 0, with the corners
+    on the 0.800 m vessel cylinder the port tube opens into.
     """
     import numpy as np
 
     from vaft.machine_mapping.camera_visible import (
-        PORT_CHORD_WIDTH_M,
-        PORT_HEIGHT_M,
-        PORT_MAJOR_RADIUS_M,
-        PORT_SEPARATION_RAD,
+        CAMERA_LANDMARK_PORTS,
+        PORT_APERTURE_HALF_HEIGHT_M,
+        PORT_APERTURE_HALF_WIDTH_M,
+        PORT_VESSEL_WALL_RADIUS_M,
         vest_port_corner_points,
     )
+    from vaft.machine_mapping.registry import port_phi
 
     points = vest_port_corner_points()
     assert points.shape == (16, 3)
+    assert CAMERA_LANDMARK_PORTS == ("2MR", "10MR")
 
-    radius_cm = np.hypot(points[:, 0], points[:, 1])
-    assert np.allclose(radius_cm, PORT_MAJOR_RADIUS_M * 100.0)
+    for k, name in enumerate(CAMERA_LANDMARK_PORTS):
+        block = points[8 * k: 8 * (k + 1)]
+        centre = block.mean(axis=0)
+        assert np.angle(np.exp(1j * (np.arctan2(centre[1], centre[0]) - port_phi(name)))) == pytest.approx(0.0, abs=1e-9)
+        # The four corners lie on the vessel cylinder.
+        assert np.allclose(np.hypot(block[:4, 0], block[:4, 1]), PORT_VESSEL_WALL_RADIUS_M * 100.0)
+        # Width across the port and height of the bore.
+        assert np.linalg.norm(block[0] - block[3]) == pytest.approx(2 * PORT_APERTURE_HALF_WIDTH_M * 100.0)
+        assert np.linalg.norm(block[0] - block[1]) == pytest.approx(2 * PORT_APERTURE_HALF_HEIGHT_M * 100.0)
 
-    heights = np.unique(np.round(points[:, 2], 6))
-    assert len(heights) == 3  # top, bottom, and the mid-height markers
-    assert np.isclose(heights.max() - heights.min(), PORT_HEIGHT_M * 100.0)
-
-    # The two ports are separated by the declared angle.
-    angles = np.arctan2(points[:, 1], points[:, 0])
-    assert np.isclose(angles[8] - angles[0], PORT_SEPARATION_RAD)
-
-    # The aperture spans the declared chord, not an angle picked by hand.
-    first_port = points[:8]
-    chord_cm = np.hypot(
-        first_port[:, 0].max() - first_port[:, 0].min(),
-        first_port[:, 1].max() - first_port[:, 1].min(),
+    assert sorted(np.unique(np.round(points[:, 2], 9))) == pytest.approx(
+        [-PORT_APERTURE_HALF_HEIGHT_M * 100.0, 0.0, PORT_APERTURE_HALF_HEIGHT_M * 100.0]
     )
-    assert np.isclose(chord_cm, PORT_CHORD_WIDTH_M * 100.0, rtol=1e-6)
+
+
+def _synthetic_camera():
+    """Packaged intrinsics and the shot-39915 pose: a geometry the lens model is fitted for."""
+    import json
+
+    import numpy as np
+
+    from vaft.machine_mapping.pf_active import resolve_geometry_asset
+
+    intrinsics = json.loads(resolve_geometry_asset("camera_visible/intrinsics.json").read_text(encoding="utf-8"))
+    pose = json.loads(resolve_geometry_asset("camera_visible/pose_39915.json").read_text(encoding="utf-8"))
+    camera_matrix = np.array([[intrinsics["fx"], 0.0, intrinsics["cx"]],
+                              [0.0, intrinsics["fy"], intrinsics["cy"]], [0.0, 0.0, 1.0]])
+    dist_coeffs = np.array([intrinsics[key] for key in ("k1", "k2", "p1", "p2", "k3")])
+    return camera_matrix, dist_coeffs, np.array(pose["rvec"]), np.array(pose["tvec"])
+
+
+def test_solve_camera_pose_recovers_a_pose_from_original_frame_clicks():
+    import cv2
+    import numpy as np
+
+    from vaft.machine_mapping.camera_visible import vest_port_corner_points
+    from vaft.process.camera_geometry import solve_camera_pose
+
+    camera_matrix, dist_coeffs, rvec, tvec = _synthetic_camera()
+    world = vest_port_corner_points()
+    clicks, _ = cv2.projectPoints(world, rvec, tvec, camera_matrix, dist_coeffs)
+
+    fit = solve_camera_pose(world, clicks.reshape(-1, 2), camera_matrix, dist_coeffs)
+    assert fit.residual_px.max() < 1e-6
+    assert fit.new_origin is None
+    assert np.allclose(fit.rvec, rvec, atol=1e-6)
+    assert np.allclose(fit.tvec, tvec, atol=1e-4)
+
+
+def test_solve_camera_pose_recovers_the_canvas_offset_of_undistorted_clicks():
+    import cv2
+    import numpy as np
+
+    from vaft.machine_mapping.camera_visible import vest_port_corner_points
+    from vaft.process.camera_geometry import solve_camera_pose
+
+    camera_matrix, dist_coeffs, rvec, tvec = _synthetic_camera()
+    world = vest_port_corner_points()
+    pinhole, _ = cv2.projectPoints(world, rvec, tvec, camera_matrix, np.zeros(5))
+    offset = np.array([-662.5, -546.7])
+    clicks = pinhole.reshape(-1, 2) - offset   # a MATLAB 'full' canvas: clicked + newOrigin = pinhole pixel
+
+    fit = solve_camera_pose(world, clicks, camera_matrix, dist_coeffs, convention="undistorted_full")
+    assert fit.residual_px.max() < 1e-4
+    assert np.allclose(fit.new_origin, offset, atol=1e-3)
+    assert np.allclose(fit.camera_centre_cm, solve_camera_pose(
+        world, cv2.projectPoints(world, rvec, tvec, camera_matrix, dist_coeffs)[0].reshape(-1, 2),
+        camera_matrix, dist_coeffs).camera_centre_cm, atol=1e-3)
+
+
+def test_solve_camera_pose_rejects_unknown_conventions_and_short_inputs():
+    import numpy as np
+
+    from vaft.process.camera_geometry import solve_camera_pose
+
+    camera_matrix, dist_coeffs, _, _ = _synthetic_camera()
+    with pytest.raises(ValueError, match="convention"):
+        solve_camera_pose(np.zeros((8, 3)), np.zeros((8, 2)), camera_matrix, dist_coeffs, convention="raw")
+    with pytest.raises(ValueError, match="six"):
+        solve_camera_pose(np.zeros((5, 3)), np.zeros((5, 2)), camera_matrix, dist_coeffs)
+    with pytest.raises(ValueError, match="world points"):
+        solve_camera_pose(np.zeros((8, 3)), np.zeros((7, 2)), camera_matrix, dist_coeffs)
+
+
+@pytest.mark.parametrize("shot", [34764, 39915, 47518])
+def test_packaged_poses_are_the_clicks_solved_against_the_cad_landmarks(shot):
+    """Each packaged pose is reproducible from its packaged clicks, and puts the camera at 6MR."""
+    import json
+
+    import numpy as np
+
+    from vaft.machine_mapping.camera_visible import calibrated_pose_from_clicks
+    from vaft.machine_mapping.pf_active import resolve_geometry_asset
+
+    packaged = json.loads(resolve_geometry_asset(f"camera_visible/pose_{shot}.json").read_text(encoding="utf-8"))
+    solved = calibrated_pose_from_clicks(shot)
+
+    assert np.allclose(solved["rvec"], packaged["rvec"], atol=1e-6)
+    assert np.allclose(solved["tvec"], packaged["tvec"], atol=1e-4)
+    assert packaged["reproj_mean_px"] < 4.5
+    # The camera sits behind 6MR (IMAS phi = 180 deg) at about 1 m or 0.6 m.
+    assert abs(((packaged["camera_phi_deg"] - 180.0 + 180.0) % 360.0) - 180.0) < 5.0
+    assert abs(packaged["Z_height_m"]) < 0.02

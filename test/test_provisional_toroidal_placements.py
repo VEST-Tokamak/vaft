@@ -106,27 +106,6 @@ def test_the_camera_views_through_the_entrance_port():
     assert np.rad2deg(port_phi(CAMERA_PORT)) == pytest.approx(180.0)
 
 
-def test_the_projection_landmarks_are_still_in_their_own_frame():
-    """Pins the discrepancy rather than the fix.
-
-    The rectangular ports really are 120 deg apart, but at 60/180/300, and the
-    projection uses 30/150. Changing the projection means redoing a camera
-    calibration, so this test records that it has not happened yet -- and will
-    fail loudly when someone does it, which is when the calibration needs
-    rechecking.
-    """
-    from vaft.machine_mapping.camera_visible import (
-        PORT_FIRST_CENTRE_RAD,
-        PORT_SEPARATION_RAD,
-    )
-
-    assert np.rad2deg(PORT_FIRST_CENTRE_RAD) == pytest.approx(30.0)
-    assert np.rad2deg(PORT_SEPARATION_RAD) == pytest.approx(120.0)
-    rectangular = sorted(np.rad2deg(port_phi(name)) for name in ("2MR", "6MR", "10MR"))
-    assert rectangular == pytest.approx([60.0, 180.0, 300.0])
-    assert not np.isclose(np.rad2deg(PORT_FIRST_CENTRE_RAD), rectangular).any()
-
-
 # ---------------------------------------------------------------------------
 # The Entrance port: fast camera, filterscope and HXR share it
 # ---------------------------------------------------------------------------
@@ -178,9 +157,9 @@ def test_the_filterscope_writes_only_the_coordinate_it_knows():
 
 
 def test_the_camera_view_is_recorded_as_tangential():
-    """Why the projection frame is neither clock angle nor phi."""
+    """The slide's viewing fan sits inside the wall the camera ports open into."""
     from vaft.machine_mapping.camera_visible import (
-        PORT_MAJOR_RADIUS_M,
+        PORT_VESSEL_WALL_RADIUS_M,
         TANGENTIAL_VIEW,
         VESSEL_OUTBOARD_RADIUS_M,
         VIEWING_TANGENCY_RANGE_M,
@@ -188,6 +167,6 @@ def test_the_camera_view_is_recorded_as_tangential():
 
     assert TANGENTIAL_VIEW is True
     inner, outer = VIEWING_TANGENCY_RANGE_M
-    assert 0.0 < inner < outer < PORT_MAJOR_RADIUS_M
-    # Three different surfaces; the vessel is outside the port flange.
-    assert VESSEL_OUTBOARD_RADIUS_M > PORT_MAJOR_RADIUS_M
+    assert 0.0 < inner < outer < PORT_VESSEL_WALL_RADIUS_M
+    # Three different surfaces; the slide's outboard radius is outside the port wall.
+    assert VESSEL_OUTBOARD_RADIUS_M > PORT_VESSEL_WALL_RADIUS_M
