@@ -413,6 +413,7 @@ class Animation:
         self._build = build
         self._draw = draw
         self._scale: dict[str, Any] | None = None
+        self._uses_frame_ranges = False
         self._layout_cache: tuple[dict[int, Any], tuple[int, int]] | None = None
         self._encoder: dict[str, Any] | None = None
         self._player: Any = None
@@ -506,6 +507,7 @@ class Animation:
             low, high = raw_low, raw_high
             origin = "sequence range"
             ranged = [(a, b) for a, b in own if a is not None and b is not None]
+            self._uses_frame_ranges = bool(ranged)
             if ranged:
                 # The builder chose a frame's range (a camera frame's
                 # percentile clip, #2533): the widest of those, so the raw
@@ -575,13 +577,35 @@ class Animation:
 
     # -- frames --------------------------------------------------------------
 
+    def _image_value_label(self, model: Any) -> str:
+        """Describe the shared scale even on a blank frame with no range of its own."""
+        from .backend.recipes import CAMERA_COLOUR_LIMIT_PLOTS, _camera_range_note
+
+        if self.plot not in CAMERA_COLOUR_LIMIT_PLOTS:
+            return model.value_label
+        symmetric = self.plot == "camera_visible_image_fluctuation"
+        label = "Digital levels, background removed" if symmetric else "Digital levels"
+        vmin, vmax = self._given_scale
+        if vmin is not None and vmax is not None:
+            return label
+        if self._uses_frame_ranges:
+            note = _camera_range_note({"vmin": vmin, "vmax": vmax}, symmetric=symmetric)
+            return f"{label}\n({note}, widest frame)"
+        # Constant frames supply no percentile range. The fallback uses raw extrema.
+        if vmin is not None:
+            return f"{label}\n(vmin=caller, vmax=sequence max)"
+        if vmax is not None:
+            return f"{label}\n(vmin=sequence min, vmax=caller)"
+        return label
+
     def _figure(self, position: int, limits: Mapping[int, Any] | None = None) -> Any:
         from vaft.plot.models import Field2D
 
         model = self._model(position)
         scale = self.normalization()
         if self._image and "vmin" in scale:
-            model = replace(model, vmin=scale["vmin"], vmax=scale["vmax"])
+            model = replace(model, vmin=scale["vmin"], vmax=scale["vmax"],
+                            value_label=self._image_value_label(model))
         elif "levels" in scale and isinstance(model, Field2D) and model.filled:
             model = replace(model, contour_levels=tuple(scale["levels"]))
         import matplotlib.pyplot as plt

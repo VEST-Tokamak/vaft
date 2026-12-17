@@ -1,11 +1,53 @@
 from __future__ import annotations
 
 from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
+import pytest
 
 import vaft
 from vaft.database import ods as database_ods
+
+
+@pytest.fixture
+def full_shot_reads(monkeypatch):
+    derived = Mock(return_value={})
+    stage = Mock(return_value={"files": ["master.h5", "equilibrium.h5", "magnetics.h5"]})
+    loader = Mock(return_value={})
+    monkeypatch.setattr(database_ods, "_load_derived_omas_cache", derived)
+    monkeypatch.setattr(database_ods, "stage_imas_shot", stage)
+    monkeypatch.setattr(database_ods, "load_omas_imas", loader)
+    return derived, stage, loader
+
+
+@pytest.mark.parametrize("kwargs", [{}, {"occurrence": {}}], ids=["omitted", "empty"])
+def test_implicit_occurrence_uses_derived_cache(full_shot_reads, kwargs):
+    derived, stage, loader = full_shot_reads
+    result = database_ods.load_ods(1, source="public", **kwargs)
+
+    assert result is derived.return_value
+    derived.assert_called_once_with("public", 1, True)
+    stage.assert_not_called()
+    loader.assert_not_called()
+
+
+@pytest.mark.parametrize("load", [database_ods.load_ods, vaft.database.load])
+@pytest.mark.parametrize(
+    "occurrence",
+    [{"equilibrium": 0}, {"*": 2}, {"*": 2, "equilibrium": 0, "magnetics": 3}],
+    ids=["explicit-zero", "wildcard", "per-ids-overrides"],
+)
+def test_explicit_occurrence_bypasses_derived_cache(full_shot_reads, load, occurrence):
+    derived, stage, loader = full_shot_reads
+    expected = occurrence.copy()
+    result = load(1, source="public", occurrence=occurrence, imas_version="3.41.0")
+
+    derived.assert_not_called()
+    stage.assert_called_once()
+    loader.assert_called_once()
+    assert loader.call_args.kwargs["occurrence"] == expected
+    assert result is loader.return_value
 
 
 class _Dataset:

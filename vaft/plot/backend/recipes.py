@@ -8165,6 +8165,27 @@ def _explicit_colour_limits(options: Mapping[str, Any]) -> dict[str, Any]:
     return given
 
 
+def _camera_range_note(given: Mapping[str, Any], *, symmetric: bool = False) -> str:
+    """Name the source of each limit when at least one is automatic."""
+    from vaft.plot.color_limits import (
+        ROBUST_PERCENTILES,
+        SYMMETRIC_PERCENTILE,
+        robust_range_note,
+        symmetric_range_note,
+    )
+
+    if given["vmin"] is None and given["vmax"] is None:
+        return symmetric_range_note() if symmetric else robust_range_note()
+    if symmetric:
+        magnitude = f"p{SYMMETRIC_PERCENTILE:g} of |value|"
+        low, high = f"-{magnitude}", f"+{magnitude}"
+    else:
+        low, high = (f"p{p:g}" for p in ROBUST_PERCENTILES)
+    if given["vmin"] is not None:
+        return f"vmin=caller, vmax={high}"
+    return f"vmin={low}, vmax=caller"
+
+
 def _camera_colour_scale(
     image: np.ndarray, options: Mapping[str, Any], *, label: str, symmetric: bool = False,
 ) -> tuple[float | None, float | None, str]:
@@ -8176,12 +8197,7 @@ def _camera_colour_scale(
     An explicit ``vmin=``/``vmax=`` wins on its own side, and the label says
     when any side was clipped.
     """
-    from vaft.plot.color_limits import (
-        robust_limits,
-        robust_range_note,
-        symmetric_limits,
-        symmetric_range_note,
-    )
+    from vaft.plot.color_limits import robust_limits, symmetric_limits
 
     given = _explicit_colour_limits(options)
     if given["vmin"] is not None and given["vmax"] is not None:
@@ -8198,8 +8214,10 @@ def _camera_colour_scale(
             f"the explicit {'vmin' if given['vmin'] is not None else 'vmax'}={vmin if given['vmin'] is not None else vmax!r} "
             f"leaves no range against the default {'vmax' if given['vmin'] is not None else 'vmin'}; pass both"
         )
-    note = symmetric_range_note() if symmetric else robust_range_note()
-    return vmin, vmax, f"{label} ({note})"
+    note = _camera_range_note(given, symmetric=symmetric)
+    # The signed one-sided note overflows the default colour bar on one line.
+    separator = "\n" if symmetric and (given["vmin"] is not None or given["vmax"] is not None) else " "
+    return vmin, vmax, f"{label}{separator}({note})"
 
 
 def _field_line_layers(
@@ -8361,7 +8379,7 @@ def _build_camera_visible_animation_frames(ods: Any, **options: Any) -> ImageSeq
     # One scale over the sequence by the single-frame rule: the widest of
     # the frames' robust ranges, so no frame's hot pixels set it (#2533).
     # An explicit vmin=/vmax= wins on its own side.
-    from vaft.plot.color_limits import robust_limits, robust_range_note
+    from vaft.plot.color_limits import robust_limits
 
     ranges = [r for r in (robust_limits(frame) for frame in frames) if r[0] is not None]
     explicit = _explicit_colour_limits(options)
@@ -8371,7 +8389,7 @@ def _build_camera_visible_animation_frames(ods: Any, **options: Any) -> ImageSeq
         vmin = min(low for low, _ in ranges)
         vmax = max(high for _, high in ranges)
         if explicit["vmin"] is None or explicit["vmax"] is None:
-            value_label += f" ({robust_range_note()}, widest frame)"
+            value_label += f" ({_camera_range_note(explicit)}, widest frame)"
     if explicit["vmin"] is not None:
         vmin = float(explicit["vmin"])
     if explicit["vmax"] is not None:

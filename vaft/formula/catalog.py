@@ -91,7 +91,7 @@ __all__ = [
 _CATALOG_ORDER = _IMPORT_ORDER + tuple(_CATALOG_ONLY_SUBMODULES)
 CATEGORIES: tuple[str, ...] = tuple(key for key in _CATALOG_ORDER if key != "constants")
 
-SCHEMA_VERSION = 6  # +reduction, +semantics, +uncertainty propagation
+SCHEMA_VERSION = 7  # +parsed unit_spec per parameter and return
 _GENERATOR = "python -m vaft.formula.catalog --output docs/_data/formula_catalog.yml"
 
 #: A displayed equation of the description, ``$$...$$``, possibly over several lines.
@@ -343,6 +343,8 @@ class FormulaSpec:
 
     def as_dict(self) -> dict:
         """The snapshot row: plain scalars and lists, Sphinx roles stripped."""
+        from .units import _snapshot_unit
+
         return {
             "id": self.qualname,
             "name": self.name,
@@ -356,6 +358,7 @@ class FormulaSpec:
                     "name": item.name,
                     "type": item.type,
                     "unit": item.unit,
+                    "unit_spec": _snapshot_unit(item.unit, description=item.description),
                     "description": strip_roles(item.description),
                 }
                 for item in self.parameters
@@ -365,6 +368,7 @@ class FormulaSpec:
                     "name": ret.name,
                     "type": ret.type,
                     "unit": ret.unit,
+                    "unit_spec": _snapshot_unit(ret.unit, description=ret.description, return_type=ret.type),
                     "description": strip_roles(ret.description),
                 }
                 for ret in self.returns

@@ -8,9 +8,11 @@ import sys
 import numpy as np
 import pytest
 
+from vaft.formula.constants import AMU
 from vaft.formula.units import (
     IncompatibleUnitsError,
     UnknownUnitError,
+    _snapshot_unit,
     convert_unit,
     parse_unit,
     unit_conversion_factor,
@@ -21,6 +23,7 @@ from vaft.formula.units import (
     ("A", "MA", 1e-6),
     ("MA", "kA", 1e3),
     ("W", "MW", 1e-6),
+    ("MW", "W", 1e6),
     ("T", "G", 1e4),
     ("keV", "J", 1e3 * 1.602176634e-19),
     ("eV", "keV", 1e-3),
@@ -30,6 +33,10 @@ from vaft.formula.units import (
     ("ms", "s", 1e-3),
     ("deg", "rad", math.pi / 180),
     ("% m T/MA", "m T/A", 1e-8),
+    ("Hz", "1/s", 1.0),
+    ("N", "kg m s^-2", 1.0),
+    ("S m^-1", "1/Ohm m", 1.0),
+    ("u", "kg", 1.66053906660e-27),
 ])
 def test_engineering_unit_factors(source, target, factor):
     assert unit_conversion_factor(source, target) == pytest.approx(factor, rel=1e-15)
@@ -40,6 +47,28 @@ def test_a_compound_tag_keeps_its_dimension():
     spec = parse_unit("% m T/MA")
     assert spec.scale == pytest.approx(1e-8)
     assert spec.dimensions == parse_unit("T m/A").dimensions
+
+
+@pytest.mark.parametrize("tag", [None, "", "varies", "any", "a.u.", "Wb or Wb/rad", "kg or u", "N/time"])
+def test_unresolved_snapshot_tags_have_no_spec(tag):
+    assert _snapshot_unit(tag) is None
+
+
+def test_component_tags_override_an_apparently_uniform_tuple_type():
+    pair = "tuple of (float, float)"
+    assert _snapshot_unit("s", description="Distance [m] and time.", return_type=pair) is None
+    angles = _snapshot_unit("rad", description="Two angles in [0, pi].", return_type=pair)
+    assert angles["si"] == "1 rad"
+
+
+def test_snapshot_keeps_the_angle_and_round_trips_the_scale():
+    flux = _snapshot_unit("Wb/rad")
+    assert flux["angle"] == -1
+    assert flux["si"] == "1 m^2 kg s^-2 A^-1 rad^-1"
+    assert _snapshot_unit("u")["scale"] == AMU
+    for tag in ("u", "eV", "keV", "deg", "%"):
+        spec = _snapshot_unit(tag)
+        assert float(spec["si"].split()[0]) == spec["scale"] == parse_unit(tag).scale
 
 
 @pytest.mark.parametrize("source, target", [("A", "T"), ("m^-3", "m^-2"), ("MW", "MJ"), ("-", "m")])

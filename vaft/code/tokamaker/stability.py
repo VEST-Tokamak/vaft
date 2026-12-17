@@ -196,6 +196,8 @@ def run_tokamaker_vertical_stability(
     eig_file = None
     stats: dict[str, Any] = {}
     gfile = None
+    digest = None
+    gs_converged = False
 
     mygs = oft.TokaMaker(env)
     try:
@@ -211,9 +213,10 @@ def run_tokamaker_vertical_stability(
             config.init_kappa, config.init_delta,
         )
         mygs.solve()
+        gs_converged = True
         stats = dict(mygs.get_stats())
         stats.update(_wall_check(mygs, inputs.geometry["limiter"]))
-        _save_eqdsk(mygs, gpath, config, f"# {shot} {ctime}ms")
+        digest = _save_eqdsk(mygs, gpath, config, f"# {shot} {ctime}ms")
         gfile = gpath
 
         eig_vals, eig_vecs = mygs.eig_td(
@@ -230,8 +233,8 @@ def run_tokamaker_vertical_stability(
     except Exception as exc:
         error = str(exc)
         _log.warning(
-            "TokaMaker vertical-stability solve failed for shot %s @ %s ms: %s",
-            shot, ctime, exc,
+            "TokaMaker vertical-stability %s failed for shot %s @ %s ms: %s",
+            "post-solve" if gs_converged else "solve", shot, ctime, exc,
         )
     finally:
         try:
@@ -247,13 +250,19 @@ def run_tokamaker_vertical_stability(
         "targets": dict(inputs.targets),
         "vsc_coil": config.vsc_coil,
         "stats": stats,
+        "gfile": gfile.name if gfile else None,
+        "eqdsk_validate_lcfs": config.eqdsk_validate_lcfs,
+        "gs_converged": gs_converged,
         "converged": returncode == 0,
     }
+    if digest is not None:
+        payload["gfile_sha256"] = digest
     if error:
         payload["error"] = error
     stats_file = _update_sidecar(inputs.workdir, "vertical", payload)
 
     scalars: dict[str, Any] = dict(stats)
+    scalars["gs_converged"] = gs_converged
     if gamma is not None:
         scalars["gamma_s"] = gamma
         scalars["stable"] = gamma <= 0.0
