@@ -325,8 +325,8 @@ BUDGET_EXCEPTIONS: dict[str, tuple[int, str]] = {
         (
             "the vaft.plot gallery: its stored figures are the evidence "
             "test/test_notebook_outputs.py requires and have been lost three times; "
-            "raised from 4.2 MB when a full re-execution (#2670) refreshed outputs "
-            "develop had left stale"
+            "the gallery measured 4,242,812 bytes with 52 PNGs "
+            "as verified on 2026-12-17 (#2670)"
         ),
     ),
 }

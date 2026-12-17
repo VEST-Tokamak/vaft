@@ -131,7 +131,7 @@ def verify_table(directory: Path, case: dict[str, Any]) -> dict[str, Any]:
     domain = tuple(float(recorded[name]) for name in ("rleft", "rright", "zbotto", "ztop"))
     if grid != tuple(case["grid"]):
         raise ValueError(f"{directory}: table is {grid[0]}x{grid[1]}, case declares {case['grid']}")
-    if not np.allclose(domain, case["domain"], atol=1e-9):
+    if not np.allclose(domain, case["domain"], rtol=0, atol=1e-9):
         raise ValueError(f"{directory}: table box is {domain}, case declares {case['domain']}")
     expected = f"ec{grid[0]}{grid[1]}.ddd"
     if not (directory / expected).is_file():
@@ -182,7 +182,8 @@ def stage_case(directory: Path, *, root: Path, name: str, envelope: Any) -> Path
             continue
         (staged / path.name).symlink_to(path.resolve())
     for name_ in EFIT_ONLY_INPUTS:
-        (staged / name_).symlink_to(Path(data_path(f"efit/{name_}")).resolve())
+        if not (staged / name_).is_file():
+            (staged / name_).symlink_to(Path(data_path(f"efit/{name_}")).resolve())
 
     manifest = json.loads((directory / "efund_table_manifest.json").read_text(encoding="utf-8"))
     from vaft.code.efit.efund import EFUNDConfig
@@ -208,7 +209,11 @@ def cell_size(case: dict[str, Any]) -> tuple[float, float]:
     return ((rright - rleft) / (nw - 1) * 1e3, (ztop - zbotto) / (nh - 1) * 1e3)
 
 
-def prepare_shot(shot: int, product: Path, *, workdir: Path, tables: str, tstep: float, average_window: float):
+def prepare_shot(
+    shot: int, product: Path, *, workdir: Path, tables: str, tstep: float,
+    average_window: float, requested_ms: Sequence[int] | None = None,
+    diagnostics: Path | None = None, eddy_manifest: Path | None = None,
+):
     """Constraints for one shot against one table directory.
 
     Rebuilt per case rather than once per shot: the table directory is written
@@ -225,21 +230,39 @@ def prepare_shot(shot: int, product: Path, *, workdir: Path, tables: str, tstep:
         "generate_constraints_ods_wrapper",
     )
 
-    ods = load_product(product)
-    times, window = wrapper._select_times(ods, "auto", tstep, None, None)
+    if diagnostics is None:
+        source = load_product(product)
+    else:
+        source, _ = wrapper.compose_stage_products(
+            diagnostics=diagnostics, eddy=product, eddy_manifest=eddy_manifest,
+        )
+    times, window = wrapper._select_times(source, "auto", tstep, None, None)
     times = np.asarray(times, dtype=float)
+    if diagnostics is not None:
+        times, _ = wrapper._drop_vacuum_times(source, times, average_window=average_window)
 
-    source = copy.deepcopy(ods)
     if "equilibrium" in source:
         del source["equilibrium"]
-    source["equilibrium.time"] = times
+    if diagnostics is None:
+        source["equilibrium.time"] = times
+        source, _ = quality_gate(source, window=(float(times[0]), float(times[-1])))
 
-    gated, _ = quality_gate(source, window=(float(times[0]), float(times[-1])))
-    decisions = decide_efit_channels(gated, times, nbprobe=efit_probe_count(gated))
+    if requested_ms is not None:
+        selected = np.isin(np.rint(times * 1000).astype(int), requested_ms)
+        if np.count_nonzero(selected) != len(requested_ms):
+            raise ValueError(f"shot {shot}: requested times {requested_ms} are outside the reconstruction window")
+        times = times[selected]
+    source["equilibrium.time"] = times
+    recovery = None
+    if diagnostics is None:
+        decisions = decide_efit_channels(source, times, nbprobe=efit_probe_count(source))
+    else:
+        decisions = wrapper._decisions_for(source, times, require_assessment=True)
+        recovery = wrapper._recovery_for(1, source, efit_probe_count(source), shot=shot)
 
     workdir.mkdir(parents=True, exist_ok=True)
     generate_constraints_ods(
-        gated,
+        source,
         shot,
         str(workdir),
         tables,
@@ -247,9 +270,14 @@ def prepare_shot(shot: int, product: Path, *, workdir: Path, tables: str, tstep:
         list(baseline.DEFAULT_UNCERTAINTY),
         list(baseline.DEFAULT_WEIGHTING),
         decisions=decisions,
+        recovery=recovery,
         average_window=average_window,
     )
-    return gated, times, window, baseline
+    if diagnostics is not None:
+        from omas import load_omas_json
+
+        source = load_omas_json(str(workdir / f"{shot}_constraints.json"), consistency_check=False)
+    return source, times, window, baseline
 
 
 def run_case(
@@ -261,6 +289,7 @@ def run_case(
     efit: str,
     grid: Sequence[int],
     baseline,
+    keep_result: bool = False,
 ) -> dict[str, Any]:
     """One case, one whole discharge."""
     from vaft.code.efit.config import routine_scientific_config
@@ -300,7 +329,10 @@ def run_case(
         by_time[int(round(float(record.time_ms)))] = {"jflag": int(record.jflag), **scalars}
     for record in slices:
         record["afile"] = by_time.get(int(record["time_ms"]))
-    return {"seconds": seconds, "returncode": result.returncode, "slices": slices}
+    run = {"seconds": seconds, "returncode": result.returncode, "slices": slices}
+    if keep_result:
+        run["result"] = result
+    return run
 
 
 def outcome(record: dict[str, Any]) -> str:
