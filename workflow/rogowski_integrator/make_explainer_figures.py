@@ -62,8 +62,8 @@ def signal_chain(path: Path) -> None:
     ax.axis("off")
     _box(ax, 0.1, 1.9, 1.9, 0.8, "Inner Rogowski", "outputs dI/dt", GRAY)
     _box(ax, 3.0, 3.6, 2.4, 0.8, "Fast DAQ (275)", "2 MHz, raw dI/dt", TEAL)
-    _box(ax, 6.6, 3.6, 2.6, 0.8, "Digital integral", "exact except at rails", TEAL)
-    _box(ax, 3.0, 0.2, 2.4, 0.8, "Analog integrator", "leaks, limits spikes", CORAL)
+    _box(ax, 6.6, 3.6, 2.6, 0.8, "Digital integral", "limited by clipping in 275", TEAL)
+    _box(ax, 3.0, 0.2, 2.4, 0.8, "Analog integrator", "response under test", CORAL)
     _box(ax, 6.6, 0.2, 2.6, 0.8, "Slow DAQ (109)", "25 kHz, Ip directly", CORAL)
     arrow = {"arrowstyle": "->", "color": GRAY, "lw": 0.9}
     ax.plot([2.0, 2.5, 2.5], [2.3, 2.3, 4.0], color=GRAY, lw=0.9)
@@ -89,7 +89,7 @@ def signal_chain(path: Path) -> None:
     ax.text(
         6.3,
         1.27,
-        "area beyond the rails:\nnot in 275, partly lost in 109",
+        "275 clips at the rails.\nHow 109 responds to bursts is uncertain.",
         fontsize=8.5,
         color=CORAL,
         ha="left",
