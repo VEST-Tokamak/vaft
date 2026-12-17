@@ -70,10 +70,13 @@ def parse_stats_sidecar(path: Path) -> dict[str, Any]:
             scalars[key] = stats[key]
     for key in ("converged", "free_boundary", "profile_mode", "source_profiles", "shape_refinement", "shape_constraints_cleared", "coil_currents_A", "targets", "f0", "cocos",
                 "o_point", "diverted", "lim_point", "active_x_point", "native_active_x_points_m",
-                "native_x_flux_tolerance_fraction", "native_x_points_reason", "native_all_x_points",
+                "gs_converged", "native_x_flux_tolerance_fraction", "native_x_points_reason", "native_all_x_points",
                 "lcfs_inside_wall", "lcfs_wall_excursion_m",
                 "vessel_currents_A", "vessel_current_total_A", "error", "shot", "time_s"):
         if key in payload:
+            # Frozen gs_converged records only the native solve outcome (null if
+            # skipped, false if it raised, true if it returned), regardless of
+            # later checks. Older sidecars leave it absent.
             scalars[key] = payload[key]
     return scalars
 
