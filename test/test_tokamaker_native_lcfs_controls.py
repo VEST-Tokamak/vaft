@@ -2,6 +2,7 @@
 
 VAFT_RUN_OFT_LCFS=1 python -B -m pytest -qs test/test_tokamaker_native_lcfs_controls.py
 Each solve requires OFT installed in the interpreter used with python -I.
+Add --runxfail to see the original endpoint assertion in the isolated solve.
 
 On the local OFT 26.9 build, a +0.007 Wb/rad shift gave zero LCFS PPRIME
 and FFPRIM despite nonzero native derivatives at exactly psi_n=1. The
@@ -10,16 +11,20 @@ can vary by build and platform. The COCOS 2 sign checks describe OFT's
 export of this fixture.
 """
 
+import json
 import math
 import os
 from pathlib import Path
 import subprocess
 import sys
+import traceback
 
 import pytest
 
 ENABLED = os.environ.get("VAFT_RUN_OFT_LCFS") == "1"
-SUCCESS = "OFT LCFS export checks passed"
+SHIFT_CASE = "constant-linterp+0.007"
+RESULT = "OFT LCFS result "
+SUCCESS = "OFT LCFS export checks completed"
 MU0 = 4e-7 * math.pi
 N = 65
 # Integrate (R + 1/R)/mu0 over psi = 1/32 - (R² - 1)²/8 - Z²/2 >= 0.
@@ -35,7 +40,42 @@ FILE_RTOL = 2**-24 + 5e-9
 GAUGE_ATOL = 2e-9
 
 
-def _check_export(case):
+class ShiftedLCFSDoubleZero(Exception):
+    """VAFT #2685 reproduction with both shifted LCFS derivatives lost."""
+
+
+def _verified_case(case, version):
+    return case == SHIFT_CASE and version == "26.9"
+
+
+def _check_derivatives(raw, pp, ffp, *, case, version, shifted, runxfail=False):
+    import numpy as np
+
+    if case == SHIFT_CASE:
+        assert raw["pprime"].shape == raw["ffprim"].shape == pp.shape == ffp.shape == (N,)
+        np.testing.assert_allclose(
+            [raw["pprime"][:-1], raw["ffprim"][:-1]], [-pp[:-1], -ffp[:-1]],
+            rtol=FILE_RTOL, atol=0, equal_nan=False,
+        )
+
+    # OFT COCOS 2 reverses native flux and its derivatives, preserving Ip.
+    try:
+        np.testing.assert_allclose(
+            [raw["pprime"][-2:], raw["ffprim"][-2:]], [-pp[-2:], -ffp[-2:]],
+            rtol=FILE_RTOL, atol=0, equal_nan=False,
+        )
+    except AssertionError:
+        if not (shifted and _verified_case(case, version) and not runxfail
+                and raw["pprime"][-1] == raw["ffprim"][-1] == 0.0
+                and math.isfinite(pp[-1]) and pp[-1] != 0.0
+                and math.isfinite(ffp[-1]) and ffp[-1] != 0.0):
+            raise
+        traceback.print_exc()  # Retain the numerical failure in oft.log.
+        return "double-zero"
+    return "pass"
+
+
+def _check_export(case, *, runxfail=False):
     try:
         import OpenFUSIONToolkit as oft
         from OpenFUSIONToolkit.TokaMaker import TokaMaker, meshing
@@ -52,6 +92,7 @@ def _check_export(case):
 
     version = getattr(oft, "__version__", "unknown")
     print(f"OFT {version} {case}")
+    original_case = case
     truncation = case == "taper-ffprime-trunc"
     if truncation:
         case = "taper-ffprime"
@@ -155,7 +196,7 @@ def _check_export(case):
 
     if truncation:
         _check_truncation(exports, grid)
-        return
+        return version, "pass"
 
     if offset:
         assert 0 < its <= gs.settings.maxits
@@ -188,11 +229,11 @@ def _check_export(case):
             np.testing.assert_allclose(ffp[-2:], [1.0, edge], rtol=1e-12, atol=0)
             assert math.isclose(raw["ip"], IP_A, rel_tol=MESH_RTOL), (raw["ip"], IP_A)
 
-        # OFT COCOS 2 reverses native flux and its derivatives, preserving Ip.
-        np.testing.assert_allclose(
-            [raw["pprime"][-2:], raw["ffprim"][-2:]], [-pp[-2:], -ffp[-2:]],
-            rtol=FILE_RTOL, atol=0, equal_nan=False,
+        outcome = _check_derivatives(
+            raw, pp, ffp, case=original_case, version=version,
+            shifted=state is not before, runxfail=runxfail,
         )
+    return version, outcome
 
 
 def _enclosed_current(g, order):
@@ -310,14 +351,71 @@ def _check_truncation(exports, grid):
     ), currents
 
 
+def _child_result(case, returncode, output):
+    # A Fortran STOP can return zero before the checks complete.
+    lines = output.splitlines()
+    results = [line for line in lines if line.startswith(RESULT)]
+    if (returncode != 0 or len(results) != 1 or lines[-2:] != [results[0], SUCCESS]
+            or lines.count(SUCCESS) != 1):
+        pytest.fail(f"OFT checks failed or incomplete (exit {returncode})\n{output}")
+    payload = json.loads(results[0][len(RESULT):])
+    if not isinstance(payload, list) or len(payload) != 3 or payload[0] != case:
+        pytest.fail(f"Unexpected OFT result for {case}\n{output}")
+    _, version, outcome = payload
+    verified = _verified_case(case, version)
+    if outcome != "pass" and not (verified and outcome == "double-zero"):
+        pytest.fail(f"Unexpected OFT outcome for {case}\n{output}")
+    return verified, outcome
+
+
+def test_lcfs_signature():
+    import numpy as np
+
+    pp, ffp = np.full(N, 1 / MU0), np.ones(N)
+    raw = {"pprime": -pp, "ffprim": -ffp}
+    options = {"case": SHIFT_CASE, "version": "26.9", "shifted": True}
+    assert _check_derivatives(raw, pp, ffp, **options) == "pass"
+    raw["pprime"][-1] = raw["ffprim"][-1] = 0.0
+    assert _check_derivatives(raw, pp, ffp, **options) == "double-zero"
+
+    for change in (
+        {"case": "constant-linterp+0.005"}, {"version": "26.9.dev1"},
+        {"version": "unknown"}, {"shifted": False}, {"runxfail": True},
+    ):
+        with pytest.raises(AssertionError):
+            _check_derivatives(raw, pp, ffp, **(options | change))
+    for field, native in (("pprime", pp), ("ffprim", ffp)):
+        for sample, index, value in (
+            (raw[field], -1, 1e-30), (raw[field], 0, 0.0),
+            (raw[field], N - 2, 0.0), (native, -1, 0.0),
+        ):
+            previous = sample[index]
+            sample[index] = value
+            with pytest.raises(AssertionError):
+                _check_derivatives(raw, pp, ffp, **options)
+            sample[index] = previous
+
+
+def test_lcfs_child_result():
+    record = RESULT + json.dumps([SHIFT_CASE, "26.9", "double-zero"]) + "\n"
+    complete = record + SUCCESS + "\n"
+    assert _child_result(SHIFT_CASE, 0, complete) == (True, "double-zero")
+    assert _child_result(SHIFT_CASE, 0, complete.replace("double-zero", "pass")) == (True, "pass")
+    for code, output in ((0, record), (0, SUCCESS), (0, record + complete),
+                         (0, complete + "STOP\n"), (1, complete), (-11, complete),
+                         (0, complete.replace("26.9", "27.0"))):
+        with pytest.raises(pytest.fail.Exception):
+            _child_result(SHIFT_CASE, code, output)
+
+
 @pytest.mark.slow
 @pytest.mark.skipif(not ENABLED, reason="Set VAFT_RUN_OFT_LCFS=1 to run native OFT solves")
 @pytest.mark.parametrize("case", [
     "flat", "constant-linterp", "taper-ffprime",
-    "constant-linterp+0.005", "constant-linterp+0.007", "constant-linterp+0.012",
+    "constant-linterp+0.005", SHIFT_CASE, "constant-linterp+0.012",
     "taper-ffprime-trunc",
 ])
-def test_native_lcfs_export(tmp_path, case):
+def test_native_lcfs_export(tmp_path, case, request):
     env = os.environ.copy()
     for name in (
         "OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS",
@@ -328,6 +426,8 @@ def test_native_lcfs_export(tmp_path, case):
         sys.executable, "-I", "-B", "-u", "-X", "faulthandler",
         str(Path(__file__).resolve()), case,
     ]
+    if request.config.getoption("runxfail"):
+        command.append("--runxfail")
     try:
         result = subprocess.run(
             command, cwd=tmp_path, env=env, timeout=120,
@@ -338,12 +438,19 @@ def test_native_lcfs_export(tmp_path, case):
         pytest.fail(f"OFT timed out after {exc.timeout} s\n{output}")
     output = result.stdout.decode(errors="replace")
     (tmp_path / "oft.log").write_text(output, encoding="utf-8")
-    # A Fortran STOP can return zero before the checks complete.
-    if result.returncode != 0 or SUCCESS not in output.splitlines():
-        pytest.fail(f"OFT checks failed or incomplete (exit {result.returncode})\n{output}")
+    verified, outcome = _child_result(case, result.returncode, output)
     print(output)
+    if verified:
+        # Mark a clean solve too, so a fix on this build is a strict XPASS.
+        request.node.add_marker(pytest.mark.xfail(
+            strict=True, raises=ShiftedLCFSDoubleZero,
+            reason="#2685 OFT 26.9 exports zero shifted LCFS PPRIME and FFPRIM at +0.007",
+        ))
+        if outcome == "double-zero":
+            raise ShiftedLCFSDoubleZero(output)
 
 
 if __name__ == "__main__" and ENABLED:
-    _check_export(sys.argv[1])
+    version, outcome = _check_export(sys.argv[1], runxfail="--runxfail" in sys.argv[2:])
+    print(RESULT + json.dumps([sys.argv[1], version, outcome]))
     print(SUCCESS)
