@@ -31,6 +31,8 @@ edge comes from a registry that already owns the fact, and records which:
   docstrings -- the quantities a function consumes and produces, in the vocabulary;
 * :mod:`vaft.validation.orderings` -- the physical models' approximation
   contracts, the ordering quantities they assume and the kernels computing them;
+* :mod:`vaft.validation.model_contracts` -- the contracts each adapter mode
+  uses, their roles and any parts of the formalism they leave uncovered;
 * :mod:`vaft.formula.boundaries` -- published and derived operational
   boundaries and design guidelines, the quantity each bounds, its inputs, and
   the domain its source established it on (machine class, ranges, assumptions).
@@ -77,7 +79,7 @@ KINDS = {
     "ids": "an IMAS IDS",
     "dd_path": "a Data Dictionary path",
     "validation": "a named validation check",
-    "convention": "a COCOS convention",
+    "convention": "a COCOS or toroidal Fourier convention",
     "model": "a physical model's approximation contract: the orderings it assumes",
     "ordering_quantity": "a dimensionless ordering quantity a model's validity is judged by",
     "boundary": "a published or derived operational boundary or guideline, with the domain it was established on",
@@ -97,7 +99,7 @@ RELATIONS = {
     "reads": "a plot or a data routine reads a Data Dictionary path",
     "assessed_by": "a concept is assessed by a named validation check",
     "provided_by": "a check or an ordering quantity is computed by a VAFT function",
-    "uses_convention": "a code or data format uses a COCOS convention",
+    "uses_convention": "a code, data format or function uses a COCOS or toroidal Fourier convention",
     "implemented_by": "an external code is integrated through a VAFT adapter",
     "produces": "an external code's result is mapped into an IDS; a formula or process computes a quantity",
     "consumes": "a formula, process or boundary takes a quantity as input",
@@ -106,7 +108,8 @@ RELATIONS = {
     "approximates": "a proxy estimates a quantity under its own assumptions; never identity",
     "applies": "a data routine evaluates a formula on inputs it selects from data",
     "constrained_by": "a reconstruction code fits or imposes a measured Data Dictionary path as a constraint",
-    "assumes": "a physical model is valid only where an ordering quantity is small or large",
+    "uses_contract": "a code uses a model contract only in the adapter modes and roles listed on this edge",
+    "assumes": "a physical model requires an ordering quantity to be small or large",
     "illustrated_by": "a code, or one capability of it, is explained by a canonical diagram in a reviewed role",
     "plottable_by": "a canonical plot can draw what a code, or one capability of it, is given or mapped into, in a "
                     "reviewed role: compatibility, never a rendered run or a validation",
@@ -218,7 +221,8 @@ class _Graph:
                 node["facets"].setdefault(key, value)
         return node
 
-    def edge(self, source: str, target: str, kind: str, origin: str, reference: Optional[dict] = None) -> None:
+    def edge(self, source: str, target: str, kind: str, origin: str, reference: Optional[dict] = None,
+             *, use: Optional[dict] = None) -> None:
         if kind not in RELATIONS:
             raise OntologyError(f"unknown relation {kind!r}")
         for end in (source, target):
@@ -230,6 +234,8 @@ class _Graph:
             edge["origins"].append(origin)
         if reference is not None:
             edge.setdefault("references", []).append(reference)
+        if use is not None:
+            edge.setdefault("uses", []).append(use)
 
     def miss(self, term: str, origin: str, context: str) -> None:
         row = self.unresolved.setdefault((term, origin), {"term": term, "origin": origin, "contexts": []})
@@ -445,12 +451,15 @@ def _measurements(graph: _Graph) -> None:
 
 
 def _validation(graph: _Graph) -> None:
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
     from vaft.validation.registry import CHECKS
 
     origin = "vaft.validation.registry"
     for key, spec in sorted(CHECKS.items()):
         check_id = f"validation:{key}"
-        graph.node(check_id, "validation", key, origin, category=spec.category, unit=spec.unit,
+        # The axis describes what the check assesses, independent of any run's outcome.
+        axis = CHECK_AXES.get(key, CATEGORY_AXES[spec.category])
+        graph.node(check_id, "validation", key, origin, category=spec.category, unit=spec.unit, axis=axis,
                    method=spec.method, measure=spec.measure,
                    tolerance=list(spec.tolerance) if spec.tolerance else None)
         graph.edge(check_id, _api(graph, spec.provider, origin, "validation provider"), "provided_by", origin)
@@ -492,6 +501,21 @@ def _conventions(graph: _Graph) -> None:
         convention_id = f"convention:cocos_{convention.cocos}"
         graph.node(convention_id, "convention", f"COCOS {convention.cocos}", origin)
         graph.edge(node_id, convention_id, "uses_convention", origin)
+
+
+def _fourier_conventions(graph: _Graph) -> None:
+    """Link each Fourier kernel to its declared toroidal convention."""
+    from vaft.data import fourier
+
+    origin = "vaft.data.fourier"
+    for name, convention in sorted(fourier.CONVENTIONS.items()):
+        node_id = f"convention:fourier_{name}"
+        graph.node(node_id, "convention", name.replace("_", " "), origin, family="toroidal Fourier",
+                   kernel_sign=convention.kernel_sign, coefficient_scale=convention.coefficient_scale,
+                   toroidal_angle=convention.toroidal_angle, phase_origin=convention.phase_origin,
+                   poloidal_angle=convention.poloidal_angle)
+        if convention.source:
+            graph.edge(_api(graph, convention.source, origin, "Fourier kernel"), node_id, "uses_convention", origin)
 
 
 def _external_codes(graph: _Graph) -> None:
@@ -822,7 +846,7 @@ def _boundaries(graph: _Graph) -> None:
     """Operational boundaries and guidelines: what each bounds, from what, and where it holds.
 
     A boundary quantity reaches the vocabulary only through the ``concept`` it
-    declares (#2163), never through its name: ``concept=None`` is a statement
+    declares, never through its name: ``concept=None`` is a statement
     (|I_p| in MA is a magnitude, not the signed ``plasma_current``), so such a
     quantity gets no edge and is listed on the boundary as ``unlinked``.
     """
@@ -888,6 +912,44 @@ def _orderings(graph: _Graph) -> None:
             graph.edge(node_id, target, "assumes", origin)
 
 
+def _model_contracts(graph: _Graph) -> None:
+    """Link codes to models by adapter mode and role, without evaluating a run."""
+    from vaft.validation.model_contracts import ADAPTER_MODES
+
+    origin = "vaft.validation.model_contracts"
+    mapped: dict[str, list[str]] = {}
+    unmapped: dict[str, set[str]] = {}
+    for mode in ADAPTER_MODES:
+        code_id = _code_node(graph, mode.adapter, origin)
+        uses, reasons = mode.contracts()
+        for use in uses:
+            target = f"model:{use.contract}"
+            if target not in graph.nodes:
+                raise OntologyError(f"adapter mode {mode.key} names contract {use.contract}, which is no model")
+            graph.edge(code_id, target, "uses_contract", origin, use={"mode": mode.mode, "role": use.role})
+            mapped.setdefault(code_id, []).append(f"{mode.mode}: {use.contract} ({use.role})")
+        # A reduced model can inherit a contract and still have an uncovered closure.
+        for reason in reasons:
+            unmapped.setdefault(code_id, set()).add(f"{mode.mode}: {reason}")
+    for code_id, rows in mapped.items():
+        graph.nodes[code_id]["facets"]["contract_modes"] = sorted(rows)
+    for code_id, reasons in unmapped.items():
+        graph.nodes[code_id]["facets"]["unmapped_modes"] = sorted(reasons)
+
+
+def _adapter_formalism_files() -> list[Path]:
+    """Track the builders behind the public adapter exports used by ADAPTER_MODES."""
+    import inspect
+
+    from vaft.code.formalism import PlasmaFormalism
+    from vaft.code.gacode import cgyro, neo, tglf
+    from vaft.code.gacode._formalism import tglf_surrogate_plasma_formalism
+
+    sources = (PlasmaFormalism, cgyro.plasma_formalism, neo.plasma_formalism,
+               tglf.plasma_formalism, tglf_surrogate_plasma_formalism)
+    return [Path(inspect.getfile(source)).resolve() for source in sources]
+
+
 def _ambiguous_aliases(graph: _Graph) -> None:
     """An alias that identifies two different subjects identifies nothing; drop and audit it.
 
@@ -946,23 +1008,30 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
     _semantics(graph)
     _data_routines(graph)
     _orderings(graph)
+    _model_contracts(graph)
     _boundaries(graph)
+    _fourier_conventions(graph)
     _ambiguous_aliases(graph)
     _views(graph)
 
     import vaft.data.cocos as cocos_module
+    import vaft.data.fourier as fourier_module
     import vaft.formula._taxonomy as reduction_module
     import vaft.formula.boundaries as boundaries_module
     import vaft.plot.taxonomy as taxonomy_module
+    import vaft.validation.credibility as credibility_module
     import vaft.validation.orderings as orderings_module
     import vaft.validation.registry as validation_module
 
     files = [
         Path(__file__).resolve(), Path(taxonomy_module.__file__).resolve(),
         Path(validation_module.__file__).resolve(), Path(cocos_module.__file__).resolve(),
+        Path(credibility_module.__file__).resolve(),
+        Path(fourier_module.__file__).resolve(),
         _ROOT / "vaft" / "machine_mapping" / "vest.yaml", _ROOT / "vaft" / "_ecosystem.py",
         _ROOT / "vaft" / "plot" / "registry.py", _ROOT / "vaft" / "plot" / "backend" / "dd.py",
         Path(reduction_module.__file__).resolve(), Path(orderings_module.__file__).resolve(),
+        _ROOT / "vaft" / "validation" / "model_contracts.py", *_adapter_formalism_files(),
         Path(boundaries_module.__file__).resolve(), _ROOT / "vaft" / "diagram" / "__init__.py",
         _ROOT / "vaft" / "diagram" / "docs_catalog.py", *sorted(read_by_references),
     ]
@@ -975,6 +1044,8 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         edge["origins"] = sorted(edge["origins"])
         if "references" in edge:
             edge["references"] = sorted(edge["references"], key=lambda r: (r["role"], r["scope"], r["evidence"]))
+        if "uses" in edge:
+            edge["uses"].sort(key=lambda use: (use["mode"], use["role"]))
     unresolved = sorted(graph.unresolved.values(), key=lambda r: (r["origin"], r["term"]))
     snapshot: dict = {
         "schema_version": SCHEMA_VERSION,

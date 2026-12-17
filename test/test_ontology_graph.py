@@ -211,18 +211,65 @@ def test_dd_paths_are_canonical_and_carry_the_dd_resolvers_metadata(snapshot):
 
 def test_validation_and_conventions_come_from_their_registries(snapshot):
     from vaft.data import cocos
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
     from vaft.validation.registry import CHECKS
 
     nodes = _nodes(snapshot)
     provided = _edges(snapshot, "provided_by")
+    assert {n["id"] for n in nodes.values() if n["kind"] == "validation"} == {f"validation:{key}" for key in CHECKS}
     for key, spec in CHECKS.items():
-        assert (f"validation:{key}", f"api:{spec.provider}") in provided
+        check_id = f"validation:{key}"
+        facets = nodes[check_id]["facets"]
+        assert facets["category"] == spec.category
+        assert facets["axis"] == CHECK_AXES.get(key, CATEGORY_AXES[spec.category]), key
+        assert {"result", "status"}.isdisjoint(facets), key
+        assert (check_id, f"api:{spec.provider}") in provided
     assert ("concept:plasma_current", "validation:diagnostic_fit.ip") in _edges(snapshot, "assessed_by")
     conventions = _edges(snapshot, "uses_convention")
     for name in cocos.known_codes():
         number = cocos.convention_for(name).cocos
         source = f"data_format:{name}" if f"data_format:{name}" in nodes else f"code:{name}"
         assert ((source, f"convention:cocos_{number}") in conventions) == (number is not None), name
+
+
+def test_transformation_checks_override_the_verification_axis(snapshot):
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
+
+    nodes = _nodes(snapshot)
+    provided = _edges(snapshot, "provided_by")
+    for key, provider in (
+        ("verification.cocos_transform_invariants", "api:vaft.validation.cocos.check_cocos_transform"),
+        ("verification.harmonic_phase_convention", "api:vaft.validation.perturbation_phase.phase_convention_verdict"),
+    ):
+        assert CHECK_AXES[key] == "transformation" != CATEGORY_AXES["verification"]
+        assert nodes[f"validation:{key}"]["facets"]["axis"] == "transformation"
+        assert (f"validation:{key}", provider) in provided
+
+
+def test_fourier_kernels_use_their_declared_conventions(snapshot):
+    from vaft.data.fourier import CONVENTIONS
+
+    nodes = _nodes(snapshot)
+    links = _edges(snapshot, "uses_convention")
+    for key, source in (
+        ("coil_sector_decomposition", "vaft.process.coils_non_axisymmetric.toroidal_mode_decomposition"),
+        ("gpec_harmonic", "vaft.process.perturbation.toroidal_phase_audit"),
+        ("helical_harmonic", "vaft.formula.stability.helical_harmonic"),
+    ):
+        convention = CONVENTIONS[key]
+        node_id = f"convention:fourier_{key}"
+        node = nodes[node_id]
+        assert node["kind"] == "convention"
+        assert "vaft.data.fourier" in node["origins"]
+        assert convention.source == source
+        assert {api for api, target in links if target == node_id} == {f"api:{source}"}
+        facets = node["facets"]
+        assert facets["family"] == "toroidal Fourier"
+        assert facets["kernel_sign"] == convention.kernel_sign
+        assert facets["coefficient_scale"] == convention.coefficient_scale
+        assert facets["toroidal_angle"] == convention.toroidal_angle
+        assert facets["phase_origin"] == convention.phase_origin
+        assert facets.get("poloidal_angle") == convention.poloidal_angle
 
 
 def test_external_codes_come_from_the_ecosystem_catalog(snapshot):
@@ -308,17 +355,88 @@ def test_model_contracts_and_ordering_quantities_come_from_the_orderings_registr
 
     nodes = _nodes(snapshot)
     assumes, provided = _edges(snapshot, "assumes"), _edges(snapshot, "provided_by")
+    assert assumes == {
+        (f"model:{name}", f"ordering_quantity:{a.quantity}")
+        for name, contract in orderings.CONTRACTS.items() for a in contract.assumptions
+    }
     for name, contract in orderings.CONTRACTS.items():
         node = nodes[f"model:{name}"]
         assert node["facets"]["physical_model"] == contract.physical_model
-        assert {target for source, target in assumes if source == f"model:{name}"} == {
-            f"ordering_quantity:{a.quantity}" for a in contract.assumptions}
     for name, quantity in orderings.ORDERING_QUANTITIES.items():
         kernels = {f"api:{describe(k).module}.{describe(k).qualname.rsplit('.', 1)[-1]}" for k in quantity.kernels}
         assert {target for source, target in provided if source == f"ordering_quantity:{name}"} == kernels
     # a contract is a model of its own registry, never folded into a taxonomy subject by spelling
     assert not {n.split(":", 1)[1] for n in nodes if n.startswith("model:")} & {
         n.split(":", 1)[1] for n in nodes if n.startswith("concept:")}
+
+
+def test_contract_uses_match_the_adapter_modes_and_roles(snapshot):
+    from vaft.validation import model_contracts
+
+    nodes = _nodes(snapshot)
+    expected = {}
+    contracts, gaps = {}, {}
+    for mode in model_contracts.ADAPTER_MODES:
+        code = f"code:{mode.adapter}"
+        assert model_contracts.__name__ in nodes[code]["origins"]
+        uses, reasons = mode.contracts()
+        for use in uses:
+            expected.setdefault((code, f"model:{use.contract}"), []).append((mode.mode, use.role))
+            contracts.setdefault(code, []).append(f"{mode.mode}: {use.contract} ({use.role})")
+        for reason in reasons:
+            gaps.setdefault(code, set()).add(f"{mode.mode}: {reason}")
+
+    assert _edges(snapshot, "uses_contract") == set(expected)
+    for edge in snapshot["edges"]:
+        if edge["kind"] == "uses_contract":
+            assert edge["origins"] == [model_contracts.__name__]
+            pairs = sorted(expected[edge["source"], edge["target"]])
+            assert edge["uses"] == [{"mode": mode, "role": role} for mode, role in pairs]
+        else:
+            assert "uses" not in edge
+    for code, node in nodes.items():
+        if node["kind"] == "code":
+            assert node["facets"].get("contract_modes", []) == sorted(contracts.get(code, ())), code
+            assert node["facets"].get("unmapped_modes", []) == sorted(gaps.get(code, ())), code
+
+
+def test_gpec_modes_use_distinct_contracts_with_distinct_orderings(snapshot):
+    by_mode = {}
+    for edge in snapshot["edges"]:
+        if edge["source"] == "code:gpec" and edge["kind"] == "uses_contract":
+            for use in edge["uses"]:
+                by_mode.setdefault(use["mode"], set()).add((edge["target"], use["role"]))
+    ideal, resistive = "model:ideal_single_fluid_mhd", "model:resistive_mhd"
+    assert by_mode["dcon_ideal"] == {(ideal, "governing")}
+    assert by_mode["rdcon_rmatch"] == {(ideal, "outer_solution"), (resistive, "layer_solution")}
+    assert "thresholds" not in by_mode
+    assert any(row.startswith("thresholds: ") for row in _nodes(snapshot)["code:gpec"]["facets"]["unmapped_modes"])
+    assumes = _edges(snapshot, "assumes")
+    assert (ideal, "ordering_quantity:lundquist_number") in assumes
+    assert (resistive, "ordering_quantity:lundquist_number") not in assumes
+    assert (resistive, "ordering_quantity:ion_skin_depth_over_layer") in assumes
+    assert (ideal, "ordering_quantity:ion_skin_depth_over_layer") not in assumes
+
+
+def test_adapter_contracts_keep_partial_coverage_without_run_outcomes(snapshot):
+    nodes = _nodes(snapshot)
+    assert ("code:gacode", "model:gyrokinetic_delta_f") in _edges(snapshot, "uses_contract")
+    gacode = nodes["code:gacode"]["facets"]
+    assert "tglf: gyrokinetic_delta_f (inherited)" in gacode["contract_modes"]
+    assert any(row.startswith("tglf: ") for row in gacode["unmapped_modes"])
+    runtime = {"status", "margin", "margins", "evaluation", "supported"}
+    for node in nodes.values():
+        if node["kind"] in ("model", "code"):
+            assert runtime.isdisjoint(node["facets"]), node["id"]
+            assert all("SUPPORTED" not in row and "OUTSIDE" not in row
+                       for row in node["facets"].get("contract_modes", ())), node["id"]
+
+
+def test_source_receipt_covers_adapter_modes_and_their_formalism_builders(snapshot):
+    assert {row["path"] for row in snapshot["source"]} >= {
+        "vaft/validation/model_contracts.py", "vaft/code/formalism.py", "vaft/code/gacode/_formalism.py",
+        "vaft/code/gacode/cgyro/_types.py", "vaft/code/gacode/neo/_types.py", "vaft/code/gacode/tglf/_types.py",
+    }
 
 
 def test_generation_is_offline(monkeypatch):
@@ -344,7 +462,8 @@ def test_the_source_receipt_build_py_checks(snapshot):
     pairs = build._SOURCE_PAIR.findall(ontology._dump(snapshot))
     assert {path for path, _ in pairs} >= {"vaft/_ontology_graph.py", "vaft/plot/taxonomy.py",
                                            "vaft/machine_mapping/vest.yaml", "vaft/formula/_taxonomy.py",
-                                           "vaft/validation/orderings.py"}
+                                           "vaft/validation/orderings.py", "vaft/validation/credibility.py",
+                                           "vaft/data/fourier.py"}
     for relative, digest in pairs:
         assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == digest
     assert snapshot["provenance"] == PROVENANCE

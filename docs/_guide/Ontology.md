@@ -15,18 +15,47 @@ related:
 ---
 
 {%- assign o = site.data.ontology_graph -%}
-This is the third generated graph of VAFT. The
-[dependency explorer]({{ site.baseurl }}/reference/dependency-graph/) shows which module imports
-which; the [pipeline lineage explorer]({{ site.baseurl }}/reference/pipeline-graph/) shows what
-produced what. This one shows **what things mean**: plasma current, the diagnostics that measure
-it, the Data Dictionary path that represents it, the plots that draw it and the checks that assess
-it. The three never share edges, and an import or a pipeline dependency is never read as a
-scientific relation. How the three views relate is mapped on
-[Scientific architecture]({{ site.baseurl }}/reference/scientific-architecture/); which research modes and
-physics domains its concepts serve is set out on [Research domains]({{ site.baseurl }}/reference/research-domains/).
+Use the generated **ontology graph** to find which diagnostics measure plasma current, which
+paths represent it, which plots draw it and which checks assess it. Use the guidance below
+to decide where to propose a change.
 
-Nothing here is written by hand. Every node and edge comes from a registry that already owns the
-fact and says which (*From* in the detail panel):
+The [dependency explorer]({{ site.baseurl }}/reference/dependency-graph/) traces source imports.
+The [pipeline lineage explorer]({{ site.baseurl }}/reference/pipeline-graph/) traces execution
+dependencies and artifacts. The ontology shows typed scientific relations. These three graphs
+share no edges. Connectivity alone cannot establish a scientific relation or validate a result.
+See [Scientific architecture]({{ site.baseurl }}/reference/scientific-architecture/) and
+[Research domains]({{ site.baseurl }}/reference/research-domains/) for context.
+
+## Where to make a change
+
+| What do you want to change? | Where to propose it |
+| --- | --- |
+| A shared concept ID or strict alias | `vaft.plot.taxonomy` owns the vocabulary today. `vaft._ontology_graph.resolve_term` resolves graph references against it. |
+| A scientific definition or assumption | Edit the canonical definition in [`vaft.formula` or `vaft.process`]({{ site.baseurl }}/reference/computational-layers/). Follow the [scientific contracts]({{ site.baseurl }}/reference/scientific-contracts/) for units and conventions. |
+| A data path or state selection | Check paths against the [IMAS Data Dictionary]({{ site.baseurl }}/reference/imas-concepts/). Select the IDS occurrence through `vaft.imas`. The planned `DDView` would select one state from a `DD`. |
+| A working representation | Change the domain record, such as [`vaft.data.EquilibriumData`]({{ site.baseurl }}/reference/equilibrium-representations/), or its conversion in `vaft.process.as_equilibrium`. |
+| What a solver supports | Record [integration capabilities]({{ site.baseurl }}/reference/external-codes/) in `vaft._ecosystem`. |
+| How VAFT interprets a run | Check the actual inputs and provenance. For example, `vaft.code.gpec` derives the run's [`PlasmaFormalism`]({{ site.baseurl }}/reference/plasma-model-guide/) from its namelists. |
+| A validation verdict | Change how `vaft.validation` [assesses evidence]({{ site.baseurl }}/reference/credibility-applicability/). The workflow decides how to act on the verdict. |
+| How a fact appears in the graph | Change the projection in `vaft._ontology_graph`. Review any candidate relation at the source that owns the fact before projecting it. |
+| How researchers find or display a result | Adapt the relevant interface (`vaft.help`, plots, [GUI]({{ site.baseurl }}/workflows/gui/) or [MCP]({{ site.baseurl }}/reference/mcp/)) to read the owner's definition. |
+
+**Should a passing DCON check be labelled “stable”?** No.
+`vaft.validation.stability.validate_stability` checks whether the calculation ran as intended.
+Keep that verdict separate from a physical criterion such as
+[`ballooning_stability_criterion`]({{ site.baseurl }}/reference/formula/stability/),
+the [solver settings]({{ site.baseurl }}/workflows/mhd-stability/) in `dcon.in` and a mode
+number estimated from coil signals by [`toroidal_mode_analysis`]({{ site.baseurl }}/reference/process/magnetics/).
+None is an alias for the others.
+
+**Planned Phase B.** Move shared identity and aliases into a lightweight `vaft.ontology`
+while preserving existing IDs and import paths. Avoid importing domain packages when the
+vocabulary loads. Collect their registries only on demand.
+
+## How the graph is generated
+
+The *From* field in the detail panel identifies the source of each generated node or edge.
+Use it to trace a fact back to its owner.
 
 | Source | Contributes |
 | --- | --- |
@@ -34,11 +63,14 @@ fact and says which (*From* in the detail panel):
 | `vaft.plot.registry` and `vaft.plot.backend.dd` | which concept each plot draws, the Data Dictionary paths it reads, with units, coordinates and lifecycle |
 | `vaft.machine_mapping.registry` | each VEST diagnostic, its IDS, what it measures and derives, and its mapping function |
 | `vaft.validation.registry` | named checks, what they check and the function that computes them |
+| `vaft.validation.credibility` | each check's credibility axis, with check-specific overrides taking precedence over category defaults |
 | `vaft.data.cocos` | the COCOS convention of each code and data format |
+| `vaft.data.fourier` | the toroidal Fourier convention each function uses, including kernel sign, coefficient scale, toroidal angle, phase origin and, where defined, poloidal angle |
 | `vaft._ecosystem` | external codes, their adapters, the IDS their results are mapped into, and the measured Data Dictionary paths a reconstruction code is *constrained by* (EFIT's k-file inputs) |
 | `vaft.formula._taxonomy` | which quantity a formula reduces to which, through the vocabulary concept each reduction quantity declares; each formula's `Reduction` section (input and output representation, reduction kind, locality, physical role) as facets |
 | `Semantics` sections of formula and process docstrings | the vocabulary quantities a function consumes and produces, where nothing else connects it; an unknown term fails generation |
 | `vaft.validation.orderings` | each physical model's approximation contract, the ordering quantities it assumes small or large, and the formula kernels that compute them |
+| `vaft.validation.model_contracts` | the model contracts each adapter mode uses, their roles and the parts of the formalism no registered contract covers |
 | `vaft.formula.boundaries` | each published or derived operational boundary or design guideline, the quantity it *bounds* and the quantities it takes, through the vocabulary concept each boundary quantity declares, with the machine class, ranges, assumptions and references its source established it on |
 | `DATA_ROUTINES` of `vaft._ontology_graph` | data-facing routines that select inputs from an ODS: the Data Dictionary paths each *reads*, the formulas it *applies*, and its `Semantics` section, such as `vaft.omas.edge_q.edge_q_estimate` |
 
@@ -47,9 +79,19 @@ an edge only through the vocabulary concept its quantity declares (`s_hat` is `m
 and `j_phi_field` are both `j_tor` in two representations); a composite such as `q_features` declares
 none and is listed as unresolved, so the remaining gap is visible rather than assumed.
 
-Not consumed yet (Open: #1628, machine-readable applicability and assumption audits): of those contracts, the operational-boundary
-registry of `vaft.formula.boundaries` is read (above); contracts declared beside formulas, codes and
-workflows do not exist yet. A boundary quantity reaches a concept only through the concept it declares:
+In **Assessment**, follow **uses contract in listed modes** (`uses_contract`) from a
+code to a model, then **assumes** from the model to its ordering quantities. The two
+relations can be filtered independently. Each code-to-model link lists the adapter
+modes and their roles in both directions. A link does not imply support across all
+modes or establish that a run satisfies the model's assumptions.
+
+For example, GPEC's `rdcon_rmatch` uses ideal MHD for the outer solution and resistive
+MHD for the layer. The large Lundquist number assumption belongs to the ideal MHD
+contract. **Unmapped modes** lists gaps even when a mode uses a contract. TGLF
+inherits the gyrokinetic delta-f contract, but its own closure remains uncovered.
+
+Broader applicability and assumption audits remain open (#1628).
+A boundary quantity reaches a concept only through the concept it declares:
 a magnitude such as \|I_p\| in MA declares none, so it is not linked to the signed `plasma_current`
 and the boundary lists it as *unlinked*. Learned-model metadata (Open: #669, a VAFT-native model registry) lives in an external model checkout rather than in the
 package, so it cannot be read offline.

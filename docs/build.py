@@ -213,7 +213,15 @@ def export_source(track: Track, destination: Path, repo: Path) -> Path:
     """
     destination.mkdir(parents=True, exist_ok=True)
     archive = destination.parent / f"{track.name}.tar"
-    _git(repo, "archive", "--format=tar", "-o", str(archive), track.commit)
+    # Older stable trees store these unused EFIT Green tables in LFS (#2639).
+    # Exclude them before Git runs smudge filters, leaving all docs inputs intact.
+    _git(
+        repo, "archive", "--format=tar", "-o", str(archive), track.commit, "--", ".",
+        ":(exclude)vaft/data/efit/ec129129.ddd",
+        ":(exclude)vaft/data/efit/ep129129.ddd",
+        ":(exclude)vaft/data/efit/rfcoil.ddd",
+        ":(exclude)vaft/data/efit/rv129129.ddd",
+    )
     _run(["tar", "-xf", str(archive), "-C", str(destination)])
     archive.unlink()
     if not (destination / "docs").is_dir():

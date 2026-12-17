@@ -71,7 +71,7 @@ __all__ = [
 #: functions are public through ``equilibrium``, and that is where they appear.
 CATEGORIES: tuple[str, ...] = (*_IMPORT_ORDER, "cocos")
 
-SCHEMA_VERSION = 3  # +semantics
+SCHEMA_VERSION = 4  # +parsed unit_spec per parameter and return
 _GENERATOR = "python -m vaft.process.catalog --output docs/_data/process_catalog.yml"
 _PACKAGE = Path(__file__).resolve().parent
 
@@ -176,6 +176,8 @@ class ProcessSpec:
 
     def as_dict(self) -> dict:
         """The snapshot row: plain scalars and lists, Sphinx roles stripped."""
+        from ..formula.units import _snapshot_unit
+
         return {
             "id": self.qualname,
             "name": self.name,
@@ -189,6 +191,7 @@ class ProcessSpec:
                     "name": item.name,
                     "type": item.type,
                     "unit": item.unit,
+                    "unit_spec": _snapshot_unit(item.unit, description=item.description),
                     "description": strip_roles(item.description),
                 }
                 for item in self.parameters
@@ -198,6 +201,7 @@ class ProcessSpec:
                     "name": ret.name,
                     "type": ret.type,
                     "unit": ret.unit,
+                    "unit_spec": _snapshot_unit(ret.unit, description=ret.description, return_type=ret.type),
                     "description": strip_roles(ret.description),
                 }
                 for ret in self.returns
@@ -283,11 +287,15 @@ def _source_files() -> list[Path]:
     re-exports ``_equilibrium_parametric``: a checksum keyed by category
     would pass while an edit to the private module went unnoticed.
     """
-    return sorted(
+    modules = [
         path
         for path in _PACKAGE.rglob("*.py")
         if path != _PACKAGE / "__init__.py" and "__pycache__" not in path.parts
-    )
+    ]
+    # Shared tag extraction, unit definitions, base dimensions and mass scale.
+    modules.append(_PACKAGE.parent / "_docstring.py")
+    modules.extend(_PACKAGE.parent / "formula" / name for name in ("units.py", "dimensional.py", "constants.py"))
+    return sorted(modules)
 
 
 def _signature(fn) -> str:
@@ -521,7 +529,7 @@ def documentation_snapshot(
         "generator": _GENERATOR,
         "source": [
             {
-                "path": f"vaft/process/{path.relative_to(_PACKAGE).as_posix()}",
+                "path": f"vaft/{path.relative_to(_PACKAGE.parent).as_posix()}",
                 "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
             }
             for path in _source_files()

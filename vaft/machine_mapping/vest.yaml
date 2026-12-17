@@ -1820,6 +1820,9 @@
 
   # Legacy vest_conversion.m inventory. These records are provenance only;
   # they do not enable or fetch a diagnostic by themselves.
+  # The stored 10 kW and 7.875 GHz fields also have historical coefficient
+  # variants. See validation/studies/ec_launcher_cad_266/historical_power.md
+  # for measured examples and unresolved activity, wiring and loss checks.
   legacy_conversions:
     plasma_current: {source_field: 109, legacy_field: 102, quantity: plasma_current, raw_unit: V, output_unit: A, calibration: {type: linear, operation: divide, factor: 2.0e-5}}
     ech_6kw_forward: {source_field: 27, legacy_field: 103, quantity: 6kW_ECH_forward_power, raw_unit: V, output_unit: W, calibration: {type: logarithmic_power, scale: 1000.0, input_offset: 1.01745, slope: -0.2763, exponent_offset: 0.0, base: 10.0}}
@@ -1920,6 +1923,12 @@
     comment: "VEST Pressure Gauge data"
     homogeneous_time: 1
 
+  # Both filterscopes look through the 6MR rectangular entrance
+  # (flange centre R = 0.835 m, Z = 0, IMAS phi = 180 deg).
+  # No optical chord is known: the 2016 port layout, the 2018-12 vacuum-work
+  # slides and the 2022 rev3 / 2023 rev8 port-status slides show the mount
+  # only (rev3 slide 4: Filterscope 1 = H-alpha/O I, Filterscope 2 = the
+  # multi-line unit). Do not write a line_of_sight from the flange centre.
   spectrometer_uv:
     ids_properties: 0
     comment: "VEST filterscope data"
@@ -2215,11 +2224,14 @@
   #     z, and the first flips its sign. Lower tier agrees with the port name
   #     5ML10.
   #   - phi: the CAD has no toroidal datum; it comes from the port map.
-  #   - era: this installation is assumed for every shot with ECH power
-  #     recorded (fields 27/28 from ~29500); an earlier launcher is not known.
-  # Mode, O-mode fraction, spot and phase are deliberately absent. The TE10
-  # E-field is vertical (WR340 broad wall toroidal, 86.4 mm), recorded below as
-  # hardware polarization only: the O/X split depends on the local field pitch.
+  #   - era: 29500 is the provisional boundary for this installation. Earlier
+  #     27/28 waveforms do not establish the launcher position for those shots.
+  # The operator's 2026-09-21 response identifies the installed head as
+  # GS06520 (TMH66) and the launcher as nominal X-mode. The vertical TE10
+  # E-field and nominal mode describe the hardware. The IDS does not carry
+  # a shot-specific O/X fraction, beam spot or phase. The response's window
+  # azimuth of 2.61 rad is consistent with clockwise port angle; its datum
+  # and sign are not established by the STEP file. Use the IMAS port map.
   ec_launchers:
     beams:
       ech_6kw:
@@ -2227,7 +2239,7 @@
         # TM066/SM1280) live in the module beside the power mapping.
         port: 5ML10
         # The whole geometry is era-bound: a shot outside every era has none.
-        era_only_keys: [geometry_status, source, launch_plane, launching_position, direction, polarization, stations]
+        era_only_keys: [geometry_status, source, launch_plane, launching_position, direction, polarization, nominal_launch_mode, stations]
         revisions:
           - from_shot: 29500
             geometry_status: provisional
@@ -2239,11 +2251,45 @@
             # TE10 E-field direction (e_R, e_phi, e_Z); provenance only, no
             # IMAS node carries it.
             polarization: [0.0, 0.0, 1.0]
+            nominal_launch_mode: X  # EC officer, 2026-09-21
             # Upstream stations on the same axis (on-axis R), provenance only.
             stations:
               quartz_window_r: [0.873, 0.883]
               wr284_end_r: 0.893
               waveguide: WR340 (86.36 x 43.18 mm) -> WR284
+  # 500 MHz LHFW comb-line antenna geometry. Recorded for provenance;
+  # no mapper consumes it yet, and lh_antennas.py writes power only.
+  #
+  # Source: `Vest Form_20170212.STEP` (SolidWorks 2015 AP214 assembly) inside
+  # the NAS archive `6. user/JJG/RF_CurrentDrive.egg`, member
+  # `Antenna/step file/`. Assembly vertical is CAD +Y (checked against the
+  # hinge parts); the CF10 and CF12 feed axes fix the 4MM10 and 3MM12
+  # azimuths, and IMAS phi = -atan2(CAD Z, CAD X) mod 360. The separate part
+  # `Curved Antenna_20170125.STEP` gives the same 0.745 / 0.755 m shield radii;
+  # the older `Vest Form.STEP` (2016-12) placed it at 0.753 / 0.763 m.
+  #
+  # Reference point: the centre (in height and toroidal angle) of the Faraday
+  # shield's plasma-facing cylindrical surface. phi = 255 deg is midway between
+  # the 4MM10 (240 deg) and 3MM12 (270 deg) feeds. The 2017 CAD design places
+  # the plasma-facing shield surface at R = 0.745 m with inward normal -e_R.
+  # The published schematic shows the antenna face at R = 0.75 m and the
+  # nearby limiter at R = 0.745 m.
+  #
+  # DESIGN geometry: cross-checked against a 2018 photograph of the outboard
+  # antenna (LHFW_MP Measurement_JJG_v3.pptx slide 7) and the 2016 port layout
+  # (160924 Port Assignment.pdf), but no campaign dimensional survey was found.
+  lh_antennas:
+    antennas:
+      lhfw_500mhz:
+        geometry_status: design
+        source: >-
+          Vest Form_20170212.STEP
+          (sha256 658d3551821e938de5bbfbd94966ccd1a64a9978bcd3842da91464f05e6c13de)
+        ports: {input: 4MM10, transmitted_dummy_load: 3MM12}
+        reference_point: {r: 0.745, z: 0.0575, phi_deg: 255.0}   # m, m, IMAS deg
+        # Unit plasma-facing normal (n_R, n_phi, n_Z) at the reference point.
+        normal: [-1.0, 0.0, 0.0]
+        face: {r: [0.745, 0.755], phi_deg: [237.0, 273.0], z: [-0.0225, 0.1375]}
   # Gas-injection pipe exits (static geometry only; species, valves, timing
   # and flow stay unmapped until the gas-system documentation of #228 exists).
   # Positions from VEST operations, 2026-12-04, given as (R, clock angle, Z)

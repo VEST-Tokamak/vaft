@@ -1,6 +1,7 @@
 {%- assign animation = include.animation -%}
+{%- assign poster = site.data.diagram_catalog.poster_sizes[animation.poster] -%}
 <div class="va-animation" data-animation="{{ animation.id }}" data-artifact="{{ site.baseurl }}/{{ animation.artifact }}" data-sha256="{{ animation.sha256 }}" data-player="{{ site.baseurl }}/assets/animations/player.js">
-<a href="{{ site.baseurl }}/assets/diagrams/{{ animation.poster }}"><img class="va-poster" loading="lazy" src="{{ site.baseurl }}/assets/diagrams/{{ animation.poster }}" alt="{{ animation.title | escape }}: canonical static diagram"></a>
+<a class="va-poster-link" style="--poster-width:{{ poster.width_pt }}pt;--poster-ratio:{{ poster.ratio }}" href="{{ site.baseurl }}/assets/diagrams/{{ animation.poster }}"><img class="va-poster" loading="lazy" src="{{ site.baseurl }}/assets/diagrams/{{ animation.poster }}" alt="{{ animation.title | escape }}: canonical static diagram"></a>
 <p>{{ animation.title }} · <code>{{ animation.driver.name }}</code> [{{ animation.driver.unit }}] · {{ animation.count }} stored states</p>
 <button type="button" data-activate>Interactive</button>
 <p data-animation-status role="status">Static poster. Scientific states load only when activated.</p>
