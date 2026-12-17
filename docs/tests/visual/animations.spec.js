@@ -50,6 +50,12 @@ test('both routes share state URLs; playback is single and cleaned on navigation
     root.dataset.testDiagramPlayer='';window.document.querySelector('[data-animation-gallery]').append(root);
   },shared.html);
   const diagram=page.locator('[data-test-diagram-player]');
+  // On stable, decoding the lazy poster mid-press can shift the button before mouseup.
+  const poster=diagram.locator('img');
+  await poster.scrollIntoViewIfNeeded();
+  await poster.evaluate(img=>img.decode());
+  // Center the button before clicking so WebKit doesn't scroll between mousedown and mouseup.
+  await diagram.locator('[data-activate]').evaluate(button=>button.scrollIntoView({behavior:'instant',block:'center'}));
   await diagram.locator('[data-activate]').click();await expect(diagram.locator('.va-player')).toBeVisible();
   await page.evaluate(()=>window.VAFTAnimationCleanup());await expect(page.locator('.va-player')).toHaveCount(0);await expect(diagram.locator('[data-activate]')).toBeEnabled();await expect(first.locator('[data-activate]')).toBeEnabled();
   await first.locator('[data-activate]').click();await expect(first.locator('.va-player')).toBeVisible();
@@ -68,6 +74,46 @@ test('reduced motion and failed data keep the canonical poster usable',async({pa
   await page.emulateMedia({reducedMotion:'reduce'});await page.goto('reference/animation/');
   const root=page.locator('[data-animation]').first();await expect(root.locator('img')).toBeVisible();await expect(root).not.toHaveAttribute('data-playing','true');
   await page.route('**/assets/animations/*.json',route=>route.fulfill({status:503,body:'unavailable'}));await root.locator('[data-activate]').click();await expect(root.locator('[data-animation-status]')).toContainText('unavailable');await expect(root.locator('img')).toBeVisible();await expect(root.locator('[data-activate]')).toBeEnabled();
+});
+
+test('poster CSS component: Interactive stays in place and activates when the lazy poster decodes during a press',async({page,baseURL,isMobile})=>{
+  // Only develop builds the candidate include and stylesheet together.
+  test.skip(!new URL(baseURL).pathname.endsWith('/develop/'),'Stable predates intrinsic poster sizing');
+  if(isMobile)await page.setViewportSize({width:320,height:900});
+  const pending=Promise.withResolvers();
+  await page.route('**/assets/diagrams/exb_drift.svg',route=>pending.resolve(route),{times:1});
+  await page.goto('reference/animation/',{waitUntil:'domcontentloaded'});
+  const root=page.locator('[data-animation="exb_drift--particle_motion"]');
+  const poster=root.locator('.va-poster');
+  const button=root.getByRole('button',{name:'Interactive',exact:true});
+  await button.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+  const route=await pending.promise;
+  const response=await route.fetch();
+  await page.evaluate(()=>document.fonts.ready);
+  await button.hover();
+  await expect(poster).toHaveAttribute('loading','lazy');
+
+  // Check the scroll container too, so scroll anchoring cannot mask a layout shift.
+  const position=()=>button.evaluate(el=>{
+    const {x,y}=el.getBoundingClientRect();
+    const img=el.closest('[data-animation]').querySelector('.va-poster');
+    const box=node=>node.getBoundingClientRect().toJSON();
+    return {x,y,scrollY:window.scrollY,scrollTop:el.closest('.body-inner').scrollTop,poster:box(img),link:box(img.closest('a'))};
+  });
+  expect(await poster.evaluate(img=>img.naturalWidth)).toBe(0);
+  const before=await position();
+  expect(before.poster.height).toBeGreaterThan(0);
+  expect(before.link).toEqual(before.poster);
+  await page.mouse.down();
+  await route.fulfill({response});
+  await poster.evaluate(img=>img.decode());
+  const after=await position();
+  await page.mouse.up();
+  expect(after).toEqual(before);
+  const {naturalWidth,naturalHeight}=await poster.evaluate(img=>({naturalWidth:img.naturalWidth,naturalHeight:img.naturalHeight}));
+  expect(after.poster.height).toBeLessThanOrEqual(340);
+  expect(Math.abs(after.poster.width-after.poster.height*naturalWidth/naturalHeight)).toBeLessThan(1);
+  await expect(root.locator('.va-player')).toBeVisible();
 });
 
 test('charged particles retain scientific positions, species colours and gated downloads',async({page})=>{

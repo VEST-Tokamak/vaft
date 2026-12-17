@@ -34,10 +34,11 @@ Two libraries are involved, and it is worth keeping them straight.
 | What it is | ITER's Integrated Modelling & Analysis Suite: the **Data Dictionary** (which defines the IDSs) plus the **Access Layer** (which reads and writes them) | A Python library that keeps data *always compliant* with the IMAS data model without requiring an IMAS installation |
 | In-memory object | `IDSToplevel` — one IDS (e.g. `equilibrium`), minted by an `IDSFactory` | `ODS` — a dict-like tree keyed by paths; one ODS holds **many** IDSs |
 | On-disk handle | `imas.DBEntry(uri, mode)` | backend-agnostic (`json`, `nc`, `imas`, …) |
-| Used in VAFT for | the storage format on the HSDS server (HDF5 images), and native-IDS workflows | the working object that every `vaft.process`, `vaft.formula` and `vaft.plot` function consumes |
+| Used in VAFT for | HSDS storage (HDF5 images) and native IDS workflows | the default result of `vaft.database.load` for one shot and the input to `vaft.omas` helpers |
 
-In practice: **you work with an ODS, and IMAS is the format it is persisted in.** `vaft.imas` is the bridge
-between the two.
+Use an ODS to navigate several IDSs by path, or request native IMAS objects with
+`representation="imas"`. Many `vaft.process` and `vaft.formula` functions take arrays or scalars.
+`vaft.omas` plotting helpers prepare data from an ODS for `vaft.plot` renderers.
 
 ```mermaid
 flowchart LR
@@ -77,7 +78,7 @@ Not every shot carries every IDS. Check before you index:
 ```python
 import vaft
 
-ods = vaft.database.load(39915)
+ods = vaft.database.load(39915, source="main")
 print(list(ods.keys()))
 # ['coils_non_axisymmetric', 'dataset_description', 'em_coupling', 'equilibrium',
 #  'magnetics', 'pf_active', 'pf_passive', 'spectrometer_uv', 'tf', 'wall']
@@ -177,7 +178,7 @@ Provenance lives in the `dataset_description` IDS.
 | `dataset_description.data_entry.machine` | `"VEST"` |
 | `dataset_description.data_entry.pulse` | the shot number |
 | `dataset_description.data_entry.run` | run / revision index (`0` for the primary entry) |
-| `dataset_description.data_entry.user` | owner; `vaft.database.load_ods` sets this to the HSDS folder (`"public"`) |
+| `dataset_description.data_entry.user` | resolved source namespace on eager database ODS reads |
 | `dataset_description.data_entry.pulse_type` | e.g. `"pulse"` |
 | `dataset_description.imas_version` | DD version the ODS was written against |
 
@@ -256,8 +257,9 @@ vaft.machine_mapping.vfit_dataset_description(ods, shot=39915, run=0,
                                               machine="VEST", pulse_type="pulse")
 ```
 
-`vaft.database.load_ods` back-fills `user`, `pulse` and `run` with `setdefault` after a download, so a shot
-loaded from HSDS always carries at least those three.
+On eager OMAS reads, `vaft.database.load` and `vaft.database.load_ods` overwrite `data_entry.user`
+with the resolved source (`main` by default). They fill `pulse` with the requested shot and `run` with
+`0` only when the respective field is missing. This also applies to `load_ods(path=...)` on local files.
 
 ---
 
@@ -598,42 +600,65 @@ save_omas_nc(ods, 'ods_39915.nc')
 
 # Round-tripping through the VEST database
 
-The database layer wraps the conversion above: `vaft.database.load_ods` downloads a shot's IMAS images from
-HSDS and hands you an ODS; `vaft.database.save_ods` does the reverse.
+`vaft.database.load(39915)` reads from `main` and returns an OMAS `ODS` by default.
+The second argument, `source`, selects one HSDS namespace. The legacy `public` source is read-only.
+With `representation="omas"`, `paths` accepts IDS names or leaf paths. A list of shots returns a list of ODSs.
 
 <!-- docs-snippet: skip needs-database (talks to a VEST database source) -->
 ```python
 import vaft
 
-ods = vaft.database.load(39915)                             # ODS from the default source, "main"
-ods = vaft.database.load_ods(39915, paths=['magnetics'])    # only one IDS
-ods = vaft.database.load_ods(39915, time=0.325)             # single time slice
-ods_list = vaft.database.load_ods([39915, 41524, 41672])    # list in, list out
+ods = vaft.database.load(39915, source="main")
+mag = vaft.database.load(39915, source="main", paths="magnetics")
+ods_list = vaft.database.load([39915, 41524, 41672], source="main")
 ```
 
-If the IMAS images are already on disk — for instance the `entry_dir` you just wrote — skip HSDS entirely:
+For native IMAS, request one shot at a time and use only top-level IDS names. With one distinct
+name, `load` returns an `IDSToplevel`. With several, it returns a `dict` keyed by IDS name.
+Omitting `paths` discovers the available native IDSs and applies the same rule.
 
 <!-- docs-snippet: skip needs-database (talks to a VEST database source) -->
 ```python
-ods = vaft.database.load_ods(39915, path=entry_dir)   # directory must contain master.h5
+eq = vaft.database.load(39915, source="main", representation="imas", paths="equilibrium")
+ids = vaft.database.load(39915, source="main", representation="imas",
+                         paths=["equilibrium", "magnetics"])
 ```
 
-For native IDS objects instead of an ODS, go through the IDS pair. `vaft.database.load` returns an ODS and
-has no `ids_name` argument; its second positional argument is `source`.
+`vaft.database.open` provides lazy, read-only HSDS access. Read the values you need inside
+the `with` block. On exit the backing store closes and cannot fetch more data.
 
 <!-- docs-snippet: skip needs-database (talks to a VEST database source) -->
 ```python
-equilibrium = vaft.database.ids.load(2, "equilibrium", dd_version="3.41.0")
-# or, for a whole shot as native IMAS: vaft.database.load(2, representation="imas")
+with vaft.database.open(39915, source="main", paths="equilibrium") as remote:
+    times = remote["equilibrium.time"]
+with vaft.database.open(39915, source="main", representation="imas", paths="equilibrium") as handle:
+    native_times = handle.get("equilibrium").time.value
 ```
 
-Symmetrically, `vaft.database.save` / `save_ods` take an **ODS only**; a native `IDSToplevel` must go through
-`vaft.database.ids.save`. Writing to the shared server is admin-restricted, but `env="local"` writes the IMAS
-images to disk and returns the local directory:
+The compatibility readers still support time slices through `load_ods` and direct IDS selection
+through `ids.load`.
 
 <!-- docs-snippet: skip needs-database (talks to a VEST database source) -->
 ```python
-local_dir = vaft.database.save_ods(ods, 39915, env="local")
+slice_ods = vaft.database.load_ods(39915, source="main", time=0.325)
+equilibrium = vaft.database.ids.load(39915, "equilibrium", source="main", dd_version="3.41.0")
+```
+
+`vaft.database.save` publishes to HSDS and requires write access to the selected source
+(`main` by default). It dispatches an ODS to `vaft.database.save_ods` and a single native
+`IDSToplevel` to `vaft.database.ids.save`. Select one IDS from a dictionary before saving.
+
+`save_ods` defaults to `env="server"`. For a local round trip, `env="local"` writes HDF5 images
+and returns the directory without uploading. `load_ods(path=...)` reads one shot directly from
+a directory containing `master.h5`. Neither local operation contacts HSDS.
+
+<!-- docs-snippet: skip needs-database (uses the ODS loaded from main above) -->
+```python
+import tempfile
+
+with tempfile.TemporaryDirectory() as folder:
+    local_dir = vaft.database.save_ods(ods, 39915, env="local", path=folder)
+    local_ods = vaft.database.load_ods(39915, source="main", path=local_dir)
 ```
 
 See the [Quick start guide]({{ site.baseurl }}/guide/Quick_start_guide/) for HSDS credentials and the
@@ -826,8 +851,11 @@ for drop_ids in ['em_coupling', 'magnetics']:
 | `vaft.omas.combine_ods(ods_list)` | Merge ODSs — **only merges `ods_list[0]`**; use `ODS.update()` in a loop |
 | `vaft.data.resources.data_path(name)` | Absolute path to a packaged data file |
 | `vaft.machine_mapping.vfit_dataset_description(ods, shot, run, ...)` | Populate `dataset_description` |
-| `vaft.database.load_ods` / `save_ods` | HSDS I/O for an ODS |
-| `vaft.database.ids.load` / `vaft.database.ids.save` | HSDS I/O for a native IDS |
+| `vaft.database.load` | Eager read from `main` by default → ODS per shot, or one native IDS or a name-keyed dict with `representation="imas"` |
+| `vaft.database.open` | Lazy, read-only HSDS access inside `with` → ODS or native IMAS handle |
+| `vaft.database.save` | Publish an ODS or a single native IDS to a writable HSDS source |
+| `vaft.database.load_ods` / `save_ods` | ODS compatibility helpers for HSDS or local HDF5 (`path=` on read, `env="local"` on write) |
+| `vaft.database.ids.load` / `vaft.database.ids.save` | Native HSDS helpers → read by IDS name or list of names, publish one IDS |
 
 Source:
 [`vaft/imas/omas_imas.py`](https://github.com/VEST-Tokamak/vaft/blob/main/vaft/imas/omas_imas.py) ·

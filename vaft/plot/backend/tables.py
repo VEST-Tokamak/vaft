@@ -299,6 +299,8 @@ _VERDICT_MEASURE: dict[str, tuple[str, str] | None] = {
     "verification.structure": None,
     "verification.continuity": ("ip_max_relative_step", "largest Ip step / median |Ip|"),
     "verification.convention": None,
+    "verification.cocos_transform_invariants": None,
+    "verification.harmonic_phase_convention": None,
     "verification.convergence": ("final_error", "final iteration error"),
     "diagnostic_fit.bpol_probe": ("z_rms", "z RMS"),
     "diagnostic_fit.flux_loop": ("z_rms", "z RMS"),

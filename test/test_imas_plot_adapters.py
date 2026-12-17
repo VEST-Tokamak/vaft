@@ -24,7 +24,8 @@ imas = pytest.importorskip("imas")
 
 @pytest.fixture(scope="module")
 def entry():
-    return imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0")
+    with imas.DBEntry(str(vaft.data.sample_file(39915, "imas.nc")), "r", dd_version="3.41.0") as db:
+        yield db
 
 
 @pytest.fixture(scope="module")

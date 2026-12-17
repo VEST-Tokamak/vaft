@@ -247,9 +247,9 @@ class LineSeries(ViewModel):
     #: traces are drawn against; unused when no trace is secondary.
     secondary_y_label: str = ""
     secondary_y_unit: str = ""
-    #: Vertical and horizontal reference markers (:class:`ReferenceLine`), in
-    #: the model's own units: a value or range the traces are read against.
-    #: A horizontal marker belongs to the primary (left) axis.
+    #: Reference markers (:class:`ReferenceLine`) use the same already-scaled
+    #: coordinates as the traces. Horizontal markers use the display unit of
+    #: the primary (left) y axis.
     reference_lines: tuple[ReferenceLine, ...] = ()
 
     def __post_init__(self) -> None:
@@ -293,10 +293,13 @@ class ReferenceLine(ViewModel):
     With ``axis="x"`` (the default) it is a vertical marker on the abscissa:
     the magnetic axis, a limiter, the double-null point of a scan.  With
     ``axis="y"`` it is a horizontal reference value: a measurement a scan is
-    compared with, an operating limit.  ``x`` is the position on that axis --
-    the field keeps its name for either orientation -- in the plot's own
-    coordinate or display unit; ``label`` joins the legend when
-    set (an empty label draws the line unlabelled, for the second of a pair);
+    compared with, an operating limit.  ``x`` is the position on that axis
+    for either orientation.  Both ``x`` and ``x_end`` use the model's already-scaled
+    coordinates.  For a primary y axis in kA, use ``ReferenceLine(2, axis="y")``
+    for 2 kA (2000 A).  Renderers do not apply the display scale again.
+
+    ``label`` joins the legend when set.  Leave it empty to draw an unlabelled
+    line, for example the second of a pair.
     ``style`` overrides the renderer's dotted grey default.  With ``x_end``
     the marker is the shaded interval ``[x, x_end]`` on that axis instead of a
     line -- the radial span a diagnostic measured, or the range of a quantity

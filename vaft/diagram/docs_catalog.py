@@ -28,6 +28,7 @@ import inspect
 import re
 from collections.abc import Mapping
 from pathlib import Path
+from xml.etree import ElementTree
 
 from vaft._docstring import source_span
 
@@ -184,6 +185,20 @@ def _argument(value):
     return repr(value)
 
 
+def _poster_size(path: Path) -> dict[str, float]:
+    """Keep the canonical SVG's point width and unrounded aspect ratio for CSS."""
+    svg = ElementTree.parse(path).getroot()
+
+    def points(name: str) -> float:
+        match = re.fullmatch(r"(\d+(?:\.\d+)?)pt", svg.get(name, ""))
+        if not match or float(match[1]) <= 0:
+            raise ValueError(f"Expected a positive {name} in pt on {path}")
+        return float(match[1])
+
+    width = points("width")
+    return {"width_pt": width, "ratio": width / points("height")}
+
+
 def _plain_signature(function) -> str:
     """The call signature with annotations stripped, as the formula and process catalogs print it."""
     signature = inspect.signature(function)
@@ -297,6 +312,10 @@ def documentation_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         "families": list(families.values()),
         "builders": builders,
         "assets": assets,
+        "poster_sizes": {
+            poster: _poster_size(asset_dir / poster)
+            for poster in sorted({row["poster"] for row in animation_rows})
+        },
         # what Diagram.save can write, so every entry can say how to get each format
         "formats": [
             {"suffix": suffix, "description": description, "requires": list(tools)}

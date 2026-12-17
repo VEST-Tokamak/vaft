@@ -135,7 +135,8 @@ def _launcher(ods: Any, config: GENRAYConfig) -> dict[str, Any]:
     if _get(ods, beam) is None:
         raise ValueError(f"{what} is missing")
     tol = float(config.time_tolerance)
-    geometry_index = _nearest_index(_time_base(ods, f"{beam}.time", what), config.time, tol, f"{what} geometry")
+    geometry_time = np.asarray(_time_base(ods, f"{beam}.time", what), dtype=float).reshape(-1)
+    geometry_index = _nearest_index(geometry_time, config.time, tol, f"{what} geometry")
 
     def at(path: str) -> float:
         value = float(np.asarray(_require(ods, f"{beam}.{path}", what), dtype=float).reshape(-1)[geometry_index])
@@ -166,6 +167,7 @@ def _launcher(ods: Any, config: GENRAYConfig) -> dict[str, Any]:
         "r": r,
         "z": z,
         "phi": phi,
+        "geometry_time_s": float(geometry_time[geometry_index]),
         "steering_angle_pol": pol,
         "steering_angle_tor": tor,
         "alfast_deg": alfast,
@@ -389,6 +391,7 @@ def prepare_genray_inputs(ods: Any, config: GENRAYConfig, workdir: str | Path | 
         "temperature_floor_ev": profiles["temperature_floor_ev"],
         "temperature_points_floored": profiles["temperature_points_floored"],
         "launcher": {k: v for k, v in launcher.items()},
+        "ec_launchers_comment": _get(ods, "ec_launchers.ids_properties.comment"),
         "mode": config.mode,
         "harmonic": int(config.harmonic),
         "namelist_overrides": {str(g): dict(e) for g, e in config.namelist_overrides.items()},

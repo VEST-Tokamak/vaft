@@ -9,6 +9,7 @@ one drawing helper per backend serves both models.
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 
 import matplotlib
 
@@ -18,6 +19,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import pytest
 
+from vaft.plot.backend.recipes import RECIPES, _lay_out, build_model
 from vaft.plot.models import LineSeries, Profile1D, ReferenceLine, Series
 from vaft.plot.renderers.lines import render_line_series
 from vaft.plot.renderers.profiles import render_profile_1d
@@ -74,6 +76,47 @@ def test_both_orientations_and_bands_draw_on_both_models(render, model_type):
     assert len(vertical) == 1 and tuple(vertical[0].get_xdata()) == (0.5, 0.5)
     legend = [text.get_text() for text in axes.get_legend().get_texts()]
     assert {"rule", "band", "vertical"} <= set(legend)
+
+
+@pytest.mark.parametrize("layout, sizes", [("subplots", [1, 1, 1, 1]), ("grouped", [2, 2])])
+def test_split_layout_preserves_both_markers_in_every_panel(layout, sizes):
+    probes = [
+        {"position": {"r": r, "z": 0.0}, "field": {"data": [0.0, 1.0]}}
+        for r in (0.2, 0.21, 0.8, 0.81)
+    ]
+    entries = [("shot", {"magnetics": {"time": [0.0, 1.0], "b_field_pol_probe": probes}})]
+    name = "b_field_probe_time_field"
+    markers = (ReferenceLine(0.5, label="vertical"), ReferenceLine(0.75, label="rule", axis="y"))
+    model = replace(build_model(name, entries), reference_lines=markers)
+    panels = _lay_out(model, layout, entries=entries, recipe=RECIPES[name], options={}, suptitle="")
+    assert [len(panel.series) for panel in panels.models] == sizes
+    for panel in panels.models:
+        assert panel.reference_lines == markers
+
+
+@pytest.fixture
+def current_in_ka():
+    ods = {"magnetics": {"ip": [{"time": [0.0, 1.0, 2.0], "data": [1000.0, 2000.0, 3000.0]}]}}
+    model = build_model("plasma_current_time", [("shot", ods)], yunit="kA")
+    assert model.y_unit == "kA"
+    assert model.series[0].y[1] == pytest.approx(2.0)
+    return replace(model, reference_lines=(ReferenceLine(2.0, label="rule", axis="y"),))
+
+
+def test_matplotlib_reference_matches_scaled_current(current_in_ka):
+    _, axes = render_line_series(current_in_ka)
+    (trace,) = [line for line in axes.lines if line.get_label() != "rule"]
+    low, high, _ = _rule(axes, "y")
+    assert (trace.get_ydata()[1], low, high) == pytest.approx((2.0, 2.0, 2.0))
+
+
+def test_plotly_reference_matches_scaled_current(current_in_ka):
+    pytest.importorskip("plotly")
+    from vaft.plot.plotly.lines import render_line_series as plotly_lines
+
+    figure = plotly_lines(current_in_ka)
+    (rule,) = figure.layout.shapes
+    assert (figure.data[0].y[1], rule.y0, rule.y1) == pytest.approx((2.0, 2.0, 2.0))
 
 
 def test_horizontal_reference_is_on_the_primary_axis_in_model_units():

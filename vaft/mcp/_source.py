@@ -36,7 +36,7 @@ staging stays small.
 from __future__ import annotations
 
 import os
-from contextlib import contextmanager
+from contextlib import contextmanager, suppress
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -47,6 +47,12 @@ ARTIFACT_ENV = "VAFT_ARTIFACT_DIR"
 MAX_ARTIFACT_BYTES = 512 * 1024 * 1024
 MAX_COMPRESSED_BYTES = 32 * 1024 * 1024
 DATABASE_ENV = "VAFT_MCP_DATABASE"
+
+
+def _close_after_failure(ods) -> None:
+    """Keep the primary failure unless close itself raises an interrupt."""
+    with suppress(Exception):
+        ods.close()
 
 
 @dataclass
@@ -70,17 +76,25 @@ class Dataset:
         class only, as a failed open is.  Anything else is VAFT's own error and
         passes through, so a bug still reaches the server's traceback.
         """
-        database = self.provenance.get("kind") == "database"
-        try:
+        if self.provenance.get("kind") != "database":
             yield self.data
-        except OSError as error:
-            if not database:
+            return
+
+        ods = self.data
+        try:
+            yield ods
+        except BaseException as error:
+            _close_after_failure(ods)
+            if not isinstance(error, OSError):
                 raise
             raise ValueError(f"database shot {self.shot} (source {self.provenance.get('database_source')}) "
                              f"could not be read: {type(error).__name__}") from None
-        finally:
-            if database:
-                self.data.close()
+
+        try:
+            ods.close()
+        except Exception as error:  # noqa: BLE001 - close can also expose backend details
+            raise ValueError(f"database shot {self.shot} (source {self.provenance.get('database_source')}) "
+                             f"could not be closed: {type(error).__name__}") from None
 
     def prefetch(self, *locations: str) -> None:
         """Bulk-read ``locations`` of a database shot now, skipping IDS the shot lacks.
@@ -202,22 +216,25 @@ def _database(shot: int, source: str | None) -> Dataset:
 
     ods = None
     try:
-        ods = database.open(int(shot), source=source)
-        # the first lazy read, so it belongs inside the guard as well
-        version = _data_dictionary_version(ods)
-    except Exception as error:  # noqa: BLE001 - never echo server text: it may carry endpoints or accounts
+        try:
+            ods = database.open(int(shot), source=source)
+            # The first lazy read shares the open error contract.
+            version = _data_dictionary_version(ods)
+        except Exception as error:  # noqa: BLE001 - never echo server text: it may carry endpoints or accounts
+            raise ValueError(f"database shot {shot} (source {source or 'default'}) is unavailable: "
+                             f"{type(error).__name__}") from None
+        return Dataset(ods, {
+            "kind": "database",
+            "shot": int(shot),
+            "database_source": source or "default",
+            "loader": "vaft.database.open",
+            "data_dictionary": version,
+            "vaft_version": _vaft_version(),
+        })
+    except BaseException:
         if ods is not None:
-            ods.close()
-        raise ValueError(f"database shot {shot} (source {source or 'default'}) is unavailable: "
-                         f"{type(error).__name__}") from None
-    return Dataset(ods, {
-        "kind": "database",
-        "shot": int(shot),
-        "database_source": source or "default",
-        "loader": "vaft.database.open",
-        "data_dictionary": version,
-        "vaft_version": _vaft_version(),
-    })
+            _close_after_failure(ods)
+        raise
 
 
 def load_dataset(shot: int | None = None, artifact: str | None = None,

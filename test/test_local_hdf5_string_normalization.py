@@ -103,6 +103,21 @@ class TestContainerDoesNotLeakIntoTheData:
             assert got.shape == want.shape, path
             np.testing.assert_array_equal(got, want)
 
+    def test_numeric_dictionary_keys_are_not_array_indices(self, tmp_path):
+        ods = ODS(consistency_check=False)
+        ods["equilibrium.ids_properties.comment"] = "EFIT"
+        parameters = ods["equilibrium.code.parameters"]
+        parameters["in1.label"] = "routine"
+        parameters["in1"].setraw("1", "native diagnostic name")
+
+        target = tmp_path / "efit.h5"
+        vaft_omas.save(ods, target, compression="gzip")
+
+        loaded = vaft_omas.load(target)
+        in1 = loaded["equilibrium.code.parameters"].getraw("in1")
+        assert in1.getraw("1") == "native diagnostic name"
+        assert in1.getraw("label") == "routine"
+
     def test_an_integer_image_keeps_its_narrow_width(self, tmp_path):
         """Camera frames are stored int32 on purpose; decoding must not widen them."""
         ods = ODS(consistency_check=True)
