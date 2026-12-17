@@ -113,6 +113,8 @@ def _specs() -> tuple[OptionSpec, ...]:
         OptionSpec("geometry_families", "any", description="machine geometry families included in every view"),
         OptionSpec("section_phi", "float", description="IMAS toroidal angle [rad] of an equilibrium R-Z section; default 6MR"),
         OptionSpec("axis_length", "float", description="display extent of a directed axis in metres"),
+        OptionSpec("filedb_root", description="FileDB root holding verified NBI scope or DAQ inputs"),
+        OptionSpec("time_reference", "choice", description="clock used for NBI scope traces"),
         OptionSpec("projection", "any", description="camera projection method"),
         OptionSpec("theta_deg_range", "range",
                    description="toroidal sweep of a camera overlay, in degrees"),
@@ -314,6 +316,7 @@ DECLARED_ONLY_OPTIONS: frozenset[str] = frozenset({
     # The kinetic state's inference stages.
     "stage", "stages",
     "dn_tolerance", "native_overlay",
+    "filedb_root", "time_reference",
 })
 
 #: Options an adapter passes on internally (besides leading-underscore keys);

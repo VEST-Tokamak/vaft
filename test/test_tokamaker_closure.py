@@ -94,6 +94,39 @@ def test_native_density_seed_has_physical_units_and_no_vacuum_current():
     assert actual[1] == 0
 
 
+@pytest.mark.slow
+def test_native_seed_reproduces_quadratic_flux_if_installed():
+    """Check the absolute flux scale with a manufactured Dirichlet solution."""
+    pytest.importorskip("OpenFUSIONToolkit.TokaMaker")
+    from vaft.code.tokamaker import _oft
+    from vaft.code.tokamaker.runner import _seed_rhs_source
+
+    # Pure FF' gives mu0 J_phi = C/R. On a rectangle inside the LCFS,
+    # psi = C (h^2 - Z^2)/2 solves -Delta* psi = mu0 R J_phi in Wb/rad.
+    eq = solovev_example(resolution=33, a_parameter=1.0)
+    c = eq.metadata["psi0"] / eq.r0**2
+    h = 0.1
+    grid = np.linspace(-h, h, 9)
+    points = np.array([(eq.r0 + x, z) for z in grid for x in grid])
+    cells = np.array([[0, 1, 10], [0, 10, 9]])
+    triangles = np.vstack([cells + 9*j + i for j in range(8) for i in range(8)])
+    gs = _oft.import_oft().TokaMaker(_oft.get_oft_env(nthreads=1))
+    try:
+        gs.settings.free_boundary = False
+        gs.settings.pm = False
+        _oft.setup_model(gs, points, triangles, np.ones(len(triangles), dtype=int), order=2)
+        r, z = gs.r[:, :2].T
+        expected = 0.5 * c * (h**2 - z**2)
+        boundary = np.where(np.isclose(abs(r - eq.r0), h), expected, 0.0)
+        rhs = _seed_rhs_source(eq, gs.r[:, :2])
+        seed = gs.vac_solve(psi=boundary, rhs_source=rhs)
+        psi = seed.get_psi(normalized=False) if hasattr(seed, "get_psi") else seed
+        # Quadratic elements interpolate 1/R approximately.
+        np.testing.assert_allclose(psi, expected, atol=1e-4 * expected.max(), rtol=0)
+    finally:
+        gs.reset()
+
+
 def test_native_saddle_diagnostics_restore_double_null_when_gridded_export_misses_xpoints():
     target = solovev_example('double_null', resolution=65)
     active = closure.derive_boundary_representation(target).x_points

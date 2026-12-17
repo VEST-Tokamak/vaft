@@ -85,6 +85,7 @@ def emit(output: Path, *, shots: Sequence[int] | None = None, tstep: float, aver
     from vaft.code.efit import generate_constraints_ods, generate_kfile
     from vaft.code.efit.config import routine_scientific_config
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
     from vaft.omas.vacuum_magnetics import quality_gate
     from vaft.validation.efit_channels import decide_efit_channels, efit_probe_count
     from omas import load_omas_json
@@ -100,7 +101,7 @@ def emit(output: Path, *, shots: Sequence[int] | None = None, tstep: float, aver
     }
     wanted = list(shots) if shots else sorted(products)
 
-    tables = str(Path(data_path("efit")).resolve()) + "/"
+    tables = green_table_dir()
     output.mkdir(parents=True, exist_ok=True)
     written = 0
     for shot in wanted:

@@ -3090,10 +3090,11 @@ def equilibrium_rho_tor_norm_table(ods, time_slice=0):
     Convention
     ----------
     ``psi_norm`` is normalized by the 1-D profile's own ends, so it runs 0 to
-    1 whatever the COCOS sign or per-radian storage of ``psi``.  The table is
-    the slice's own map between the poloidal and the toroidal radius; reading
-    ``rho_tor_norm`` as ``sqrt(psi_norm)`` instead is ``rho_pol_norm``, up to
-    0.15 away on the packaged VEST equilibria.
+    1 whatever the COCOS sign or per-radian storage of ``psi``.  The poloidal
+    radius ``rho_pol_norm = sqrt(psi_norm)`` generally differs from the toroidal
+    radius ``rho_tor_norm = sqrt(Phi_norm)``.  Across all eight packaged
+    equilibrium slices for VEST shot 39915, an independent integration of
+    ``q dpsi`` gave a maximum absolute difference of 0.126 between these radii.
 
     Applicability
     -------------

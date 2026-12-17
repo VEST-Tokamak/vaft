@@ -204,12 +204,14 @@ solver does not upgrade an unaccepted inverse fit to hardware feasibility or
 certify the shape error. Coil halves use the adapter's bounding rectangles;
 the inverse uses individual finite winding rectangles.
 
-The initial current density is sampled from the target volume sources on native
-nodes, then `vac_solve(rhs_source=Jphi)` assembles and solves that source on the
-native mesh. This is a starting state, not a fixed boundary constraint; the
-nonlinear solve subsequently determines its own LCFS. No direct plasma Green
-integration enters native fitting or initialization. `init_psi(curr_source=...)`
-is inappropriate here: that argument is an already assembled FE load vector.
+VAFT samples physical `Jphi` (A/m²) from the target volume sources on native
+nodes. Since OFT `36e5578c` (first released in v26.6), VAFT calls
+`vac_solve(rhs_source=Jphi)` and the Fortran wrapper multiplies the source
+by `mu0` before assembly.
+On the legacy API (including `43a328db`), VAFT supplies `mu0 * Jphi` itself.
+The resulting flux initializes the nonlinear solve, which determines its own
+LCFS. No direct plasma Green integration enters native fitting or initialization.
+`init_psi(curr_source=...)` expects an already assembled FE load vector.
 
 Two convention corrections emerged from native closure:
 

@@ -18,6 +18,7 @@ import json
 import numpy as np
 import pytest
 
+import vaft
 from vaft.machine_mapping.magnetics import (
     LIMITER_SHUNT_CHANNELS,
     TOROIDAL_MIRNOV_REFERENCE_CHANNELS,
@@ -84,6 +85,21 @@ def test_stage_arguments_retune_the_analysis_window_only():
     assert set(timing.usability) >= {"min_baseline_mad", "rail_level"}
     assert set(timing.agreement) == {"onset_tolerance_s", "lag_tolerance_s", "offset_tolerance_s"}
     assert timing.lines == {}
+
+
+def test_ech_full_discharge_mode_does_not_move_pf_or_efit_windows():
+    policies = resolve_diagnostics_time_policies(full_discharge_diagnostics=True)
+
+    for name in ("magnetics", "spectrometer_uv", "langmuir_probes"):
+        assert policies[name] == policies.windows["full_discharge"]
+    assert policies["pf_active"] == policies.default
+    assert policies.windows["plasma_analysis"].tstart == 0.28
+
+    override = resolve_diagnostics_time_policies(
+        full_discharge_diagnostics=True,
+        overrides={"components": {"spectrometer_uv": "analysis"}},
+    )
+    assert override["spectrometer_uv"] == override.default
 
 
 def test_overrides_repoint_a_component_without_touching_the_rest():
@@ -325,7 +341,7 @@ def test_widening_the_window_does_not_change_the_analysis_interval():
     widening untouched -- otherwise every equilibrium reconstruction built on
     the old product would silently shift.
     """
-    raw = "vaft/data/samples/41672/source/vest_41672_daq_raw.json.gz"
+    raw = str(vaft.data.sample_file(41672, "source/vest_41672_daq_raw.json.gz"))
     shot = 41672
 
     short, full = {}, {}

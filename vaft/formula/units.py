@@ -48,6 +48,7 @@ import re
 from dataclasses import dataclass
 from fractions import Fraction
 
+from .constants import AMU
 from .dimensional import BASE_DIMENSIONS
 
 __all__ = [
@@ -94,6 +95,10 @@ _SYMBOLS: dict[str, tuple[float, tuple[int, int, int, int], int]] = {
     "Wb": (1.0, (2, 1, -2, -1), 0),
     "H": (1.0, (2, 1, -2, -2), 0),
     "Ohm": (1.0, (2, 1, -3, -2), 0),
+    "Hz": (1.0, (0, 0, -1, 0), 0),
+    "N": (1.0, (1, 1, -2, 0), 0),
+    "S": (1.0, (-2, -1, 3, 2), 0),
+    "u": (AMU, (0, 1, 0, 0), 0),
     "rad": (1.0, (0, 0, 0, 0), 1),
     "deg": (math.pi / 180.0, (0, 0, 0, 0), 1),
 }
@@ -302,3 +307,57 @@ def convert_unit(value, source, target):
     import numpy as np
 
     return np.asarray(value) * factor
+
+
+_SI_SYMBOLS = ("m", "kg", "s", "A")
+_VALUE_TYPES = {
+    "float", "complex", "int", "bool", "scalar", "array-like", "array_like",
+    "ndarray", "np.ndarray", "numpy.ndarray", "scipy.sparse.csr_matrix", "callable",
+}
+
+
+def _single_unit_return(type_: str, unit: str | None) -> bool:
+    """A record or mapping can close with the unit of just its last field.
+
+    Accept individual values and explicitly unit-tagged numeric tuples
+    (e.g. R and Z in metres). On a tuple, [-] also marks mixed quantities.
+    """
+    if type_.startswith("tuple of "):
+        if unit == "-":
+            return False
+        type_ = type_.removeprefix("tuple of ")
+    types = set(re.findall(r"[\w.-]+", type_)) - {"or", "of", "None"}
+    return bool(types) and types <= _VALUE_TYPES
+
+
+def _snapshot_unit(unit: str | None, *, description: str = "", return_type: str | None = None) -> dict | None:
+    """Serialize a single declared unit, leaving unknown or mixed tags unparsed.
+
+    The docstring parser lifts the final tag out of a paragraph. Earlier
+    component tags can give it a different scope, even for a parameter.
+    """
+    # Ignore subscripts, citations and ranges such as [0, pi].
+    tags = re.findall(r"(?<!\S)\[([^\[\],]+)\](?!_)", description)
+    if any(tag.strip() != unit for tag in tags):
+        return None
+    if return_type is not None and not _single_unit_return(return_type, unit):
+        return None
+    try:
+        spec = parse_unit(unit)
+    except UnknownUnitError:
+        return None
+
+    def exponent(power):
+        return int(power) if power.denominator == 1 else str(power)
+
+    # Keep the shortest round-tripping scale, omitting only an integral ".0".
+    terms = [str(spec.scale).removesuffix(".0")]
+    for symbol, power in zip((*_SI_SYMBOLS, "rad"), (*spec.dimensions, spec.angle)):
+        if power:
+            terms.append(symbol if power == 1 else f"{symbol}^{exponent(power)}")
+    return {
+        "scale": spec.scale,
+        "dimensions": {base: exponent(power) for base, power in zip(BASE_DIMENSIONS, spec.dimensions)},
+        "angle": exponent(spec.angle),
+        "si": " ".join(terms),
+    }

@@ -1087,6 +1087,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     from vaft.code.efit.toolchain import resolve_toolchain, toolchain_identities
     from vaft.data.resources import data_path
+    from vaft.code.efit.tables import green_table_dir
 
     profile_study = _module(PROFILE_STUDY, "constraint_profile_support")
     seed_study = _module(SEED_STUDY, "constraint_seed_support")
@@ -1099,7 +1100,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     source_tables = (
         Path(args.tables).expanduser()
         if args.tables
-        else Path(data_path("efit")).resolve()
+        else Path(green_table_dir())
     )
     if args.packaged_envelope:
         tables, table_record = (

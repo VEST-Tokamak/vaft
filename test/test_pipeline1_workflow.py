@@ -438,3 +438,21 @@ def test_the_workflow_unlocks_without_a_core_count(tmp_path):
     )
     assert result.returncode == 0, result.stderr[-2000:]
     assert "requires a total number of cores" not in result.stdout + result.stderr
+
+
+def test_diagnostics_can_request_full_discharge_and_directional_ec_archive(tmp_path):
+    paths = _paths(tmp_path)
+    target = paths.diagnostics_ec_power(SHOT)
+    result = _dry_run(
+        tmp_path,
+        targets=[target],
+        extra=["-p"],
+        config_overrides={"diagnostics": {
+            "full_discharge_diagnostics": True,
+            "export_ec_power": True,
+        }},
+    )
+    assert result.returncode == 0, result.stdout[-3000:] + result.stderr[-1000:]
+    flattened = " ".join(result.stdout.replace(chr(92), " ").split())
+    assert "--full-discharge-diagnostics" in flattened
+    assert "--ec-power-output" in flattened and "ec_power.json.gz" in flattened

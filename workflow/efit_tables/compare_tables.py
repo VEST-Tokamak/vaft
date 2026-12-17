@@ -32,6 +32,7 @@ import f90nml
 import numpy as np
 
 from vaft.code.efit.efund import MHDIN_NAME, read_fortran_arrays, read_table_manifest, table_identity
+from vaft.code.efit.tables import green_table_dir
 
 _GEOMETRY_KEYS = {
     "vessel": ("rvs", "zvs", "wvs", "hvs", "avs", "avs2"),
@@ -212,7 +213,9 @@ def inventory(directory: Path) -> dict[str, Any]:
 
 
 def compare(a_dir: Path, b_dir: Path, *, sample_columns: int = 64) -> dict[str, Any]:
-    a_dir, b_dir = a_dir.expanduser(), b_dir.expanduser()
+    # The packaged vaft/data/efit has the inputs but not the tables (#2331):
+    # compare the resolved baseline view instead.
+    a_dir, b_dir = (Path(green_table_dir(d.expanduser(), strict=False)) for d in (a_dir, b_dir))
     nml_a, nml_b = read_mhdin(a_dir), read_mhdin(b_dir)
     ma, mb = nml_a["machinein"], nml_b["machinein"]
     report: dict[str, Any] = {

@@ -99,8 +99,10 @@ def _plasma_current_provenance(shot: int, info_file: str | None = None) -> dict[
         # The analog-integrator correction (#2516): leak inversion with
         # `leak_tau_s` and removal of the post-quench offset. This is the
         # configured POLICY for the shot's era; a record whose step is declined
-        # is left uncorrected, and that per-record outcome is reported only in
-        # acquisition_report["plasma_current_integrator_correction"].
+        # is left uncorrected, and that per-record outcome is stored with the
+        # IDS (magnetics.code.parameters, read with
+        # magnetics.ip_integrator_correction_record) and in the diagnostics
+        # manifest's channel_status.magnetics.
         "integrator": {
             "policy": str(integrator.get("correction", "none")),
             "leak_tau_s": (

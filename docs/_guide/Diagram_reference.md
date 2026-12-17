@@ -25,18 +25,14 @@ call that produced it, so `vaft.diagram.<call>.save("x.svg")` reproduces it. Wha
 and the conventions they share, is explained on [Scientific diagrams]({{ site.baseurl }}/reference/diagrams/).
 `python -m vaft.diagram.build --check` verifies that every SVG here still matches its source.
 
-## Index
+## Gallery
 
-<div class="ref-index" data-ref-index>
-<input class="ref-filter" type="search" placeholder="Filter {{ catalog.builders.size }} diagrams by name, family or formula" aria-label="Filter diagrams" data-ref-filter>
-<div class="ref-table-wrap"><table class="ref-table ref-index-table">
-  {% for family in catalog.families %}<tbody>
-  <tr class="ref-group"><th colspan="2"><a href="#family-{{ family.name }}">{{ family.title }}</a></th></tr>
-  {% for name in family.builders %}{% assign b = catalog.builders | where: "name", name | first %}<tr data-ref-row="{{ b.name }} {{ family.name }} {% for f in b.formula %}{{ f.name }} {% endfor %}"><td><a href="#{{ b.name }}"><code>{{ b.name }}</code></a></td><td>{{ b.summary | markdownify | remove: "<p>" | remove: "</p>" }}</td></tr>
-  {% endfor %}</tbody>{% endfor %}
-</table></div>
-<p class="ref-filter-empty" hidden>No diagram matches.</p>
-</div>
+Search by builder name, family or the formula a diagram draws on, and narrow by family or by
+representation (static, animated replay, interactive state selection). Each card opens the lead
+SVG at full size; all variants, their exact calls and the source are in the full entries below,
+grouped by family.
+
+{% include reference/gallery.html kind="diagram" noun="diagrams" hint="name, family or formula" %}
 
 {% for family in catalog.families %}
 ## {{ family.title }} {#family-{{ family.name }}}

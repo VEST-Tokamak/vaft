@@ -211,18 +211,65 @@ def test_dd_paths_are_canonical_and_carry_the_dd_resolvers_metadata(snapshot):
 
 def test_validation_and_conventions_come_from_their_registries(snapshot):
     from vaft.data import cocos
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
     from vaft.validation.registry import CHECKS
 
     nodes = _nodes(snapshot)
     provided = _edges(snapshot, "provided_by")
+    assert {n["id"] for n in nodes.values() if n["kind"] == "validation"} == {f"validation:{key}" for key in CHECKS}
     for key, spec in CHECKS.items():
-        assert (f"validation:{key}", f"api:{spec.provider}") in provided
+        check_id = f"validation:{key}"
+        facets = nodes[check_id]["facets"]
+        assert facets["category"] == spec.category
+        assert facets["axis"] == CHECK_AXES.get(key, CATEGORY_AXES[spec.category]), key
+        assert {"result", "status"}.isdisjoint(facets), key
+        assert (check_id, f"api:{spec.provider}") in provided
     assert ("concept:plasma_current", "validation:diagnostic_fit.ip") in _edges(snapshot, "assessed_by")
     conventions = _edges(snapshot, "uses_convention")
     for name in cocos.known_codes():
         number = cocos.convention_for(name).cocos
         source = f"data_format:{name}" if f"data_format:{name}" in nodes else f"code:{name}"
         assert ((source, f"convention:cocos_{number}") in conventions) == (number is not None), name
+
+
+def test_transformation_checks_override_the_verification_axis(snapshot):
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
+
+    nodes = _nodes(snapshot)
+    provided = _edges(snapshot, "provided_by")
+    for key, provider in (
+        ("verification.cocos_transform_invariants", "api:vaft.validation.cocos.check_cocos_transform"),
+        ("verification.harmonic_phase_convention", "api:vaft.validation.perturbation_phase.phase_convention_verdict"),
+    ):
+        assert CHECK_AXES[key] == "transformation" != CATEGORY_AXES["verification"]
+        assert nodes[f"validation:{key}"]["facets"]["axis"] == "transformation"
+        assert (f"validation:{key}", provider) in provided
+
+
+def test_fourier_kernels_use_their_declared_conventions(snapshot):
+    from vaft.data.fourier import CONVENTIONS
+
+    nodes = _nodes(snapshot)
+    links = _edges(snapshot, "uses_convention")
+    for key, source in (
+        ("coil_sector_decomposition", "vaft.process.coils_non_axisymmetric.toroidal_mode_decomposition"),
+        ("gpec_harmonic", "vaft.process.perturbation.toroidal_phase_audit"),
+        ("helical_harmonic", "vaft.formula.stability.helical_harmonic"),
+    ):
+        convention = CONVENTIONS[key]
+        node_id = f"convention:fourier_{key}"
+        node = nodes[node_id]
+        assert node["kind"] == "convention"
+        assert "vaft.data.fourier" in node["origins"]
+        assert convention.source == source
+        assert {api for api, target in links if target == node_id} == {f"api:{source}"}
+        facets = node["facets"]
+        assert facets["family"] == "toroidal Fourier"
+        assert facets["kernel_sign"] == convention.kernel_sign
+        assert facets["coefficient_scale"] == convention.coefficient_scale
+        assert facets["toroidal_angle"] == convention.toroidal_angle
+        assert facets["phase_origin"] == convention.phase_origin
+        assert facets.get("poloidal_angle") == convention.poloidal_angle
 
 
 def test_external_codes_come_from_the_ecosystem_catalog(snapshot):
@@ -308,17 +355,88 @@ def test_model_contracts_and_ordering_quantities_come_from_the_orderings_registr
 
     nodes = _nodes(snapshot)
     assumes, provided = _edges(snapshot, "assumes"), _edges(snapshot, "provided_by")
+    assert assumes == {
+        (f"model:{name}", f"ordering_quantity:{a.quantity}")
+        for name, contract in orderings.CONTRACTS.items() for a in contract.assumptions
+    }
     for name, contract in orderings.CONTRACTS.items():
         node = nodes[f"model:{name}"]
         assert node["facets"]["physical_model"] == contract.physical_model
-        assert {target for source, target in assumes if source == f"model:{name}"} == {
-            f"ordering_quantity:{a.quantity}" for a in contract.assumptions}
     for name, quantity in orderings.ORDERING_QUANTITIES.items():
         kernels = {f"api:{describe(k).module}.{describe(k).qualname.rsplit('.', 1)[-1]}" for k in quantity.kernels}
         assert {target for source, target in provided if source == f"ordering_quantity:{name}"} == kernels
     # a contract is a model of its own registry, never folded into a taxonomy subject by spelling
     assert not {n.split(":", 1)[1] for n in nodes if n.startswith("model:")} & {
         n.split(":", 1)[1] for n in nodes if n.startswith("concept:")}
+
+
+def test_contract_uses_match_the_adapter_modes_and_roles(snapshot):
+    from vaft.validation import model_contracts
+
+    nodes = _nodes(snapshot)
+    expected = {}
+    contracts, gaps = {}, {}
+    for mode in model_contracts.ADAPTER_MODES:
+        code = f"code:{mode.adapter}"
+        assert model_contracts.__name__ in nodes[code]["origins"]
+        uses, reasons = mode.contracts()
+        for use in uses:
+            expected.setdefault((code, f"model:{use.contract}"), []).append((mode.mode, use.role))
+            contracts.setdefault(code, []).append(f"{mode.mode}: {use.contract} ({use.role})")
+        for reason in reasons:
+            gaps.setdefault(code, set()).add(f"{mode.mode}: {reason}")
+
+    assert _edges(snapshot, "uses_contract") == set(expected)
+    for edge in snapshot["edges"]:
+        if edge["kind"] == "uses_contract":
+            assert edge["origins"] == [model_contracts.__name__]
+            pairs = sorted(expected[edge["source"], edge["target"]])
+            assert edge["uses"] == [{"mode": mode, "role": role} for mode, role in pairs]
+        else:
+            assert "uses" not in edge
+    for code, node in nodes.items():
+        if node["kind"] == "code":
+            assert node["facets"].get("contract_modes", []) == sorted(contracts.get(code, ())), code
+            assert node["facets"].get("unmapped_modes", []) == sorted(gaps.get(code, ())), code
+
+
+def test_gpec_modes_use_distinct_contracts_with_distinct_orderings(snapshot):
+    by_mode = {}
+    for edge in snapshot["edges"]:
+        if edge["source"] == "code:gpec" and edge["kind"] == "uses_contract":
+            for use in edge["uses"]:
+                by_mode.setdefault(use["mode"], set()).add((edge["target"], use["role"]))
+    ideal, resistive = "model:ideal_single_fluid_mhd", "model:resistive_mhd"
+    assert by_mode["dcon_ideal"] == {(ideal, "governing")}
+    assert by_mode["rdcon_rmatch"] == {(ideal, "outer_solution"), (resistive, "layer_solution")}
+    assert "thresholds" not in by_mode
+    assert any(row.startswith("thresholds: ") for row in _nodes(snapshot)["code:gpec"]["facets"]["unmapped_modes"])
+    assumes = _edges(snapshot, "assumes")
+    assert (ideal, "ordering_quantity:lundquist_number") in assumes
+    assert (resistive, "ordering_quantity:lundquist_number") not in assumes
+    assert (resistive, "ordering_quantity:ion_skin_depth_over_layer") in assumes
+    assert (ideal, "ordering_quantity:ion_skin_depth_over_layer") not in assumes
+
+
+def test_adapter_contracts_keep_partial_coverage_without_run_outcomes(snapshot):
+    nodes = _nodes(snapshot)
+    assert ("code:gacode", "model:gyrokinetic_delta_f") in _edges(snapshot, "uses_contract")
+    gacode = nodes["code:gacode"]["facets"]
+    assert "tglf: gyrokinetic_delta_f (inherited)" in gacode["contract_modes"]
+    assert any(row.startswith("tglf: ") for row in gacode["unmapped_modes"])
+    runtime = {"status", "margin", "margins", "evaluation", "supported"}
+    for node in nodes.values():
+        if node["kind"] in ("model", "code"):
+            assert runtime.isdisjoint(node["facets"]), node["id"]
+            assert all("SUPPORTED" not in row and "OUTSIDE" not in row
+                       for row in node["facets"].get("contract_modes", ())), node["id"]
+
+
+def test_source_receipt_covers_adapter_modes_and_their_formalism_builders(snapshot):
+    assert {row["path"] for row in snapshot["source"]} >= {
+        "vaft/validation/model_contracts.py", "vaft/code/formalism.py", "vaft/code/gacode/_formalism.py",
+        "vaft/code/gacode/cgyro/_types.py", "vaft/code/gacode/neo/_types.py", "vaft/code/gacode/tglf/_types.py",
+    }
 
 
 def test_generation_is_offline(monkeypatch):
@@ -344,7 +462,8 @@ def test_the_source_receipt_build_py_checks(snapshot):
     pairs = build._SOURCE_PAIR.findall(ontology._dump(snapshot))
     assert {path for path, _ in pairs} >= {"vaft/_ontology_graph.py", "vaft/plot/taxonomy.py",
                                            "vaft/machine_mapping/vest.yaml", "vaft/formula/_taxonomy.py",
-                                           "vaft/validation/orderings.py"}
+                                           "vaft/validation/orderings.py", "vaft/validation/credibility.py",
+                                           "vaft/data/fourier.py"}
     for relative, digest in pairs:
         assert hashlib.sha256((ROOT / relative).read_bytes()).hexdigest() == digest
     assert snapshot["provenance"] == PROVENANCE
@@ -634,3 +753,188 @@ def test_a_measured_value_and_a_reconstructed_value_of_one_quantity_are_told_apa
     for quantity, path in measured:
         plain = path[3:].replace("(:)", "")
         assert any(plain == p or plain.startswith(p + "/") for p in systems[quantity]), (quantity, path)
+
+
+# --------------------------------------------------------------------------
+# reviewed code -> diagram / plot references (#2508)
+# --------------------------------------------------------------------------
+
+
+def _code(code_id):
+    from vaft import _ecosystem
+
+    return next(code for code in _ecosystem.EXTERNAL_CODES if code.id == code_id)
+
+
+def _with_refs(code_id, refs=(), gaps=()):
+    import dataclasses
+
+    return dataclasses.replace(_code(code_id), resource_refs=tuple(refs), resource_gaps=tuple(gaps))
+
+
+def _graph_with_plots():
+    graph = ontology._Graph()
+    ontology._taxonomy(graph)
+    ontology._plots(graph)
+    return graph
+
+
+def test_every_resource_reference_is_a_typed_edge_to_its_canonical_node(snapshot):
+    from vaft import _ecosystem
+
+    nodes = _nodes(snapshot)
+    edges = {(e["source"], e["target"], e["kind"]): e for e in snapshot["edges"]}
+    for code in _ecosystem.EXTERNAL_CODES:
+        for ref in code.resource_refs:
+            relation = {"diagram": "illustrated_by", "plot": "plottable_by"}[ref.kind]
+            edge = edges[(f"code:{code.id}", f"{ref.kind}:{ref.id}", relation)]
+            assert {"role": ref.role, "scope": ref.scope, "evidence": ref.evidence,
+                    "reviewed": ref.reviewed} in edge["references"]
+            # identity only: the label is the canonical id, no title or preview is copied
+            assert nodes[f"{ref.kind}:{ref.id}"]["label"] == ref.id
+    diagrams = [node for node in snapshot["nodes"] if node["kind"] == "diagram"]
+    assert diagrams and all(node["facets"]["diagram_url"] == f"/reference/diagram/#{node['label']}"
+                            for node in diagrams)
+    assert all("implementations" in node["views"] for node in diagrams)
+
+
+def test_the_pilot_codes_resolve_to_published_builders_and_registered_plots():
+    from vaft.diagram.docs_catalog import builder_names
+    from vaft.plot import registry
+
+    builders, plots = set(builder_names()), {spec.name for spec in registry.specs(status=None)}
+    for code_id in ("efit", "gpec"):
+        code = _code(code_id)
+        assert {ref.kind for ref in code.resource_refs} == {"diagram", "plot"}, code_id
+        for ref in code.resource_refs:
+            assert ref.id in (builders if ref.kind == "diagram" else plots), (code_id, ref.id)
+
+
+def test_a_shared_resource_is_one_node_reached_from_each_scope(snapshot):
+    """dcon_rdcon_stability serves two GPEC-suite capabilities: one node, one edge, two reviewed scopes."""
+    nodes = [n for n in snapshot["nodes"] if n["id"] == "diagram:dcon_rdcon_stability"]
+    assert len(nodes) == 1
+    edge = next(e for e in snapshot["edges"]
+                if (e["source"], e["target"], e["kind"]) == ("code:gpec", "diagram:dcon_rdcon_stability",
+                                                             "illustrated_by"))
+    assert {r["scope"] for r in edge["references"]} == {"vaft.code.gpec._types:DCONOptions",
+                                                        "vaft.code.gpec._types:RDCONOptions"}
+
+
+def test_slayer_is_a_gpec_capability_never_a_code(snapshot):
+    assert not any(node["id"].startswith("code:slayer") for node in snapshot["nodes"])
+    scopes = {r["scope"] for e in snapshot["edges"] if e["source"] == "code:gpec" for r in e.get("references", [])}
+    assert "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag" in scopes
+
+
+def test_reverse_lookup_from_a_resource_reaches_its_codes(snapshot):
+    sources = {e["source"] for e in snapshot["edges"]
+               if e["target"] == "plot:equilibrium_overview_residuals" and e["kind"] == "plottable_by"}
+    assert sources == {"code:efit"}
+
+
+@pytest.mark.parametrize("kind", ["diagram", "plot"])
+def test_a_dangling_resource_id_fails_generation(kind):
+    from vaft import _ecosystem
+
+    ref = _ecosystem.ResourceRef(kind, "no_such_resource", "output_visualization" if kind == "plot"
+                                 else "physical_principle", "vaft/_ecosystem.py", "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="no_such_resource"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref])])
+
+
+def test_a_duplicate_reference_fails_generation_but_another_scope_does_not():
+    import dataclasses
+
+    from vaft import _ecosystem
+
+    ref = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
+                                 "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="twice"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref, ref])])
+    scoped = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
+                                    "2026-12-03", "vaft.code.efit:kinetic_pressure_points")
+    another = dataclasses.replace(scoped, scope="vaft.code.efit.kfile:REQUIRED_CONSTRAINT_INPUTS")
+    ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [scoped, another])])
+
+
+@pytest.mark.parametrize("field, value, match", [
+    ("role", "output_visualization", "not a diagram role"),
+    ("kind", "animation", "unknown resource kind"),
+    ("evidence", "no/such/file.py", "not a repository file"),
+    ("reviewed", "yesterday", "not YYYY-MM-DD"),
+    ("scope", "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag", "inside vaft.code.efit"),
+    ("scope", "vaft.code.efit:no_such_capability", "names nothing"),
+    ("scope", "vaft.code.efit:kinetic_pressure_points.__name__", "private or dunder"),
+    ("scope", "vaft.code.efit.kfile:dataclass", "imports"),
+])
+def test_an_invalid_reference_contract_fails_generation(field, value, match):
+    import dataclasses
+
+    from vaft import _ecosystem
+
+    ref = dataclasses.replace(_ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow",
+                                                     "vaft/_ecosystem.py", "2026-12-03"), **{field: value})
+    with pytest.raises(ontology.OntologyError, match=match):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref])])
+
+
+def test_the_coverage_report_lists_gaps_and_unreviewed_codes(snapshot):
+    from vaft import _ecosystem
+
+    rows = {row["code"]: row for row in snapshot["resource_coverage"]}
+    assert set(rows) == {f"code:{code.id}" for code in _ecosystem.EXTERNAL_CODES}
+    assert rows["code:efit"]["status"] == rows["code:gpec"]["status"] == "reviewed"
+    assert rows["code:chease"]["status"] == "unreviewed" and not rows["code:chease"]["covered"]
+    slayer = [gap for gap in rows["code:gpec"]["gaps"]
+              if gap["scope"] == "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag"]
+    assert {(gap["kind"], gap["role"]) for gap in slayer} >= {("plot", "output_visualization"),
+                                                              ("diagram", "mathematical_formulation")}
+    assert {"kind": "plot", "role": "numerical_diagnostics", "scope": ""} in rows["code:efit"]["covered"]
+    # capability-level coverage: SLAYER has a diagram but no plot
+    slayer_scope = "vaft.code.gpec._types:IdealGPECOptions.singthresh_slayer_flag"
+    assert {row["kind"] for row in rows["code:gpec"]["covered"] if row["scope"] == slayer_scope} == {"diagram"}
+
+
+def test_a_gap_must_say_what_is_missing():
+    from vaft import _ecosystem
+
+    gap = _ecosystem.ResourceGap("plot", "output_visualization", "", "vaft/_ecosystem.py", "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="what is missing"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", gaps=[gap])])
+
+
+def test_validation_evidence_is_refused_until_a_qualified_record_can_be_named():
+    from vaft import _ecosystem
+
+    ref = _ecosystem.ResourceRef("plot", "equilibrium_overview_residuals", "validation_evidence",
+                                 "vaft/_ecosystem.py", "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="qualified evidence record"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", [ref])])
+
+
+def test_an_unscoped_and_a_scoped_claim_of_one_link_fail_generation():
+    from vaft import _ecosystem
+
+    plain = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
+                                   "2026-12-03")
+    scoped = _ecosystem.ResourceRef("diagram", "magnetic_efit", "computational_workflow", "vaft/_ecosystem.py",
+                                    "2026-12-03", "vaft.code.efit:kinetic_pressure_points")
+    for refs in ([plain, scoped], [scoped, plain]):
+        with pytest.raises(ontology.OntologyError, match="both unscoped and scoped"):
+            ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", refs)])
+
+
+def test_a_gap_recorded_twice_fails_generation():
+    from vaft import _ecosystem
+
+    gap = _ecosystem.ResourceGap("plot", "output_visualization", "a missing plot", "vaft/_ecosystem.py",
+                                 "2026-12-03")
+    with pytest.raises(ontology.OntologyError, match="twice"):
+        ontology._resource_refs(_graph_with_plots(), [_with_refs("efit", gaps=[gap, gap])])
+
+
+def test_the_receipt_covers_the_scope_modules_and_evidence_the_references_read(snapshot):
+    paths = {row["path"] for row in snapshot["source"]}
+    assert {"vaft/code/gpec/_types.py", "vaft/code/efit/__init__.py", "vaft/diagram/docs_catalog.py",
+            "vaft/machine_mapping/gpec_ideal.py"} <= paths

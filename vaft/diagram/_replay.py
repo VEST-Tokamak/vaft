@@ -3,6 +3,10 @@
 No solver runs while generating the catalog or building the site. Recipes here
 are the single declaration of animation capabilities, not a second science API.
 The browser selects stored float64 states, never interpolates or integrates.
+An optional ``panel`` ({headline: TeX, equations: [{label, tex}], conventions,
+parameters: [text with inline TeX]}) is shown with the stage: the headline
+inside the figure, the rest as toggles. Its equations are the canonical
+``vaft.formula`` definitions (``formula_equation``), never restated physics.
 """
 
 from __future__ import annotations
@@ -17,6 +21,8 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+import re
+
 import numpy as np
 
 from ._scene import Arrow, Label, Marker, Polyline, Scene
@@ -24,6 +30,10 @@ from ._scene import Arrow, Label, Marker, Polyline, Scene
 SCHEMA_VERSION = 1
 ROOT = Path(__file__).resolve().parents[2]
 ASSETS = ROOT / "docs/assets/animations"
+#: Estimated advance of one frame-label character as a fraction of the
+#: scene's larger side; the player sets those labels at FRAME_FONT of the scene width.
+LABEL_CHAR_FRACTION = 0.025
+
 RECIPES = (
     {
         "builder": "magnetic_island",
@@ -51,6 +61,28 @@ RECIPES = (
             "labels": False,
         },
     },
+    # Matched Lorentz/GC reference cases (#2004), unit-SI; see _particle_replay.
+    *(
+        {
+            "builder": builder,
+            "variant": variant,
+            "title": title,
+            "poster": f"{builder}.svg",
+            "driver": {"name": "time", "kind": "physical_time", "unit": "s"},
+            "parameters": {"projection": projection, "labels": False},
+            "case": case,
+            "states": 121,
+            "fps": 24,
+        }
+        for builder, variant, case, projection, title in (
+            ("gyration", "uniform_b", "gyration", "3d",
+             "Gyration and helical motion in uniform B"),
+            ("grad_b_drift", "slab", "grad_b_drift", "perpendicular",
+             "Grad-B drift in a solenoidal slab"),
+            ("curvature_drift", "curved", "curvature_drift", "3d",
+             "Curvature drift along a constant-|B| curved field"),
+        )
+    ),
 )
 PLAYER_BUDGET = 100 * 1024
 STATE_BUDGET = 300 * 1024
@@ -80,8 +112,12 @@ def atomic_write(path, data):
         temporary.unlink(missing_ok=True)
 
 
-def scientific_sources(builder):
-    """Hash the model, primitive definitions and actual formulas, not just the recipe."""
+def scientific_sources(builder, extra=()):
+    """Hash the model, primitive definitions and actual formulas, not just the recipe.
+
+    ``extra`` names repository files a recipe computes with beyond the builder
+    module (for example the process layer that integrates a particle replay).
+    """
     from .docs_catalog import formula_references
     import inspect
     import vaft.diagram as diagram
@@ -89,6 +125,7 @@ def scientific_sources(builder):
     function = getattr(diagram, builder)
     path = Path(inspect.getsourcefile(function)).resolve()
     paths = {path, Path(__file__).resolve(), ROOT / "vaft/diagram/_scene.py"}
+    paths.update(ROOT / name for name in extra)
     for name in formula_references(path, function.__name__):
         paths.add(ROOT / ("/".join(name.split(".")[:-1]) + ".py"))
     return [
@@ -116,7 +153,8 @@ def element_rows(scene):
 
 
 def scene_payload(
-    builder, variant, driver, values, scenes, *, parameters, fps=8, observables=None
+    builder, variant, driver, values, scenes, *, parameters, fps=8, observables=None,
+    extra_sources=(), panel=None,
 ):
     rows = [element_rows(s) for s in scenes]
     if len(rows) != len(values) or not rows:
@@ -136,6 +174,15 @@ def scene_payload(
             points.extend(row.get("points", []))
             points.extend([row[k] for k in ("at", "start", "end") if k in row])
     xy = np.asarray(points, dtype=float)
+    # Frame, axis and direction labels scale with the scene width (player:
+    # FRAME_FONT); their text must stay inside the bounds, not just ``at``.
+    scene_size = float(np.ptp(xy, axis=0).max())
+    for row in rows[0]:
+        if row["type"] == "label" and re.match(r"(frame|axis|direction)\b", row.get("style", "")):
+            width = LABEL_CHAR_FRACTION * scene_size * len(row["text"])
+            left = {"east": width, "west": 0.0}.get(row.get("anchor"), width / 2)
+            x, y = row["at"]
+            xy = np.vstack([xy, [x - left, y], [x + width - left, y]])
     low, high = xy.min(axis=0) - 0.4, xy.max(axis=0) + 0.4
     result = {
         "schema_version": SCHEMA_VERSION,
@@ -151,8 +198,10 @@ def scene_payload(
         "static": static,
         "states": [[state[i] for i in dynamic] for state in rows],
         "observables": observables or [],
-        "sources": scientific_sources(builder),
+        "sources": scientific_sources(builder, extra_sources),
     }
+    if panel is not None:
+        result["panel"] = panel
     validate_payload(result)
     return result
 
@@ -161,6 +210,10 @@ def make_payload(recipe):
     import vaft.diagram as diagram
 
     parameters = recipe["parameters"]
+    if "case" in recipe:
+        from ._particle_replay import case_replay
+
+        return case_replay(recipe)
     if recipe["builder"] == "magnetic_island":
         # The finite supported sequence is explicit. There is no interpolated phase.
         values = np.linspace(0, 2 * np.pi, 8, endpoint=False)
@@ -210,22 +263,32 @@ def make_payload(recipe):
     observables = [
         {
             "name": "Ion x",
+            "symbol": r"x_\mathrm{i}",
             "unit": "normalized length",
             "values": model.orbits["ion"][:, 0].tolist(),
         },
         {
             "name": "Electron x",
+            "symbol": r"x_\mathrm{e}",
             "unit": "normalized length",
             "values": model.orbits["electron"][electron_indices, 0].tolist(),
         },
     ]
+    from ._particle_replay import exb_panel, exb_trajectory_meta
+
     return scene_payload(
         recipe["builder"],
         recipe["variant"],
         recipe["driver"],
         times,
         scenes,
-        parameters={**parameters, "model": model.parameters},
+        parameters={
+            **parameters,
+            "model": model.parameters,
+            "trajectory_meta": exb_trajectory_meta(model, times, recipe["driver"]),
+        },
+        panel=exb_panel(model),
+        extra_sources=("vaft/diagram/_particle_replay.py",),
         fps=30,
         observables=observables,
     )
@@ -312,6 +375,35 @@ def validate_payload(data):
     for observable in data.get("observables", []):
         if len(observable["values"]) != len(values) or not observable.get("unit"):
             raise ValueError("Observable/driver shape mismatch")
+    panel = data.get("panel")
+    if panel is not None:
+        # Optional side panel: conventions (text with inline TeX) and the
+        # canonical formula equations the scene illustrates.
+        if (
+            not isinstance(panel, dict)
+            or set(panel) - {"headline", "conventions", "equations", "parameters"}
+            or not isinstance(panel.get("headline", "x"), str) or not panel.get("headline", "x")
+            or not all(isinstance(panel.get(k, []), list) for k in ("conventions", "parameters", "equations"))
+            or not all(
+                isinstance(c, str) and c
+                for c in panel.get("conventions", []) + panel.get("parameters", [])
+            )
+            or not all(
+                isinstance(e, dict) and set(e) == {"label", "tex"}
+                and all(isinstance(v, str) and v for v in e.values())
+                for e in panel.get("equations", [])
+            )
+        ):
+            raise ValueError("Invalid replay side panel")
+    parameters = data.get("parameters", {})
+    if "trajectory_meta" in (parameters.get("model") or {}):
+        # #2488 would project it as a model.trajectory_meta fixed parameter.
+        raise ValueError("trajectory_meta belongs beside parameters.model, not inside it")
+    meta = parameters.get("trajectory_meta")
+    if meta is not None:
+        from ._particle_replay import validate_trajectory_meta
+
+        validate_trajectory_meta(meta, data)
     encode(data)  # JSON rejects non-finite values, including in unexpected fields.
 
 
@@ -398,6 +490,8 @@ def catalog_rows(root=ROOT):
             raise ValueError("Animation size budget mismatch")
         data = json.loads(raw)
         validate_payload(data)
+        if row["representation"] == "trajectory_replay" and "trajectory_meta" not in data["parameters"]:
+            raise ValueError(f"{row['id']}: a trajectory replay must carry trajectory_meta")
         if (
             data["builder"],
             data["variant"],

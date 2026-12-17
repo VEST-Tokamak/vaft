@@ -22,13 +22,17 @@ edge comes from a registry that already owns the fact, and records which:
 * :mod:`vaft.validation.registry` -- named checks and their providers;
 * :mod:`vaft.data.cocos` -- the COCOS convention each code or format uses;
 * :mod:`vaft._ecosystem` -- external codes, their adapters and the
-  IDS they are mapped into;
+  IDS they are mapped into, and the reviewed references (#2508) from a code or
+  one of its capabilities to canonical :mod:`vaft.diagram` builders and
+  :mod:`vaft.plot` specs, checked against both catalogs;
 * :mod:`vaft.formula._taxonomy` -- which quantity a formula reduces to
   which, with each formula's ``Reduction`` section as facets;
 * the ``Semantics`` sections of :mod:`vaft.formula` and :mod:`vaft.process`
   docstrings -- the quantities a function consumes and produces, in the vocabulary;
 * :mod:`vaft.validation.orderings` -- the physical models' approximation
   contracts, the ordering quantities they assume and the kernels computing them;
+* :mod:`vaft.validation.model_contracts` -- the contracts each adapter mode
+  uses, their roles and any parts of the formalism they leave uncovered;
 * :mod:`vaft.formula.boundaries` -- published and derived operational
   boundaries and design guidelines, the quantity each bounds, its inputs, and
   the domain its source established it on (machine class, ranges, assumptions).
@@ -70,11 +74,12 @@ KINDS = {
     "code": "an external scientific code",
     "data_format": "a data model or file format with a fixed convention",
     "plot": "a canonical VAFT plot",
+    "diagram": "a canonical VAFT diagram builder (not one of its SVG or animation variants)",
     "api": "a VAFT function: a mapping, a validation provider, a code adapter, a formula or a process",
     "ids": "an IMAS IDS",
     "dd_path": "a Data Dictionary path",
     "validation": "a named validation check",
-    "convention": "a COCOS convention",
+    "convention": "a COCOS or toroidal Fourier convention",
     "model": "a physical model's approximation contract: the orderings it assumes",
     "ordering_quantity": "a dimensionless ordering quantity a model's validity is judged by",
     "boundary": "a published or derived operational boundary or guideline, with the domain it was established on",
@@ -94,7 +99,7 @@ RELATIONS = {
     "reads": "a plot or a data routine reads a Data Dictionary path",
     "assessed_by": "a concept is assessed by a named validation check",
     "provided_by": "a check or an ordering quantity is computed by a VAFT function",
-    "uses_convention": "a code or data format uses a COCOS convention",
+    "uses_convention": "a code, data format or function uses a COCOS or toroidal Fourier convention",
     "implemented_by": "an external code is integrated through a VAFT adapter",
     "produces": "an external code's result is mapped into an IDS; a formula or process computes a quantity",
     "consumes": "a formula, process or boundary takes a quantity as input",
@@ -103,7 +108,11 @@ RELATIONS = {
     "approximates": "a proxy estimates a quantity under its own assumptions; never identity",
     "applies": "a data routine evaluates a formula on inputs it selects from data",
     "constrained_by": "a reconstruction code fits or imposes a measured Data Dictionary path as a constraint",
-    "assumes": "a physical model is valid only where an ordering quantity is small or large",
+    "uses_contract": "a code uses a model contract only in the adapter modes and roles listed on this edge",
+    "assumes": "a physical model requires an ordering quantity to be small or large",
+    "illustrated_by": "a code, or one capability of it, is explained by a canonical diagram in a reviewed role",
+    "plottable_by": "a canonical plot can draw what a code, or one capability of it, is given or mapped into, in a "
+                    "reviewed role: compatibility, never a rendered run or a validation",
 }
 
 #: The id namespace of each kind, where it differs from the kind's name.
@@ -113,7 +122,7 @@ NAMESPACES = {"dd_path": "dd"}
 VIEWS = {
     "concepts": ("concept", "concept_family", "diagnostic", "machine", "code"),
     "representations": ("concept", "diagnostic", "machine", "ids", "dd_path", "api"),
-    "implementations": ("concept", "diagnostic", "machine", "code", "plot", "api", "ids"),
+    "implementations": ("concept", "diagnostic", "machine", "code", "plot", "diagram", "api", "ids"),
     "assessment": ("concept", "diagnostic", "validation", "api", "convention", "code", "data_format",
                    "model", "ordering_quantity", "boundary"),
 }
@@ -212,7 +221,8 @@ class _Graph:
                 node["facets"].setdefault(key, value)
         return node
 
-    def edge(self, source: str, target: str, kind: str, origin: str) -> None:
+    def edge(self, source: str, target: str, kind: str, origin: str, reference: Optional[dict] = None,
+             *, use: Optional[dict] = None) -> None:
         if kind not in RELATIONS:
             raise OntologyError(f"unknown relation {kind!r}")
         for end in (source, target):
@@ -222,6 +232,10 @@ class _Graph:
                                                               "origins": []})
         if origin not in edge["origins"]:
             edge["origins"].append(origin)
+        if reference is not None:
+            edge.setdefault("references", []).append(reference)
+        if use is not None:
+            edge.setdefault("uses", []).append(use)
 
     def miss(self, term: str, origin: str, context: str) -> None:
         row = self.unresolved.setdefault((term, origin), {"term": term, "origin": origin, "contexts": []})
@@ -437,12 +451,15 @@ def _measurements(graph: _Graph) -> None:
 
 
 def _validation(graph: _Graph) -> None:
+    from vaft.validation.credibility import CATEGORY_AXES, CHECK_AXES
     from vaft.validation.registry import CHECKS
 
     origin = "vaft.validation.registry"
     for key, spec in sorted(CHECKS.items()):
         check_id = f"validation:{key}"
-        graph.node(check_id, "validation", key, origin, category=spec.category, unit=spec.unit,
+        # The axis describes what the check assesses, independent of any run's outcome.
+        axis = CHECK_AXES.get(key, CATEGORY_AXES[spec.category])
+        graph.node(check_id, "validation", key, origin, category=spec.category, unit=spec.unit, axis=axis,
                    method=spec.method, measure=spec.measure,
                    tolerance=list(spec.tolerance) if spec.tolerance else None)
         graph.edge(check_id, _api(graph, spec.provider, origin, "validation provider"), "provided_by", origin)
@@ -486,6 +503,21 @@ def _conventions(graph: _Graph) -> None:
         graph.edge(node_id, convention_id, "uses_convention", origin)
 
 
+def _fourier_conventions(graph: _Graph) -> None:
+    """Link each Fourier kernel to its declared toroidal convention."""
+    from vaft.data import fourier
+
+    origin = "vaft.data.fourier"
+    for name, convention in sorted(fourier.CONVENTIONS.items()):
+        node_id = f"convention:fourier_{name}"
+        graph.node(node_id, "convention", name.replace("_", " "), origin, family="toroidal Fourier",
+                   kernel_sign=convention.kernel_sign, coefficient_scale=convention.coefficient_scale,
+                   toroidal_angle=convention.toroidal_angle, phase_origin=convention.phase_origin,
+                   poloidal_angle=convention.poloidal_angle)
+        if convention.source:
+            graph.edge(_api(graph, convention.source, origin, "Fourier kernel"), node_id, "uses_convention", origin)
+
+
 def _external_codes(graph: _Graph) -> None:
     from vaft import _ecosystem
     from vaft.database.sources import STAGE_REPLICATION
@@ -510,6 +542,127 @@ def _external_codes(graph: _Graph) -> None:
                 ids = STAGE_REPLICATION[entry.via.split(":", 1)[1]].ids
             for name in ids:
                 graph.edge(node_id, _ids(graph, name, origin), "produces", origin)
+
+
+def _diagram_builders() -> list[str]:
+    """The canonical diagram identities: the public builders the diagram catalog publishes."""
+    from vaft.diagram.docs_catalog import builder_names
+
+    return builder_names()
+
+
+def _resolve_scope(code, scope: str) -> None:
+    """A capability scope names the code adapter's own declaration: ``module:Qualname[.attribute]``."""
+    import dataclasses
+
+    def inside(name: str) -> bool:
+        return name == code.adapter or name.startswith(code.adapter + ".")
+
+    module, _, qualname = scope.partition(":")
+    if not qualname or not inside(module):
+        raise OntologyError(f"{code.id}: scope {scope!r} is not module:qualname inside {code.adapter}")
+    parts = qualname.split(".")
+    if any(not part or part.startswith("_") for part in parts):
+        raise OntologyError(f"{code.id}: scope {scope!r} names a private or dunder attribute")
+    target: Any = importlib.import_module(module)
+    for index, part in enumerate(parts):
+        if dataclasses.is_dataclass(target) and isinstance(target, type) and part in {
+                f.name for f in dataclasses.fields(target)}:
+            target = None  # a dataclass field: declared, whatever its default
+            continue
+        if target is None or not hasattr(target, part):
+            raise OntologyError(f"{code.id}: scope {scope!r} names nothing the adapter declares")
+        target = getattr(target, part)
+        # the capability must be the adapter's own class or function, not something it imports
+        owner = getattr(target, "__module__", None) if isinstance(target, type) or callable(target) else None
+        if index == 0 and owner is not None and not inside(owner):
+            raise OntologyError(f"{code.id}: scope {scope!r} names something {code.adapter} imports, "
+                                "not a declaration of its own")
+
+
+def _check_reference(code, kind: str, role: str, evidence: str, reviewed: str, scope: str) -> None:
+    from vaft import _ecosystem
+
+    roles = _ecosystem.RESOURCE_KINDS.get(kind)
+    if roles is None:
+        raise OntologyError(f"{code.id}: unknown resource kind {kind!r}")
+    if role not in roles:
+        raise OntologyError(f"{code.id}: {role!r} is not a {kind} role ({', '.join(roles)})")
+    if not evidence or not (_ROOT / evidence).is_file():
+        raise OntologyError(f"{code.id}: evidence {evidence!r} is not a repository file")
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", reviewed or ""):
+        raise OntologyError(f"{code.id}: reviewed date {reviewed!r} is not YYYY-MM-DD")
+    if role == "validation_evidence":
+        # #2508: validation evidence points to a qualified evidence record, which no registry
+        # exposes yet; a plot recipe or a source file is not one
+        raise OntologyError(f"{code.id}: validation_evidence needs a qualified evidence record, "
+                            "which resource references cannot name yet")
+    if scope:
+        _resolve_scope(code, scope)
+
+
+def _resource_refs(graph: _Graph, codes=None) -> list[dict]:
+    """Reviewed code -> diagram/plot references, and the coverage report of #2508.
+
+    Every reference must name a canonical id its catalog defines (a dangling id
+    fails generation, never becomes a node), one of its kind's roles, an
+    existing evidence file and, when scoped, a declaration of the code's own
+    adapter.  A reference repeated with the same kind, id, role and scope is
+    rejected.  Returns one coverage row per code: the roles it references, the
+    gaps it records and whether it has been reviewed at all.
+    """
+    from vaft import _ecosystem
+
+    origin = "vaft._ecosystem"
+    codes = _ecosystem.EXTERNAL_CODES if codes is None else codes
+    diagrams = set(_diagram_builders())
+    plots = {node["label"] for node in graph.nodes.values() if node["kind"] == "plot"}
+    coverage = []
+    for code in codes:
+        node_id = _code_node(graph, code.id, origin, label=code.name)
+        seen: set[tuple[str, str, str, str]] = set()
+        for ref in code.resource_refs:
+            _check_reference(code, ref.kind, ref.role, ref.evidence, ref.reviewed, ref.scope)
+            key = (ref.kind, ref.id, ref.role, ref.scope)
+            if key in seen:
+                raise OntologyError(f"{code.id} references {ref.kind}:{ref.id} as {ref.role} twice"
+                                    + (f" in scope {ref.scope}" if ref.scope else ""))
+            seen.add(key)
+            if (*key[:3], "") in seen and any(k[:3] == key[:3] and k[3] for k in seen):
+                raise OntologyError(f"{code.id} references {ref.kind}:{ref.id} as {ref.role} both unscoped and "
+                                    "scoped: the unscoped link already covers every capability")
+            if ref.kind == "diagram":
+                if ref.id not in diagrams:
+                    raise OntologyError(f"{code.id} references diagram {ref.id!r}, which vaft.diagram does not publish")
+                target = f"diagram:{ref.id}"
+                graph.node(target, "diagram", ref.id, "vaft.diagram", diagram_url=f"/reference/diagram/#{ref.id}")
+                relation = "illustrated_by"
+            else:
+                if ref.id not in plots:
+                    raise OntologyError(f"{code.id} references plot {ref.id!r}, which vaft.plot does not register")
+                target, relation = f"plot:{ref.id}", "plottable_by"
+            graph.edge(node_id, target, relation, origin, reference={
+                "role": ref.role, "scope": ref.scope, "evidence": ref.evidence, "reviewed": ref.reviewed})
+        gaps = []
+        wanted: set[tuple[str, str, str, str]] = set()
+        for gap in code.resource_gaps:
+            _check_reference(code, gap.kind, gap.role, gap.evidence, gap.reviewed, gap.scope)
+            if not gap.wanted:
+                raise OntologyError(f"{code.id}: a resource gap must say what is missing")
+            gap_key = (gap.kind, gap.role, gap.scope, gap.wanted)
+            if gap_key in wanted:
+                raise OntologyError(f"{code.id} records the gap {gap.wanted!r} twice")
+            wanted.add(gap_key)
+            gaps.append({"kind": gap.kind, "role": gap.role, "scope": gap.scope, "wanted": gap.wanted,
+                         "evidence": gap.evidence, "reviewed": gap.reviewed})
+        covered = sorted({(ref.kind, ref.role, ref.scope) for ref in code.resource_refs})
+        coverage.append({
+            "code": node_id,
+            "status": "reviewed" if code.resource_refs or code.resource_gaps else "unreviewed",
+            "covered": [{"kind": kind, "role": role, "scope": scope} for kind, role, scope in covered],
+            "gaps": sorted(gaps, key=lambda g: (g["kind"], g["role"], g["scope"], g["wanted"])),
+        })
+    return sorted(coverage, key=lambda row: row["code"])
 
 
 def _formula_api(graph: _Graph, key: str, origin: str) -> str:
@@ -759,6 +912,44 @@ def _orderings(graph: _Graph) -> None:
             graph.edge(node_id, target, "assumes", origin)
 
 
+def _model_contracts(graph: _Graph) -> None:
+    """Link codes to models by adapter mode and role, without evaluating a run."""
+    from vaft.validation.model_contracts import ADAPTER_MODES
+
+    origin = "vaft.validation.model_contracts"
+    mapped: dict[str, list[str]] = {}
+    unmapped: dict[str, set[str]] = {}
+    for mode in ADAPTER_MODES:
+        code_id = _code_node(graph, mode.adapter, origin)
+        uses, reasons = mode.contracts()
+        for use in uses:
+            target = f"model:{use.contract}"
+            if target not in graph.nodes:
+                raise OntologyError(f"adapter mode {mode.key} names contract {use.contract}, which is no model")
+            graph.edge(code_id, target, "uses_contract", origin, use={"mode": mode.mode, "role": use.role})
+            mapped.setdefault(code_id, []).append(f"{mode.mode}: {use.contract} ({use.role})")
+        # A reduced model can inherit a contract and still have an uncovered closure.
+        for reason in reasons:
+            unmapped.setdefault(code_id, set()).add(f"{mode.mode}: {reason}")
+    for code_id, rows in mapped.items():
+        graph.nodes[code_id]["facets"]["contract_modes"] = sorted(rows)
+    for code_id, reasons in unmapped.items():
+        graph.nodes[code_id]["facets"]["unmapped_modes"] = sorted(reasons)
+
+
+def _adapter_formalism_files() -> list[Path]:
+    """Track the builders behind the public adapter exports used by ADAPTER_MODES."""
+    import inspect
+
+    from vaft.code.formalism import PlasmaFormalism
+    from vaft.code.gacode import cgyro, neo, tglf
+    from vaft.code.gacode._formalism import tglf_surrogate_plasma_formalism
+
+    sources = (PlasmaFormalism, cgyro.plasma_formalism, neo.plasma_formalism,
+               tglf.plasma_formalism, tglf_surrogate_plasma_formalism)
+    return [Path(inspect.getfile(source)).resolve() for source in sources]
+
+
 def _ambiguous_aliases(graph: _Graph) -> None:
     """An alias that identifies two different subjects identifies nothing; drop and audit it.
 
@@ -804,28 +995,45 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
     _validation(graph)
     _conventions(graph)
     _external_codes(graph)
+    coverage = _resource_refs(graph)
+    from vaft import _ecosystem
+
+    read_by_references = set()
+    for code in _ecosystem.EXTERNAL_CODES:
+        for item in (*code.resource_refs, *code.resource_gaps):
+            read_by_references.add(_ROOT / item.evidence)
+            if item.scope:
+                read_by_references.add(Path(importlib.import_module(item.scope.split(":", 1)[0]).__file__).resolve())
     _reductions(graph)
     _semantics(graph)
     _data_routines(graph)
     _orderings(graph)
+    _model_contracts(graph)
     _boundaries(graph)
+    _fourier_conventions(graph)
     _ambiguous_aliases(graph)
     _views(graph)
 
     import vaft.data.cocos as cocos_module
+    import vaft.data.fourier as fourier_module
     import vaft.formula._taxonomy as reduction_module
     import vaft.formula.boundaries as boundaries_module
     import vaft.plot.taxonomy as taxonomy_module
+    import vaft.validation.credibility as credibility_module
     import vaft.validation.orderings as orderings_module
     import vaft.validation.registry as validation_module
 
     files = [
         Path(__file__).resolve(), Path(taxonomy_module.__file__).resolve(),
         Path(validation_module.__file__).resolve(), Path(cocos_module.__file__).resolve(),
+        Path(credibility_module.__file__).resolve(),
+        Path(fourier_module.__file__).resolve(),
         _ROOT / "vaft" / "machine_mapping" / "vest.yaml", _ROOT / "vaft" / "_ecosystem.py",
         _ROOT / "vaft" / "plot" / "registry.py", _ROOT / "vaft" / "plot" / "backend" / "dd.py",
         Path(reduction_module.__file__).resolve(), Path(orderings_module.__file__).resolve(),
-        Path(boundaries_module.__file__).resolve(),
+        _ROOT / "vaft" / "validation" / "model_contracts.py", *_adapter_formalism_files(),
+        Path(boundaries_module.__file__).resolve(), _ROOT / "vaft" / "diagram" / "__init__.py",
+        _ROOT / "vaft" / "diagram" / "docs_catalog.py", *sorted(read_by_references),
     ]
     nodes = sorted(graph.nodes.values(), key=lambda n: n["id"])
     for node in nodes:
@@ -834,6 +1042,10 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
     edges = sorted(graph.edges.values(), key=lambda e: (e["source"], e["target"], e["kind"]))
     for edge in edges:
         edge["origins"] = sorted(edge["origins"])
+        if "references" in edge:
+            edge["references"] = sorted(edge["references"], key=lambda r: (r["role"], r["scope"], r["evidence"]))
+        if "uses" in edge:
+            edge["uses"].sort(key=lambda use: (use["mode"], use["role"]))
     unresolved = sorted(graph.unresolved.values(), key=lambda r: (r["origin"], r["term"]))
     snapshot: dict = {
         "schema_version": SCHEMA_VERSION,
@@ -848,6 +1060,7 @@ def ontology_snapshot(provenance: Mapping[str, str] | None = None) -> dict:
         "nodes": nodes,
         "edges": edges,
         "unresolved": unresolved,
+        "resource_coverage": coverage,
     }
     if provenance:
         snapshot["provenance"] = {key: provenance[key] for key in sorted(provenance)}

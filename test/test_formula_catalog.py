@@ -78,10 +78,10 @@ def test_the_catalog_counts_the_known_public_surface():
         # +neo-Alcator, Goldston L-mode and their quadrature: 101 + 3 = 104.
         # +confinement_scaling_basis, the energy/power basis of each scaling: 104 + 1 = 105.
         # +the volume beta and its normalized form: 105 + 2 = 107.
-        "equilibrium": 118,  # +3 dRsep: separatrix_radial_separation, xpoint_flux_imbalance, its linearised flux form (#2325), +4 closed-form diamagnetic beta_p / W_dia, circular and elliptic, +li_1_from_Bp2_volume_integral, Strait's l_i(1), +volume-radius shear and Miller alpha, +thermal_energy_from_p_V (W_th = 3/2 int p dV), +volume beta and its normalized form, +estimated_q95, q_star_cylindrical, q_star_kink, +SFL toroidal shift nu, +miller_surface, vacuum_toroidal_field, +shafranov_shift, +generalized SFL angle, +GS source and J_phi(p', FF'), +flux freezing
+        "equilibrium": 122,  # +4 separatrix q asymptotics, +3 dRsep: separatrix_radial_separation, xpoint_flux_imbalance, its linearised flux form (#2325), +4 closed-form diamagnetic beta_p / W_dia, circular and elliptic, +li_1_from_Bp2_volume_integral, Strait's l_i(1), +volume-radius shear and Miller alpha, +thermal_energy_from_p_V (W_th = 3/2 int p dV), +volume beta and its normalized form, +estimated_q95, q_star_cylindrical, q_star_kink, +SFL toroidal shift nu, +miller_surface, vacuum_toroidal_field, +shafranov_shift, +generalized SFL angle, +GS source and J_phi(p', FF'), +flux freezing
         "virial": 33,
         "stability": 43,  # -power_limit_from_beta, -power_limit_from_q, not powers, +ggj_resistive_interchange_index_from_ideal, +Suydam, circular Mercier, GGJ D_I/D_R, magnetic well, Bussac beta_p1/delta W, +s-alpha ballooning eigenmode and k_x(theta), +shear Alfven frequency, magnetosonic speeds, +kadomtsev_mixing_radius
-        "green": 16,
+        "green": 17,  # +straight_filament_core_field (#2468)
         "atomic": 11,  # +mean charge and Z_eff, +single-impurity inversion, +hydrogenic levels and wavelengths, +mean square charge, transient abundances, coronal relaxation time
         "statistics": 22,
         "magnetics": 2,
@@ -101,7 +101,7 @@ def test_the_catalog_counts_the_known_public_surface():
         # internal inductive-voltage splits: 30 + 2 = 32.
         "startup": 32,
         "particle": 18,  # +gyration_offset, +mirror, +invariants and P_phi
-        "geometry": 16,  # slab / cylinder / local reduction, +Ampere and peaked-current q, +Harris sheet, X-point, +enclosed current, flux, l_i, +current diffusion
+        "geometry": 21,  # +5 X-point saddle, field, log-q coefficient, resolution, flux-position error, slab / cylinder / local reduction, +Ampere and peaked-current q, +Harris sheet, X-point, +enclosed current, flux, l_i, +current diffusion
         "ripple": 6,  # TF ripple field and orbit consequences
         "disruption": 11,  # TQ/CQ, induced field, runaway reference relations
         "nbi": 6,  # beam rate, attenuation, birth density, shine-through, momentum rate
@@ -339,7 +339,7 @@ _ROW_KEYS = {
 
 def test_snapshot_schema():
     snapshot = catalog.documentation_snapshot()
-    assert snapshot["schema_version"] == catalog.SCHEMA_VERSION
+    assert snapshot["schema_version"] == catalog.SCHEMA_VERSION == 7
     assert set(snapshot) == {"schema_version", "generator", "source", "categories", "formulas"}
     assert [entry["path"] for entry in snapshot["source"]] == [
         f"vaft/formula/{key}.py" for key in catalog._CATALOG_ORDER
@@ -352,6 +352,8 @@ def test_snapshot_schema():
     assert len(ids) == len(set(ids))
     for row in snapshot["formulas"]:
         assert set(row) == _ROW_KEYS, row["id"]
+        for item in (*row["parameters"], *row["returns"]):
+            assert "unit_spec" in item, row["id"]
         assert row["category"] in category_names
         assert row["id"] == f"{row['category']}.{row['name']}"
         for section in row["sections"]:
@@ -363,6 +365,37 @@ def test_snapshot_schema():
         assert row["source"]["path"] == f"vaft/formula/{row['category']}.py", row["id"]
         for item in row["raises"]:
             assert set(item) == {"type", "description"} and item["type"], row["id"]
+
+
+def test_snapshot_exposes_declared_and_parsed_units():
+    row = catalog.describe("greenwald_density").as_dict()
+    current = next(p for p in row["parameters"] if p["name"] == "I_p")
+    assert current["unit"] == "MA"
+    assert current["unit_spec"]["scale"] == 1e6
+    assert current["unit_spec"]["dimensions"] == {"L": 0, "M": 0, "T": 0, "I": 1}
+    assert row["returns"][0]["unit_spec"]["si"] == "1e+19 m^-3"
+
+
+def test_predator_prey_symbols_are_distinct_from_physical_force():
+    intensities = catalog.describe("predator_prey_fixed_point").as_dict()["returns"]
+    assert [r["unit"] for r in intensities] == ["a.u.", "a.u."]
+    assert all(r["unit_spec"] is None for r in intensities)
+    velocity, force = catalog.describe("particle.guiding_center_rhs").as_dict()["returns"]
+    assert velocity["unit_spec"]["si"] == "1 m s^-1"
+    assert force["unit"] == "N"
+    assert force["unit_spec"]["si"] == "1 m kg s^-2"
+
+
+@pytest.mark.parametrize("name", ["reduce_impurity_mixture", "impurity_mixture_moments"])
+def test_mass_unit_belongs_to_the_component_only(name):
+    row = catalog.describe(name).as_dict()
+    masses = next(p for p in row["parameters"] if p["name"] == "masses")
+    assert masses["unit"] == "u"
+    assert masses["unit_spec"]["dimensions"]["M"] == 1
+    result, = row["returns"]
+    assert "[u]" in result["description"]
+    assert result["unit"] == "varies"
+    assert result["unit_spec"] is None
 
 
 def test_snapshot_rows_point_at_their_definition():

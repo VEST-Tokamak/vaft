@@ -4,12 +4,12 @@ import unittest
 from copy import deepcopy
 from pathlib import Path
 
+import vaft
 from helpers import format_failures, validate_contract
 from spec import CANONICAL_IDS_SPECS, SAMPLE_FILE_IDS
 
 
 ROOT = Path(__file__).resolve().parents[2]
-SAMPLE = ROOT / "vaft" / "data" / "samples" / "39915" / "omas.json.gz"
 CONTRACT_DATA = ROOT / "test" / "data" / "contracts"
 
 
@@ -23,7 +23,9 @@ class SampleContractTests(unittest.TestCase):
         self.assertEqual(failures, {}, format_failures(failures))
 
     def test_current_pipeline_sample_smoke_on_39915(self):
-        with gzip.open(SAMPLE, "rt", encoding="utf-8") as handle:
+        # A released reference file, resolved through the cache (#2331).
+        sample = vaft.data.sample_file(39915, "omas.json.gz")
+        with gzip.open(sample, "rt", encoding="utf-8") as handle:
             payload = json.load(handle)
         specs = deepcopy(CANONICAL_IDS_SPECS)
         magnetics = specs["magnetics"]

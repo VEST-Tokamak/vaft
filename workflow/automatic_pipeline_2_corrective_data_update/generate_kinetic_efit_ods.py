@@ -47,6 +47,9 @@ def main() -> int:
     parser.add_argument("--efit-preset", default="",
                         help="Named EFIT configuration (vaft.code.efit.PRESETS) for the base magnetic kfile; "
                              "empty is the library default (vest_standard), routine the legacy one.")
+    parser.add_argument("--kinetic-basis", default="ladder", choices=("ladder", "magnetic"),
+                        help="ladder: choose each slice's current model by the kinetic basis rule (#2583); "
+                             "magnetic: one run on --efit-preset or the magnetic slice's kinetic base.")
     args = parser.parse_args()
 
     logging.basicConfig(
@@ -66,6 +69,7 @@ def main() -> int:
             run=args.run,
             efit_preset=args.efit_preset or None,
             dilution=args.dilution,
+            kinetic_basis=args.kinetic_basis,
         )
     except Exception as error:  # noqa: BLE001 - the containment is the point
         LOGGER.exception("%s stage failed for shot %s; recording", args.stage, args.shot)

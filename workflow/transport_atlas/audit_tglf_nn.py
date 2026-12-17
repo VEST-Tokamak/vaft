@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
 """TGLF-NN training-domain audit over the validated confinement population.
 
-An earlier audit asked whether any public TGLF-NN family applies to VEST, and
-answered on one slice (48224 at 300 ms, r/a = 0.5, CES-measured T_i). This driver asks
-the same question of the population the confinement scaling is built on: every state
-of the Tier A confinement table (``vaft/data/confinement/vest_tier_a_confinement.csv``),
-reported for three subsets:
+The single-slice audit in VAFT PR #834 checked whether any public TGLF-NN
+family applies to VEST shot 48224 at 300 ms and r/a = 0.5 with CES-measured
+T_i. This driver extends that audit to every state in the Tier A confinement
+table (``vaft/data/confinement/vest_tier_a_confinement.csv``) used to derive
+the confinement scaling. It reports results for three subsets:
 
 * ``primary``: the confinement selection (``selected``: I_p >= 30 kA,
   dIp/tau_E <= 0.20, |dW/dt|/P_OH <= 1);

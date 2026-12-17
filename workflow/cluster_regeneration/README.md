@@ -8,8 +8,9 @@ FileDB and never contacts HSDS; moving and replicating are separate, separately 
 ## Design
 
 - **Pinned code.** `setup_env.sh` pins one develop SHA (one variable, `PIN`): a private ref in an
-  own clone, a detached worktree and a uv venv per SHA, the real EFIT Green tables (checked against
-  their Git LFS oids, for hosts without git-lfs), and a record of the exact environment.
+  own clone, a detached worktree and a uv venv per SHA, the real EFIT Green tables (the
+  `efit-baseline-v1` Release assets, checked against the pin's `vaft/data/efit/baseline_lock.yaml`;
+  not in the Git tree since #2331), and a record of the exact environment.
 - **Production paths inside the products.** EFIT manifests, k-file `TABLE_DIR`/`INPUT_DIR`,
   `code.parameters` and the CHEASE/GPEC run records embed absolute FileDB paths. `srvns` runs a
   command in a private user + mount namespace where `/srv/vest.filedb` is bound to a lane's own
@@ -92,7 +93,7 @@ execution policy `VAFT_EXECUTION_POLICY` + `VAFT_EXECUTION_APPROVAL`.
 ```bash
 cp workflow/cluster_regeneration/site.example.env ~/.config/vaft/regen.env   # fill in; chmod 600
 . ~/.config/vaft/regen.env
-mkdir -p $REGEN_ROOT/{raw,efit-ddd}            # efit-ddd: the four real *.ddd tables
+mkdir -p $REGEN_ROOT/{raw,efit-ddd}            # efit-ddd: optional, all six baseline files (else downloaded)
 cp workflow/cluster_regeneration/{*.sh,srvns,harvest.py,compare_stage.py,kdiff.py,regen-config.yaml} $REGEN_ROOT/
 cp workflow/cluster_regeneration/env.example.sh $REGEN_ROOT/env.sh   # adapt EFITHOME/CHEASEHOME/GPECHOME
 PIN=<develop sha> bash $REGEN_ROOT/setup_env.sh  # the pin must contain vaft.database.campaign

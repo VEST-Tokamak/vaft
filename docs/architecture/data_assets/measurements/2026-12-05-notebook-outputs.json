@@ -1,0 +1,9650 @@
+{
+ "aggregate": {
+  "notebooks": 61,
+  "file_bytes": 52937469,
+  "source_bytes": 1386795,
+  "outputs_bytes": 51010705,
+  "attachments_bytes": 0,
+  "notebook_metadata_bytes": 20848,
+  "cell_metadata_bytes": 13944,
+  "mime": {
+   "image/png": {
+    "count": 511,
+    "encoded_bytes": 50264524,
+    "decoded_bytes": 37697878
+   },
+   "text/plain": {
+    "count": 674,
+    "encoded_bytes": 192505,
+    "decoded_bytes": 192505
+   },
+   "text/html": {
+    "count": 24,
+    "encoded_bytes": 36481,
+    "decoded_bytes": 36481
+   },
+   "text/markdown": {
+    "count": 6,
+    "encoded_bytes": 25657,
+    "decoded_bytes": 25657
+   }
+  },
+  "images": 511,
+  "duplicate_images": 12,
+  "duplicate_image_encoded_bytes": 1458672,
+  "image_pixels_percentiles": {
+   "p50": 330591,
+   "p90": 801810,
+   "p99": 1799509,
+   "p100": 3881940
+  },
+  "image_encoded_bytes_percentiles": {
+   "p50": 80440,
+   "p90": 173716,
+   "p99": 421688,
+   "p100": 593860
+  },
+  "thresholds": {
+   "notebook_budget_bytes": 3000000,
+   "image_warn_pixels": 2000000,
+   "image_warn_encoded_bytes": 400000,
+   "output_warn_bytes": 100000
+  },
+  "png_recompression": {
+   "outcomes": {
+    "re-encoding is not smaller": 492,
+    "recompressed": 19
+   },
+   "saved_encoded_bytes": 107148
+  }
+ },
+ "largest_images": [
+  {
+   "path": "notebooks/analytic_fixed_to_free_boundary.ipynb",
+   "cell": 11,
+   "output": 0,
+   "mime": "image/png",
+   "width": 1363,
+   "height": 1862,
+   "encoded_bytes": 593860,
+   "decoded_bytes": 445395
+  },
+  {
+   "path": "notebooks/vest_experimental_data_list.ipynb",
+   "cell": 27,
+   "output": 0,
+   "mime": "image/png",
+   "width": 1940,
+   "height": 2001,
+   "encoded_bytes": 444656,
+   "decoded_bytes": 333492
+  },
+  {
+   "path": "notebooks/analytic_solovev_equilibrium.ipynb",
+   "cell": 43,
+   "output": 0,
+   "mime": "image/png",
+   "width": 1190,
+   "height": 544,
+   "encoded_bytes": 438548,
+   "decoded_bytes": 328910
+  },
+  {
+   "path": "notebooks/soft_x_ray_signal_analysis.ipynb",
+   "cell": 17,
+   "output": 0,
+   "mime": "image/png",
+   "width": 1677,
+   "height": 455,
+   "encoded_bytes": 426684,
+   "decoded_bytes": 320012
+  },
+  {
+   "path": "notebooks/soft_x_ray_signal_analysis.ipynb",
+   "cell": 17,
+   "output": 1,
+   "mime": "image/png",
+   "width": 1677,
+   "height": 455,
+   "encoded_bytes": 426684,
+   "decoded_bytes": 320012,
+   "duplicate_of": [
+    17,
+    0
+   ]
+  },
+  {
+   "path": "notebooks/publication_figures.ipynb",
+   "cell": 4,
+   "output": 2,
+   "mime": "image/png",
+   "width": 514,
+   "height": 908,
+   "encoded_bytes": 421688,
+   "decoded_bytes": 316265
+  },
+  {
+   "path": "notebooks/analytic_guazzotto_freidberg_equilibrium.ipynb",
+   "cell": 4,
+   "output": 0,
+   "mime": "image/png",
+   "width": 1190,
+   "height": 538,
+   "encoded_bytes": 359488,
+   "decoded_bytes": 269616
+  },
+  {
+   "path": "notebooks/pipeline_improvement_public_vs_main.ipynb",
+   "cell": 23,
+   "output": 0,
+   "mime": "image/png",
+   "width": 1011,
+   "height": 1098,
+   "encoded_bytes": 346704,
+   "decoded_bytes": 260028
+  },
+  {
+   "path": "notebooks/vest_experimental_data_list.ipynb",
+   "cell": 29,
+   "output": 0,
+   "mime": "image/png",
+   "width": 1939,
+   "height": 1561,
+   "encoded_bytes": 336288,
+   "decoded_bytes": 252215
+  },
+  {
+   "path": "notebooks/vest_experimental_data_list.ipynb",
+   "cell": 28,
+   "output": 0,
+   "mime": "image/png",
+   "width": 1290,
+   "height": 1781,
+   "encoded_bytes": 314740,
+   "decoded_bytes": 236053
+  }
+ ],
+ "notebooks": [
+  {
+   "path": "notebooks/analytic_fixed_to_free_boundary.ipynb",
+   "file_bytes": 866941,
+   "cells": 13,
+   "code_cells": 6,
+   "outputs": 7,
+   "source_bytes": 15081,
+   "outputs_bytes": 847474,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 26,
+   "mime": {
+    "text/markdown": {
+     "count": 1,
+     "encoded_bytes": 3988,
+     "decoded_bytes": 3988
+    },
+    "text/plain": {
+     "count": 3,
+     "encoded_bytes": 108,
+     "decoded_bytes": 108
+    },
+    "image/png": {
+     "count": 2,
+     "encoded_bytes": 839420,
+     "decoded_bytes": 629564
+    }
+   },
+   "streams": {
+    "stdout": 3012
+   },
+   "images": [
+    {
+     "cell": 9,
+     "output": 0,
+     "mime": "image/png",
+     "width": 881,
+     "height": 2238,
+     "encoded_bytes": 245560,
+     "decoded_bytes": 184169
+    },
+    {
+     "cell": 11,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1363,
+     "height": 1862,
+     "encoded_bytes": 593860,
+     "decoded_bytes": 445395
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 594008,
+     "cell": 11,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 245708,
+     "cell": 9,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 4320,
+     "cell": 7,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "text/markdown",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 2823,
+     "cell": 5,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 354,
+     "cell": 1,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [
+    "cell 11 output 0: image/png 1363x1862 px, 593860 encoded bytes (warn > 2000000 px or > 400000 bytes)"
+   ],
+   "png_recompression": {
+    "outcomes": {
+     "recompressed": 2
+    },
+    "saved_encoded_bytes": 35872
+   }
+  },
+  {
+   "path": "notebooks/analytic_guazzotto_freidberg_equilibrium.ipynb",
+   "file_bytes": 777673,
+   "cells": 15,
+   "code_cells": 7,
+   "outputs": 24,
+   "source_bytes": 17537,
+   "outputs_bytes": 754339,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 259,
+   "cell_metadata_bytes": 30,
+   "mime": {
+    "image/png": {
+     "count": 5,
+     "encoded_bytes": 750304,
+     "decoded_bytes": 562725
+    },
+    "text/plain": {
+     "count": 5,
+     "encoded_bytes": 170,
+     "decoded_bytes": 170
+    }
+   },
+   "streams": {
+    "stdout": 1973
+   },
+   "images": [
+    {
+     "cell": 4,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1190,
+     "height": 538,
+     "encoded_bytes": 359488,
+     "decoded_bytes": 269616
+    },
+    {
+     "cell": 6,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 390,
+     "encoded_bytes": 71272,
+     "decoded_bytes": 53454
+    },
+    {
+     "cell": 8,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 349,
+     "encoded_bytes": 52436,
+     "decoded_bytes": 39325
+    },
+    {
+     "cell": 12,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1461,
+     "height": 430,
+     "encoded_bytes": 198560,
+     "decoded_bytes": 148919
+    },
+    {
+     "cell": 14,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 349,
+     "encoded_bytes": 68548,
+     "decoded_bytes": 51411
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 359635,
+     "cell": 4,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 198707,
+     "cell": 12,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 71419,
+     "cell": 6,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 68695,
+     "cell": 14,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 52583,
+     "cell": 8,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 5
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/analytic_island_model_and_synthetic_response_model.ipynb",
+   "file_bytes": 1063577,
+   "cells": 27,
+   "code_cells": 14,
+   "outputs": 23,
+   "source_bytes": 23846,
+   "outputs_bytes": 1031740,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 54,
+   "mime": {
+    "image/png": {
+     "count": 11,
+     "encoded_bytes": 1027092,
+     "decoded_bytes": 770310
+    },
+    "text/plain": {
+     "count": 13,
+     "encoded_bytes": 483,
+     "decoded_bytes": 483
+    }
+   },
+   "streams": {
+    "stdout": 1891
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 945,
+     "height": 449,
+     "encoded_bytes": 72984,
+     "decoded_bytes": 54736
+    },
+    {
+     "cell": 9,
+     "output": 1,
+     "mime": "image/png",
+     "width": 989,
+     "height": 456,
+     "encoded_bytes": 124376,
+     "decoded_bytes": 93282
+    },
+    {
+     "cell": 11,
+     "output": 1,
+     "mime": "image/png",
+     "width": 456,
+     "height": 549,
+     "encoded_bytes": 75228,
+     "decoded_bytes": 56420
+    },
+    {
+     "cell": 13,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1076,
+     "height": 409,
+     "encoded_bytes": 52464,
+     "decoded_bytes": 39348
+    },
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1392,
+     "height": 450,
+     "encoded_bytes": 144900,
+     "decoded_bytes": 108675
+    },
+    {
+     "cell": 17,
+     "output": 2,
+     "mime": "image/png",
+     "width": 288,
+     "height": 621,
+     "encoded_bytes": 157784,
+     "decoded_bytes": 118336
+    },
+    {
+     "cell": 18,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1389,
+     "height": 350,
+     "encoded_bytes": 85824,
+     "decoded_bytes": 64368
+    },
+    {
+     "cell": 20,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1067,
+     "height": 411,
+     "encoded_bytes": 97596,
+     "decoded_bytes": 73196
+    },
+    {
+     "cell": 20,
+     "output": 2,
+     "mime": "image/png",
+     "width": 1097,
+     "height": 378,
+     "encoded_bytes": 45208,
+     "decoded_bytes": 33904
+    },
+    {
+     "cell": 24,
+     "output": 2,
+     "mime": "image/png",
+     "width": 417,
+     "height": 547,
+     "encoded_bytes": 58684,
+     "decoded_bytes": 44013
+    },
+    {
+     "cell": 25,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1390,
+     "height": 550,
+     "encoded_bytes": 112044,
+     "decoded_bytes": 84032
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 157930,
+     "cell": 17,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 145047,
+     "cell": 15,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 124523,
+     "cell": 9,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 112191,
+     "cell": 25,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 97743,
+     "cell": 20,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 9,
+     "recompressed": 2
+    },
+    "saved_encoded_bytes": 1936
+   }
+  },
+  {
+   "path": "notebooks/analytic_plasma_state_presets.ipynb",
+   "file_bytes": 890567,
+   "cells": 21,
+   "code_cells": 10,
+   "outputs": 12,
+   "source_bytes": 12632,
+   "outputs_bytes": 872566,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 259,
+   "cell_metadata_bytes": 42,
+   "mime": {
+    "image/png": {
+     "count": 7,
+     "encoded_bytes": 870392,
+     "decoded_bytes": 652790
+    },
+    "text/plain": {
+     "count": 7,
+     "encoded_bytes": 236,
+     "decoded_bytes": 236
+    }
+   },
+   "streams": {
+    "stdout": 744
+   },
+   "images": [
+    {
+     "cell": 1,
+     "output": 0,
+     "mime": "image/png",
+     "width": 477,
+     "height": 549,
+     "encoded_bytes": 194748,
+     "decoded_bytes": 146061
+    },
+    {
+     "cell": 11,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1711,
+     "height": 371,
+     "encoded_bytes": 171884,
+     "decoded_bytes": 128912
+    },
+    {
+     "cell": 13,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1111,
+     "height": 371,
+     "encoded_bytes": 65964,
+     "decoded_bytes": 49473
+    },
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1510,
+     "height": 531,
+     "encoded_bytes": 131728,
+     "decoded_bytes": 98795
+    },
+    {
+     "cell": 15,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1211,
+     "height": 531,
+     "encoded_bytes": 117964,
+     "decoded_bytes": 88473
+    },
+    {
+     "cell": 17,
+     "output": 0,
+     "mime": "image/png",
+     "width": 861,
+     "height": 521,
+     "encoded_bytes": 83516,
+     "decoded_bytes": 62637
+    },
+    {
+     "cell": 19,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1111,
+     "height": 391,
+     "encoded_bytes": 104588,
+     "decoded_bytes": 78439
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 194894,
+     "cell": 1,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 172031,
+     "cell": 11,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 131875,
+     "cell": 15,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 118111,
+     "cell": 15,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 104735,
+     "cell": 19,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 7
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/analytic_solovev_equilibrium.ipynb",
+   "file_bytes": 2195029,
+   "cells": 56,
+   "code_cells": 30,
+   "outputs": 43,
+   "source_bytes": 86334,
+   "outputs_bytes": 2085354,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 112,
+   "mime": {
+    "image/png": {
+     "count": 12,
+     "encoded_bytes": 2062692,
+     "decoded_bytes": 1547005
+    },
+    "text/plain": {
+     "count": 12,
+     "encoded_bytes": 407,
+     "decoded_bytes": 407
+    }
+   },
+   "streams": {
+    "stdout": 17538
+   },
+   "images": [
+    {
+     "cell": 8,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1656,
+     "height": 495,
+     "encoded_bytes": 233484,
+     "decoded_bytes": 175112
+    },
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 503,
+     "height": 640,
+     "encoded_bytes": 55364,
+     "decoded_bytes": 41522
+    },
+    {
+     "cell": 14,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1032,
+     "height": 549,
+     "encoded_bytes": 107900,
+     "decoded_bytes": 80925
+    },
+    {
+     "cell": 17,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1376,
+     "height": 590,
+     "encoded_bytes": 231960,
+     "decoded_bytes": 173968
+    },
+    {
+     "cell": 17,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1489,
+     "height": 740,
+     "encoded_bytes": 131804,
+     "decoded_bytes": 98852
+    },
+    {
+     "cell": 20,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1590,
+     "height": 449,
+     "encoded_bytes": 157276,
+     "decoded_bytes": 117955
+    },
+    {
+     "cell": 36,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1690,
+     "height": 509,
+     "encoded_bytes": 143968,
+     "decoded_bytes": 107974
+    },
+    {
+     "cell": 36,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1690,
+     "height": 740,
+     "encoded_bytes": 176396,
+     "decoded_bytes": 132296
+    },
+    {
+     "cell": 37,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1760,
+     "height": 470,
+     "encoded_bytes": 180244,
+     "decoded_bytes": 135182
+    },
+    {
+     "cell": 43,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1190,
+     "height": 544,
+     "encoded_bytes": 438548,
+     "decoded_bytes": 328910
+    },
+    {
+     "cell": 51,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 390,
+     "encoded_bytes": 103976,
+     "decoded_bytes": 77981
+    },
+    {
+     "cell": 53,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1389,
+     "height": 390,
+     "encoded_bytes": 101772,
+     "decoded_bytes": 76328
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 438695,
+     "cell": 43,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 233631,
+     "cell": 8,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 232107,
+     "cell": 17,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 180391,
+     "cell": 37,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 176543,
+     "cell": 36,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [
+    "cell 43 output 0: image/png 1190x544 px, 438548 encoded bytes (warn > 2000000 px or > 400000 bytes)"
+   ],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 12
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/automated_pipeline_overview.ipynb",
+   "file_bytes": 42339,
+   "cells": 9,
+   "code_cells": 4,
+   "outputs": 5,
+   "source_bytes": 5593,
+   "outputs_bytes": 33432,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 18,
+   "mime": {
+    "image/png": {
+     "count": 1,
+     "encoded_bytes": 29740,
+     "decoded_bytes": 22304
+    },
+    "text/plain": {
+     "count": 1,
+     "encoded_bytes": 34,
+     "decoded_bytes": 34
+    }
+   },
+   "streams": {
+    "stdout": 2771
+   },
+   "images": [
+    {
+     "cell": 7,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1289,
+     "height": 191,
+     "encoded_bytes": 29740,
+     "decoded_bytes": 22304
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 29887,
+     "cell": 7,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1413,
+     "cell": 5,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 790,
+     "cell": 1,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 741,
+     "cell": 7,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 601,
+     "cell": 3,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 1
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/compact_equilibrium_representation.ipynb",
+   "file_bytes": 223490,
+   "cells": 8,
+   "code_cells": 4,
+   "outputs": 6,
+   "source_bytes": 6926,
+   "outputs_bytes": 213970,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 259,
+   "cell_metadata_bytes": 16,
+   "mime": {
+    "image/png": {
+     "count": 3,
+     "encoded_bytes": 212512,
+     "decoded_bytes": 159381
+    },
+    "text/plain": {
+     "count": 3,
+     "encoded_bytes": 100,
+     "decoded_bytes": 100
+    }
+   },
+   "streams": {
+    "stdout": 808
+   },
+   "images": [
+    {
+     "cell": 3,
+     "output": 0,
+     "mime": "image/png",
+     "width": 392,
+     "height": 590,
+     "encoded_bytes": 58464,
+     "decoded_bytes": 43847
+    },
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 590,
+     "height": 390,
+     "encoded_bytes": 50776,
+     "decoded_bytes": 38080
+    },
+    {
+     "cell": 7,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1496,
+     "height": 409,
+     "encoded_bytes": 103272,
+     "decoded_bytes": 77454
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 103419,
+     "cell": 7,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 58610,
+     "cell": 3,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 50922,
+     "cell": 5,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 540,
+     "cell": 1,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 292,
+     "cell": 7,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 3
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/conference_operational_space_atlas.ipynb",
+   "file_bytes": 10210237,
+   "cells": 64,
+   "code_cells": 24,
+   "outputs": 159,
+   "source_bytes": 97237,
+   "outputs_bytes": 10074368,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 5864,
+   "mime": {
+    "text/html": {
+     "count": 14,
+     "encoded_bytes": 19198,
+     "decoded_bytes": 19198
+    },
+    "text/plain": {
+     "count": 127,
+     "encoded_bytes": 13134,
+     "decoded_bytes": 13134
+    },
+    "image/png": {
+     "count": 113,
+     "encoded_bytes": 10008704,
+     "decoded_bytes": 7506425
+    }
+   },
+   "streams": {
+    "stdout": 6824
+   },
+   "images": [
+    {
+     "cell": 14,
+     "output": 0,
+     "mime": "image/png",
+     "width": 794,
+     "height": 431,
+     "encoded_bytes": 135000,
+     "decoded_bytes": 101249
+    },
+    {
+     "cell": 16,
+     "output": 1,
+     "mime": "image/png",
+     "width": 791,
+     "height": 398,
+     "encoded_bytes": 110088,
+     "decoded_bytes": 82565
+    },
+    {
+     "cell": 16,
+     "output": 2,
+     "mime": "image/png",
+     "width": 791,
+     "height": 398,
+     "encoded_bytes": 129208,
+     "decoded_bytes": 96906
+    },
+    {
+     "cell": 18,
+     "output": 0,
+     "mime": "image/png",
+     "width": 674,
+     "height": 443,
+     "encoded_bytes": 171252,
+     "decoded_bytes": 128437
+    },
+    {
+     "cell": 19,
+     "output": 0,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 79636,
+     "decoded_bytes": 59727
+    },
+    {
+     "cell": 22,
+     "output": 1,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 46352,
+     "decoded_bytes": 34764
+    },
+    {
+     "cell": 22,
+     "output": 2,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 62460,
+     "decoded_bytes": 46844
+    },
+    {
+     "cell": 22,
+     "output": 3,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 72200,
+     "decoded_bytes": 54150
+    },
+    {
+     "cell": 22,
+     "output": 4,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 88656,
+     "decoded_bytes": 66492
+    },
+    {
+     "cell": 22,
+     "output": 5,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 71708,
+     "decoded_bytes": 53780
+    },
+    {
+     "cell": 22,
+     "output": 6,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 81344,
+     "decoded_bytes": 61008
+    },
+    {
+     "cell": 22,
+     "output": 7,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 72016,
+     "decoded_bytes": 54012
+    },
+    {
+     "cell": 22,
+     "output": 8,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 81968,
+     "decoded_bytes": 61475
+    },
+    {
+     "cell": 22,
+     "output": 9,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 86868,
+     "decoded_bytes": 65151
+    },
+    {
+     "cell": 22,
+     "output": 10,
+     "mime": "image/png",
+     "width": 682,
+     "height": 419,
+     "encoded_bytes": 70272,
+     "decoded_bytes": 52702
+    },
+    {
+     "cell": 25,
+     "output": 1,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 60376,
+     "decoded_bytes": 45281
+    },
+    {
+     "cell": 25,
+     "output": 2,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 76456,
+     "decoded_bytes": 57340
+    },
+    {
+     "cell": 25,
+     "output": 3,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 87516,
+     "decoded_bytes": 65637
+    },
+    {
+     "cell": 25,
+     "output": 4,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 106724,
+     "decoded_bytes": 80041
+    },
+    {
+     "cell": 25,
+     "output": 5,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 86260,
+     "decoded_bytes": 64694
+    },
+    {
+     "cell": 25,
+     "output": 6,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 97932,
+     "decoded_bytes": 73449
+    },
+    {
+     "cell": 25,
+     "output": 7,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 88920,
+     "decoded_bytes": 66689
+    },
+    {
+     "cell": 25,
+     "output": 8,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 100340,
+     "decoded_bytes": 75254
+    },
+    {
+     "cell": 25,
+     "output": 9,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 101764,
+     "decoded_bytes": 76321
+    },
+    {
+     "cell": 25,
+     "output": 10,
+     "mime": "image/png",
+     "width": 674,
+     "height": 419,
+     "encoded_bytes": 80440,
+     "decoded_bytes": 60330
+    },
+    {
+     "cell": 28,
+     "output": 1,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 103848,
+     "decoded_bytes": 77884
+    },
+    {
+     "cell": 28,
+     "output": 2,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 117172,
+     "decoded_bytes": 87878
+    },
+    {
+     "cell": 28,
+     "output": 3,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 129456,
+     "decoded_bytes": 97092
+    },
+    {
+     "cell": 28,
+     "output": 4,
+     "mime": "image/png",
+     "width": 789,
+     "height": 443,
+     "encoded_bytes": 142800,
+     "decoded_bytes": 107099
+    },
+    {
+     "cell": 28,
+     "output": 5,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 127668,
+     "decoded_bytes": 95750
+    },
+    {
+     "cell": 28,
+     "output": 6,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 135884,
+     "decoded_bytes": 101911
+    },
+    {
+     "cell": 28,
+     "output": 7,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 127752,
+     "decoded_bytes": 95813
+    },
+    {
+     "cell": 28,
+     "output": 8,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 137300,
+     "decoded_bytes": 102975
+    },
+    {
+     "cell": 28,
+     "output": 9,
+     "mime": "image/png",
+     "width": 789,
+     "height": 470,
+     "encoded_bytes": 141024,
+     "decoded_bytes": 105768
+    },
+    {
+     "cell": 28,
+     "output": 10,
+     "mime": "image/png",
+     "width": 682,
+     "height": 419,
+     "encoded_bytes": 117788,
+     "decoded_bytes": 88341
+    },
+    {
+     "cell": 31,
+     "output": 1,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 38916,
+     "decoded_bytes": 29185
+    },
+    {
+     "cell": 31,
+     "output": 2,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 56116,
+     "decoded_bytes": 42085
+    },
+    {
+     "cell": 31,
+     "output": 3,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 71428,
+     "decoded_bytes": 53569
+    },
+    {
+     "cell": 31,
+     "output": 4,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 93820,
+     "decoded_bytes": 70364
+    },
+    {
+     "cell": 31,
+     "output": 5,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 67792,
+     "decoded_bytes": 50843
+    },
+    {
+     "cell": 31,
+     "output": 6,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 81576,
+     "decoded_bytes": 61182
+    },
+    {
+     "cell": 31,
+     "output": 7,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 71964,
+     "decoded_bytes": 53972
+    },
+    {
+     "cell": 31,
+     "output": 8,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 86340,
+     "decoded_bytes": 64753
+    },
+    {
+     "cell": 31,
+     "output": 9,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 82804,
+     "decoded_bytes": 62101
+    },
+    {
+     "cell": 31,
+     "output": 10,
+     "mime": "image/png",
+     "width": 689,
+     "height": 419,
+     "encoded_bytes": 68344,
+     "decoded_bytes": 51257
+    },
+    {
+     "cell": 34,
+     "output": 1,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 56000,
+     "decoded_bytes": 41999
+    },
+    {
+     "cell": 34,
+     "output": 2,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 69516,
+     "decoded_bytes": 52135
+    },
+    {
+     "cell": 34,
+     "output": 3,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 78312,
+     "decoded_bytes": 58733
+    },
+    {
+     "cell": 34,
+     "output": 4,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 94940,
+     "decoded_bytes": 71204
+    },
+    {
+     "cell": 34,
+     "output": 5,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 79356,
+     "decoded_bytes": 59517
+    },
+    {
+     "cell": 34,
+     "output": 6,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 90128,
+     "decoded_bytes": 67595
+    },
+    {
+     "cell": 34,
+     "output": 7,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 77272,
+     "decoded_bytes": 57953
+    },
+    {
+     "cell": 34,
+     "output": 8,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 88564,
+     "decoded_bytes": 66423
+    },
+    {
+     "cell": 34,
+     "output": 9,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 95208,
+     "decoded_bytes": 71406
+    },
+    {
+     "cell": 34,
+     "output": 10,
+     "mime": "image/png",
+     "width": 690,
+     "height": 419,
+     "encoded_bytes": 76672,
+     "decoded_bytes": 57502
+    },
+    {
+     "cell": 37,
+     "output": 3,
+     "mime": "image/png",
+     "width": 793,
+     "height": 419,
+     "encoded_bytes": 39912,
+     "decoded_bytes": 29934
+    },
+    {
+     "cell": 37,
+     "output": 4,
+     "mime": "image/png",
+     "width": 792,
+     "height": 419,
+     "encoded_bytes": 54716,
+     "decoded_bytes": 41037
+    },
+    {
+     "cell": 37,
+     "output": 5,
+     "mime": "image/png",
+     "width": 792,
+     "height": 419,
+     "encoded_bytes": 39240,
+     "decoded_bytes": 29428
+    },
+    {
+     "cell": 37,
+     "output": 6,
+     "mime": "image/png",
+     "width": 792,
+     "height": 419,
+     "encoded_bytes": 43712,
+     "decoded_bytes": 32784
+    },
+    {
+     "cell": 40,
+     "output": 1,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 42456,
+     "decoded_bytes": 31841
+    },
+    {
+     "cell": 40,
+     "output": 2,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 59664,
+     "decoded_bytes": 44747
+    },
+    {
+     "cell": 40,
+     "output": 3,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 71796,
+     "decoded_bytes": 53846
+    },
+    {
+     "cell": 40,
+     "output": 4,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 94044,
+     "decoded_bytes": 70531
+    },
+    {
+     "cell": 40,
+     "output": 5,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 70000,
+     "decoded_bytes": 52499
+    },
+    {
+     "cell": 40,
+     "output": 6,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 84368,
+     "decoded_bytes": 63275
+    },
+    {
+     "cell": 40,
+     "output": 7,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 72996,
+     "decoded_bytes": 54747
+    },
+    {
+     "cell": 40,
+     "output": 8,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 88024,
+     "decoded_bytes": 66016
+    },
+    {
+     "cell": 40,
+     "output": 9,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 84536,
+     "decoded_bytes": 63400
+    },
+    {
+     "cell": 40,
+     "output": 10,
+     "mime": "image/png",
+     "width": 684,
+     "height": 419,
+     "encoded_bytes": 71168,
+     "decoded_bytes": 53375
+    },
+    {
+     "cell": 43,
+     "output": 1,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 102084,
+     "decoded_bytes": 76563
+    },
+    {
+     "cell": 43,
+     "output": 2,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 116664,
+     "decoded_bytes": 87496
+    },
+    {
+     "cell": 43,
+     "output": 3,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 123024,
+     "decoded_bytes": 92267
+    },
+    {
+     "cell": 43,
+     "output": 4,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 137648,
+     "decoded_bytes": 103234
+    },
+    {
+     "cell": 43,
+     "output": 5,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 122480,
+     "decoded_bytes": 91860
+    },
+    {
+     "cell": 43,
+     "output": 6,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 132412,
+     "decoded_bytes": 99309
+    },
+    {
+     "cell": 43,
+     "output": 7,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 122184,
+     "decoded_bytes": 91638
+    },
+    {
+     "cell": 43,
+     "output": 8,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 132736,
+     "decoded_bytes": 99552
+    },
+    {
+     "cell": 43,
+     "output": 9,
+     "mime": "image/png",
+     "width": 788,
+     "height": 434,
+     "encoded_bytes": 136124,
+     "decoded_bytes": 102092
+    },
+    {
+     "cell": 43,
+     "output": 10,
+     "mime": "image/png",
+     "width": 671,
+     "height": 419,
+     "encoded_bytes": 111480,
+     "decoded_bytes": 83609
+    },
+    {
+     "cell": 46,
+     "output": 0,
+     "mime": "image/png",
+     "width": 798,
+     "height": 401,
+     "encoded_bytes": 143756,
+     "decoded_bytes": 107817
+    },
+    {
+     "cell": 48,
+     "output": 1,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 65516,
+     "decoded_bytes": 49136
+    },
+    {
+     "cell": 48,
+     "output": 2,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 76424,
+     "decoded_bytes": 57317
+    },
+    {
+     "cell": 48,
+     "output": 3,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 81300,
+     "decoded_bytes": 60974
+    },
+    {
+     "cell": 48,
+     "output": 4,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 97832,
+     "decoded_bytes": 73372
+    },
+    {
+     "cell": 48,
+     "output": 5,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 87912,
+     "decoded_bytes": 65932
+    },
+    {
+     "cell": 48,
+     "output": 6,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 98632,
+     "decoded_bytes": 73973
+    },
+    {
+     "cell": 48,
+     "output": 7,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 86312,
+     "decoded_bytes": 64733
+    },
+    {
+     "cell": 48,
+     "output": 8,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 96056,
+     "decoded_bytes": 72040
+    },
+    {
+     "cell": 48,
+     "output": 9,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 97572,
+     "decoded_bytes": 73177
+    },
+    {
+     "cell": 48,
+     "output": 10,
+     "mime": "image/png",
+     "width": 675,
+     "height": 419,
+     "encoded_bytes": 68052,
+     "decoded_bytes": 51038
+    },
+    {
+     "cell": 51,
+     "output": 1,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 95900,
+     "decoded_bytes": 71923
+    },
+    {
+     "cell": 51,
+     "output": 2,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 119984,
+     "decoded_bytes": 89987
+    },
+    {
+     "cell": 54,
+     "output": 1,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 32352,
+     "decoded_bytes": 24263
+    },
+    {
+     "cell": 54,
+     "output": 2,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 45016,
+     "decoded_bytes": 33761
+    },
+    {
+     "cell": 54,
+     "output": 3,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 50024,
+     "decoded_bytes": 37517
+    },
+    {
+     "cell": 54,
+     "output": 4,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 66988,
+     "decoded_bytes": 50241
+    },
+    {
+     "cell": 54,
+     "output": 5,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 57892,
+     "decoded_bytes": 43419
+    },
+    {
+     "cell": 54,
+     "output": 6,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 68552,
+     "decoded_bytes": 51414
+    },
+    {
+     "cell": 54,
+     "output": 7,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 56232,
+     "decoded_bytes": 42173
+    },
+    {
+     "cell": 54,
+     "output": 8,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 66088,
+     "decoded_bytes": 49565
+    },
+    {
+     "cell": 54,
+     "output": 9,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 66832,
+     "decoded_bytes": 50123
+    },
+    {
+     "cell": 54,
+     "output": 10,
+     "mime": "image/png",
+     "width": 691,
+     "height": 419,
+     "encoded_bytes": 43252,
+     "decoded_bytes": 32437
+    },
+    {
+     "cell": 57,
+     "output": 1,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 55884,
+     "decoded_bytes": 41913
+    },
+    {
+     "cell": 57,
+     "output": 2,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 67764,
+     "decoded_bytes": 50823
+    },
+    {
+     "cell": 57,
+     "output": 3,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 73052,
+     "decoded_bytes": 54787
+    },
+    {
+     "cell": 57,
+     "output": 4,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 89788,
+     "decoded_bytes": 67341
+    },
+    {
+     "cell": 57,
+     "output": 5,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 80028,
+     "decoded_bytes": 60021
+    },
+    {
+     "cell": 57,
+     "output": 6,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 90904,
+     "decoded_bytes": 68176
+    },
+    {
+     "cell": 57,
+     "output": 7,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 78868,
+     "decoded_bytes": 59151
+    },
+    {
+     "cell": 57,
+     "output": 8,
+     "mime": "image/png",
+     "width": 789,
+     "height": 419,
+     "encoded_bytes": 88440,
+     "decoded_bytes": 66329
+    },
+    {
+     "cell": 57,
+     "output": 9,
+     "mime": "image/png",
+     "width": 788,
+     "height": 419,
+     "encoded_bytes": 89060,
+     "decoded_bytes": 66795
+    },
+    {
+     "cell": 57,
+     "output": 10,
+     "mime": "image/png",
+     "width": 678,
+     "height": 419,
+     "encoded_bytes": 58252,
+     "decoded_bytes": 43688
+    },
+    {
+     "cell": 60,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1129,
+     "height": 620,
+     "encoded_bytes": 263204,
+     "decoded_bytes": 197402
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 263351,
+     "cell": 60,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 171400,
+     "cell": 18,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 143904,
+     "cell": 46,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 142948,
+     "cell": 28,
+     "output": 4,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 141172,
+     "cell": 28,
+     "output": 9,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 113
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/confinement_time_scaling.ipynb",
+   "file_bytes": 377742,
+   "cells": 31,
+   "code_cells": 13,
+   "outputs": 17,
+   "source_bytes": 27022,
+   "outputs_bytes": 340785,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 62,
+   "mime": {
+    "image/png": {
+     "count": 4,
+     "encoded_bytes": 331124,
+     "decoded_bytes": 248339
+    },
+    "text/plain": {
+     "count": 4,
+     "encoded_bytes": 135,
+     "decoded_bytes": 135
+    }
+   },
+   "streams": {
+    "stdout": 7399,
+    "stderr": 113
+   },
+   "images": [
+    {
+     "cell": 7,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1290,
+     "height": 470,
+     "encoded_bytes": 146596,
+     "decoded_bytes": 109945
+    },
+    {
+     "cell": 17,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 449,
+     "encoded_bytes": 49424,
+     "decoded_bytes": 37067
+    },
+    {
+     "cell": 19,
+     "output": 1,
+     "mime": "image/png",
+     "width": 960,
+     "height": 571,
+     "encoded_bytes": 67664,
+     "decoded_bytes": 50747
+    },
+    {
+     "cell": 26,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1261,
+     "height": 531,
+     "encoded_bytes": 67440,
+     "decoded_bytes": 50580
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 146743,
+     "cell": 7,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 67810,
+     "cell": 19,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 67587,
+     "cell": 26,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 49571,
+     "cell": 17,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1881,
+     "cell": 28,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 4
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/convergence_study_of_efit.ipynb",
+   "file_bytes": 349770,
+   "cells": 17,
+   "code_cells": 7,
+   "outputs": 8,
+   "source_bytes": 8134,
+   "outputs_bytes": 337268,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 34,
+   "mime": {
+    "image/png": {
+     "count": 2,
+     "encoded_bytes": 332944,
+     "decoded_bytes": 249706
+    },
+    "text/plain": {
+     "count": 2,
+     "encoded_bytes": 66,
+     "decoded_bytes": 66
+    }
+   },
+   "streams": {
+    "stdout": 3323
+   },
+   "images": [
+    {
+     "cell": 8,
+     "output": 0,
+     "mime": "image/png",
+     "width": 871,
+     "height": 921,
+     "encoded_bytes": 202728,
+     "decoded_bytes": 152046
+    },
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 879,
+     "height": 921,
+     "encoded_bytes": 130216,
+     "decoded_bytes": 97660
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 202874,
+     "cell": 8,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 130362,
+     "cell": 15,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1049,
+     "cell": 4,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 969,
+     "cell": 10,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 653,
+     "cell": 15,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 2
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/database_initialization_and_load.ipynb",
+   "file_bytes": 37897,
+   "cells": 5,
+   "code_cells": 2,
+   "outputs": 5,
+   "source_bytes": 2603,
+   "outputs_bytes": 33282,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 406,
+   "cell_metadata_bytes": 10,
+   "mime": {
+    "image/png": {
+     "count": 1,
+     "encoded_bytes": 32380,
+     "decoded_bytes": 24285
+    },
+    "text/plain": {
+     "count": 2,
+     "encoded_bytes": 36,
+     "decoded_bytes": 36
+    }
+   },
+   "streams": {
+    "stderr": 113,
+    "stdout": 265
+   },
+   "images": [
+    {
+     "cell": 2,
+     "output": 2,
+     "mime": "image/png",
+     "width": 589,
+     "height": 250,
+     "encoded_bytes": 32380,
+     "decoded_bytes": 24285
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 32526,
+     "cell": 2,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 235,
+     "cell": 4,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 215,
+     "cell": 2,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 181,
+     "cell": 2,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 125,
+     "cell": 4,
+     "output": 1,
+     "output_type": "execute_result",
+     "mime": [
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 1
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/eddy_current_calculation_and_startup_analysis.ipynb",
+   "file_bytes": 628225,
+   "cells": 25,
+   "code_cells": 12,
+   "outputs": 18,
+   "source_bytes": 17102,
+   "outputs_bytes": 603496,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 50,
+   "mime": {
+    "image/png": {
+     "count": 6,
+     "encoded_bytes": 599780,
+     "decoded_bytes": 449829
+    },
+    "text/plain": {
+     "count": 6,
+     "encoded_bytes": 203,
+     "decoded_bytes": 203
+    }
+   },
+   "streams": {
+    "stderr": 514,
+    "stdout": 1358
+   },
+   "images": [
+    {
+     "cell": 3,
+     "output": 0,
+     "mime": "image/png",
+     "width": 723,
+     "height": 640,
+     "encoded_bytes": 40892,
+     "decoded_bytes": 30667
+    },
+    {
+     "cell": 9,
+     "output": 0,
+     "mime": "image/png",
+     "width": 989,
+     "height": 690,
+     "encoded_bytes": 100920,
+     "decoded_bytes": 75690
+    },
+    {
+     "cell": 13,
+     "output": 1,
+     "mime": "image/png",
+     "width": 989,
+     "height": 490,
+     "encoded_bytes": 87704,
+     "decoded_bytes": 65778
+    },
+    {
+     "cell": 17,
+     "output": 1,
+     "mime": "image/png",
+     "width": 989,
+     "height": 889,
+     "encoded_bytes": 145712,
+     "decoded_bytes": 109283
+    },
+    {
+     "cell": 19,
+     "output": 1,
+     "mime": "image/png",
+     "width": 889,
+     "height": 690,
+     "encoded_bytes": 62120,
+     "decoded_bytes": 46589
+    },
+    {
+     "cell": 21,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1025,
+     "height": 592,
+     "encoded_bytes": 162432,
+     "decoded_bytes": 121822
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 162579,
+     "cell": 21,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 145859,
+     "cell": 17,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 101067,
+     "cell": 9,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 87851,
+     "cell": 13,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 62266,
+     "cell": 19,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 5,
+     "recompressed": 1
+    },
+    "saved_encoded_bytes": 3468
+   }
+  },
+  {
+   "path": "notebooks/edge_and_boundary_representation.ipynb",
+   "file_bytes": 255714,
+   "cells": 10,
+   "code_cells": 5,
+   "outputs": 11,
+   "source_bytes": 10344,
+   "outputs_bytes": 241727,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 20,
+   "mime": {
+    "image/png": {
+     "count": 3,
+     "encoded_bytes": 239084,
+     "decoded_bytes": 179309
+    },
+    "text/plain": {
+     "count": 3,
+     "encoded_bytes": 101,
+     "decoded_bytes": 101
+    }
+   },
+   "streams": {
+    "stdout": 1540
+   },
+   "images": [
+    {
+     "cell": 4,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 390,
+     "encoded_bytes": 70940,
+     "decoded_bytes": 53203
+    },
+    {
+     "cell": 6,
+     "output": 2,
+     "mime": "image/png",
+     "width": 540,
+     "height": 370,
+     "encoded_bytes": 33296,
+     "decoded_bytes": 24970
+    },
+    {
+     "cell": 8,
+     "output": 3,
+     "mime": "image/png",
+     "width": 1569,
+     "height": 330,
+     "encoded_bytes": 134848,
+     "decoded_bytes": 101136
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 134995,
+     "cell": 8,
+     "output": 3,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 71087,
+     "cell": 4,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 33442,
+     "cell": 6,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 425,
+     "cell": 8,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 382,
+     "cell": 6,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 2,
+     "recompressed": 1
+    },
+    "saved_encoded_bytes": 152
+   }
+  },
+  {
+   "path": "notebooks/electromagnetic_response_modeling_with_efund.ipynb",
+   "file_bytes": 7330,
+   "cells": 1,
+   "code_cells": 0,
+   "outputs": 0,
+   "source_bytes": 5617,
+   "outputs_bytes": 0,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 2,
+   "mime": {},
+   "streams": {},
+   "images": [],
+   "largest_outputs": [],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/equilibrium_kinetic_consistency_and_inference.ipynb",
+   "file_bytes": 1369636,
+   "cells": 44,
+   "code_cells": 22,
+   "outputs": 35,
+   "source_bytes": 49365,
+   "outputs_bytes": 1295832,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 5346,
+   "mime": {
+    "text/html": {
+     "count": 10,
+     "encoded_bytes": 17283,
+     "decoded_bytes": 17283
+    },
+    "text/plain": {
+     "count": 20,
+     "encoded_bytes": 10495,
+     "decoded_bytes": 10495
+    },
+    "image/png": {
+     "count": 10,
+     "encoded_bytes": 1249512,
+     "decoded_bytes": 937125
+    }
+   },
+   "streams": {
+    "stdout": 6885
+   },
+   "images": [
+    {
+     "cell": 4,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 338,
+     "encoded_bytes": 30984,
+     "decoded_bytes": 23236
+    },
+    {
+     "cell": 13,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1110,
+     "height": 554,
+     "encoded_bytes": 138088,
+     "decoded_bytes": 103566
+    },
+    {
+     "cell": 13,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1110,
+     "height": 554,
+     "encoded_bytes": 131284,
+     "decoded_bytes": 98462
+    },
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1258,
+     "height": 1410,
+     "encoded_bytes": 260072,
+     "decoded_bytes": 195054
+    },
+    {
+     "cell": 21,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1515,
+     "height": 583,
+     "encoded_bytes": 160208,
+     "decoded_bytes": 120156
+    },
+    {
+     "cell": 23,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1110,
+     "height": 554,
+     "encoded_bytes": 116684,
+     "decoded_bytes": 87512
+    },
+    {
+     "cell": 28,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1090,
+     "height": 390,
+     "encoded_bytes": 91236,
+     "decoded_bytes": 68426
+    },
+    {
+     "cell": 34,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1390,
+     "height": 390,
+     "encoded_bytes": 129704,
+     "decoded_bytes": 97276
+    },
+    {
+     "cell": 36,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1589,
+     "height": 370,
+     "encoded_bytes": 121600,
+     "decoded_bytes": 91199
+    },
+    {
+     "cell": 40,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 370,
+     "encoded_bytes": 69652,
+     "decoded_bytes": 52238
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 260220,
+     "cell": 15,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 160355,
+     "cell": 21,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 138235,
+     "cell": 13,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 131431,
+     "cell": 13,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 129851,
+     "cell": 34,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 10
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/equilibrium_refinement_using_chease.ipynb",
+   "file_bytes": 699953,
+   "cells": 38,
+   "code_cells": 18,
+   "outputs": 23,
+   "source_bytes": 31466,
+   "outputs_bytes": 657288,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 76,
+   "mime": {
+    "image/png": {
+     "count": 5,
+     "encoded_bytes": 643804,
+     "decoded_bytes": 482847
+    },
+    "text/plain": {
+     "count": 6,
+     "encoded_bytes": 858,
+     "decoded_bytes": 858
+    }
+   },
+   "streams": {
+    "stdout": 9684
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1352,
+     "height": 455,
+     "encoded_bytes": 120892,
+     "decoded_bytes": 90667
+    },
+    {
+     "cell": 7,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1064,
+     "height": 609,
+     "encoded_bytes": 92812,
+     "decoded_bytes": 69608
+    },
+    {
+     "cell": 11,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 690,
+     "encoded_bytes": 116324,
+     "decoded_bytes": 87243
+    },
+    {
+     "cell": 20,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1482,
+     "height": 839,
+     "encoded_bytes": 274876,
+     "decoded_bytes": 206156
+    },
+    {
+     "cell": 24,
+     "output": 0,
+     "mime": "image/png",
+     "width": 547,
+     "height": 393,
+     "encoded_bytes": 38900,
+     "decoded_bytes": 29173
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 275023,
+     "cell": 20,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 121039,
+     "cell": 5,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 116471,
+     "cell": 11,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 92959,
+     "cell": 7,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 39046,
+     "cell": 24,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 5
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/equilibrium_representation_reference.ipynb",
+   "file_bytes": 1260912,
+   "cells": 29,
+   "code_cells": 13,
+   "outputs": 24,
+   "source_bytes": 37091,
+   "outputs_bytes": 1212865,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 58,
+   "mime": {
+    "image/png": {
+     "count": 9,
+     "encoded_bytes": 1203572,
+     "decoded_bytes": 902670
+    },
+    "text/plain": {
+     "count": 9,
+     "encoded_bytes": 306,
+     "decoded_bytes": 306
+    }
+   },
+   "streams": {
+    "stderr": 641,
+    "stdout": 5866
+   },
+   "images": [
+    {
+     "cell": 6,
+     "output": 1,
+     "mime": "image/png",
+     "width": 640,
+     "height": 409,
+     "encoded_bytes": 69812,
+     "decoded_bytes": 52358
+    },
+    {
+     "cell": 8,
+     "output": 0,
+     "mime": "image/png",
+     "width": 842,
+     "height": 609,
+     "encoded_bytes": 210912,
+     "decoded_bytes": 158182
+    },
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1456,
+     "height": 550,
+     "encoded_bytes": 232588,
+     "decoded_bytes": 174440
+    },
+    {
+     "cell": 16,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 390,
+     "encoded_bytes": 78032,
+     "decoded_bytes": 58524
+    },
+    {
+     "cell": 18,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 409,
+     "encoded_bytes": 76980,
+     "decoded_bytes": 57735
+    },
+    {
+     "cell": 20,
+     "output": 1,
+     "mime": "image/png",
+     "width": 658,
+     "height": 463,
+     "encoded_bytes": 37472,
+     "decoded_bytes": 28102
+    },
+    {
+     "cell": 22,
+     "output": 3,
+     "mime": "image/png",
+     "width": 586,
+     "height": 640,
+     "encoded_bytes": 70032,
+     "decoded_bytes": 52524
+    },
+    {
+     "cell": 25,
+     "output": 1,
+     "mime": "image/png",
+     "width": 992,
+     "height": 532,
+     "encoded_bytes": 192832,
+     "decoded_bytes": 144623
+    },
+    {
+     "cell": 27,
+     "output": 1,
+     "mime": "image/png",
+     "width": 656,
+     "height": 776,
+     "encoded_bytes": 234912,
+     "decoded_bytes": 176182
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 235062,
+     "cell": 27,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 232735,
+     "cell": 10,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 211059,
+     "cell": 8,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 192979,
+     "cell": 25,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 78179,
+     "cell": 16,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 8,
+     "recompressed": 1
+    },
+    "saved_encoded_bytes": 9528
+   }
+  },
+  {
+   "path": "notebooks/fast_camera_video_analysis.ipynb",
+   "file_bytes": 1166019,
+   "cells": 30,
+   "code_cells": 15,
+   "outputs": 18,
+   "source_bytes": 21662,
+   "outputs_bytes": 1135173,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 60,
+   "mime": {
+    "image/png": {
+     "count": 8,
+     "encoded_bytes": 1128044,
+     "decoded_bytes": 846024
+    },
+    "text/plain": {
+     "count": 9,
+     "encoded_bytes": 299,
+     "decoded_bytes": 299
+    }
+   },
+   "streams": {
+    "stderr": 113,
+    "stdout": 3945
+   },
+   "images": [
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 493,
+     "height": 583,
+     "encoded_bytes": 117728,
+     "decoded_bytes": 88294
+    },
+    {
+     "cell": 18,
+     "output": 0,
+     "mime": "image/png",
+     "width": 460,
+     "height": 590,
+     "encoded_bytes": 166136,
+     "decoded_bytes": 124601
+    },
+    {
+     "cell": 20,
+     "output": 0,
+     "mime": "image/png",
+     "width": 597,
+     "height": 585,
+     "encoded_bytes": 145060,
+     "decoded_bytes": 108794
+    },
+    {
+     "cell": 20,
+     "output": 1,
+     "mime": "image/png",
+     "width": 597,
+     "height": 588,
+     "encoded_bytes": 141704,
+     "decoded_bytes": 106276
+    },
+    {
+     "cell": 20,
+     "output": 2,
+     "mime": "image/png",
+     "width": 597,
+     "height": 583,
+     "encoded_bytes": 139600,
+     "decoded_bytes": 104700
+    },
+    {
+     "cell": 24,
+     "output": 0,
+     "mime": "image/png",
+     "width": 463,
+     "height": 590,
+     "encoded_bytes": 125628,
+     "decoded_bytes": 94220
+    },
+    {
+     "cell": 25,
+     "output": 0,
+     "mime": "image/png",
+     "width": 563,
+     "height": 590,
+     "encoded_bytes": 124060,
+     "decoded_bytes": 93044
+    },
+    {
+     "cell": 27,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1084,
+     "height": 588,
+     "encoded_bytes": 168128,
+     "decoded_bytes": 126095
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 168274,
+     "cell": 27,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 166282,
+     "cell": 18,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 145206,
+     "cell": 20,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 141850,
+     "cell": 20,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 139746,
+     "cell": 20,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 6,
+     "recompressed": 2
+    },
+    "saved_encoded_bytes": 5284
+   }
+  },
+  {
+   "path": "notebooks/fixed_boundary_parametric_scan_using_chease.ipynb",
+   "file_bytes": 913588,
+   "cells": 33,
+   "code_cells": 14,
+   "outputs": 21,
+   "source_bytes": 31882,
+   "outputs_bytes": 871521,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 66,
+   "mime": {
+    "image/png": {
+     "count": 7,
+     "encoded_bytes": 857412,
+     "decoded_bytes": 643053
+    },
+    "text/plain": {
+     "count": 7,
+     "encoded_bytes": 238,
+     "decoded_bytes": 238
+    }
+   },
+   "streams": {
+    "stdout": 11057,
+    "stderr": 448
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1364,
+     "height": 449,
+     "encoded_bytes": 131460,
+     "decoded_bytes": 98594
+    },
+    {
+     "cell": 7,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 409,
+     "encoded_bytes": 109304,
+     "decoded_bytes": 81978
+    },
+    {
+     "cell": 14,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1489,
+     "height": 409,
+     "encoded_bytes": 126008,
+     "decoded_bytes": 94506
+    },
+    {
+     "cell": 17,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1590,
+     "height": 430,
+     "encoded_bytes": 148352,
+     "decoded_bytes": 111263
+    },
+    {
+     "cell": 20,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1481,
+     "height": 790,
+     "encoded_bytes": 131848,
+     "decoded_bytes": 98885
+    },
+    {
+     "cell": 24,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1066,
+     "height": 590,
+     "encoded_bytes": 140768,
+     "decoded_bytes": 105575
+    },
+    {
+     "cell": 29,
+     "output": 1,
+     "mime": "image/png",
+     "width": 778,
+     "height": 490,
+     "encoded_bytes": 69672,
+     "decoded_bytes": 52252
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 148499,
+     "cell": 17,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 140915,
+     "cell": 24,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 131996,
+     "cell": 20,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 131607,
+     "cell": 5,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 126155,
+     "cell": 14,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 7
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/fluctuation_diagnostics_analysis.ipynb",
+   "file_bytes": 1501965,
+   "cells": 57,
+   "code_cells": 26,
+   "outputs": 50,
+   "source_bytes": 51797,
+   "outputs_bytes": 1430622,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 406,
+   "cell_metadata_bytes": 114,
+   "mime": {
+    "text/plain": {
+     "count": 21,
+     "encoded_bytes": 740,
+     "decoded_bytes": 740
+    },
+    "image/png": {
+     "count": 19,
+     "encoded_bytes": 1420116,
+     "decoded_bytes": 1065063
+    }
+   },
+   "streams": {
+    "stderr": 540,
+    "stdout": 4163
+   },
+   "images": [
+    {
+     "cell": 6,
+     "output": 1,
+     "mime": "image/png",
+     "width": 963,
+     "height": 707,
+     "encoded_bytes": 82916,
+     "decoded_bytes": 62187
+    },
+    {
+     "cell": 6,
+     "output": 2,
+     "mime": "image/png",
+     "width": 963,
+     "height": 707,
+     "encoded_bytes": 82916,
+     "decoded_bytes": 62187,
+     "duplicate_of": [
+      6,
+      1
+     ]
+    },
+    {
+     "cell": 8,
+     "output": 0,
+     "mime": "image/png",
+     "width": 718,
+     "height": 288,
+     "encoded_bytes": 52792,
+     "decoded_bytes": 39592
+    },
+    {
+     "cell": 8,
+     "output": 1,
+     "mime": "image/png",
+     "width": 718,
+     "height": 288,
+     "encoded_bytes": 52792,
+     "decoded_bytes": 39592,
+     "duplicate_of": [
+      8,
+      0
+     ]
+    },
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 804,
+     "height": 587,
+     "encoded_bytes": 99308,
+     "decoded_bytes": 74479
+    },
+    {
+     "cell": 10,
+     "output": 1,
+     "mime": "image/png",
+     "width": 804,
+     "height": 587,
+     "encoded_bytes": 99308,
+     "decoded_bytes": 74479,
+     "duplicate_of": [
+      10,
+      0
+     ]
+    },
+    {
+     "cell": 12,
+     "output": 0,
+     "mime": "image/png",
+     "width": 636,
+     "height": 492,
+     "encoded_bytes": 55728,
+     "decoded_bytes": 41794
+    },
+    {
+     "cell": 12,
+     "output": 1,
+     "mime": "image/png",
+     "width": 636,
+     "height": 492,
+     "encoded_bytes": 55728,
+     "decoded_bytes": 41794,
+     "duplicate_of": [
+      12,
+      0
+     ]
+    },
+    {
+     "cell": 28,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1547,
+     "height": 527,
+     "encoded_bytes": 109028,
+     "decoded_bytes": 81769
+    },
+    {
+     "cell": 45,
+     "output": 0,
+     "mime": "image/png",
+     "width": 887,
+     "height": 587,
+     "encoded_bytes": 103804,
+     "decoded_bytes": 77852
+    },
+    {
+     "cell": 45,
+     "output": 1,
+     "mime": "image/png",
+     "width": 887,
+     "height": 587,
+     "encoded_bytes": 103804,
+     "decoded_bytes": 77852,
+     "duplicate_of": [
+      45,
+      0
+     ]
+    },
+    {
+     "cell": 47,
+     "output": 1,
+     "mime": "image/png",
+     "width": 854,
+     "height": 468,
+     "encoded_bytes": 44700,
+     "decoded_bytes": 33523
+    },
+    {
+     "cell": 47,
+     "output": 2,
+     "mime": "image/png",
+     "width": 854,
+     "height": 468,
+     "encoded_bytes": 44700,
+     "decoded_bytes": 33523,
+     "duplicate_of": [
+      47,
+      1
+     ]
+    },
+    {
+     "cell": 49,
+     "output": 0,
+     "mime": "image/png",
+     "width": 827,
+     "height": 527,
+     "encoded_bytes": 74976,
+     "decoded_bytes": 56232
+    },
+    {
+     "cell": 49,
+     "output": 1,
+     "mime": "image/png",
+     "width": 827,
+     "height": 527,
+     "encoded_bytes": 74976,
+     "decoded_bytes": 56232,
+     "duplicate_of": [
+      49,
+      0
+     ]
+    },
+    {
+     "cell": 54,
+     "output": 1,
+     "mime": "image/png",
+     "width": 827,
+     "height": 527,
+     "encoded_bytes": 53308,
+     "decoded_bytes": 39979
+    },
+    {
+     "cell": 54,
+     "output": 2,
+     "mime": "image/png",
+     "width": 827,
+     "height": 527,
+     "encoded_bytes": 53308,
+     "decoded_bytes": 39979,
+     "duplicate_of": [
+      54,
+      1
+     ]
+    },
+    {
+     "cell": 55,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1307,
+     "height": 468,
+     "encoded_bytes": 88012,
+     "decoded_bytes": 66009
+    },
+    {
+     "cell": 55,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1307,
+     "height": 468,
+     "encoded_bytes": 88012,
+     "decoded_bytes": 66009,
+     "duplicate_of": [
+      55,
+      0
+     ]
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 109175,
+     "cell": 28,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 103978,
+     "cell": 45,
+     "output": 0,
+     "output_type": "execute_result",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 103950,
+     "cell": 45,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 99482,
+     "cell": 10,
+     "output": 0,
+     "output_type": "execute_result",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 99454,
+     "cell": 10,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [
+    "cell 6 output 2: image/png is byte-identical to cell 6 output 1 (displayed twice)",
+    "cell 8 output 1: image/png is byte-identical to cell 8 output 0 (displayed twice)",
+    "cell 10 output 1: image/png is byte-identical to cell 10 output 0 (displayed twice)",
+    "cell 12 output 1: image/png is byte-identical to cell 12 output 0 (displayed twice)",
+    "cell 45 output 1: image/png is byte-identical to cell 45 output 0 (displayed twice)",
+    "cell 47 output 2: image/png is byte-identical to cell 47 output 1 (displayed twice)",
+    "cell 49 output 1: image/png is byte-identical to cell 49 output 0 (displayed twice)",
+    "cell 54 output 2: image/png is byte-identical to cell 54 output 1 (displayed twice)",
+    "cell 55 output 1: image/png is byte-identical to cell 55 output 0 (displayed twice)"
+   ],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 19
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/forward_equilibrium_using_TES.ipynb",
+   "file_bytes": 787624,
+   "cells": 34,
+   "code_cells": 18,
+   "outputs": 38,
+   "source_bytes": 28287,
+   "outputs_bytes": 747769,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 366,
+   "cell_metadata_bytes": 68,
+   "mime": {
+    "text/plain": {
+     "count": 9,
+     "encoded_bytes": 1172,
+     "decoded_bytes": 1172
+    },
+    "image/png": {
+     "count": 8,
+     "encoded_bytes": 737556,
+     "decoded_bytes": 553159
+    }
+   },
+   "streams": {
+    "stdout": 5094,
+    "stderr": 239
+   },
+   "images": [
+    {
+     "cell": 11,
+     "output": 1,
+     "mime": "image/png",
+     "width": 420,
+     "height": 624,
+     "encoded_bytes": 44940,
+     "decoded_bytes": 33705
+    },
+    {
+     "cell": 18,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1083,
+     "height": 590,
+     "encoded_bytes": 62552,
+     "decoded_bytes": 46914
+    },
+    {
+     "cell": 20,
+     "output": 0,
+     "mime": "image/png",
+     "width": 604,
+     "height": 908,
+     "encoded_bytes": 146976,
+     "decoded_bytes": 110230
+    },
+    {
+     "cell": 22,
+     "output": 0,
+     "mime": "image/png",
+     "width": 990,
+     "height": 690,
+     "encoded_bytes": 82652,
+     "decoded_bytes": 61989
+    },
+    {
+     "cell": 24,
+     "output": 0,
+     "mime": "image/png",
+     "width": 483,
+     "height": 890,
+     "encoded_bytes": 59716,
+     "decoded_bytes": 44785
+    },
+    {
+     "cell": 27,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1172,
+     "height": 590,
+     "encoded_bytes": 121948,
+     "decoded_bytes": 91460
+    },
+    {
+     "cell": 29,
+     "output": 4,
+     "mime": "image/png",
+     "width": 355,
+     "height": 624,
+     "encoded_bytes": 36112,
+     "decoded_bytes": 27082
+    },
+    {
+     "cell": 32,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1389,
+     "height": 789,
+     "encoded_bytes": 182660,
+     "decoded_bytes": 136994
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 182807,
+     "cell": 32,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 147126,
+     "cell": 20,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 122095,
+     "cell": 27,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 82799,
+     "cell": 22,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 62699,
+     "cell": 18,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 8
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/forward_equilibrium_using_TokaMaker.ipynb",
+   "file_bytes": 342365,
+   "cells": 21,
+   "code_cells": 10,
+   "outputs": 26,
+   "source_bytes": 20338,
+   "outputs_bytes": 313801,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 42,
+   "mime": {
+    "image/png": {
+     "count": 6,
+     "encoded_bytes": 303888,
+     "decoded_bytes": 227911
+    },
+    "text/plain": {
+     "count": 6,
+     "encoded_bytes": 203,
+     "decoded_bytes": 203
+    }
+   },
+   "streams": {
+    "stdout": 6170,
+    "stderr": 183
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 1,
+     "mime": "image/png",
+     "width": 434,
+     "height": 624,
+     "encoded_bytes": 28928,
+     "decoded_bytes": 21696
+    },
+    {
+     "cell": 11,
+     "output": 3,
+     "mime": "image/png",
+     "width": 480,
+     "height": 690,
+     "encoded_bytes": 30464,
+     "decoded_bytes": 22848
+    },
+    {
+     "cell": 13,
+     "output": 0,
+     "mime": "image/png",
+     "width": 455,
+     "height": 908,
+     "encoded_bytes": 114288,
+     "decoded_bytes": 85714
+    },
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 990,
+     "height": 690,
+     "encoded_bytes": 70988,
+     "decoded_bytes": 53241
+    },
+    {
+     "cell": 17,
+     "output": 0,
+     "mime": "image/png",
+     "width": 238,
+     "height": 602,
+     "encoded_bytes": 25892,
+     "decoded_bytes": 19418
+    },
+    {
+     "cell": 19,
+     "output": 5,
+     "mime": "image/png",
+     "width": 283,
+     "height": 624,
+     "encoded_bytes": 33328,
+     "decoded_bytes": 24994
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 114438,
+     "cell": 13,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 71135,
+     "cell": 15,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 33474,
+     "cell": 19,
+     "output": 5,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 30610,
+     "cell": 11,
+     "output": 3,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 29074,
+     "cell": 5,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 6
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/free_boundary_pf_coil_scan.ipynb",
+   "file_bytes": 152077,
+   "cells": 14,
+   "code_cells": 7,
+   "outputs": 32,
+   "source_bytes": 11506,
+   "outputs_bytes": 134898,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 28,
+   "mime": {
+    "image/png": {
+     "count": 2,
+     "encoded_bytes": 125652,
+     "decoded_bytes": 94236
+    },
+    "text/plain": {
+     "count": 2,
+     "encoded_bytes": 68,
+     "decoded_bytes": 68
+    }
+   },
+   "streams": {
+    "stdout": 4955,
+    "stderr": 1285
+   },
+   "images": [
+    {
+     "cell": 7,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1384,
+     "height": 449,
+     "encoded_bytes": 77104,
+     "decoded_bytes": 57826
+    },
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 929,
+     "height": 449,
+     "encoded_bytes": 48548,
+     "decoded_bytes": 36410
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 77251,
+     "cell": 7,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 48695,
+     "cell": 10,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1361,
+     "cell": 5,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 997,
+     "cell": 9,
+     "output": 17,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 801,
+     "cell": 5,
+     "output": 5,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 2
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/generate_0d_synthetic_equilibrium_using_chease.ipynb",
+   "file_bytes": 597803,
+   "cells": 29,
+   "code_cells": 16,
+   "outputs": 26,
+   "source_bytes": 24266,
+   "outputs_bytes": 564318,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 259,
+   "cell_metadata_bytes": 58,
+   "mime": {
+    "image/png": {
+     "count": 6,
+     "encoded_bytes": 554124,
+     "decoded_bytes": 415588
+    },
+    "text/plain": {
+     "count": 6,
+     "encoded_bytes": 204,
+     "decoded_bytes": 204
+    }
+   },
+   "streams": {
+    "stdout": 7273
+   },
+   "images": [
+    {
+     "cell": 3,
+     "output": 1,
+     "mime": "image/png",
+     "width": 901,
+     "height": 409,
+     "encoded_bytes": 64532,
+     "decoded_bytes": 48397
+    },
+    {
+     "cell": 6,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1255,
+     "height": 430,
+     "encoded_bytes": 170564,
+     "decoded_bytes": 127923
+    },
+    {
+     "cell": 12,
+     "output": 0,
+     "mime": "image/png",
+     "width": 990,
+     "height": 409,
+     "encoded_bytes": 76532,
+     "decoded_bytes": 57399
+    },
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1390,
+     "height": 420,
+     "encoded_bytes": 110580,
+     "decoded_bytes": 82934
+    },
+    {
+     "cell": 19,
+     "output": 1,
+     "mime": "image/png",
+     "width": 989,
+     "height": 409,
+     "encoded_bytes": 57276,
+     "decoded_bytes": 42956
+    },
+    {
+     "cell": 24,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1289,
+     "height": 370,
+     "encoded_bytes": 74640,
+     "decoded_bytes": 55979
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 170711,
+     "cell": 6,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 110727,
+     "cell": 15,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 76679,
+     "cell": 12,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 74787,
+     "cell": 24,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 64679,
+     "cell": 3,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 6
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/imas_omas_data_conversion.ipynb",
+   "file_bytes": 30403,
+   "cells": 22,
+   "code_cells": 12,
+   "outputs": 18,
+   "source_bytes": 19631,
+   "outputs_bytes": 4267,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 350,
+   "cell_metadata_bytes": 44,
+   "mime": {},
+   "streams": {
+    "stderr": 799,
+    "stdout": 1984
+   },
+   "images": [],
+   "largest_outputs": [
+    {
+     "bytes": 519,
+     "cell": 18,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 434,
+     "cell": 21,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 387,
+     "cell": 21,
+     "output": 3,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 352,
+     "cell": 17,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 314,
+     "cell": 10,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/initialize_external_fusion_codes.ipynb",
+   "file_bytes": 21340,
+   "cells": 12,
+   "code_cells": 3,
+   "outputs": 4,
+   "source_bytes": 15352,
+   "outputs_bytes": 1160,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 394,
+   "cell_metadata_bytes": 60,
+   "mime": {
+    "text/plain": {
+     "count": 1,
+     "encoded_bytes": 3,
+     "decoded_bytes": 3
+    }
+   },
+   "streams": {
+    "stdout": 616
+   },
+   "images": [],
+   "largest_outputs": [
+    {
+     "bytes": 641,
+     "cell": 11,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 226,
+     "cell": 4,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 168,
+     "cell": 8,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 125,
+     "cell": 11,
+     "output": 1,
+     "output_type": "execute_result",
+     "mime": [
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/kinetic_efit_end_to_end.ipynb",
+   "file_bytes": 93025,
+   "cells": 10,
+   "code_cells": 5,
+   "outputs": 7,
+   "source_bytes": 7250,
+   "outputs_bytes": 82129,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 20,
+   "mime": {
+    "image/png": {
+     "count": 1,
+     "encoded_bytes": 79740,
+     "decoded_bytes": 59805
+    },
+    "text/plain": {
+     "count": 1,
+     "encoded_bytes": 34,
+     "decoded_bytes": 34
+    }
+   },
+   "streams": {
+    "stdout": 1381,
+    "stderr": 223
+   },
+   "images": [
+    {
+     "cell": 8,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 436,
+     "encoded_bytes": 79740,
+     "decoded_bytes": 59805
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 79887,
+     "cell": 8,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 516,
+     "cell": 5,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 432,
+     "cell": 1,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 417,
+     "cell": 8,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 309,
+     "cell": 7,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 1
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/linear_ideal_stability_analysis_with_dcon.ipynb",
+   "file_bytes": 300492,
+   "cells": 22,
+   "code_cells": 11,
+   "outputs": 13,
+   "source_bytes": 18063,
+   "outputs_bytes": 274928,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 44,
+   "mime": {
+    "image/png": {
+     "count": 4,
+     "encoded_bytes": 272300,
+     "decoded_bytes": 204223
+    },
+    "text/plain": {
+     "count": 4,
+     "encoded_bytes": 140,
+     "decoded_bytes": 140
+    }
+   },
+   "streams": {
+    "stdout": 1270
+   },
+   "images": [
+    {
+     "cell": 12,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1380,
+     "height": 510,
+     "encoded_bytes": 61984,
+     "decoded_bytes": 46488
+    },
+    {
+     "cell": 13,
+     "output": 0,
+     "mime": "image/png",
+     "width": 991,
+     "height": 510,
+     "encoded_bytes": 98100,
+     "decoded_bytes": 73573
+    },
+    {
+     "cell": 14,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1368,
+     "height": 390,
+     "encoded_bytes": 88812,
+     "decoded_bytes": 66609
+    },
+    {
+     "cell": 16,
+     "output": 0,
+     "mime": "image/png",
+     "width": 711,
+     "height": 310,
+     "encoded_bytes": 23404,
+     "decoded_bytes": 17553
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 98248,
+     "cell": 13,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 88960,
+     "cell": 14,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 62132,
+     "cell": 12,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 23552,
+     "cell": 16,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 667,
+     "cell": 10,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 4
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/linear_resistive_stability_analysis_with_rdcon.ipynb",
+   "file_bytes": 101034,
+   "cells": 16,
+   "code_cells": 7,
+   "outputs": 8,
+   "source_bytes": 23833,
+   "outputs_bytes": 69532,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 32,
+   "mime": {
+    "image/png": {
+     "count": 1,
+     "encoded_bytes": 65936,
+     "decoded_bytes": 49452
+    },
+    "text/plain": {
+     "count": 1,
+     "encoded_bytes": 33,
+     "decoded_bytes": 33
+    }
+   },
+   "streams": {
+    "stdout": 2652
+   },
+   "images": [
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 703,
+     "height": 450,
+     "encoded_bytes": 65936,
+     "decoded_bytes": 49452
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 66082,
+     "cell": 10,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1600,
+     "cell": 6,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 997,
+     "cell": 8,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 269,
+     "cell": 4,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 199,
+     "cell": 2,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 1
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/local_miller_equilibrium_fitting.ipynb",
+   "file_bytes": 177427,
+   "cells": 7,
+   "code_cells": 4,
+   "outputs": 5,
+   "source_bytes": 4825,
+   "outputs_bytes": 170328,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 14,
+   "mime": {
+    "image/png": {
+     "count": 2,
+     "encoded_bytes": 169304,
+     "decoded_bytes": 126975
+    },
+    "text/plain": {
+     "count": 2,
+     "encoded_bytes": 67,
+     "decoded_bytes": 67
+    }
+   },
+   "streams": {
+    "stdout": 492
+   },
+   "images": [
+    {
+     "cell": 2,
+     "output": 0,
+     "mime": "image/png",
+     "width": 843,
+     "height": 390,
+     "encoded_bytes": 76216,
+     "decoded_bytes": 57160
+    },
+    {
+     "cell": 4,
+     "output": 0,
+     "mime": "image/png",
+     "width": 932,
+     "height": 440,
+     "encoded_bytes": 93088,
+     "decoded_bytes": 69815
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 93235,
+     "cell": 4,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 76362,
+     "cell": 2,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 322,
+     "cell": 1,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 281,
+     "cell": 6,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 128,
+     "cell": 4,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 2
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/magnetic_diagnostics_processing.ipynb",
+   "file_bytes": 680762,
+   "cells": 12,
+   "code_cells": 5,
+   "outputs": 10,
+   "source_bytes": 17498,
+   "outputs_bytes": 657332,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 366,
+   "cell_metadata_bytes": 24,
+   "mime": {
+    "image/png": {
+     "count": 6,
+     "encoded_bytes": 654456,
+     "decoded_bytes": 490837
+    },
+    "text/plain": {
+     "count": 7,
+     "encoded_bytes": 1123,
+     "decoded_bytes": 1123
+    }
+   },
+   "streams": {
+    "stdout": 591
+   },
+   "images": [
+    {
+     "cell": 6,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1098,
+     "height": 1572,
+     "encoded_bytes": 184948,
+     "decoded_bytes": 138711
+    },
+    {
+     "cell": 6,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 290,
+     "encoded_bytes": 37892,
+     "decoded_bytes": 28417
+    },
+    {
+     "cell": 6,
+     "output": 2,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 1572,
+     "encoded_bytes": 170008,
+     "decoded_bytes": 127505
+    },
+    {
+     "cell": 6,
+     "output": 3,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 290,
+     "encoded_bytes": 38696,
+     "decoded_bytes": 29022
+    },
+    {
+     "cell": 6,
+     "output": 4,
+     "mime": "image/png",
+     "width": 1098,
+     "height": 1572,
+     "encoded_bytes": 183036,
+     "decoded_bytes": 137275
+    },
+    {
+     "cell": 6,
+     "output": 5,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 290,
+     "encoded_bytes": 39876,
+     "decoded_bytes": 29907
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 185096,
+     "cell": 6,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 183184,
+     "cell": 6,
+     "output": 4,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 170156,
+     "cell": 6,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 40023,
+     "cell": 6,
+     "output": 5,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 38843,
+     "cell": 6,
+     "output": 3,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 6
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/magnetic_equilibrium_reconstruction_with_efit.ipynb",
+   "file_bytes": 7277,
+   "cells": 1,
+   "code_cells": 0,
+   "outputs": 0,
+   "source_bytes": 5556,
+   "outputs_bytes": 0,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 2,
+   "mime": {},
+   "streams": {},
+   "images": [],
+   "largest_outputs": [],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/mhd_equilibrium_analysis.ipynb",
+   "file_bytes": 595677,
+   "cells": 24,
+   "code_cells": 12,
+   "outputs": 29,
+   "source_bytes": 19074,
+   "outputs_bytes": 568197,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 48,
+   "mime": {
+    "image/png": {
+     "count": 4,
+     "encoded_bytes": 557704,
+     "decoded_bytes": 418271
+    },
+    "text/plain": {
+     "count": 4,
+     "encoded_bytes": 136,
+     "decoded_bytes": 136
+    }
+   },
+   "streams": {
+    "stderr": 1813,
+    "stdout": 5769
+   },
+   "images": [
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1489,
+     "height": 690,
+     "encoded_bytes": 144196,
+     "decoded_bytes": 108145
+    },
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 790,
+     "height": 690,
+     "encoded_bytes": 190820,
+     "decoded_bytes": 143114
+    },
+    {
+     "cell": 18,
+     "output": 1,
+     "mime": "image/png",
+     "width": 886,
+     "height": 540,
+     "encoded_bytes": 147144,
+     "decoded_bytes": 110356
+    },
+    {
+     "cell": 20,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 390,
+     "encoded_bytes": 75544,
+     "decoded_bytes": 56656
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 190967,
+     "cell": 15,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 147291,
+     "cell": 18,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 144343,
+     "cell": 10,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 75691,
+     "cell": 20,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1805,
+     "cell": 14,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 4
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/multi_machine_confinement_database.ipynb",
+   "file_bytes": 1147691,
+   "cells": 36,
+   "code_cells": 20,
+   "outputs": 28,
+   "source_bytes": 26146,
+   "outputs_bytes": 1110415,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 72,
+   "mime": {
+    "text/plain": {
+     "count": 18,
+     "encoded_bytes": 11641,
+     "decoded_bytes": 11641
+    },
+    "image/png": {
+     "count": 8,
+     "encoded_bytes": 1093892,
+     "decoded_bytes": 820412
+    }
+   },
+   "streams": {
+    "stdout": 1265
+   },
+   "images": [
+    {
+     "cell": 9,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1289,
+     "height": 509,
+     "encoded_bytes": 180540,
+     "decoded_bytes": 135404
+    },
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1251,
+     "height": 549,
+     "encoded_bytes": 184136,
+     "decoded_bytes": 138102
+    },
+    {
+     "cell": 11,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1788,
+     "height": 593,
+     "encoded_bytes": 187976,
+     "decoded_bytes": 140982
+    },
+    {
+     "cell": 14,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1890,
+     "height": 430,
+     "encoded_bytes": 173716,
+     "decoded_bytes": 130285
+    },
+    {
+     "cell": 16,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 409,
+     "encoded_bytes": 91916,
+     "decoded_bytes": 68937
+    },
+    {
+     "cell": 19,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1285,
+     "height": 509,
+     "encoded_bytes": 68712,
+     "decoded_bytes": 51532
+    },
+    {
+     "cell": 21,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1226,
+     "height": 509,
+     "encoded_bytes": 81656,
+     "decoded_bytes": 61240
+    },
+    {
+     "cell": 23,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1690,
+     "height": 494,
+     "encoded_bytes": 125240,
+     "decoded_bytes": 93930
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 188123,
+     "cell": 11,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 184283,
+     "cell": 10,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 180687,
+     "cell": 9,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 173863,
+     "cell": 14,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 125387,
+     "cell": 23,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 8
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/multi_machine_operation_space_database.ipynb",
+   "file_bytes": 4918564,
+   "cells": 56,
+   "code_cells": 28,
+   "outputs": 213,
+   "source_bytes": 58116,
+   "outputs_bytes": 4833156,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 112,
+   "mime": {
+    "text/plain": {
+     "count": 150,
+     "encoded_bytes": 77320,
+     "decoded_bytes": 77320
+    },
+    "image/png": {
+     "count": 74,
+     "encoded_bytes": 4718560,
+     "decoded_bytes": 3538847
+    }
+   },
+   "streams": {
+    "stdout": 11789,
+    "stderr": 160
+   },
+   "images": [
+    {
+     "cell": 19,
+     "output": 3,
+     "mime": "image/png",
+     "width": 708,
+     "height": 411,
+     "encoded_bytes": 38492,
+     "decoded_bytes": 28868
+    },
+    {
+     "cell": 19,
+     "output": 4,
+     "mime": "image/png",
+     "width": 680,
+     "height": 475,
+     "encoded_bytes": 111504,
+     "decoded_bytes": 83626
+    },
+    {
+     "cell": 19,
+     "output": 6,
+     "mime": "image/png",
+     "width": 658,
+     "height": 475,
+     "encoded_bytes": 114912,
+     "decoded_bytes": 86184
+    },
+    {
+     "cell": 21,
+     "output": 2,
+     "mime": "image/png",
+     "width": 653,
+     "height": 411,
+     "encoded_bytes": 36720,
+     "decoded_bytes": 27540
+    },
+    {
+     "cell": 21,
+     "output": 3,
+     "mime": "image/png",
+     "width": 658,
+     "height": 445,
+     "encoded_bytes": 43468,
+     "decoded_bytes": 32600
+    },
+    {
+     "cell": 21,
+     "output": 5,
+     "mime": "image/png",
+     "width": 658,
+     "height": 445,
+     "encoded_bytes": 40664,
+     "decoded_bytes": 30496
+    },
+    {
+     "cell": 23,
+     "output": 2,
+     "mime": "image/png",
+     "width": 653,
+     "height": 411,
+     "encoded_bytes": 35052,
+     "decoded_bytes": 26288
+    },
+    {
+     "cell": 23,
+     "output": 3,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 47496,
+     "decoded_bytes": 35621
+    },
+    {
+     "cell": 23,
+     "output": 5,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 46580,
+     "decoded_bytes": 34933
+    },
+    {
+     "cell": 25,
+     "output": 2,
+     "mime": "image/png",
+     "width": 653,
+     "height": 411,
+     "encoded_bytes": 35520,
+     "decoded_bytes": 26639
+    },
+    {
+     "cell": 25,
+     "output": 3,
+     "mime": "image/png",
+     "width": 654,
+     "height": 475,
+     "encoded_bytes": 76592,
+     "decoded_bytes": 57443
+    },
+    {
+     "cell": 25,
+     "output": 5,
+     "mime": "image/png",
+     "width": 654,
+     "height": 475,
+     "encoded_bytes": 104884,
+     "decoded_bytes": 78661
+    },
+    {
+     "cell": 27,
+     "output": 3,
+     "mime": "image/png",
+     "width": 653,
+     "height": 411,
+     "encoded_bytes": 37420,
+     "decoded_bytes": 28063
+    },
+    {
+     "cell": 27,
+     "output": 5,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 54484,
+     "decoded_bytes": 40862
+    },
+    {
+     "cell": 27,
+     "output": 7,
+     "mime": "image/png",
+     "width": 655,
+     "height": 445,
+     "encoded_bytes": 49236,
+     "decoded_bytes": 36926
+    },
+    {
+     "cell": 27,
+     "output": 10,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 53928,
+     "decoded_bytes": 40445
+    },
+    {
+     "cell": 27,
+     "output": 12,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 54484,
+     "decoded_bytes": 40861
+    },
+    {
+     "cell": 27,
+     "output": 14,
+     "mime": "image/png",
+     "width": 655,
+     "height": 445,
+     "encoded_bytes": 47540,
+     "decoded_bytes": 35653
+    },
+    {
+     "cell": 27,
+     "output": 16,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 52348,
+     "decoded_bytes": 39260
+    },
+    {
+     "cell": 27,
+     "output": 18,
+     "mime": "image/png",
+     "width": 655,
+     "height": 445,
+     "encoded_bytes": 49028,
+     "decoded_bytes": 36769
+    },
+    {
+     "cell": 27,
+     "output": 20,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 53292,
+     "decoded_bytes": 39967
+    },
+    {
+     "cell": 29,
+     "output": 3,
+     "mime": "image/png",
+     "width": 685,
+     "height": 411,
+     "encoded_bytes": 39600,
+     "decoded_bytes": 29700
+    },
+    {
+     "cell": 29,
+     "output": 4,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 50200,
+     "decoded_bytes": 37649
+    },
+    {
+     "cell": 29,
+     "output": 6,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 51272,
+     "decoded_bytes": 38454
+    },
+    {
+     "cell": 31,
+     "output": 3,
+     "mime": "image/png",
+     "width": 708,
+     "height": 411,
+     "encoded_bytes": 43104,
+     "decoded_bytes": 32327
+    },
+    {
+     "cell": 31,
+     "output": 4,
+     "mime": "image/png",
+     "width": 680,
+     "height": 445,
+     "encoded_bytes": 51892,
+     "decoded_bytes": 38917
+    },
+    {
+     "cell": 31,
+     "output": 6,
+     "mime": "image/png",
+     "width": 655,
+     "height": 445,
+     "encoded_bytes": 55692,
+     "decoded_bytes": 41768
+    },
+    {
+     "cell": 33,
+     "output": 3,
+     "mime": "image/png",
+     "width": 653,
+     "height": 411,
+     "encoded_bytes": 41656,
+     "decoded_bytes": 31240
+    },
+    {
+     "cell": 33,
+     "output": 4,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 55656,
+     "decoded_bytes": 41742
+    },
+    {
+     "cell": 33,
+     "output": 6,
+     "mime": "image/png",
+     "width": 655,
+     "height": 445,
+     "encoded_bytes": 57252,
+     "decoded_bytes": 42938
+    },
+    {
+     "cell": 35,
+     "output": 3,
+     "mime": "image/png",
+     "width": 653,
+     "height": 411,
+     "encoded_bytes": 32832,
+     "decoded_bytes": 24624
+    },
+    {
+     "cell": 35,
+     "output": 5,
+     "mime": "image/png",
+     "width": 654,
+     "height": 490,
+     "encoded_bytes": 131848,
+     "decoded_bytes": 98886
+    },
+    {
+     "cell": 35,
+     "output": 7,
+     "mime": "image/png",
+     "width": 654,
+     "height": 490,
+     "encoded_bytes": 129760,
+     "decoded_bytes": 97320
+    },
+    {
+     "cell": 35,
+     "output": 10,
+     "mime": "image/png",
+     "width": 654,
+     "height": 490,
+     "encoded_bytes": 139500,
+     "decoded_bytes": 104623
+    },
+    {
+     "cell": 35,
+     "output": 12,
+     "mime": "image/png",
+     "width": 654,
+     "height": 490,
+     "encoded_bytes": 133308,
+     "decoded_bytes": 99980
+    },
+    {
+     "cell": 35,
+     "output": 14,
+     "mime": "image/png",
+     "width": 654,
+     "height": 490,
+     "encoded_bytes": 125196,
+     "decoded_bytes": 93897
+    },
+    {
+     "cell": 35,
+     "output": 16,
+     "mime": "image/png",
+     "width": 654,
+     "height": 490,
+     "encoded_bytes": 132276,
+     "decoded_bytes": 99207
+    },
+    {
+     "cell": 35,
+     "output": 18,
+     "mime": "image/png",
+     "width": 654,
+     "height": 490,
+     "encoded_bytes": 131784,
+     "decoded_bytes": 98837
+    },
+    {
+     "cell": 35,
+     "output": 20,
+     "mime": "image/png",
+     "width": 654,
+     "height": 490,
+     "encoded_bytes": 134808,
+     "decoded_bytes": 101106
+    },
+    {
+     "cell": 37,
+     "output": 3,
+     "mime": "image/png",
+     "width": 653,
+     "height": 411,
+     "encoded_bytes": 34488,
+     "decoded_bytes": 25864
+    },
+    {
+     "cell": 37,
+     "output": 5,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 52620,
+     "decoded_bytes": 39464
+    },
+    {
+     "cell": 37,
+     "output": 7,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 43744,
+     "decoded_bytes": 32807
+    },
+    {
+     "cell": 37,
+     "output": 9,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 20376,
+     "decoded_bytes": 15282
+    },
+    {
+     "cell": 37,
+     "output": 11,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 50396,
+     "decoded_bytes": 37796
+    },
+    {
+     "cell": 37,
+     "output": 13,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 56972,
+     "decoded_bytes": 42728
+    },
+    {
+     "cell": 37,
+     "output": 15,
+     "mime": "image/png",
+     "width": 655,
+     "height": 445,
+     "encoded_bytes": 42468,
+     "decoded_bytes": 31851
+    },
+    {
+     "cell": 37,
+     "output": 17,
+     "mime": "image/png",
+     "width": 655,
+     "height": 445,
+     "encoded_bytes": 41468,
+     "decoded_bytes": 31100
+    },
+    {
+     "cell": 37,
+     "output": 19,
+     "mime": "image/png",
+     "width": 655,
+     "height": 445,
+     "encoded_bytes": 41828,
+     "decoded_bytes": 31371
+    },
+    {
+     "cell": 37,
+     "output": 21,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 50524,
+     "decoded_bytes": 37893
+    },
+    {
+     "cell": 39,
+     "output": 3,
+     "mime": "image/png",
+     "width": 653,
+     "height": 411,
+     "encoded_bytes": 38920,
+     "decoded_bytes": 29188
+    },
+    {
+     "cell": 39,
+     "output": 4,
+     "mime": "image/png",
+     "width": 657,
+     "height": 411,
+     "encoded_bytes": 28584,
+     "decoded_bytes": 21436
+    },
+    {
+     "cell": 39,
+     "output": 5,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 29808,
+     "decoded_bytes": 22354
+    },
+    {
+     "cell": 43,
+     "output": 2,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 79884,
+     "decoded_bytes": 59911
+    },
+    {
+     "cell": 43,
+     "output": 4,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 80468,
+     "decoded_bytes": 60351
+    },
+    {
+     "cell": 43,
+     "output": 5,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 25324,
+     "decoded_bytes": 18991
+    },
+    {
+     "cell": 43,
+     "output": 7,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 46564,
+     "decoded_bytes": 34923
+    },
+    {
+     "cell": 43,
+     "output": 9,
+     "mime": "image/png",
+     "width": 658,
+     "height": 445,
+     "encoded_bytes": 62036,
+     "decoded_bytes": 46527
+    },
+    {
+     "cell": 43,
+     "output": 12,
+     "mime": "image/png",
+     "width": 656,
+     "height": 475,
+     "encoded_bytes": 57088,
+     "decoded_bytes": 42816
+    },
+    {
+     "cell": 43,
+     "output": 14,
+     "mime": "image/png",
+     "width": 656,
+     "height": 475,
+     "encoded_bytes": 57852,
+     "decoded_bytes": 43389
+    },
+    {
+     "cell": 43,
+     "output": 16,
+     "mime": "image/png",
+     "width": 702,
+     "height": 411,
+     "encoded_bytes": 62864,
+     "decoded_bytes": 47148
+    },
+    {
+     "cell": 43,
+     "output": 18,
+     "mime": "image/png",
+     "width": 720,
+     "height": 445,
+     "encoded_bytes": 90076,
+     "decoded_bytes": 67556
+    },
+    {
+     "cell": 43,
+     "output": 20,
+     "mime": "image/png",
+     "width": 691,
+     "height": 445,
+     "encoded_bytes": 51100,
+     "decoded_bytes": 38323
+    },
+    {
+     "cell": 43,
+     "output": 23,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 35960,
+     "decoded_bytes": 26970
+    },
+    {
+     "cell": 43,
+     "output": 25,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 58448,
+     "decoded_bytes": 43834
+    },
+    {
+     "cell": 43,
+     "output": 28,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 46340,
+     "decoded_bytes": 34754
+    },
+    {
+     "cell": 43,
+     "output": 30,
+     "mime": "image/png",
+     "width": 658,
+     "height": 445,
+     "encoded_bytes": 72812,
+     "decoded_bytes": 54609
+    },
+    {
+     "cell": 43,
+     "output": 32,
+     "mime": "image/png",
+     "width": 654,
+     "height": 445,
+     "encoded_bytes": 51840,
+     "decoded_bytes": 38880
+    },
+    {
+     "cell": 43,
+     "output": 35,
+     "mime": "image/png",
+     "width": 675,
+     "height": 411,
+     "encoded_bytes": 63984,
+     "decoded_bytes": 47986
+    },
+    {
+     "cell": 43,
+     "output": 37,
+     "mime": "image/png",
+     "width": 693,
+     "height": 445,
+     "encoded_bytes": 82768,
+     "decoded_bytes": 62074
+    },
+    {
+     "cell": 43,
+     "output": 39,
+     "mime": "image/png",
+     "width": 656,
+     "height": 445,
+     "encoded_bytes": 45840,
+     "decoded_bytes": 34378
+    },
+    {
+     "cell": 43,
+     "output": 42,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 59772,
+     "decoded_bytes": 44827
+    },
+    {
+     "cell": 43,
+     "output": 44,
+     "mime": "image/png",
+     "width": 695,
+     "height": 411,
+     "encoded_bytes": 69888,
+     "decoded_bytes": 52414
+    },
+    {
+     "cell": 43,
+     "output": 46,
+     "mime": "image/png",
+     "width": 724,
+     "height": 475,
+     "encoded_bytes": 153404,
+     "decoded_bytes": 115053
+    },
+    {
+     "cell": 43,
+     "output": 48,
+     "mime": "image/png",
+     "width": 684,
+     "height": 475,
+     "encoded_bytes": 110772,
+     "decoded_bytes": 83079
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 153550,
+     "cell": 43,
+     "output": 46,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 139646,
+     "cell": 35,
+     "output": 10,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 134954,
+     "cell": 35,
+     "output": 20,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 133454,
+     "cell": 35,
+     "output": 12,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 132422,
+     "cell": 35,
+     "output": 16,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 74
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/multiple_tokamak_comparison.ipynb",
+   "file_bytes": 566974,
+   "cells": 33,
+   "code_cells": 15,
+   "outputs": 22,
+   "source_bytes": 24307,
+   "outputs_bytes": 532167,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 66,
+   "mime": {
+    "text/plain": {
+     "count": 5,
+     "encoded_bytes": 3082,
+     "decoded_bytes": 3082
+    },
+    "image/png": {
+     "count": 4,
+     "encoded_bytes": 516596,
+     "decoded_bytes": 387443
+    }
+   },
+   "streams": {
+    "stdout": 9670,
+    "stderr": 160
+   },
+   "images": [
+    {
+     "cell": 16,
+     "output": 0,
+     "mime": "image/png",
+     "width": 902,
+     "height": 590,
+     "encoded_bytes": 150160,
+     "decoded_bytes": 112619
+    },
+    {
+     "cell": 18,
+     "output": 1,
+     "mime": "image/png",
+     "width": 455,
+     "height": 725,
+     "encoded_bytes": 64712,
+     "decoded_bytes": 48534
+    },
+    {
+     "cell": 27,
+     "output": 2,
+     "mime": "image/png",
+     "width": 1489,
+     "height": 790,
+     "encoded_bytes": 247904,
+     "decoded_bytes": 185927
+    },
+    {
+     "cell": 29,
+     "output": 0,
+     "mime": "image/png",
+     "width": 690,
+     "height": 490,
+     "encoded_bytes": 53820,
+     "decoded_bytes": 40363
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 248051,
+     "cell": 27,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 150307,
+     "cell": 16,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 64862,
+     "cell": 18,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 53966,
+     "cell": 29,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 3264,
+     "cell": 8,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 4
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/neoclassical_transport_with_neo.ipynb",
+   "file_bytes": 36686,
+   "cells": 22,
+   "code_cells": 10,
+   "outputs": 0,
+   "source_bytes": 28609,
+   "outputs_bytes": 0,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 140,
+   "cell_metadata_bytes": 44,
+   "mime": {},
+   "streams": {},
+   "images": [],
+   "largest_outputs": [],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/parametric_equilibrium_descriptors.ipynb",
+   "file_bytes": 8636,
+   "cells": 7,
+   "code_cells": 4,
+   "outputs": 7,
+   "source_bytes": 4046,
+   "outputs_bytes": 2334,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 14,
+   "mime": {},
+   "streams": {
+    "stdout": 1732
+   },
+   "images": [],
+   "largest_outputs": [
+    {
+     "bytes": 842,
+     "cell": 1,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 474,
+     "cell": 4,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 462,
+     "cell": 2,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 139,
+     "cell": 6,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 139,
+     "cell": 6,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/perturbed_equilibrium_and_3d_response_with_gpec.ipynb",
+   "file_bytes": 146689,
+   "cells": 21,
+   "code_cells": 10,
+   "outputs": 13,
+   "source_bytes": 25127,
+   "outputs_bytes": 113652,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 42,
+   "mime": {
+    "image/png": {
+     "count": 2,
+     "encoded_bytes": 106548,
+     "decoded_bytes": 79909
+    },
+    "text/plain": {
+     "count": 4,
+     "encoded_bytes": 2011,
+     "decoded_bytes": 2011
+    }
+   },
+   "streams": {
+    "stdout": 3444
+   },
+   "images": [
+    {
+     "cell": 7,
+     "output": 0,
+     "mime": "image/png",
+     "width": 611,
+     "height": 371,
+     "encoded_bytes": 55116,
+     "decoded_bytes": 41336
+    },
+    {
+     "cell": 17,
+     "output": 0,
+     "mime": "image/png",
+     "width": 611,
+     "height": 371,
+     "encoded_bytes": 51432,
+     "decoded_bytes": 38573
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 55262,
+     "cell": 7,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 51578,
+     "cell": 17,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1733,
+     "cell": 19,
+     "output": 1,
+     "output_type": "execute_result",
+     "mime": [
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1053,
+     "cell": 6,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 860,
+     "cell": 13,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 2
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/pipeline_improvement_public_vs_main.ipynb",
+   "file_bytes": 2001338,
+   "cells": 25,
+   "code_cells": 12,
+   "outputs": 27,
+   "source_bytes": 31297,
+   "outputs_bytes": 1960039,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 50,
+   "mime": {
+    "image/png": {
+     "count": 13,
+     "encoded_bytes": 1948960,
+     "decoded_bytes": 1461710
+    },
+    "text/plain": {
+     "count": 13,
+     "encoded_bytes": 441,
+     "decoded_bytes": 441
+    }
+   },
+   "streams": {
+    "stdout": 7552
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1016,
+     "height": 429,
+     "encoded_bytes": 103064,
+     "decoded_bytes": 77298
+    },
+    {
+     "cell": 7,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1480,
+     "height": 466,
+     "encoded_bytes": 140100,
+     "decoded_bytes": 105074
+    },
+    {
+     "cell": 7,
+     "output": 3,
+     "mime": "image/png",
+     "width": 1480,
+     "height": 489,
+     "encoded_bytes": 112500,
+     "decoded_bytes": 84373
+    },
+    {
+     "cell": 9,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1505,
+     "height": 558,
+     "encoded_bytes": 248264,
+     "decoded_bytes": 186198
+    },
+    {
+     "cell": 11,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1490,
+     "height": 429,
+     "encoded_bytes": 156288,
+     "decoded_bytes": 117214
+    },
+    {
+     "cell": 13,
+     "output": 0,
+     "mime": "image/png",
+     "width": 906,
+     "height": 976,
+     "encoded_bytes": 297552,
+     "decoded_bytes": 223164
+    },
+    {
+     "cell": 13,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1018,
+     "height": 505,
+     "encoded_bytes": 130860,
+     "decoded_bytes": 98145
+    },
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1489,
+     "height": 428,
+     "encoded_bytes": 135736,
+     "decoded_bytes": 101802
+    },
+    {
+     "cell": 17,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1002,
+     "height": 428,
+     "encoded_bytes": 60948,
+     "decoded_bytes": 45709
+    },
+    {
+     "cell": 17,
+     "output": 3,
+     "mime": "image/png",
+     "width": 576,
+     "height": 411,
+     "encoded_bytes": 64084,
+     "decoded_bytes": 48061
+    },
+    {
+     "cell": 19,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1187,
+     "height": 428,
+     "encoded_bytes": 62560,
+     "decoded_bytes": 46920
+    },
+    {
+     "cell": 21,
+     "output": 0,
+     "mime": "image/png",
+     "width": 851,
+     "height": 495,
+     "encoded_bytes": 90300,
+     "decoded_bytes": 67724
+    },
+    {
+     "cell": 23,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1011,
+     "height": 1098,
+     "encoded_bytes": 346704,
+     "decoded_bytes": 260028
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 346852,
+     "cell": 23,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 297699,
+     "cell": 13,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 248411,
+     "cell": 9,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 156435,
+     "cell": 11,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 140247,
+     "cell": 7,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 13
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/plotting_sample_using_vaft_plot_module.ipynb",
+   "file_bytes": 3961371,
+   "cells": 72,
+   "code_cells": 39,
+   "outputs": 146,
+   "source_bytes": 80905,
+   "outputs_bytes": 3848619,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 144,
+   "mime": {
+    "image/png": {
+     "count": 51,
+     "encoded_bytes": 3744232,
+     "decoded_bytes": 2808114
+    },
+    "text/plain": {
+     "count": 56,
+     "encoded_bytes": 28547,
+     "decoded_bytes": 28547
+    },
+    "text/markdown": {
+     "count": 5,
+     "encoded_bytes": 21669,
+     "decoded_bytes": 21669
+    }
+   },
+   "streams": {
+    "stderr": 2152,
+    "stdout": 32270
+   },
+   "images": [
+    {
+     "cell": 8,
+     "output": 1,
+     "mime": "image/png",
+     "width": 658,
+     "height": 281,
+     "encoded_bytes": 28100,
+     "decoded_bytes": 21073
+    },
+    {
+     "cell": 13,
+     "output": 1,
+     "mime": "image/png",
+     "width": 658,
+     "height": 281,
+     "encoded_bytes": 30064,
+     "decoded_bytes": 22547
+    },
+    {
+     "cell": 13,
+     "output": 3,
+     "mime": "image/png",
+     "width": 658,
+     "height": 281,
+     "encoded_bytes": 48236,
+     "decoded_bytes": 36175
+    },
+    {
+     "cell": 15,
+     "output": 4,
+     "mime": "image/png",
+     "width": 658,
+     "height": 528,
+     "encoded_bytes": 87540,
+     "decoded_bytes": 65655
+    },
+    {
+     "cell": 22,
+     "output": 0,
+     "mime": "image/png",
+     "width": 658,
+     "height": 281,
+     "encoded_bytes": 18032,
+     "decoded_bytes": 13524
+    },
+    {
+     "cell": 22,
+     "output": 4,
+     "mime": "image/png",
+     "width": 658,
+     "height": 281,
+     "encoded_bytes": 32616,
+     "decoded_bytes": 24460
+    },
+    {
+     "cell": 22,
+     "output": 6,
+     "mime": "image/png",
+     "width": 658,
+     "height": 281,
+     "encoded_bytes": 32436,
+     "decoded_bytes": 24326
+    },
+    {
+     "cell": 22,
+     "output": 7,
+     "mime": "image/png",
+     "width": 658,
+     "height": 281,
+     "encoded_bytes": 36352,
+     "decoded_bytes": 27263
+    },
+    {
+     "cell": 24,
+     "output": 0,
+     "mime": "image/png",
+     "width": 655,
+     "height": 301,
+     "encoded_bytes": 30436,
+     "decoded_bytes": 22826
+    },
+    {
+     "cell": 24,
+     "output": 1,
+     "mime": "image/png",
+     "width": 642,
+     "height": 301,
+     "encoded_bytes": 31052,
+     "decoded_bytes": 23287
+    },
+    {
+     "cell": 24,
+     "output": 2,
+     "mime": "image/png",
+     "width": 658,
+     "height": 411,
+     "encoded_bytes": 35836,
+     "decoded_bytes": 26876
+    },
+    {
+     "cell": 26,
+     "output": 0,
+     "mime": "image/png",
+     "width": 655,
+     "height": 301,
+     "encoded_bytes": 44884,
+     "decoded_bytes": 33661
+    },
+    {
+     "cell": 28,
+     "output": 0,
+     "mime": "image/png",
+     "width": 658,
+     "height": 463,
+     "encoded_bytes": 32824,
+     "decoded_bytes": 24617
+    },
+    {
+     "cell": 28,
+     "output": 1,
+     "mime": "image/png",
+     "width": 658,
+     "height": 463,
+     "encoded_bytes": 45404,
+     "decoded_bytes": 34051
+    },
+    {
+     "cell": 28,
+     "output": 18,
+     "mime": "image/png",
+     "width": 658,
+     "height": 463,
+     "encoded_bytes": 33888,
+     "decoded_bytes": 25416
+    },
+    {
+     "cell": 30,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1110,
+     "height": 560,
+     "encoded_bytes": 144212,
+     "decoded_bytes": 108157
+    },
+    {
+     "cell": 30,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1110,
+     "height": 590,
+     "encoded_bytes": 136000,
+     "decoded_bytes": 101999
+    },
+    {
+     "cell": 32,
+     "output": 2,
+     "mime": "image/png",
+     "width": 1110,
+     "height": 560,
+     "encoded_bytes": 108168,
+     "decoded_bytes": 81125
+    },
+    {
+     "cell": 32,
+     "output": 3,
+     "mime": "image/png",
+     "width": 1110,
+     "height": 560,
+     "encoded_bytes": 144436,
+     "decoded_bytes": 108325
+    },
+    {
+     "cell": 32,
+     "output": 4,
+     "mime": "image/png",
+     "width": 1058,
+     "height": 590,
+     "encoded_bytes": 130040,
+     "decoded_bytes": 97530
+    },
+    {
+     "cell": 34,
+     "output": 0,
+     "mime": "image/png",
+     "width": 658,
+     "height": 333,
+     "encoded_bytes": 43168,
+     "decoded_bytes": 32376
+    },
+    {
+     "cell": 34,
+     "output": 2,
+     "mime": "image/png",
+     "width": 574,
+     "height": 480,
+     "encoded_bytes": 55088,
+     "decoded_bytes": 41315
+    },
+    {
+     "cell": 34,
+     "output": 3,
+     "mime": "image/png",
+     "width": 676,
+     "height": 463,
+     "encoded_bytes": 48528,
+     "decoded_bytes": 36394
+    },
+    {
+     "cell": 34,
+     "output": 6,
+     "mime": "image/png",
+     "width": 826,
+     "height": 463,
+     "encoded_bytes": 53924,
+     "decoded_bytes": 40441
+    },
+    {
+     "cell": 34,
+     "output": 7,
+     "mime": "image/png",
+     "width": 826,
+     "height": 463,
+     "encoded_bytes": 29096,
+     "decoded_bytes": 21820
+    },
+    {
+     "cell": 36,
+     "output": 0,
+     "mime": "image/png",
+     "width": 544,
+     "height": 908,
+     "encoded_bytes": 58016,
+     "decoded_bytes": 43511
+    },
+    {
+     "cell": 36,
+     "output": 1,
+     "mime": "image/png",
+     "width": 530,
+     "height": 908,
+     "encoded_bytes": 37220,
+     "decoded_bytes": 27914
+    },
+    {
+     "cell": 37,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1188,
+     "height": 547,
+     "encoded_bytes": 169948,
+     "decoded_bytes": 127460
+    },
+    {
+     "cell": 38,
+     "output": 0,
+     "mime": "image/png",
+     "width": 454,
+     "height": 908,
+     "encoded_bytes": 172892,
+     "decoded_bytes": 129669
+    },
+    {
+     "cell": 38,
+     "output": 1,
+     "mime": "image/png",
+     "width": 450,
+     "height": 908,
+     "encoded_bytes": 102604,
+     "decoded_bytes": 76953
+    },
+    {
+     "cell": 40,
+     "output": 1,
+     "mime": "image/png",
+     "width": 553,
+     "height": 908,
+     "encoded_bytes": 175792,
+     "decoded_bytes": 131842
+    },
+    {
+     "cell": 40,
+     "output": 2,
+     "mime": "image/png",
+     "width": 658,
+     "height": 463,
+     "encoded_bytes": 44868,
+     "decoded_bytes": 33649
+    },
+    {
+     "cell": 42,
+     "output": 1,
+     "mime": "image/png",
+     "width": 753,
+     "height": 545,
+     "encoded_bytes": 123036,
+     "decoded_bytes": 92275
+    },
+    {
+     "cell": 44,
+     "output": 1,
+     "mime": "image/png",
+     "width": 658,
+     "height": 788,
+     "encoded_bytes": 123356,
+     "decoded_bytes": 92515
+    },
+    {
+     "cell": 46,
+     "output": 1,
+     "mime": "image/png",
+     "width": 569,
+     "height": 476,
+     "encoded_bytes": 61088,
+     "decoded_bytes": 45814
+    },
+    {
+     "cell": 46,
+     "output": 6,
+     "mime": "image/png",
+     "width": 579,
+     "height": 480,
+     "encoded_bytes": 75652,
+     "decoded_bytes": 56737
+    },
+    {
+     "cell": 48,
+     "output": 7,
+     "mime": "image/png",
+     "width": 412,
+     "height": 389,
+     "encoded_bytes": 72612,
+     "decoded_bytes": 54459
+    },
+    {
+     "cell": 50,
+     "output": 1,
+     "mime": "image/png",
+     "width": 351,
+     "height": 156,
+     "encoded_bytes": 12472,
+     "decoded_bytes": 9352
+    },
+    {
+     "cell": 50,
+     "output": 2,
+     "mime": "image/png",
+     "width": 351,
+     "height": 156,
+     "encoded_bytes": 12516,
+     "decoded_bytes": 9387
+    },
+    {
+     "cell": 50,
+     "output": 5,
+     "mime": "image/png",
+     "width": 351,
+     "height": 546,
+     "encoded_bytes": 93908,
+     "decoded_bytes": 70431
+    },
+    {
+     "cell": 50,
+     "output": 6,
+     "mime": "image/png",
+     "width": 714,
+     "height": 308,
+     "encoded_bytes": 40200,
+     "decoded_bytes": 30148
+    },
+    {
+     "cell": 51,
+     "output": 1,
+     "mime": "image/png",
+     "width": 311,
+     "height": 908,
+     "encoded_bytes": 32664,
+     "decoded_bytes": 24496
+    },
+    {
+     "cell": 51,
+     "output": 2,
+     "mime": "image/png",
+     "width": 658,
+     "height": 722,
+     "encoded_bytes": 101808,
+     "decoded_bytes": 76356
+    },
+    {
+     "cell": 53,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1129,
+     "height": 465,
+     "encoded_bytes": 59000,
+     "decoded_bytes": 44249
+    },
+    {
+     "cell": 53,
+     "output": 2,
+     "mime": "image/png",
+     "width": 544,
+     "height": 908,
+     "encoded_bytes": 60920,
+     "decoded_bytes": 45689
+    },
+    {
+     "cell": 53,
+     "output": 3,
+     "mime": "image/png",
+     "width": 753,
+     "height": 545,
+     "encoded_bytes": 125400,
+     "decoded_bytes": 94048
+    },
+    {
+     "cell": 61,
+     "output": 1,
+     "mime": "image/png",
+     "width": 959,
+     "height": 908,
+     "encoded_bytes": 119244,
+     "decoded_bytes": 89431
+    },
+    {
+     "cell": 65,
+     "output": 1,
+     "mime": "image/png",
+     "width": 629,
+     "height": 642,
+     "encoded_bytes": 228172,
+     "decoded_bytes": 171129
+    },
+    {
+     "cell": 67,
+     "output": 1,
+     "mime": "image/png",
+     "width": 615,
+     "height": 499,
+     "encoded_bytes": 87296,
+     "decoded_bytes": 65472
+    },
+    {
+     "cell": 67,
+     "output": 3,
+     "mime": "image/png",
+     "width": 880,
+     "height": 500,
+     "encoded_bytes": 66800,
+     "decoded_bytes": 50100
+    },
+    {
+     "cell": 69,
+     "output": 1,
+     "mime": "image/png",
+     "width": 658,
+     "height": 281,
+     "encoded_bytes": 26388,
+     "decoded_bytes": 19789
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 228318,
+     "cell": 65,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 175942,
+     "cell": 40,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 173042,
+     "cell": 38,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 170095,
+     "cell": 37,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 144583,
+     "cell": 32,
+     "output": 3,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 49,
+     "recompressed": 2
+    },
+    "saved_encoded_bytes": 908
+   }
+  },
+  {
+   "path": "notebooks/profile_fitting_using_equilibrium_and_kinetic_diagnostics.ipynb",
+   "file_bytes": 491151,
+   "cells": 14,
+   "code_cells": 7,
+   "outputs": 13,
+   "source_bytes": 14835,
+   "outputs_bytes": 470447,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 28,
+   "mime": {
+    "image/png": {
+     "count": 7,
+     "encoded_bytes": 465496,
+     "decoded_bytes": 349112
+    },
+    "text/plain": {
+     "count": 7,
+     "encoded_bytes": 232,
+     "decoded_bytes": 232
+    }
+   },
+   "streams": {
+    "stdout": 2693,
+    "stderr": 575
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1289,
+     "height": 455,
+     "encoded_bytes": 115852,
+     "decoded_bytes": 86888
+    },
+    {
+     "cell": 9,
+     "output": 1,
+     "mime": "image/png",
+     "width": 489,
+     "height": 397,
+     "encoded_bytes": 30172,
+     "decoded_bytes": 22627
+    },
+    {
+     "cell": 9,
+     "output": 2,
+     "mime": "image/png",
+     "width": 580,
+     "height": 549,
+     "encoded_bytes": 192416,
+     "decoded_bytes": 144310
+    },
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 490,
+     "height": 396,
+     "encoded_bytes": 35464,
+     "decoded_bytes": 26596
+    },
+    {
+     "cell": 12,
+     "output": 0,
+     "mime": "image/png",
+     "width": 490,
+     "height": 397,
+     "encoded_bytes": 30288,
+     "decoded_bytes": 22715
+    },
+    {
+     "cell": 12,
+     "output": 1,
+     "mime": "image/png",
+     "width": 562,
+     "height": 490,
+     "encoded_bytes": 28540,
+     "decoded_bytes": 21404
+    },
+    {
+     "cell": 12,
+     "output": 2,
+     "mime": "image/png",
+     "width": 490,
+     "height": 396,
+     "encoded_bytes": 32764,
+     "decoded_bytes": 24572
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 192562,
+     "cell": 9,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 115999,
+     "cell": 5,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 35610,
+     "cell": 10,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 32910,
+     "cell": 12,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 30434,
+     "cell": 12,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 7
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/publication_figures.ipynb",
+   "file_bytes": 1374701,
+   "cells": 32,
+   "code_cells": 21,
+   "outputs": 34,
+   "source_bytes": 14153,
+   "outputs_bytes": 1352113,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 350,
+   "cell_metadata_bytes": 64,
+   "mime": {
+    "text/plain": {
+     "count": 9,
+     "encoded_bytes": 506,
+     "decoded_bytes": 506
+    },
+    "image/png": {
+     "count": 7,
+     "encoded_bytes": 1344884,
+     "decoded_bytes": 1008654
+    }
+   },
+   "streams": {
+    "stderr": 607,
+    "stdout": 3155
+   },
+   "images": [
+    {
+     "cell": 4,
+     "output": 2,
+     "mime": "image/png",
+     "width": 514,
+     "height": 908,
+     "encoded_bytes": 421688,
+     "decoded_bytes": 316265
+    },
+    {
+     "cell": 9,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1599,
+     "height": 915,
+     "encoded_bytes": 237536,
+     "decoded_bytes": 178152
+    },
+    {
+     "cell": 13,
+     "output": 1,
+     "mime": "image/png",
+     "width": 814,
+     "height": 1363,
+     "encoded_bytes": 271168,
+     "decoded_bytes": 203375
+    },
+    {
+     "cell": 15,
+     "output": 1,
+     "mime": "image/png",
+     "width": 2339,
+     "height": 514,
+     "encoded_bytes": 86968,
+     "decoded_bytes": 65224
+    },
+    {
+     "cell": 18,
+     "output": 0,
+     "mime": "image/png",
+     "width": 2189,
+     "height": 631,
+     "encoded_bytes": 175624,
+     "decoded_bytes": 131716
+    },
+    {
+     "cell": 19,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1889,
+     "height": 600,
+     "encoded_bytes": 108724,
+     "decoded_bytes": 81542
+    },
+    {
+     "cell": 26,
+     "output": 0,
+     "mime": "image/png",
+     "width": 984,
+     "height": 452,
+     "encoded_bytes": 43176,
+     "decoded_bytes": 32380
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 421838,
+     "cell": 4,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 271319,
+     "cell": 13,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 237683,
+     "cell": 9,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 175771,
+     "cell": 18,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 108871,
+     "cell": 19,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [
+    "cell 4 output 2: image/png 514x908 px, 421688 encoded bytes (warn > 2000000 px or > 400000 bytes)"
+   ],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 7
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/read_and_convert_data_structure.ipynb",
+   "file_bytes": 35550,
+   "cells": 11,
+   "code_cells": 5,
+   "outputs": 81,
+   "source_bytes": 6014,
+   "outputs_bytes": 23792,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 22,
+   "mime": {},
+   "streams": {
+    "stderr": 15689,
+    "stdout": 1554
+   },
+   "images": [],
+   "largest_outputs": [
+    {
+     "bytes": 833,
+     "cell": 7,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 582,
+     "cell": 10,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 296,
+     "cell": 5,
+     "output": 75,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 289,
+     "cell": 5,
+     "output": 12,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 289,
+     "cell": 5,
+     "output": 13,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/scientific_ml_lifecycle.ipynb",
+   "file_bytes": 2985,
+   "cells": 5,
+   "code_cells": 3,
+   "outputs": 0,
+   "source_bytes": 1907,
+   "outputs_bytes": 0,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 97,
+   "cell_metadata_bytes": 10,
+   "mime": {},
+   "streams": {},
+   "images": [],
+   "largest_outputs": [],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/shot_characteristics_classification.ipynb",
+   "file_bytes": 64676,
+   "cells": 18,
+   "code_cells": 7,
+   "outputs": 10,
+   "source_bytes": 13490,
+   "outputs_bytes": 45238,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 36,
+   "mime": {
+    "image/png": {
+     "count": 1,
+     "encoded_bytes": 39788,
+     "decoded_bytes": 29839
+    },
+    "text/plain": {
+     "count": 1,
+     "encoded_bytes": 34,
+     "decoded_bytes": 34
+    }
+   },
+   "streams": {
+    "stderr": 193,
+    "stdout": 4159
+   },
+   "images": [
+    {
+     "cell": 14,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1087,
+     "height": 440,
+     "encoded_bytes": 39788,
+     "decoded_bytes": 29839
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 39935,
+     "cell": 14,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1535,
+     "cell": 12,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 1201,
+     "cell": 4,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 706,
+     "cell": 10,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 536,
+     "cell": 7,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 1
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/single_machine_confinement_scaling_and_dimensional_analysis.ipynb",
+   "file_bytes": 29198,
+   "cells": 27,
+   "code_cells": 13,
+   "outputs": 13,
+   "source_bytes": 16712,
+   "outputs_bytes": 5361,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 54,
+   "mime": {},
+   "streams": {
+    "stdout": 4057
+   },
+   "images": [],
+   "largest_outputs": [
+    {
+     "bytes": 866,
+     "cell": 25,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 736,
+     "cell": 21,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 712,
+     "cell": 5,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 609,
+     "cell": 11,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 563,
+     "cell": 3,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/soft_x_ray_signal_analysis.ipynb",
+   "file_bytes": 2257346,
+   "cells": 25,
+   "code_cells": 13,
+   "outputs": 17,
+   "source_bytes": 15491,
+   "outputs_bytes": 2234376,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 356,
+   "cell_metadata_bytes": 50,
+   "mime": {
+    "image/png": {
+     "count": 11,
+     "encoded_bytes": 2231276,
+     "decoded_bytes": 1673440
+    },
+    "text/plain": {
+     "count": 11,
+     "encoded_bytes": 369,
+     "decoded_bytes": 369
+    }
+   },
+   "streams": {
+    "stdout": 891
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 419,
+     "height": 767,
+     "encoded_bytes": 162076,
+     "decoded_bytes": 121556
+    },
+    {
+     "cell": 7,
+     "output": 0,
+     "mime": "image/png",
+     "width": 897,
+     "height": 325,
+     "encoded_bytes": 48872,
+     "decoded_bytes": 36653
+    },
+    {
+     "cell": 9,
+     "output": 0,
+     "mime": "image/png",
+     "width": 877,
+     "height": 403,
+     "encoded_bytes": 83404,
+     "decoded_bytes": 62551
+    },
+    {
+     "cell": 11,
+     "output": 0,
+     "mime": "image/png",
+     "width": 666,
+     "height": 637,
+     "encoded_bytes": 55916,
+     "decoded_bytes": 41935
+    },
+    {
+     "cell": 13,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1547,
+     "height": 1091,
+     "encoded_bytes": 274752,
+     "decoded_bytes": 206063
+    },
+    {
+     "cell": 17,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1677,
+     "height": 455,
+     "encoded_bytes": 426684,
+     "decoded_bytes": 320012
+    },
+    {
+     "cell": 17,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1677,
+     "height": 455,
+     "encoded_bytes": 426684,
+     "decoded_bytes": 320012,
+     "duplicate_of": [
+      17,
+      0
+     ]
+    },
+    {
+     "cell": 21,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1481,
+     "height": 481,
+     "encoded_bytes": 259760,
+     "decoded_bytes": 194818
+    },
+    {
+     "cell": 21,
+     "output": 2,
+     "mime": "image/png",
+     "width": 1481,
+     "height": 481,
+     "encoded_bytes": 259760,
+     "decoded_bytes": 194818,
+     "duplicate_of": [
+      21,
+      1
+     ]
+    },
+    {
+     "cell": 24,
+     "output": 0,
+     "mime": "image/png",
+     "width": 896,
+     "height": 428,
+     "encoded_bytes": 116684,
+     "decoded_bytes": 87511
+    },
+    {
+     "cell": 24,
+     "output": 1,
+     "mime": "image/png",
+     "width": 896,
+     "height": 428,
+     "encoded_bytes": 116684,
+     "decoded_bytes": 87511,
+     "duplicate_of": [
+      24,
+      0
+     ]
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 426859,
+     "cell": 17,
+     "output": 0,
+     "output_type": "execute_result",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 426831,
+     "cell": 17,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 274900,
+     "cell": 13,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 259935,
+     "cell": 21,
+     "output": 1,
+     "output_type": "execute_result",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 259907,
+     "cell": 21,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [
+    "cell 17 output 0: image/png 1677x455 px, 426684 encoded bytes (warn > 2000000 px or > 400000 bytes)",
+    "cell 17 output 1: image/png is byte-identical to cell 17 output 0 (displayed twice)",
+    "cell 17 output 1: image/png 1677x455 px, 426684 encoded bytes (warn > 2000000 px or > 400000 bytes)",
+    "cell 21 output 2: image/png is byte-identical to cell 21 output 1 (displayed twice)",
+    "cell 24 output 1: image/png is byte-identical to cell 24 output 0 (displayed twice)"
+   ],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 7,
+     "recompressed": 4
+    },
+    "saved_encoded_bytes": 40936
+   }
+  },
+  {
+   "path": "notebooks/stability_atlas_population.ipynb",
+   "file_bytes": 66260,
+   "cells": 7,
+   "code_cells": 3,
+   "outputs": 3,
+   "source_bytes": 3937,
+   "outputs_bytes": 60183,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 14,
+   "mime": {
+    "image/png": {
+     "count": 1,
+     "encoded_bytes": 59040,
+     "decoded_bytes": 44279
+    },
+    "text/plain": {
+     "count": 1,
+     "encoded_bytes": 33,
+     "decoded_bytes": 33
+    }
+   },
+   "streams": {
+    "stdout": 777
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 531,
+     "height": 711,
+     "encoded_bytes": 59040,
+     "decoded_bytes": 44279
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 59186,
+     "cell": 5,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 906,
+     "cell": 3,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 91,
+     "cell": 1,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 1
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/synthetic_kinetic_profiles_from_equilibrium.ipynb",
+   "file_bytes": 320215,
+   "cells": 24,
+   "code_cells": 12,
+   "outputs": 25,
+   "source_bytes": 21726,
+   "outputs_bytes": 290219,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 259,
+   "cell_metadata_bytes": 48,
+   "mime": {
+    "image/png": {
+     "count": 5,
+     "encoded_bytes": 275864,
+     "decoded_bytes": 206895
+    },
+    "text/plain": {
+     "count": 12,
+     "encoded_bytes": 6361,
+     "decoded_bytes": 6361
+    }
+   },
+   "streams": {
+    "stdout": 4588
+   },
+   "images": [
+    {
+     "cell": 3,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1189,
+     "height": 330,
+     "encoded_bytes": 52076,
+     "decoded_bytes": 39057
+    },
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1190,
+     "height": 329,
+     "encoded_bytes": 80988,
+     "decoded_bytes": 60740
+    },
+    {
+     "cell": 12,
+     "output": 0,
+     "mime": "image/png",
+     "width": 889,
+     "height": 329,
+     "encoded_bytes": 54088,
+     "decoded_bytes": 40566
+    },
+    {
+     "cell": 16,
+     "output": 0,
+     "mime": "image/png",
+     "width": 889,
+     "height": 329,
+     "encoded_bytes": 43132,
+     "decoded_bytes": 32349
+    },
+    {
+     "cell": 18,
+     "output": 1,
+     "mime": "image/png",
+     "width": 889,
+     "height": 330,
+     "encoded_bytes": 45580,
+     "decoded_bytes": 34183
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 81135,
+     "cell": 10,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 54234,
+     "cell": 12,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 52223,
+     "cell": 3,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 45726,
+     "cell": 18,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 43278,
+     "cell": 16,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 5
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/time_dependent_equilibrium_using_TokaMaker.ipynb",
+   "file_bytes": 478420,
+   "cells": 17,
+   "code_cells": 8,
+   "outputs": 40,
+   "source_bytes": 17510,
+   "outputs_bytes": 452964,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 34,
+   "mime": {
+    "image/png": {
+     "count": 4,
+     "encoded_bytes": 440420,
+     "decoded_bytes": 330309
+    },
+    "text/plain": {
+     "count": 4,
+     "encoded_bytes": 135,
+     "decoded_bytes": 135
+    }
+   },
+   "streams": {
+    "stdout": 7463,
+    "stderr": 510
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 1,
+     "mime": "image/png",
+     "width": 420,
+     "height": 701,
+     "encoded_bytes": 24056,
+     "decoded_bytes": 18041
+    },
+    {
+     "cell": 7,
+     "output": 3,
+     "mime": "image/png",
+     "width": 903,
+     "height": 498,
+     "encoded_bytes": 221144,
+     "decoded_bytes": 165856
+    },
+    {
+     "cell": 11,
+     "output": 11,
+     "mime": "image/png",
+     "width": 1337,
+     "height": 440,
+     "encoded_bytes": 97308,
+     "decoded_bytes": 72980
+    },
+    {
+     "cell": 15,
+     "output": 8,
+     "mime": "image/png",
+     "width": 1490,
+     "height": 390,
+     "encoded_bytes": 97912,
+     "decoded_bytes": 73432
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 221291,
+     "cell": 7,
+     "output": 3,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 98059,
+     "cell": 15,
+     "output": 8,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 97455,
+     "cell": 11,
+     "output": 11,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 24202,
+     "cell": 5,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1607,
+     "cell": 5,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 3,
+     "recompressed": 1
+    },
+    "saved_encoded_bytes": 6924
+   }
+  },
+  {
+   "path": "notebooks/tokamak_power_balance.ipynb",
+   "file_bytes": 831447,
+   "cells": 17,
+   "code_cells": 10,
+   "outputs": 15,
+   "source_bytes": 19177,
+   "outputs_bytes": 804728,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 350,
+   "cell_metadata_bytes": 34,
+   "mime": {
+    "text/plain": {
+     "count": 7,
+     "encoded_bytes": 1260,
+     "decoded_bytes": 1260
+    },
+    "image/png": {
+     "count": 5,
+     "encoded_bytes": 799580,
+     "decoded_bytes": 599678
+    }
+   },
+   "streams": {
+    "stdout": 2026,
+    "stderr": 211
+   },
+   "images": [
+    {
+     "cell": 5,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1174,
+     "height": 587,
+     "encoded_bytes": 184944,
+     "decoded_bytes": 138708
+    },
+    {
+     "cell": 5,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1007,
+     "height": 587,
+     "encoded_bytes": 140908,
+     "decoded_bytes": 105680
+    },
+    {
+     "cell": 8,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1815,
+     "height": 527,
+     "encoded_bytes": 121500,
+     "decoded_bytes": 91123
+    },
+    {
+     "cell": 9,
+     "output": 1,
+     "mime": "image/png",
+     "width": 947,
+     "height": 1224,
+     "encoded_bytes": 80092,
+     "decoded_bytes": 60067
+    },
+    {
+     "cell": 13,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1787,
+     "height": 1007,
+     "encoded_bytes": 272136,
+     "decoded_bytes": 204100
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 272284,
+     "cell": 13,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 185091,
+     "cell": 5,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 141055,
+     "cell": 5,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 121647,
+     "cell": 8,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 80239,
+     "cell": 9,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 5
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/transport_hierarchy_classical_neoclassical_turbulent.ipynb",
+   "file_bytes": 112751,
+   "cells": 20,
+   "code_cells": 11,
+   "outputs": 12,
+   "source_bytes": 27727,
+   "outputs_bytes": 76531,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 40,
+   "mime": {
+    "image/png": {
+     "count": 1,
+     "encoded_bytes": 68632,
+     "decoded_bytes": 51474
+    },
+    "text/plain": {
+     "count": 1,
+     "encoded_bytes": 33,
+     "decoded_bytes": 33
+    }
+   },
+   "streams": {
+    "stdout": 6487
+   },
+   "images": [
+    {
+     "cell": 15,
+     "output": 1,
+     "mime": "image/png",
+     "width": 826,
+     "height": 492,
+     "encoded_bytes": 68632,
+     "decoded_bytes": 51474
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 68778,
+     "cell": 15,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 1585,
+     "cell": 17,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 1274,
+     "cell": 6,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 970,
+     "cell": 9,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 919,
+     "cell": 7,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 1
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/turbulent_transport_with_tglf.ipynb",
+   "file_bytes": 420833,
+   "cells": 33,
+   "code_cells": 15,
+   "outputs": 17,
+   "source_bytes": 48756,
+   "outputs_bytes": 357414,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 66,
+   "mime": {
+    "image/png": {
+     "count": 4,
+     "encoded_bytes": 345424,
+     "decoded_bytes": 259066
+    },
+    "text/plain": {
+     "count": 4,
+     "encoded_bytes": 136,
+     "decoded_bytes": 136
+    }
+   },
+   "streams": {
+    "stdout": 9391
+   },
+   "images": [
+    {
+     "cell": 12,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1253,
+     "height": 450,
+     "encoded_bytes": 72616,
+     "decoded_bytes": 54461
+    },
+    {
+     "cell": 16,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1253,
+     "height": 429,
+     "encoded_bytes": 94384,
+     "decoded_bytes": 70788
+    },
+    {
+     "cell": 26,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1473,
+     "height": 563,
+     "encoded_bytes": 103564,
+     "decoded_bytes": 77672
+    },
+    {
+     "cell": 28,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1473,
+     "height": 697,
+     "encoded_bytes": 74860,
+     "decoded_bytes": 56145
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 103711,
+     "cell": 26,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 94531,
+     "cell": 16,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 75007,
+     "cell": 28,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 72763,
+     "cell": 12,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 2470,
+     "cell": 10,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 4
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/verification_and_validation.ipynb",
+   "file_bytes": 1411898,
+   "cells": 29,
+   "code_cells": 15,
+   "outputs": 23,
+   "source_bytes": 18632,
+   "outputs_bytes": 1385335,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 350,
+   "cell_metadata_bytes": 58,
+   "mime": {
+    "image/png": {
+     "count": 13,
+     "encoded_bytes": 1374132,
+     "decoded_bytes": 1030587
+    },
+    "text/plain": {
+     "count": 19,
+     "encoded_bytes": 7450,
+     "decoded_bytes": 7450
+    }
+   },
+   "streams": {
+    "stdout": 501
+   },
+   "images": [
+    {
+     "cell": 3,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1099,
+     "height": 583,
+     "encoded_bytes": 148896,
+     "decoded_bytes": 111671
+    },
+    {
+     "cell": 5,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1123,
+     "height": 583,
+     "encoded_bytes": 58464,
+     "decoded_bytes": 43848
+    },
+    {
+     "cell": 7,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1103,
+     "height": 583,
+     "encoded_bytes": 57056,
+     "decoded_bytes": 42792
+    },
+    {
+     "cell": 9,
+     "output": 0,
+     "mime": "image/png",
+     "width": 569,
+     "height": 583,
+     "encoded_bytes": 67732,
+     "decoded_bytes": 50797
+    },
+    {
+     "cell": 11,
+     "output": 0,
+     "mime": "image/png",
+     "width": 566,
+     "height": 583,
+     "encoded_bytes": 72900,
+     "decoded_bytes": 54674
+    },
+    {
+     "cell": 15,
+     "output": 2,
+     "mime": "image/png",
+     "width": 670,
+     "height": 629,
+     "encoded_bytes": 89184,
+     "decoded_bytes": 66887
+    },
+    {
+     "cell": 17,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1052,
+     "height": 583,
+     "encoded_bytes": 177416,
+     "decoded_bytes": 133060
+    },
+    {
+     "cell": 17,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1045,
+     "height": 583,
+     "encoded_bytes": 117236,
+     "decoded_bytes": 87927
+    },
+    {
+     "cell": 17,
+     "output": 2,
+     "mime": "image/png",
+     "width": 1014,
+     "height": 583,
+     "encoded_bytes": 88100,
+     "decoded_bytes": 66073
+    },
+    {
+     "cell": 17,
+     "output": 3,
+     "mime": "image/png",
+     "width": 1002,
+     "height": 583,
+     "encoded_bytes": 80984,
+     "decoded_bytes": 60738
+    },
+    {
+     "cell": 19,
+     "output": 0,
+     "mime": "image/png",
+     "width": 934,
+     "height": 977,
+     "encoded_bytes": 269336,
+     "decoded_bytes": 202000
+    },
+    {
+     "cell": 21,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1089,
+     "height": 690,
+     "encoded_bytes": 119268,
+     "decoded_bytes": 89450
+    },
+    {
+     "cell": 28,
+     "output": 1,
+     "mime": "image/png",
+     "width": 629,
+     "height": 398,
+     "encoded_bytes": 27560,
+     "decoded_bytes": 20670
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 269483,
+     "cell": 19,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 177563,
+     "cell": 17,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 149043,
+     "cell": 3,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 119415,
+     "cell": 21,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 117383,
+     "cell": 17,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 13
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/verify_exist_shot_and_load.ipynb",
+   "file_bytes": 21949,
+   "cells": 11,
+   "code_cells": 5,
+   "outputs": 13,
+   "source_bytes": 4805,
+   "outputs_bytes": 13526,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 350,
+   "cell_metadata_bytes": 22,
+   "mime": {},
+   "streams": {
+    "stdout": 11397,
+    "stderr": 136
+   },
+   "images": [],
+   "largest_outputs": [
+    {
+     "bytes": 10462,
+     "cell": 2,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 635,
+     "cell": 2,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 381,
+     "cell": 4,
+     "output": 3,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 375,
+     "cell": 8,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 373,
+     "cell": 6,
+     "output": 1,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {},
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/vest_daily_monitoring.ipynb",
+   "file_bytes": 656406,
+   "cells": 12,
+   "code_cells": 5,
+   "outputs": 11,
+   "source_bytes": 4758,
+   "outputs_bytes": 648238,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 24,
+   "mime": {
+    "image/png": {
+     "count": 4,
+     "encoded_bytes": 645916,
+     "decoded_bytes": 484432
+    },
+    "text/plain": {
+     "count": 4,
+     "encoded_bytes": 136,
+     "decoded_bytes": 136
+    }
+   },
+   "streams": {
+    "stderr": 297,
+    "stdout": 895
+   },
+   "images": [
+    {
+     "cell": 6,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1283,
+     "height": 681,
+     "encoded_bytes": 214488,
+     "decoded_bytes": 160864
+    },
+    {
+     "cell": 6,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1287,
+     "height": 681,
+     "encoded_bytes": 165376,
+     "decoded_bytes": 124030
+    },
+    {
+     "cell": 6,
+     "output": 2,
+     "mime": "image/png",
+     "width": 1289,
+     "height": 681,
+     "encoded_bytes": 174812,
+     "decoded_bytes": 131108
+    },
+    {
+     "cell": 8,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1287,
+     "height": 440,
+     "encoded_bytes": 91240,
+     "decoded_bytes": 68430
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 214635,
+     "cell": 6,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 174959,
+     "cell": 6,
+     "output": 2,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 165523,
+     "cell": 6,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 91387,
+     "cell": 8,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 546,
+     "cell": 4,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 4
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/vest_experimental_data_list.ipynb",
+   "file_bytes": 1820616,
+   "cells": 50,
+   "code_cells": 26,
+   "outputs": 31,
+   "source_bytes": 20499,
+   "outputs_bytes": 1789646,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 408,
+   "cell_metadata_bytes": 100,
+   "mime": {
+    "text/plain": {
+     "count": 23,
+     "encoded_bytes": 9256,
+     "decoded_bytes": 9256
+    },
+    "image/png": {
+     "count": 14,
+     "encoded_bytes": 1774968,
+     "decoded_bytes": 1331208
+    }
+   },
+   "streams": {
+    "stdout": 1104,
+    "stderr": 113
+   },
+   "images": [
+    {
+     "cell": 15,
+     "output": 0,
+     "mime": "image/png",
+     "width": 189,
+     "height": 470,
+     "encoded_bytes": 8184,
+     "decoded_bytes": 6136
+    },
+    {
+     "cell": 15,
+     "output": 1,
+     "mime": "image/png",
+     "width": 217,
+     "height": 470,
+     "encoded_bytes": 11192,
+     "decoded_bytes": 8394
+    },
+    {
+     "cell": 15,
+     "output": 2,
+     "mime": "image/png",
+     "width": 217,
+     "height": 470,
+     "encoded_bytes": 12300,
+     "decoded_bytes": 9223
+    },
+    {
+     "cell": 16,
+     "output": 0,
+     "mime": "image/png",
+     "width": 589,
+     "height": 240,
+     "encoded_bytes": 32956,
+     "decoded_bytes": 24716
+    },
+    {
+     "cell": 22,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1218,
+     "height": 490,
+     "encoded_bytes": 69540,
+     "decoded_bytes": 52153
+    },
+    {
+     "cell": 24,
+     "output": 0,
+     "mime": "image/png",
+     "width": 345,
+     "height": 690,
+     "encoded_bytes": 55444,
+     "decoded_bytes": 41582
+    },
+    {
+     "cell": 24,
+     "output": 1,
+     "mime": "image/png",
+     "width": 367,
+     "height": 690,
+     "encoded_bytes": 33220,
+     "decoded_bytes": 24913
+    },
+    {
+     "cell": 27,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1940,
+     "height": 2001,
+     "encoded_bytes": 444656,
+     "decoded_bytes": 333492
+    },
+    {
+     "cell": 28,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1290,
+     "height": 1781,
+     "encoded_bytes": 314740,
+     "decoded_bytes": 236053
+    },
+    {
+     "cell": 29,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1939,
+     "height": 1561,
+     "encoded_bytes": 336288,
+     "decoded_bytes": 252215
+    },
+    {
+     "cell": 30,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1289,
+     "height": 901,
+     "encoded_bytes": 127180,
+     "decoded_bytes": 95384
+    },
+    {
+     "cell": 31,
+     "output": 0,
+     "mime": "image/png",
+     "width": 639,
+     "height": 901,
+     "encoded_bytes": 88108,
+     "decoded_bytes": 66079
+    },
+    {
+     "cell": 36,
+     "output": 0,
+     "mime": "image/png",
+     "width": 597,
+     "height": 432,
+     "encoded_bytes": 68104,
+     "decoded_bytes": 51076
+    },
+    {
+     "cell": 38,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1289,
+     "height": 901,
+     "encoded_bytes": 173056,
+     "decoded_bytes": 129792
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 444805,
+     "cell": 27,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 336437,
+     "cell": 29,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 314889,
+     "cell": 28,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 173203,
+     "cell": 38,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 127327,
+     "cell": 30,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [
+    "cell 27 output 0: image/png 1940x2001 px, 444656 encoded bytes (warn > 2000000 px or > 400000 bytes)",
+    "cell 28 output 0: image/png 1290x1781 px, 314740 encoded bytes (warn > 2000000 px or > 400000 bytes)",
+    "cell 29 output 0: image/png 1939x1561 px, 336288 encoded bytes (warn > 2000000 px or > 400000 bytes)"
+   ],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 11,
+     "recompressed": 3
+    },
+    "saved_encoded_bytes": 2140
+   }
+  },
+  {
+   "path": "notebooks/vest_nbi_analysis_with_nubeam.ipynb",
+   "file_bytes": 501214,
+   "cells": 31,
+   "code_cells": 15,
+   "outputs": 20,
+   "source_bytes": 30378,
+   "outputs_bytes": 459512,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 62,
+   "mime": {
+    "image/png": {
+     "count": 5,
+     "encoded_bytes": 454864,
+     "decoded_bytes": 341144
+    },
+    "text/plain": {
+     "count": 5,
+     "encoded_bytes": 173,
+     "decoded_bytes": 173
+    }
+   },
+   "streams": {
+    "stdout": 2589
+   },
+   "images": [
+    {
+     "cell": 10,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1081,
+     "height": 544,
+     "encoded_bytes": 148056,
+     "decoded_bytes": 111042
+    },
+    {
+     "cell": 12,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1198,
+     "height": 760,
+     "encoded_bytes": 125736,
+     "decoded_bytes": 94301
+    },
+    {
+     "cell": 19,
+     "output": 1,
+     "mime": "image/png",
+     "width": 703,
+     "height": 356,
+     "encoded_bytes": 40984,
+     "decoded_bytes": 30738
+    },
+    {
+     "cell": 21,
+     "output": 1,
+     "mime": "image/png",
+     "width": 642,
+     "height": 976,
+     "encoded_bytes": 48264,
+     "decoded_bytes": 36196
+    },
+    {
+     "cell": 25,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1638,
+     "height": 429,
+     "encoded_bytes": 91824,
+     "decoded_bytes": 68867
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 148203,
+     "cell": 10,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 125883,
+     "cell": 12,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 91971,
+     "cell": 25,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 48413,
+     "cell": 21,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 41132,
+     "cell": 19,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 5
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/vest_ordering_and_model_applicability.ipynb",
+   "file_bytes": 362692,
+   "cells": 30,
+   "code_cells": 14,
+   "outputs": 22,
+   "source_bytes": 23367,
+   "outputs_bytes": 330009,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 354,
+   "cell_metadata_bytes": 60,
+   "mime": {
+    "text/plain": {
+     "count": 14,
+     "encoded_bytes": 11918,
+     "decoded_bytes": 11918
+    },
+    "image/png": {
+     "count": 6,
+     "encoded_bytes": 310936,
+     "decoded_bytes": 233199
+    }
+   },
+   "streams": {
+    "stdout": 3888
+   },
+   "images": [
+    {
+     "cell": 8,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1336,
+     "height": 239,
+     "encoded_bytes": 27072,
+     "decoded_bytes": 20303
+    },
+    {
+     "cell": 11,
+     "output": 0,
+     "mime": "image/png",
+     "width": 1112,
+     "height": 270,
+     "encoded_bytes": 41188,
+     "decoded_bytes": 30891
+    },
+    {
+     "cell": 13,
+     "output": 1,
+     "mime": "image/png",
+     "width": 1032,
+     "height": 751,
+     "encoded_bytes": 141616,
+     "decoded_bytes": 106212
+    },
+    {
+     "cell": 17,
+     "output": 1,
+     "mime": "image/png",
+     "width": 504,
+     "height": 456,
+     "encoded_bytes": 53608,
+     "decoded_bytes": 40206
+    },
+    {
+     "cell": 21,
+     "output": 0,
+     "mime": "image/png",
+     "width": 512,
+     "height": 264,
+     "encoded_bytes": 25992,
+     "decoded_bytes": 19493
+    },
+    {
+     "cell": 23,
+     "output": 0,
+     "mime": "image/png",
+     "width": 512,
+     "height": 264,
+     "encoded_bytes": 21460,
+     "decoded_bytes": 16094
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 141763,
+     "cell": 13,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 53756,
+     "cell": 17,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 41335,
+     "cell": 11,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 27219,
+     "cell": 8,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 26138,
+     "cell": 21,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 6
+    },
+    "saved_encoded_bytes": 0
+   }
+  },
+  {
+   "path": "notebooks/vest_raw_signal_sql_database.ipynb",
+   "file_bytes": 163302,
+   "cells": 15,
+   "code_cells": 7,
+   "outputs": 9,
+   "source_bytes": 9618,
+   "outputs_bytes": 148930,
+   "attachments_bytes": 0,
+   "notebook_metadata_bytes": 350,
+   "cell_metadata_bytes": 30,
+   "mime": {
+    "image/png": {
+     "count": 3,
+     "encoded_bytes": 145228,
+     "decoded_bytes": 108916
+    },
+    "text/plain": {
+     "count": 3,
+     "encoded_bytes": 99,
+     "decoded_bytes": 99
+    }
+   },
+   "streams": {
+    "stdout": 2485
+   },
+   "images": [
+    {
+     "cell": 9,
+     "output": 0,
+     "mime": "image/png",
+     "width": 889,
+     "height": 390,
+     "encoded_bytes": 37148,
+     "decoded_bytes": 27860
+    },
+    {
+     "cell": 11,
+     "output": 1,
+     "mime": "image/png",
+     "width": 889,
+     "height": 712,
+     "encoded_bytes": 70668,
+     "decoded_bytes": 52999
+    },
+    {
+     "cell": 13,
+     "output": 1,
+     "mime": "image/png",
+     "width": 889,
+     "height": 390,
+     "encoded_bytes": 37412,
+     "decoded_bytes": 28057
+    }
+   ],
+   "largest_outputs": [
+    {
+     "bytes": 70814,
+     "cell": 11,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 37558,
+     "cell": 13,
+     "output": 1,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 37294,
+     "cell": 9,
+     "output": 0,
+     "output_type": "display_data",
+     "mime": [
+      "image/png",
+      "text/plain"
+     ]
+    },
+    {
+     "bytes": 2203,
+     "cell": 6,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    },
+    {
+     "bytes": 263,
+     "cell": 13,
+     "output": 0,
+     "output_type": "stream",
+     "mime": []
+    }
+   ],
+   "diagnostics": [],
+   "png_recompression": {
+    "outcomes": {
+     "re-encoding is not smaller": 3
+    },
+    "saved_encoded_bytes": 0
+   }
+  }
+ ]
+}
