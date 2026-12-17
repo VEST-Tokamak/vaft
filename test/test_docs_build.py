@@ -422,7 +422,7 @@ def _sample_track(build, tmp_path, *, pinned: str):
 
     root = tmp_path / "src"
     (root / "vaft" / "data" / "samples" / "11111").mkdir(parents=True)
-    (root / "vaft" / "pkg.py").write_text("x = 1\n", encoding="utf-8")
+    (root / "vaft" / "pkg.py").write_bytes(b"x = 1\n")
     lock = {
         "references": [
             {"reference_id": "old", "shot": 11111, "manifest": "samples/11111/manifest.yaml",

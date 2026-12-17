@@ -123,15 +123,22 @@ def test_replication_adds_one_rule_per_stage(tmp_path):
 
 
 def test_the_kinetic_efit_preset_reaches_both_lineages(tmp_path):
-    kinetic = 'kinetic={"encoding": "raw6", "executable": "", "efit_preset": "vest_standard"}'
+    kinetic = 'kinetic={"encoding": "raw6", "executable": "", "kinetic_basis": "magnetic", "efit_preset": "vest_standard"}'
     result = _dry_run(tmp_path, extra=["-p", "--config", kinetic])
     assert result.returncode == 0, result.stderr[-3000:]
     assert result.stdout.count('--efit-preset "vest_standard"') == 2, result.stdout[-3000:]
     default = _dry_run(tmp_path, extra=["-p"])
     assert default.returncode == 0 and '--efit-preset ""' in default.stdout  # the library default
-    legacy = 'kinetic={"encoding": "raw6", "executable": "", "efit_preset": "routine"}'
+    legacy = 'kinetic={"encoding": "raw6", "executable": "", "kinetic_basis": "magnetic", "efit_preset": "routine"}'
     routine = _dry_run(tmp_path, extra=["-p", "--config", legacy])
     assert routine.returncode == 0 and routine.stdout.count('--efit-preset "routine"') == 2
+
+
+def test_the_kinetic_ladder_rejects_an_explicit_efit_preset(tmp_path):
+    kinetic = 'kinetic={"encoding": "raw6", "kinetic_basis": "ladder", "efit_preset": "vest_standard"}'
+    result = _dry_run(tmp_path, extra=["--config", kinetic])
+    assert result.returncode != 0
+    assert "chooses it per slice" in (result.stderr + result.stdout)
 
 
 def test_the_shot_first_layout_is_refused(tmp_path):
