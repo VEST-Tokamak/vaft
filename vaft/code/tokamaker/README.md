@@ -49,28 +49,60 @@ applies a regularization weight of `1e-5` to `(I - I_initial) / (1000 A)`.
 With these controls, each current rises by >200 A and stays strictly
 inside the bounds.
 
+## Pressure normalization in VAFT
+
+For power-law profiles, keep at most one active hard target for the
+pressure scale. `R0`, `pax` and `estore` count when positive. `Dflux` and
+`Ip_ratio` count when greater than `-1e98`, including zero. `Ip` is separate.
+VAFT rejects conflicts before solving.
+
+For `explicit` and `equilibrium` tables, omit the `R0` and `Ip_ratio` keys.
+Keep at most one active `pax`, `estore` or `Dflux` using the same thresholds.
+With nonzero `pprime`, a missing `pax` defaults to the table's relative
+axis pressure (`axis_pressure_Pa`).
+To use `estore` or `Dflux` instead, set `inputs.targets["pax"] = None`
+directly. Setting `TokaMakerConfig.pax` to `None` leaves the key absent
+during target resolution, so the table default still applies.
+
+Zero `pprime` rules out all three active targets. Zero `ffprime` removes
+`Ip` from the prescription. Active `Dflux` requires both source profiles
+to be nonzero and a finite positive prescribed `Ip`. These structural
+checks do not guarantee convergence.
+
+Use a finite, strictly increasing axis-to-edge `psi_n` grid. The endpoints
+must be within `1e-10` of 0 and 1. The grid must remain strictly increasing
+after VAFT snaps them to 0 and 1.
+
 ## VAFT runner pressure checks with optimized and frozen PF currents
 
-In #2716, the [VAFT runner](https://github.com/VEST-Tokamak/vaft/blob/538cdc38630b48ac542ec89349750672cdfeeead/vaft/code/tokamaker/runner.py)
-optimizes two PF currents by inverse isoflux refinement without VSC or a
-`Z0` request. It then clears the shape constraints and solves again with
-the optimized currents frozen. In this fixture, each coil retained its
-optimized current within 1e-6 A. The direct VSC checks above do not apply.
+The [VAFT runner](https://github.com/VEST-Tokamak/vaft/blob/49ab10a31ba0ce4f64fb5231289f295c4542cd00/vaft/code/tokamaker/runner.py)
+uses isoflux constraints for shape refinement. Before setup it rejects
+refinement with VSC or a hard vertical target above `-1e98`. A non-`None`
+`V0` takes precedence over `Z0`, even at zero. This rules out the direct
+OFT inverse case above for VAFT refinement.
+
+In the #2716 fixture, the primary solve optimizes two PF currents
+without VSC or a vertical target.
+With `verify_refinement=True`, the runner clears the shape constraints
+and solves again with the optimized currents frozen. Check `result.ok`
+and `result.verified_free.ok` separately. The frozen solve can report
+`gs_converged = true` yet fail verification (`converged = false`) if the
+measured circuit set changes or any current drifts by more than 1e-6 A.
+Both coils stayed within that limit in this fixture.
 
 Read `target_diagnostics` separately in the primary `tokamaker_result.json`
 and in `verified_free/tokamaker_result.json`.
 
-- `requested` contains only `Ip` (100000 A). `prescribed` also includes
+- In this fixture, `requested` contains only `Ip` (100000 A). `prescribed` also includes
   `pax` (500 or 600 Pa) from the explicit profile's `axis_pressure_Pa`.
-  In this fixture, `target_atol` selects both `Ip` and `pax`.
+  `target_atol` selects both `Ip` and `pax`.
 - Read `evidence[name].achieved` for each target. `Ip` comes from `stats.Ip`.
   After each successful solve, the runner samples axis pressure from
   `get_profiles.P` (`psi_n = 0` here) only if `target_atol` selects `pax`
   and its prescribed value is positive and finite.
   The padded `stats.P_ax` samples `psi_n = 0.001`.
   `evidence[name].residual` is signed **achieved minus prescribed**.
-- Check the in-memory `result.ok` property and the `converged` field in
-  each JSON file separately from `acceptance`. All four solves
+- Check `converged` separately from `acceptance` in each file. All four solves
   reported `acceptance = pass` with both `checks` marked `within` at empirical
   absolute limits of 0.05 A for `Ip` and 0.001 Pa for `pax`.
 - `acceptance` covers only selected checks and stays `unassessed` if none
@@ -79,29 +111,24 @@ and in `verified_free/tokamaker_result.json`.
   always sets `acceptance` to `fail` without changing run success.
   `native_enforcement` remains `unassessed`.
 
-## Run the opt-in tests
+## Reproduce the OFT 26.9 checks
 
-Run from the repository root at **each linked PR commit**. The two direct OFT
-tests are absent from develop at `6f1f4807f`. Install OFT 26.9 in the pytest
-environment because `python -I` ignores `PYTHONPATH` and user site packages.
-
-For [#2717 fixed pairs](https://github.com/VEST-Tokamak/vaft/blob/468f6c8f351040cd9544620b6ebee222e2366b18/test/test_tokamaker_native_target_pairs.py), confirm the printed OFT version is `26.9`.
+Run all three commands from the repository root at
+[VAFT `49ab10a31`](https://github.com/VEST-Tokamak/vaft/tree/49ab10a31ba0ce4f64fb5231289f295c4542cd00).
+Install OFT 26.9 in the pytest environment because `python -I` ignores
+`PYTHONPATH` and user site packages. Confirm the fixed-pair test prints
+`26.9`. The free-boundary test skips other versions.
 
 ```sh
 VAFT_RUN_OFT_TARGET_PAIRS=1 python -B -m pytest -qs test/test_tokamaker_native_target_pairs.py
-```
-
-[#2721 free boundary](https://github.com/VEST-Tokamak/vaft/blob/78ef5d82404fe824dd1807b14c607c619a5495fd/test/test_tokamaker_native_vsc.py) skips other OFT versions.
-
-```sh
 VAFT_RUN_OFT_VSC=1 python -B -m pytest -qs test/test_tokamaker_native_vsc.py
-```
-
-[#2716 VAFT runner pressure](https://github.com/VEST-Tokamak/vaft/blob/538cdc38630b48ac542ec89349750672cdfeeead/test/test_tokamaker_native_runner_pressure.py) checks both pressure cases on OFT 26.9.
-
-```sh
 VAFT_OFFLINE=1 VAFT_RUN_OFT_RUNNER_PRESSURE=1 python -B -m pytest -q test/test_tokamaker_native_runner_pressure.py
 ```
+
+The test files at this revision match the original fixtures for
+[#2717 fixed pairs](https://github.com/VEST-Tokamak/vaft/blob/468f6c8f351040cd9544620b6ebee222e2366b18/test/test_tokamaker_native_target_pairs.py),
+[#2721 free boundary](https://github.com/VEST-Tokamak/vaft/blob/78ef5d82404fe824dd1807b14c607c619a5495fd/test/test_tokamaker_native_vsc.py)
+and [#2716 runner pressure](https://github.com/VEST-Tokamak/vaft/blob/538cdc38630b48ac542ec89349750672cdfeeead/test/test_tokamaker_native_runner_pressure.py).
 
 These synthetic regression limits are mesh-specific. The tests do not qualify
 simultaneous `Ip + pax + R0` or `Ip + pax + Z0`, arbitrary profiles, frozen
