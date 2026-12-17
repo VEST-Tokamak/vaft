@@ -999,6 +999,16 @@ def _write_toplevel(ods, native, ds, *, requested_paths=None, skip_uncertainties
 def ods_from_toplevels(toplevels, *, imas_version=None, skip_uncertainties=False, consistency_check=True):
     """An ODS holding the given native toplevels, keyed by IDS name.
 
+    For each supplied AL5 IDS, the ODS preserves the nominal value and
+    each populated ``_error_upper``, ``_error_lower`` and ``_error_index`` leaf
+    separately, without symmetrizing the errors.  ``skip_uncertainties=True``
+    omits all three error leaves and keeps the nominal value if present.
+
+    Use ``uncertainio=False`` to read the raw leaves as shown in
+    :func:`load_omas_imas`.  With OMAS 0.95.2 and DD 3.41.0, opting into
+    ``uncertainio=True`` can raise ``TypeError`` when reading a value with
+    both upper and lower errors, even if they are equal.
+
     The same walk :func:`load_omas_imas` performs per IDS, for toplevels the
     caller already holds -- no backend, no file.  ``code.parameters`` XML
     becomes a parameter tree as it does on load.  This is what the plotting
@@ -1084,6 +1094,27 @@ def load_omas_imas(
     """
     Load OMAS data from IMAS
 
+    For AL5, selecting a quantity in ``paths`` includes its nominal value
+    and its ``_error_upper``, ``_error_lower`` and ``_error_index`` leaves
+    when present.  Selecting an error leaf alone requests only that leaf.
+    The ODS preserves these leaves separately without symmetrizing errors.
+
+    With OMAS 0.95.2 and DD 3.41.0, reading a value with the opt-in
+    ``uncertainio=True`` can raise ``TypeError`` if both upper and lower
+    errors are present, even if they are equal.  For an AL5 entry at
+    ``uri`` with all four Ip leaves, read the raw values as follows::
+
+        from omas import omas_environment
+        from vaft.imas.omas_imas import load_omas_imas
+
+        ip = "equilibrium.time_slice.0.global_quantities.ip"
+        ods = load_omas_imas(uri=uri, paths=[ip])
+        with omas_environment(ods, uncertainio=False):
+            value = ods[ip]
+            upper = ods[ip + "_error_upper"]
+            lower = ods[ip + "_error_lower"]
+            index = ods[ip + "_error_index"]
+
     :param user: IMAS username (ignored when uri is set)
 
     :param machine: IMAS machine (ignored when uri is set)
@@ -1100,7 +1131,8 @@ def load_omas_imas(
 
     :param imas_version: IMAS version (force specific version)
 
-    :param skip_uncertainties: do not load uncertain data
+    :param skip_uncertainties: For AL5, ``True`` omits all three error leaves
+        even when explicitly requested. Selected nominal values are still loaded.
 
     :param consistency_check: perform consistency_check
 
