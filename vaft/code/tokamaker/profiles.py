@@ -8,13 +8,36 @@ the tables preserve shape, while Ip and relative axis pressure set the scales.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass
-from typing import Any, Mapping
+from inspect import getattr_static
+from typing import Any
 
 import numpy as np
 
 from vaft.data.equilibrium import EquilibriumData
 from vaft.process._equilibrium_parametric import convert_cocos
+
+
+def _checked_psi_grids(psi_n: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """Detach the public grid and check the reversal OFT performs in the table dtype."""
+    if np.ma.is_masked(psi_n):
+        raise ValueError("psi_n must not contain masked values")
+    values = np.asarray(psi_n)
+    if values.ndim != 1 or values.size < 2:
+        raise ValueError("psi_n must be a 1D vector with at least two points")
+    if values.dtype.kind not in "iuf" or not np.isfinite(values).all():
+        raise ValueError("psi_n must contain only finite real numeric values")
+    with np.errstate(over="ignore"):
+        public = np.array(values, dtype=np.float64, order="C", copy=True)
+    if not np.isfinite(public).all():
+        raise ValueError("psi_n must be finite in float64")
+    if not np.all(public[1:] > public[:-1]):
+        raise ValueError("psi_n must be strictly increasing in float64")
+    reversed_grid = 1.0 - public
+    if not np.all(reversed_grid[1:] < reversed_grid[:-1]):
+        raise ValueError("1.0 - psi_n must be strictly decreasing in float64")
+    return public, reversed_grid
 
 
 @dataclass(frozen=True)
@@ -30,8 +53,9 @@ class TokaMakerProfiles:
 
     def solver_tables(self) -> dict[str, dict[str, Any]]:
         """Return OFT linterp definitions; its normalization sets amplitudes."""
-        return {"pp_prof": {"type": "linterp", "x": self.psi_n, "y": self.pprime},
-                "ffp_prof": {"type": "linterp", "x": self.psi_n, "y": self.ffprime}}
+        grid, _ = _checked_psi_grids(self.psi_n)
+        return {"pp_prof": {"type": "linterp", "x": grid, "y": self.pprime},
+                "ffp_prof": {"type": "linterp", "x": grid, "y": self.ffprime}}
 
 
 def _normalized_grid(x, pp, ffp):
@@ -154,12 +178,75 @@ def profile_targets(profiles: TokaMakerProfiles | None, targets: Mapping[str, fl
     return result
 
 
+def _diagnostic_vector(name, values, shape):
+    """Validate and detach a returned profile from solver-owned storage."""
+    if np.ma.is_masked(values):
+        raise ValueError(f"get_profiles {name} must not contain masked values")
+    try:
+        vector = np.array(values, copy=True)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"get_profiles {name} must be a real numeric vector of shape {shape}") from exc
+    if vector.ndim != 1 or vector.shape != shape:
+        raise ValueError(f"get_profiles {name} must be 1D with shape {shape}, got {vector.shape}")
+    if vector.dtype.kind not in "iuf":
+        raise ValueError(f"get_profiles {name} must be real numeric, got {vector.dtype}")
+    if not np.isfinite(vector).all():
+        raise ValueError(f"get_profiles {name} must contain only finite values")
+    return vector
+
+
+def _diagnostic_psi_convention(solver) -> int:
+    """Use the equilibrium that handles get_profiles, even if its parent changed."""
+    # Probe statically so legacy doubles such as Mock cannot invent attributes.
+    missing = object()
+    has_equilibrium_attr = getattr_static(solver, "_tMaker_equil", missing) is not missing
+    equilibrium = solver._tMaker_equil if has_equilibrium_attr else None
+    owner = solver if equilibrium is None else equilibrium
+    if getattr_static(owner, "psi_convention", missing) is missing:
+        if not has_equilibrium_attr:
+            return 0
+        raise ValueError("missing psi_convention for get_profiles")
+    convention = owner.psi_convention
+    # bool and timedelta64 inherit from int and np.integer respectively.
+    if (isinstance(convention, (bool, np.timedelta64)) or not isinstance(convention, (int, np.integer))
+            or convention not in (0, 1)):
+        raise ValueError("get_profiles psi_convention must be integer 0 or 1")
+    return int(convention)
+
+
 def source_profile_diagnostics(solver, profiles: TokaMakerProfiles) -> dict[str, Any]:
-    """Record requested shape and actual native derivatives after the solve."""
-    x, f, fp, pressure, pp = solver.get_profiles(profiles.psi_n)
-    return {"psi_n": x, "requested_native_pprime": profiles.pprime,
-            "requested_native_ffprime": profiles.ffprime,
-            "realized_native_pprime": pp, "realized_native_ffprime": f * fp,
+    """Sample in native coordinates and report sources in axis-to-LCFS order."""
+    grid, reversed_grid = _checked_psi_grids(profiles.psi_n)
+    # Only the normalized locations change. Dimensional derivatives keep their signs.
+    native_grid = reversed_grid if _diagnostic_psi_convention(solver) == 1 else grid
+    # OFT can return the request itself. Keep the expected coordinates independent.
+    result = solver.get_profiles(native_grid.copy())
+    try:
+        x, f, fp, pressure, pp = result
+    except (TypeError, ValueError) as exc:
+        raise ValueError("get_profiles must return 5 vectors (psi_n, F, Fprime, pressure, pprime)") from exc
+
+    x = _diagnostic_vector("psi_n", x, grid.shape)
+    if not np.array_equal(x, native_grid):
+        raise ValueError("get_profiles psi_n must exactly match the requested native grid")
+    f = _diagnostic_vector("F", f, grid.shape)
+    fp = _diagnostic_vector("Fprime", fp, grid.shape)
+    pressure = _diagnostic_vector("pressure", pressure, grid.shape)
+    pp = _diagnostic_vector("pprime", pp, grid.shape)
+
+    # Integer multiplication can wrap to a finite but incorrect value.
+    dtype = np.float64 if np.result_type(f, fp).kind in "iu" else None
+    with np.errstate(over="ignore", invalid="ignore", under="ignore"):
+        ffp = np.multiply(f, fp, dtype=dtype)
+    if not np.isfinite(ffp).all():
+        raise ValueError("get_profiles F*Fprime must be finite on the requested grid")
+    # Inexact subnormal products can also signal underflow. Keep them if nonzero.
+    if np.any((ffp == 0) & (f != 0) & (fp != 0)):
+        raise ValueError("get_profiles F*Fprime underflowed to zero on the requested grid")
+
+    return {"psi_n": grid, "requested_native_pprime": profiles.pprime.copy(),
+            "requested_native_ffprime": profiles.ffprime.copy(),
+            "realized_native_pprime": pp, "realized_native_ffprime": ffp,
             "realized_pressure_Pa": pressure,
             "target_relative_axis_pressure_Pa": profiles.axis_pressure_Pa,
             "target_edge_pressure_Pa": profiles.edge_pressure_Pa,
