@@ -17,7 +17,9 @@ import os
 import re
 import subprocess
 import sys
+from argparse import Namespace
 from pathlib import Path
+from unittest.mock import Mock
 
 import pytest
 
@@ -405,3 +407,142 @@ def test_a_git_blob_retirement_may_not_drop_an_archive_lock_entry(history, pc):
     with pytest.raises(ValueError, match="whose bytes a lock pins"):
         pc.classify(repo, lock, registry, [], None, _decision(git_blobs=[row["blob"]]), None,
                     _archive_lock(row, "pending"))
+
+
+@pytest.fixture
+def rehearsal(tmp_path, monkeypatch):
+    monkeypatch.syspath_prepend(str(SCRIPT.parent))
+    import rehearse_history_rewrite as script
+
+    monkeypatch.setattr(subprocess, "run", Mock(side_effect=AssertionError("unexpected command")))
+    src = tmp_path / "source.git"
+    src.mkdir()
+    (src / "sentinel").write_text("original")
+    return script, Namespace(mirror=src, workdir=tmp_path / "work", scenario="A", exclude_decision=[])
+
+
+@pytest.mark.parametrize("name", ["A.git", "A-clone", "A-blob-ids.txt"])
+@pytest.mark.parametrize("kind", ["directory", "file", "source-link", "dangling"])
+def test_rehearsal_path_collision_precedes_copy(rehearsal, monkeypatch, name, kind):
+    script, args = rehearsal
+    args.workdir.mkdir()
+    path = args.workdir / name
+    if kind == "directory":
+        path.mkdir()
+        (path / "sentinel").write_text("keep")
+    elif kind == "file":
+        path.write_text("keep")
+    else:
+        path.symlink_to(args.mirror if kind == "source-link" else args.workdir / "missing")
+    monkeypatch.setattr(script, "copy_mirror", Mock(side_effect=AssertionError("unexpected copy")))
+    monkeypatch.setattr(script.shutil, "rmtree", Mock(side_effect=AssertionError("unexpected removal")))
+    with pytest.raises(FileExistsError):
+        script.rehearse(args)
+    assert (args.mirror / "sentinel").read_text() == "original"
+    if kind == "directory":
+        assert (path / "sentinel").read_text() == "keep"
+    elif kind == "file":
+        assert path.read_text() == "keep"
+    else:
+        assert path.is_symlink()
+
+
+@pytest.mark.parametrize("relative", [".", "nested", "..", "nested/../work"])
+def test_rehearsal_path_overlap_through_alias(rehearsal, monkeypatch, relative):
+    script, args = rehearsal
+    args.workdir.symlink_to(args.mirror, target_is_directory=True)
+    args.workdir /= relative
+    monkeypatch.setattr(script, "copy_mirror", Mock(side_effect=AssertionError("unexpected copy")))
+    with pytest.raises(ValueError, match="overlap"):
+        script.rehearse(args)
+    assert list(args.mirror.iterdir()) == [args.mirror / "sentinel"]
+
+
+@pytest.mark.parametrize("bad", ["", ".", "..", "../outside", "a/b", r"a\b", "/tmp", "C:drive", "a\n"])
+def test_rehearsal_path_rejects_unsafe_components(rehearsal, bad):
+    script, args = rehearsal
+    args.exclude_decision = ["d1", bad]
+    with pytest.raises(ValueError, match="label"):
+        script.rehearse(args)
+    args.scenario, args.exclude_decision = bad, []
+    with pytest.raises(ValueError, match="label"):
+        script.rehearse(args)
+    assert not args.workdir.exists()
+
+
+@pytest.mark.parametrize("scenario, excluded, label", [
+    ("control", [], "control"), ("A", [], "A"),
+    ("B", ["efit-earlier-plain-brzgfc", "d_2.1"], "B-without-efit-earlier-plain-brzgfc-without-d_2.1"),
+])
+def test_rehearsal_path_fresh_names(rehearsal, monkeypatch, scenario, excluded, label):
+    script, args = rehearsal
+    args.scenario, args.exclude_decision = scenario, excluded
+    copy = Mock(side_effect=RuntimeError("stop at copy"))
+    monkeypatch.setattr(script, "copy_mirror", copy)
+    with pytest.raises(RuntimeError, match="stop at copy"):
+        script.rehearse(args)
+    copy.assert_called_once_with(args.mirror, args.workdir / f"{label}.git")
+    assert not list(args.workdir.iterdir())
+
+
+def test_rehearsal_path_direct_copy_refuses_alias_and_existing_tree(rehearsal):
+    script, args = rehearsal
+    alias = args.workdir
+    alias.symlink_to(args.mirror, target_is_directory=True)
+    existing = args.mirror.parent / "existing"
+    existing.mkdir()
+    (existing / "sentinel").write_text("keep")
+    for dst in (args.mirror, alias, existing):
+        with pytest.raises(FileExistsError):
+            script.copy_mirror(args.mirror, dst)
+    with pytest.raises(ValueError, match="overlap"):
+        script.copy_mirror(args.mirror, alias / "nested")
+    assert (existing / "sentinel").read_text() == "keep"
+    assert (args.mirror / "sentinel").read_text() == "original"
+    assert not (alias / "nested").exists()
+
+
+def test_rehearsal_path_fresh_copy_fallback(rehearsal, monkeypatch):
+    script, args = rehearsal
+    run = Mock(side_effect=[subprocess.CalledProcessError(1, "cp"), "", ""])
+    monkeypatch.setattr(script, "run", run)
+    script.copy_mirror(args.mirror, args.workdir)
+    assert (args.workdir / "sentinel").read_text() == "original"
+    assert [call.args[0] for call in run.call_args_list] == ["cp", "git", "git"]
+
+
+@pytest.mark.parametrize("failure", [False, True])
+def test_rehearsal_path_cleanup_only_owned_clone(rehearsal, monkeypatch, failure):
+    script, args = rehearsal
+    clone = args.workdir
+    responses = [subprocess.CalledProcessError(1, "git")] if failure else ["", "size-pack: 42\n", "one\ntwo\n"]
+    monkeypatch.setattr(script, "run", Mock(side_effect=responses))
+    if failure:
+        with pytest.raises(subprocess.CalledProcessError):
+            script._measure_clone(args.mirror, clone)
+    else:
+        assert script._measure_clone(args.mirror, clone) == (42, 2)
+    assert not clone.exists()
+    clone.mkdir()
+    (clone / "sentinel").write_text("keep")
+    with pytest.raises(FileExistsError):
+        script._measure_clone(args.mirror, clone)
+    assert (clone / "sentinel").read_text() == "keep"
+
+
+def test_rehearsal_path_preserves_replaced_clone(rehearsal, monkeypatch):
+    script, args = rehearsal
+    clone = args.workdir
+    replacement = clone.with_name("existing")
+    replacement.mkdir()
+    (replacement / "sentinel").write_text("keep")
+
+    def replace_clone(*cmd, **kwargs):
+        clone.rename(clone.with_name("moved"))
+        replacement.rename(clone)
+        raise subprocess.CalledProcessError(1, cmd)
+
+    monkeypatch.setattr(script, "run", replace_clone)
+    with pytest.raises(subprocess.CalledProcessError):
+        script._measure_clone(args.mirror, clone)
+    assert (clone / "sentinel").read_text() == "keep"

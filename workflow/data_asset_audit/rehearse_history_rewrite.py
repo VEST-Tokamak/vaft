@@ -23,6 +23,10 @@ Nothing is pushed: the script has no push step, every copy gets
 ``remote.origin.pushurl = no-push`` and ``remote.origin.mirror = false`` before
 ``filter-repo`` touches it, and ``filter-repo`` then removes the ``origin`` remote.
 
+Use a private work directory disjoint from the source mirror. Each scenario
+needs fresh <label>.git, <label>-clone and (except for control) <label>-blob-ids.txt
+paths. Use a new work directory for reruns. Only the temporary clone is removed.
+
 Usage::
 
     python workflow/data_asset_audit/rehearse_history_rewrite.py \\
@@ -34,10 +38,13 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
+import re
 import shutil
 import subprocess
 import sys
 import time
+from contextlib import suppress
 from pathlib import Path
 from typing import Any
 
@@ -126,15 +133,49 @@ def largest_blobs(repo: Path, n: int = 15) -> list[dict[str, Any]]:
     return [{"path": p, "blob": o, "raw_bytes": r, "packed_bytes": d} for d, r, p, o in rows[:n]]
 
 
+def _require_fresh(path: Path) -> None:
+    try:
+        path.lstat()  # A dangling symlink also occupies the name.
+    except FileNotFoundError:
+        return
+    raise FileExistsError(f"rehearsal requires a fresh path: {path}")
+
+
+def _check_disjoint(src: Path, target: Path) -> None:
+    if not src.is_dir():
+        raise NotADirectoryError(src)
+    # Compare existing ancestors by identity too, e.g. on case-insensitive APFS.
+    for root, child in ((src, target), (target, src)):
+        if root.exists() and any(p.exists() and root.samefile(p) for p in (child, *child.parents)):
+            raise ValueError(f"source mirror and rehearsal path overlap: {src} and {target}")
+
+
 def copy_mirror(src: Path, dst: Path) -> None:
-    if dst.exists():
-        shutil.rmtree(dst)
+    dst = dst.parent.resolve(strict=True) / dst.name
+    _require_fresh(dst)
+    src = src.resolve(strict=True)
+    _check_disjoint(src, dst)
+    dst.mkdir()
     try:  # APFS clonefile: no extra space until objects are rewritten
-        run("cp", "-c", "-R", str(src), str(dst))
+        run("cp", "-c", "-R", f"{src}/.", str(dst))
     except subprocess.CalledProcessError:
-        shutil.copytree(src, dst)
+        if any(dst.iterdir()):
+            raise  # Do not merge a partial copy.
+        shutil.copytree(src, dst, dirs_exist_ok=True)
     git(dst, "config", "remote.origin.pushurl", "no-push")
     git(dst, "config", "remote.origin.mirror", "false")
+
+
+def _measure_clone(repo: Path, clone: Path) -> tuple[int, int]:
+    clone.mkdir()  # Claim the empty directory exclusively, even after preflight.
+    owned = clone.lstat()
+    try:
+        run("git", "clone", "--quiet", "--no-local", "--no-checkout", str(repo), str(clone), capture=False)
+        return size_pack_kib(clone), len(git(clone, "for-each-ref").splitlines())
+    finally:
+        with suppress(FileNotFoundError):
+            if os.path.samestat(owned, clone.lstat()):
+                shutil.rmtree(clone)
 
 
 def classify_ref_changes(before: dict[str, str], after: dict[str, str]) -> dict[str, Any]:
@@ -162,25 +203,36 @@ def classify_ref_changes(before: dict[str, str], after: dict[str, str]) -> dict[
 
 
 def rehearse(args: argparse.Namespace) -> dict[str, Any]:
-    work = Path(args.workdir)
-    work.mkdir(parents=True, exist_ok=True)
+    for component in (args.scenario, *args.exclude_decision):
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", component):
+            raise ValueError(f"unsafe rehearsal label component: {component!r}")
     label = args.scenario + "".join(f"-without-{d}" for d in args.exclude_decision)
+    src = Path(args.mirror).resolve(strict=True)
+    work = Path(args.workdir).resolve()
+    _check_disjoint(src, work)
     repo = work / f"{label}.git"
+    clone = work / f"{label}-clone"
+    ids_file = work / f"{label}-blob-ids.txt"
+    _require_fresh(repo)
+    _require_fresh(clone)
+    if args.scenario != "control":
+        _require_fresh(ids_file)
+    work.mkdir(parents=True, exist_ok=True)
     t0 = time.time()
-    copy_mirror(Path(args.mirror), repo)
+    copy_mirror(src, repo)
     before = refs(repo)
     result: dict[str, Any] = {
         "scenario": args.scenario,
         "excluded_decisions": args.exclude_decision,
         "mirror_refs": len(before),
-        "mirror_size_pack_kib": size_pack_kib(Path(args.mirror)),
+        "mirror_size_pack_kib": size_pack_kib(src),
         "filter_repo_version": run(args.filter_repo, "--version").strip(),
         "git_version": run("git", "--version").strip(),
     }
     if args.scenario != "control":
         ids = purge_candidates.list_ids(Path(args.candidates), args.scenario, args.exclude_decision)
-        ids_file = work / f"{label}-blob-ids.txt"
-        ids_file.write_text("\n".join(ids) + "\n")
+        with ids_file.open("x") as stream:
+            stream.write("\n".join(ids) + "\n")
         result["stripped_blob_ids"] = len(ids)
         if args.scenario == "B":
             dropped = [r for r in GH_PAGES_BACKUP_REFS if r in before]
@@ -212,19 +264,13 @@ def rehearse(args: argparse.Namespace) -> dict[str, Any]:
     run("git", "-C", str(repo), *REPACK_CONFIG, "gc", "--prune=now", "--aggressive", "--quiet", capture=False)
     result["gc_seconds"] = round(time.time() - t, 1)
     result["size_pack_kib"] = size_pack_kib(repo)
-    clone = work / f"{label}-clone"
-    if clone.exists():
-        shutil.rmtree(clone)
-    run("git", "clone", "--quiet", "--no-local", "--no-checkout", str(repo), str(clone), capture=False)
-    result["fresh_clone_size_pack_kib"] = size_pack_kib(clone)
-    result["fresh_clone_refs"] = len(git(clone, "for-each-ref").splitlines())
-    shutil.rmtree(clone)
+    result["fresh_clone_size_pack_kib"], result["fresh_clone_refs"] = _measure_clone(repo, clone)
     result["largest_blobs"] = largest_blobs(repo)
     for tip in ("develop", "main"):
         new = git(repo, "rev-parse", f"refs/heads/{tip}").strip()
         result[tip] = {"old": before[f"refs/heads/{tip}"], "new": new}
         if args.scenario != "control":
-            result[tip]["tree"] = tree_diff(Path(args.mirror), before[f"refs/heads/{tip}"], repo, new, set(ids))
+            result[tip]["tree"] = tree_diff(src, before[f"refs/heads/{tip}"], repo, new, set(ids))
     if args.scenario != "control":
         out = subprocess.run(
             ["git", "-C", str(repo), "cat-file", "--batch-check=%(objectname)"],
