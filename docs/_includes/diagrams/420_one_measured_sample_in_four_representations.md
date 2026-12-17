@@ -89,8 +89,10 @@ Rules the figure keeps, each one tested:
   assuming it. `electrons.density_fit.measured` holds all five usable values, at $\rho_{\mathrm{tor},N}$
   positions up to 0.057 from this equilibrium's mapping, so the stored fit used a mapping of its own.
   A $\rho_{\mathrm{tor},N}$ integrated from this slice's $q$ would differ from the stored table by up to
-  0.037, near the axis, where $q_0 = 8.07$ is an outlier against neighbouring values near 1.9: this
-  kinetic-EFIT reference equilibrium is not reliable inside about $\psi_N < 0.05$.
+  0.037, near the axis, where $q_0 = 8.07$ is an outlier against neighbouring values near 1.9.
+  For this VEST kineticEfit reference ODS (shot 48224 at 300 ms), validation in
+  [#317](https://github.com/VEST-Tokamak/vaft/issues/317) found discrepancies in near-axis
+  derived quantities ($dV/d\psi$, $q$, $\phi$ and $\rho_{\mathrm{tor}}$) for $\psi_N < 0.05$.
 
 `python -m vaft.diagram.build` regenerates the canonical SVG. The vector PDF (byte-for-byte
 reproducible) and the TikZ source come from the same call:
