@@ -1406,7 +1406,56 @@ def nbi_time_scope(
 def nbi_time_daq(
     model: LineSeries, *, ax: Axes | None = None, show: bool = False, **style: Any
 ) -> tuple[Figure, Axes]:
-    """Draw one DAQ channel in the extracted model's physical or raw units."""
+    """Draw one audited legacy NBI DAQ channel on the native VEST clock.
+
+    Interpretation
+    --------------
+    Follow an electrode voltage, electrode current, beam current or gas gauge
+    through the extraction pulse and compare its timing with the discharge.
+    Overlaid shots share the VEST DAQ clock, so offsets reflect the beam timing.
+
+    Options
+    -------
+    The data adapter selects the field with `channel`, by code or mapped name.
+    It can window the trace with `time_range` in seconds.
+
+    Limitations
+    -----------
+    A trace is in physical units only when its session records a verified
+    conversion. Raw and calibrated shots cannot share one axis.
+    """
+    return render_line_series(model, ax=ax, show=show, **style)
+
+
+@renderer(
+    domain="nbi", subject="nbi", view="time", quantity="seed", model=LineSeries,
+    description="SEE detector beam-dump channels (DAQ 105-108) on the VEST timebase.",
+    ids=("nbi", "dataset_description"),
+    optional_paths=("nbi.code.name", "nbi.code.parameters", "dataset_description.data_entry.pulse",
+                    "dataset_description.data_entry.machine"),
+)
+def nbi_time_seed(
+    model: LineSeries, *, ax: Axes | None = None, show: bool = False, **style: Any
+) -> tuple[Figure, Axes]:
+    """Draw the secondary electron emission detector channels through the beam pulse.
+
+    Interpretation
+    --------------
+    Compare the detector response of beam-reference shots without plasma
+    with beam-injection shots of the same session. A lower signal during
+    injection can indicate beam absorption in the plasma before the dump.
+
+    Options
+    -------
+    The data adapter keeps every audited channel from 105 to 108 unless
+    `channel` selects one. It can window the traces with `time_range` in seconds.
+
+    Limitations
+    -----------
+    Traces stay raw unless the shot's session records a dump calibration.
+    The detector bias, wiring and beam conditions must match before a
+    reference trace normalizes another shot.
+    """
     return render_line_series(model, ax=ax, show=show, **style)
 
 
@@ -1728,6 +1777,7 @@ __all__ = [
     "nbi_time_energy",
     "nbi_time_daq",
     "nbi_time_scope",
+    "nbi_time_seed",
     "flux_loop_time_flux",
     "flux_loop_time_voltage",
     "impa_time_field",

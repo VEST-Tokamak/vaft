@@ -37,7 +37,7 @@ NEUTRAL = frozenset({
     "turbulent_transport_profile_energy_flux", "turbulent_transport_profile_particle_flux",
     "transport_hierarchy_profile_electron_energy_flux", "transport_hierarchy_profile_ion_energy_flux",
     "nbi_profile_electron_heating", "nbi_profile_ion_heating", "nbi_profile_current_drive",
-    "nbi_geometry_topview", "nbi_time_scope", "nbi_time_daq",
+    "nbi_geometry_topview", "nbi_time_scope", "nbi_time_daq", "nbi_time_seed",
     "interferometer_spectrogram", "passive_structure_time_current",
     "impa_time_field", "impa_time_voltage", "impa_profile_field",
     "soft_x_rays_geometry_lines_of_sight", "coil_3d_geometry3d", "coil_3d_geometry_topview",
@@ -165,14 +165,21 @@ def _stub_nbi_archive(name, monkeypatch):
             }
 
         monkeypatch.setattr("vaft.machine_mapping.nbi.load_nbi_scope", load_scope)
-    elif name == "nbi_time_daq":
+    elif name in ("nbi_time_daq", "nbi_time_seed"):
         def load_daq(shot, *, filedb_root):
             assert shot == 24560
-            return {"channels": {138: {
-                "name": "plasma_electrode_voltage",
-                "time_s": np.array([0.3, 0.301]),
-                "raw_data": np.array([1.0, 2.0]),
-            }}}
+            return {"channels": {
+                138: {
+                    "name": "plasma_electrode_voltage",
+                    "time_s": np.array([0.3, 0.301]),
+                    "raw_data": np.array([1.0, 2.0]),
+                },
+                106: {
+                    "name": "beam_dump_current_2",
+                    "time_s": np.array([0.3, 0.301]),
+                    "raw_data": np.array([0.1, 0.4]),
+                },
+            }}
 
         monkeypatch.setattr("vaft.machine_mapping.nbi.load_nbi_daq", load_daq)
 

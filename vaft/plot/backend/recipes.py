@@ -1358,6 +1358,78 @@ def _build_nbi_daq(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSe
     )
 
 
+# The SEE detector reads the beam-dump collection plates on DAQ 105-108. The
+# legacy DAQ mapping decides per shot which of them were wired and calibrated.
+_SEED_DAQ_CODES = (105, 106, 107, 108)
+
+
+def _nbi_seed_available(ods: Any) -> str | None:
+    from vaft.machine_mapping.nbi import nbi_daq_channels
+
+    try:
+        shot = _nbi_daq_shot(ods)
+    except ValueError as exc:
+        return str(exc)
+    if shot is None or not set(nbi_daq_channels(shot)) & set(_SEED_DAQ_CODES):
+        return "no audited SEE detector DAQ channels (105-108) for this VEST pulse"
+    return None
+
+
+def _build_nbi_seed(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSeries:
+    from vaft.machine_mapping.nbi import load_nbi_daq
+
+    requested = options.get("channel")
+    selection = None if requested is None else str(requested).strip().casefold()
+    x_display = resolve_display("s", unit=options.get("xunit") or "ms")
+    window = _range_option(options, "time_range")
+    smooth = _smooth_option(options, Abscissa("time"))
+    overlay = len(entries) > 1
+    traces = []
+    unit = None
+    for index, (entry_label, ods) in enumerate(entries):
+        shot = _nbi_daq_shot(ods)
+        if shot is None:
+            raise ValueError("SEED DAQ needs a mapped VEST NBI ODS or its data-entry pulse number")
+        channels = load_nbi_daq(shot, filedb_root=options.get("filedb_root"))["channels"]
+        detector = {code: item for code, item in channels.items() if code in _SEED_DAQ_CODES}
+        if selection is not None:
+            detector = {
+                code: item for code, item in detector.items()
+                if selection in (str(code), item["name"])
+            }
+        if not detector:
+            choices = ", ".join(
+                f"{code} ({item['name']})" for code, item in channels.items() if code in _SEED_DAQ_CODES
+            )
+            raise ValueError(f"SEED DAQ channel {selection!r} is unavailable for #{shot}; available: {choices or 'none'}")
+        prefix = f"#{shot}" if not entry_label or entry_label == str(index) else entry_label
+        for code, item in detector.items():
+            calibrated = item.get("calibrated")
+            native_unit = calibrated["unit"] if calibrated else "raw"
+            y = calibrated["data"] if calibrated else item["raw_data"]
+            label = f"{prefix} DAQ {code}" if overlay or len(detector) > 1 else prefix
+            trace = Series(x=item["time_s"], y=y, label=label)
+            if smooth is not None:
+                trace = _smoothed_trace(trace, smooth)
+            trace = _windowed(trace, window)
+            if trace is None or not np.isfinite(trace.y).any():
+                continue
+            if unit is not None and native_unit != unit:
+                raise ValueError("SEED DAQ cannot overlay raw and calibrated traces on one axis; plot those shots separately")
+            unit = native_unit
+            traces.append(trace)
+    if not traces:
+        raise ValueError("No finite SEED DAQ samples in the requested time range")
+    y_display = resolve_display(unit, unit=options.get("yunit") or unit)
+    return LineSeries(
+        series=tuple(
+            _apply_display(trace, x_scale=x_display.scale, y_scale=y_display.scale) for trace in traces
+        ),
+        x_label="VEST time", x_unit=x_display.unit, y_label="SEE detector signal", y_unit=y_display.unit,
+        title=options.get("title") or "NBI SEE detector (DAQ 105-108)",
+        x_limits=options.get("x_limits"), display=y_display,
+    )
+
 # ---------------------------------------------------------------------------
 # What the computed views read: the templates their builders and
 # helpers touch, shared where several builders share a helper.
@@ -1961,6 +2033,10 @@ RECIPES: dict[str, Any] = {
     "nbi_time_daq": CallableRecipe(
         builder=_build_nbi_daq, reads=_NBI_DAQ_READS, backend=NEUTRAL,
         available=_nbi_daq_available, multi_entry=True, windowed=True,
+    ),
+    "nbi_time_seed": CallableRecipe(
+        builder=_build_nbi_seed, reads=_NBI_DAQ_READS, backend=NEUTRAL,
+        available=_nbi_seed_available, multi_entry=True, windowed=True,
     ),
     "rogowski_coil_time_current": LineRecipe(
         y_path="magnetics.rogowski_coil.{i}.current.data",
@@ -10397,7 +10473,7 @@ def rational_surface_reads(name: str) -> tuple[str, ...]:
 def declares_option(name: str, option: str) -> bool:
     """Whether plot ``name`` declares the declared-only ``option``."""
     if option == "filedb_root":
-        return name in {"nbi_time_scope", "nbi_time_daq"}
+        return name in {"nbi_time_scope", "nbi_time_daq", "nbi_time_seed"}
     if option in RATIONAL_SURFACE_OPTIONS:
         return name in RATIONAL_SURFACE_PLOTS
     if option in MODE_OVERLAY_OPTIONS:

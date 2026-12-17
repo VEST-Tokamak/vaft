@@ -58,6 +58,7 @@ __all__ = [
     "nbi_daq_channels",
     "nbi_run_conditions",
     "parse_nbi_shotlog",
+    "seed_settings",
 ]
 
 #: Above this, NUBEAM's focal length means "unfocused" rather than a distance.
@@ -65,6 +66,7 @@ _UNFOCUSED_M = 1.0e9
 
 _SCOPE_MAPPER = "vaft.machine_mapping.nbi"
 _LEGACY_DAQ_MAPPER = "vaft.machine_mapping.nbi.legacy_daq"
+_SEED_SETTINGS_MAPPER = "vaft.machine_mapping.nbi.seed_settings"
 _SCOPE_COLUMNS = b"TIME,CH1,CH2,CH3,CH4,CH5,CH8,,TIME,MATH4"
 _SCOPE_COMMENT = " Full-energy estimate from the archived NBI extraction voltage."
 
@@ -306,6 +308,33 @@ def _unit_position(ods: ODS, name: str) -> int:
     return count
 
 
+def _seed_settings(shot: int, config: dict) -> dict[str, Any] | None:
+    for source in config.get("seed", []):
+        settings = source["shots"].get(shot)
+        if settings is not None:
+            return {
+                "shot": shot,
+                "source": {key: source[key] for key in ("workbook", "sha256", "sheet")},
+                **settings,
+                "scope_capture_status": "unverified",
+                "scope_to_vest_alignment": "unverified",
+                "scope_signal_calibration": "unverified",
+            }
+    return None
+
+
+def seed_settings(shot: int) -> dict[str, Any] | None:
+    """Return the reviewed Secondary Electron Emission Detector settings for a shot.
+
+    The source identifies the original ShotLog revision and sheet. Each setting
+    carries its worksheet cell. The scope wiring maps the instrument channel to
+    the detector number. An absent setting is unknown for that shot. Bias is a
+    logged setpoint in volts and does not convert raw detector voltage.
+    """
+    document = load_yaml(package_data_path("vest.yaml"))
+    return _seed_settings(int(shot), (document.get(0) or {}).get("nbi", {}))
+
+
 def nbi(ods: ODS, shot: int = 0, options: Optional[dict] = None) -> dict[str, Any]:
     """Populate VEST NBI geometry and the full-energy proxy for audited shots.
 
@@ -313,6 +342,8 @@ def nbi(ods: ODS, shot: int = 0, options: Optional[dict] = None) -> dict[str, An
     The on-server default is ``/srv/vest.filedb``. Shot zero and shots outside
     the audited scope set use the NUBEAM geometry. For audited historical shots
     the report also provides legacy DAQ signals, calibration and provenance.
+    Reviewed SEED settings are returned in the report and, when this mapper owns
+    the code metadata, recorded in ``nbi.code.parameters``.
 
     The default ``options["time_reference"] = "nominal"`` aligns scope time
     using the logged campaign NBI T0. Use ``"archive"`` for trigger-relative
@@ -436,6 +467,9 @@ def nbi(ods: ODS, shot: int = 0, options: Optional[dict] = None) -> dict[str, An
 
     _write_provenance(ods, config)
     report = {"written": written, "absent": absent, **legacy_report}
+    seed = _seed_settings(int(shot), config)
+    if seed is not None:
+        report["seed"] = seed
     if scope is None:
         if ods.get("nbi.code.name", None) == _SCOPE_MAPPER:
             previous = json.loads(ods["nbi.code.parameters"])
@@ -443,12 +477,18 @@ def nbi(ods: ODS, shot: int = 0, options: Optional[dict] = None) -> dict[str, An
             del ods["nbi.code.parameters"]
             del ods["nbi.code.name"]
         code_name = ods.get("nbi.code.name", None)
-        if session is not None and code_name in (None, _LEGACY_DAQ_MAPPER):
-            ods["nbi.code.name"] = _LEGACY_DAQ_MAPPER
-            ods["nbi.code.parameters"] = json.dumps({"shot": int(shot)})
-        elif session is None and code_name == _LEGACY_DAQ_MAPPER:
-            del ods["nbi.code.parameters"]
-            del ods["nbi.code.name"]
+        if code_name in (None, _LEGACY_DAQ_MAPPER, _SEED_SETTINGS_MAPPER):
+            if session is not None or seed is not None:
+                ods["nbi.code.name"] = (
+                    _LEGACY_DAQ_MAPPER if session is not None else _SEED_SETTINGS_MAPPER
+                )
+                parameters = {"shot": int(shot)}
+                if seed is not None:
+                    parameters["seed"] = seed
+                ods["nbi.code.parameters"] = json.dumps(parameters)
+            elif code_name is not None:
+                del ods["nbi.code.parameters"]
+                del ods["nbi.code.name"]
         absent.append("energy and power_launched (per-case modelling inputs outside the scope mapping)")
         if source is not None:
             report["scope_status"] = "archive_unavailable"
@@ -465,6 +505,8 @@ def nbi(ods: ODS, shot: int = 0, options: Optional[dict] = None) -> dict[str, An
     ods["nbi.ids_properties.comment"] += _SCOPE_COMMENT
     ods["nbi.code.name"] = _SCOPE_MAPPER
     scope["provenance"]["energy_path"] = energy_path
+    if seed is not None:
+        scope["provenance"]["seed"] = seed
     ods["nbi.code.parameters"] = json.dumps(scope["provenance"], sort_keys=True)
     written.append("energy")
     absent.append("power_launched and neutral beam fractions (neutralization and transport unverified)")
