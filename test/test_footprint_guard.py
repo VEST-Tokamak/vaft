@@ -564,7 +564,9 @@ def test_submodule_in_legacy_fails_elsewhere_passes(guard, repo):
 def test_unusual_file_names(guard, repo):
     legacy_registry(repo)
     base = repo.commit()
-    name = "vaft/data/legacy/new\nline é.txt"
+    # Windows forbids newlines in file names.
+    separator = " " if sys.platform == "win32" else "\n"
+    name = f"vaft/data/legacy/new{separator}line é.txt"
     repo.write(name, "x\n")
     repo.write("data/é space/big.bin", text(2 * T))
     repo.commit()
@@ -572,6 +574,13 @@ def test_unusual_file_names(guard, repo):
         ("large-blob", "data/é space/big.bin"),
         ("legacy", name),
     ]
+
+
+def test_parse_raw_preserves_newline_in_unicode_path(guard):
+    name = "vaft/data/legacy/new\nline é.txt"
+    sha = "a" * 40
+    raw = f":000000 100644 {guard.ZERO_SHA} {sha} A\0{name}\0".encode("utf-8")
+    assert guard._parse_raw(raw) == [guard.Change("A", name, None, None, sha)]
 
 
 def test_gitattributes_moved_to_another_directory_rescopes_its_rules(guard, repo):
