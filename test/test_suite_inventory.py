@@ -229,3 +229,99 @@ def test_end_to_end_on_a_synthetic_suite(tmp_path):
     assert report["skips"] == {"collection": {"no backend": 1}, "runtime": {"no hsds": 1}}
     assert report["expected_failures"]["xfailed"] == {"known": 1}
     assert report["warnings"]["by_source"]["test_alpha.py"] == {"UserWarning": 1}
+    assert "timings" not in report  # opt-in only
+
+
+def test_timings_accumulate_raw_durations_by_module_and_observed_phase():
+    reports = []
+    for _ in range(5):  # each rounds to 0.0 alone; the sum must survive
+        reports.append(_report(passed=True, nodeid="a.py::test_x", duration=4e-7))
+    for _ in range(3):
+        reports.append(_report(when="setup", passed=True, nodeid="a.py::K::test_y[1]", duration=0.0004))
+    reports.append(_report(skipped=True, wasxfail="known", nodeid="a.py::test_xf", duration=0.00025))
+    # Setup skip: no call report exists, so no call phase may appear.
+    reports.append(
+        _report(when="setup", skipped=True, longrepr=("b.py", 1, "Skipped: x"), nodeid="b.py::test_s", duration=0.0003)
+    )
+    reports.append(_report(when="teardown", passed=True, nodeid="b.py::test_s", duration=0.0001))
+    reports.append(_report(passed=True, nodeid="c.py::test_none"))  # no duration: not measured, not zero
+
+    class NoDurationRead(SimpleNamespace):
+        @property
+        def duration(self):
+            raise AssertionError("default observer must not read report.duration")
+
+    # Default observer: collection of timings is off, duration is never touched.
+    plain = inventory.InventoryObserver()
+    assert plain.timings is False
+    for report in reports:
+        plain.pytest_runtest_logreport(report)
+    plain.pytest_runtest_logreport(
+        NoDurationRead(when="call", skipped=False, passed=True, failed=False, longrepr=None, nodeid="d.py::test_d")
+    )
+    assert plain.durations == {}
+    default = inventory.build_report(plain, [], 0)
+    assert "timings" not in default
+    assert default["totals"]["executed"] == 9 and default["totals"]["xfailed"] == 1
+
+    observer = inventory.InventoryObserver(timings=True)
+    for report in reports:
+        observer.pytest_runtest_logreport(report)
+    timed = inventory.build_report(observer, [], 0)
+    assert "timings" not in timed
+    assert timed["totals"]["executed"] == 8 and timed["totals"]["xfailed"] == 1
+
+    timings = inventory.timings_section(observer)
+    assert timings["informational"] is True
+    assert timings["modules"] == {
+        "a.py": {"call": {"seconds": 0.000252, "count": 6}, "setup": {"seconds": 0.0012, "count": 3}},
+        "b.py": {"setup": {"seconds": 0.0003, "count": 1}, "teardown": {"seconds": 0.0001, "count": 1}},
+    }
+    assert inventory.timings_section(inventory.InventoryObserver())["modules"] == {}
+
+
+def test_timings_option_end_to_end_is_opt_in_and_keeps_status(tmp_path):
+    (tmp_path / "test_one.py").write_text(
+        textwrap.dedent(
+            """
+            import pytest
+
+            def test_ok():
+                pass
+
+            @pytest.mark.xfail(reason="known")
+            def test_xf():
+                assert False
+
+            def test_bad():
+                assert False
+            """
+        ),
+        encoding="utf-8",
+    )
+    (tmp_path / "test_two.py").write_text(
+        "import pytest\n\n@pytest.mark.skipif(True, reason='off')\ndef test_s():\n    pass\n",
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+    pytest_args = ["-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path), str(tmp_path)]
+
+    def run(name, *own, extra=()):
+        out = tmp_path / f"{name}.json"
+        args = [sys.executable, str(SCRIPT), "--output", str(out), *own, "--", *extra, *pytest_args]
+        result = subprocess.run(args, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
+        return result.returncode, json.loads(out.read_text(encoding="utf-8"))
+
+    plain_rc, plain = run("plain")
+    timed_rc, timed = run("timed", "--timings")
+    assert plain_rc == timed_rc == 1 and timed["exit_status"] == 1
+    timings = timed.pop("timings")
+    assert timed == plain and "timings" not in plain
+    modules = timings["modules"]
+    assert {p: v["count"] for p, v in modules["test_one.py"].items()} == {"setup": 3, "call": 3, "teardown": 3}
+    assert {p: v["count"] for p, v in modules["test_two.py"].items()} == {"setup": 1, "teardown": 1}
+    assert all(v["seconds"] >= 0 for phases in modules.values() for v in phases.values())
+
+    collect_rc, collected = run("collect", "--timings", extra=["--collect-only"])
+    assert collect_rc == 0 and collected["timings"]["modules"] == {}
