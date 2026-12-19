@@ -408,7 +408,7 @@ def test_vest_ods_adapter_on_the_48224_kinetic_equilibrium():
 
 
 @pytest.mark.skipif(
-    not os.environ.get("VAFT_NETWORK_TESTS"),
+    os.environ.get("VAFT_NETWORK_TESTS") != "1",
     reason="set VAFT_NETWORK_TESTS=1 to fetch the real DB5.2.3 release from OSF",
 )
 def test_real_db5_release_reproduces_its_own_ipb98_h_factor():
