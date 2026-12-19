@@ -293,5 +293,122 @@ __all__ = [
     "machine_era",
     "machine_era_for_shot",
     "machine_eras",
+    "machine_events",
+    "pulse_datetime_timezone",
     "sxr_hxr_trigger_fallback_shots",
 ]
+
+
+def pulse_datetime_timezone(*, info_file=None) -> str:
+    """Timezone of naive VEST raw acquisition clocks, declared in vest.yaml."""
+    from zoneinfo import ZoneInfo
+    value = _section(_history(_stat_key(info_file)), 'daq', 'pulse_timestamp')['timezone']
+    if not isinstance(value, str) or not value:
+        raise VestConfigurationError('machine_history.daq.pulse_timestamp.timezone must be an IANA timezone')
+    ZoneInfo(value)  # validate configuration before applying a conversion
+    return value
+
+
+def machine_events(*, inventory=None, categories=None, info_file=None):
+    """Extract evidence-bearing YAML events, configurations and processing rules.
+
+    Acquisition timestamps mark observed configuration boundaries, never the
+    intervention date. Only explicit ``event_date`` metadata supplies a date.
+    Revisions without event evidence remain processing rules, not maintenance.
+    """
+    import json
+    import pandas as pd
+
+    key = _stat_key(info_file)
+    document = _cached_document(*key)
+    annotations = document.get('machine_history', {}).get('event_annotations', {})
+    rows = []
+
+    def emit(node, path, category, subsystem, label, interpretation):
+        annotation = annotations.get(path, {})
+        if category == 'diagnostic_fault' and label.endswith('known_faults'):
+            sensors = [str(v.get('id', v.get('index', '?'))) for key in ('probes', 'flux_loops') for v in node.get(key, [])]
+            label = 'Faults: ' + ', '.join(dict.fromkeys(sensors)) if sensors else label
+        first, last = node.get('from_shot'), node.get('to_shot')
+        configuration = node
+        if annotation.get('boundary') == 'after_to_shot':
+            first, last = (int(last) + 1 if last is not None else None), None
+            if first is None:
+                raise VestConfigurationError(f'{path}: after_to_shot needs a to_shot boundary')
+            parent_path = path.rsplit('.revisions.', 1)[0]
+            parent = document
+            for part in parent_path.split('.'):
+                lookup = int(part) if isinstance(parent, list) or (part not in parent and part.isdecimal()) else part
+                parent = parent[lookup]
+            base = {k: v for k, v in parent.items() if k != 'revisions'}
+            effective = resolve_shot_revisions(base, parent.get('revisions'), first, context=parent_path)
+            configuration = {'boundary_evidence': node, 'effective_configuration': effective}
+        reasons = []
+        def evidence(value):
+            if isinstance(value, Mapping):
+                for k, v in value.items():
+                    if k in ('reason', 'unavailable_reason'):
+                        reasons.append(str(v))
+                    else:
+                        evidence(v)
+            elif isinstance(value, list):
+                for v in value:
+                    evidence(v)
+        evidence(node)
+        rows.append(dict(category=annotation.get('category', category), subsystem=subsystem,
+                         label=annotation.get('label', label), first_shot=first, last_shot=last,
+                         event_date=annotation.get('event_date'), date_precision=annotation.get('date_precision', 'unknown'),
+                         interpretation=annotation.get('interpretation', interpretation),
+                         evidence=annotation.get('evidence', '; '.join(dict.fromkeys(reasons)) or 'YAML configuration; intervention date undocumented'),
+                         yaml_path=path, configuration=json.dumps(configuration, default=str, sort_keys=True)))
+
+    def walk(node, path=()):
+        if isinstance(node, Mapping):
+            for name, value in node.items():
+                if name == 'event_annotations':
+                    continue
+                if name == 'machine_eras':
+                    for index, era in enumerate(value):
+                        if era.get('from_shot') is not None:
+                            before = value[index - 1] if index else {}
+                            changes = [f'{key.replace("_geometry", "")} {before.get(key)} → {era.get(key)}' for key in ('pf_geometry', 'wall_geometry') if before.get(key) != era.get(key)]
+                            emit(era, '.'.join((*path, name, str(index))), 'hardware', 'machine', '; '.join(changes) or era['name'], 'documented configuration boundary')
+                elif name == 'revisions' and isinstance(value, list):
+                    for index, revision in enumerate(value):
+                        where = '.'.join((*path, name, str(index)))
+                        if 'known_faults' in path:
+                            category, meaning = 'diagnostic_fault', 'documented fault interval'
+                        elif 'wiring' in path:
+                            category, meaning = 'diagnostic_wiring', 'observed wiring configuration'
+                        elif 'daq' in path:
+                            category, meaning = 'daq_timing', 'fallback policy' if 'waveform_table_fallback' in path else 'timing configuration'
+                        else:
+                            category, meaning = 'processing_rule', 'processing configuration; not evidence of hardware intervention'
+                        emit(revision, where, category, path[0] if path else 'machine', '.'.join(path[-2:]), meaning)
+                        walk(revision, (*path, name, str(index)))
+                elif name == 'diagnostic_faults' and isinstance(value, list):
+                    for index, fault in enumerate(value):
+                        emit(fault, '.'.join((*path, name, str(index))), 'diagnostic_fault', fault.get('ids', ''), fault.get('label', fault.get('kind', 'fault')), 'documented fault interval')
+                else:
+                    walk(value, (*path, str(name)))
+        elif isinstance(node, list):
+            for index, value in enumerate(node):
+                walk(value, (*path, str(index)))
+
+    walk(document)
+    columns = ['category', 'subsystem', 'label', 'first_shot', 'last_shot', 'event_date', 'date_precision',
+               'interpretation', 'evidence', 'yaml_path', 'configuration']
+    result = pd.DataFrame(rows, columns=columns)
+    if categories is not None:
+        result = result.loc[result.category.isin(categories)].copy()
+    result['first_shot'] = result.first_shot.astype('Int64')
+    result['last_shot'] = result.last_shot.astype('Int64')
+    if inventory is not None:
+        from vaft.database.history import _inventory_identity, _date
+        _inventory_identity(inventory)
+        dates = inventory.set_index('shot').pulse_time_begin
+        result['source'] = inventory.source.iloc[0] if len(inventory) else inventory.attrs.get('source')
+        result['first_observed_date'] = result.first_shot.map(dates).map(_date)
+        result['last_observed_date'] = result.last_shot.map(dates).map(_date)
+        result.attrs['date_semantics'] = 'HSDS dates belong to boundary shots, not interventions; no inferred maintenance dates'
+    return result.reset_index(drop=True)

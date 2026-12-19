@@ -36,7 +36,7 @@ def test_vfit_dataset_description_stores_pulse_datetime_as_iso8601():
 
     vfit_dataset_description(ods, shot=39915, run=1, pulse_datetime=when)
 
-    assert ods["dataset_description.pulse_time_begin"] == when.isoformat()
+    assert ods["dataset_description.pulse_time_begin"] == "2026-04-30T23:30:00Z"
 
 
 def test_dataset_description_forwards_pulse_datetime_from_options():
@@ -45,7 +45,7 @@ def test_dataset_description_forwards_pulse_datetime_from_options():
 
     dataset_description(ods, 39915, {"pulse_datetime": when})
 
-    assert ods["dataset_description.pulse_time_begin"] == when.isoformat()
+    assert ods["dataset_description.pulse_time_begin"] == "2026-04-30T23:30:00Z"
 
 
 def test_from_raw_database_fetches_pulse_datetime_when_sql_available(monkeypatch):
@@ -62,7 +62,7 @@ def test_from_raw_database_fetches_pulse_datetime_when_sql_available(monkeypatch
     ods = ODS()
     dataset_description_from_raw_database(ods, 39915)
 
-    assert ods["dataset_description.pulse_time_begin"] == when.isoformat()
+    assert ods["dataset_description.pulse_time_begin"] == "2026-04-30T23:30:00Z"
 
 
 def test_from_raw_database_respects_an_explicit_pulse_datetime(monkeypatch):
@@ -79,7 +79,7 @@ def test_from_raw_database_respects_an_explicit_pulse_datetime(monkeypatch):
     ods = ODS()
     dataset_description_from_raw_database(ods, 39915, {"pulse_datetime": explicit})
 
-    assert ods["dataset_description.pulse_time_begin"] == explicit.isoformat()
+    assert ods["dataset_description.pulse_time_begin"] == "1999-12-31T15:00:00Z"
 
 
 def test_from_raw_database_degrades_gracefully_when_sql_unavailable(monkeypatch):

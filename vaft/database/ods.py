@@ -573,6 +573,53 @@ def _recorded_source(ods: omas.ODS, user: str):
             del ods[key]
 
 
+def _remote_pulse_time_begin(source: str, shot: int):
+    """Read one existing scalar; only a genuine 404/410 means no metadata."""
+    try:
+        with h5pyd.File(f'hdf5://{source}/{shot}/dataset_description.h5', 'r') as handle:
+            root = handle['dataset_description'] if 'dataset_description' in list(handle.keys()) else handle
+            if 'pulse_time_begin' not in list(root.keys()):
+                return None
+            value = root['pulse_time_begin'][()]
+            return value.decode('utf-8') if isinstance(value, bytes) else value
+    except OSError as exc:
+        if exc.args and exc.args[0] in (404, 410):
+            return None
+        raise
+
+
+@contextmanager
+def _preserved_acquisition_time(ods, source: str, shot: int, *, enabled: bool):
+    """A pipeline write cannot erase or change a known acquisition instant.
+
+    Called under the shot master lock. The temporary UTC metadata is shared by
+    canonical and derived exports; the caller's ODS is restored on every exit.
+    """
+    if not enabled:
+        yield
+        return
+    from vaft.machine_mapping.dataset_description import PULSE_TIME_BEGIN_PATH, pulse_time_begin_utc
+    from vaft.machine_mapping.machine_history import pulse_datetime_timezone
+    key = PULSE_TIME_BEGIN_PATH
+    had = key in ods
+    original = ods[key] if had else None
+    zone = pulse_datetime_timezone()
+    incoming = pulse_time_begin_utc(original, source_timezone=zone)
+    remote = pulse_time_begin_utc(_remote_pulse_time_begin(source, shot), source_timezone=zone)
+    if incoming is not None and remote is not None and incoming != remote:
+        raise ValueError(f'shot {shot}: conflicting acquisition instants; no metadata was published')
+    selected = incoming or remote
+    if selected is not None:
+        ods[key] = selected
+    try:
+        yield
+    finally:
+        if had:
+            ods[key] = original
+        elif key in ods:
+            del ods[key]
+
+
 def save_ods(
     ods: omas.ODS,
     shot: int,
@@ -590,6 +637,7 @@ def save_ods(
     verbose: bool = True,
     derived_cache: Literal["auto", "none", "imas-images", "omas", "both"] = "auto",
     finalize_master: Optional[Callable[[Path], None]] = None,
+    preserve_acquisition_time: bool = False,
 ) -> Optional[str]:
     """
     Save ODS data by converting it to IMAS HDF5 images.
@@ -614,6 +662,9 @@ def save_ods(
         run: Optional IMAS run number. Defaults to ODS metadata or ``0``.
         imas_version: Optional IMAS DD version used during conversion.
         verbose: Print IMAS conversion progress.
+        preserve_acquisition_time: Pipeline policy: normalize VEST clocks to UTC,
+            preserve an existing acquisition time and refuse conflicting instants.
+            Reads only dataset_description under the shot publication lock.
 
     Returns:
         HSDS shot URI for ``env="server"`` or local directory path for ``env="local"``.
@@ -622,6 +673,8 @@ def save_ods(
     occurrence = _ods_occurrences(occurrence)
     if "*" in occurrence:
         raise ValueError("OMAS occurrence must be a mapping keyed by IDS name")
+    if preserve_acquisition_time and env != 'server':
+        raise ValueError('preserve_acquisition_time applies only to server writes')
     if finalize_master is not None and env != "server":
         # The hook runs inside the upload loop, which only the server path
         # reaches. Raising beats the silent no-op a local write would otherwise
@@ -696,66 +749,69 @@ def save_ods(
         shot_dir = Path(staging_base) / str(shot)
         shot_dir.mkdir(parents=True, exist_ok=True)
 
-        save_omas_imas(
-            ods,
-            user=source,
-            machine=machine,
-            pulse=shot,
-            run=run_value,
-            occurrence=occurrence,
-            new=True,
-            imas_version=imas_version,
-            verbose=verbose,
-            uri="imas:hdf5?path=" + str(shot_dir),
-        )
-        # One writer of this shot's master at a time on this host, and the
-        # master replaced is "what is there *now*, plus this write" -- never a
-        # copy read before the payload went up. Without the merge a
-        # plain save (the corrective updaters') replaced the master with one
-        # naming only its own IDS.
         from ._master_lock import shot_master_lock
+        metadata_lock = shot_master_lock(source, shot) if preserve_acquisition_time else nullcontext()
+        with metadata_lock, _preserved_acquisition_time(ods, source, shot, enabled=preserve_acquisition_time):
+            save_omas_imas(
+                ods,
+                user=source,
+                machine=machine,
+                pulse=shot,
+                run=run_value,
+                occurrence=occurrence,
+                new=True,
+                imas_version=imas_version,
+                verbose=verbose,
+                uri="imas:hdf5?path=" + str(shot_dir),
+            )
+            # One writer of this shot's master at a time on this host, and the
+            # master replaced is "what is there *now*, plus this write" -- never a
+            # copy read before the payload went up. Without the merge a
+            # plain save (the corrective updaters') replaced the master with one
+            # naming only its own IDS.
+            from ._master_lock import shot_master_lock
 
-        # The derived images are published under the same hold of the shot's
-        # lock: the master image is stamped with the stored master's revision
-        # at publish time, so publishing it after another writer replaced the
-        # master would label this write's master as that writer's -- and the
-        # reader would trust it, and lose the other writer's IDS.
-        with shot_master_lock(source, shot):
-            _publish_staged_shot(shot_dir, source, shot, finalize_master)
-            if derived_mode != "none":
-                wall_time.sleep(8.0)
-            if derived_mode in {"imas-images", "both"}:
-                for image_path in sorted(shot_dir.glob("*.h5")):
-                    try:
-                        result = publish_image(
-                            image_path,
-                            source,
-                            shot,
-                            imas_version=imas_version,
-                        )
-                        print(f"[INFO] Published derived IMAS image: {result['uri']}")
-                    except Exception as exc:
-                        logging.warning(
-                            "Could not publish derived IMAS image for shot %s (%s): %s",
-                            shot,
-                            image_path.name,
-                            exc,
-                        )
-        if derived_mode in {"omas", "both"}:
-            try:
-                cache_uri = _publish_derived_omas_cache(
-                    ods,
-                    source,
-                    shot,
-                    imas_version,
-                )
-                print(f"[INFO] Published derived OMAS cache: {cache_uri}")
-            except Exception as exc:
-                # Canonical IMAS persistence has succeeded. A derived cache must
-                # never turn that successful write into an application failure.
-                logging.warning(
-                    "Could not publish derived OMAS cache for shot %s: %s", shot, exc
-                )
+            # The derived images are published under the same hold of the shot's
+            # lock: the master image is stamped with the stored master's revision
+            # at publish time, so publishing it after another writer replaced the
+            # master would label this write's master as that writer's -- and the
+            # reader would trust it, and lose the other writer's IDS.
+            with shot_master_lock(source, shot):
+                _publish_staged_shot(shot_dir, source, shot, finalize_master)
+                if derived_mode != "none":
+                    wall_time.sleep(8.0)
+                if derived_mode in {"imas-images", "both"}:
+                    for image_path in sorted(shot_dir.glob("*.h5")):
+                        try:
+                            result = publish_image(
+                                image_path,
+                                source,
+                                shot,
+                                imas_version=imas_version,
+                            )
+                            print(f"[INFO] Published derived IMAS image: {result['uri']}")
+                        except Exception as exc:
+                            logging.warning(
+                                "Could not publish derived IMAS image for shot %s (%s): %s",
+                                shot,
+                                image_path.name,
+                                exc,
+                            )
+            if derived_mode in {"omas", "both"}:
+                try:
+                    cache_uri = _publish_derived_omas_cache(
+                        ods,
+                        source,
+                        shot,
+                        imas_version,
+                    )
+                    print(f"[INFO] Published derived OMAS cache: {cache_uri}")
+                except Exception as exc:
+                    # Canonical IMAS persistence has succeeded. A derived cache must
+                    # never turn that successful write into an application failure.
+                    logging.warning(
+                        "Could not publish derived OMAS cache for shot %s: %s", shot, exc
+                    )
 
     return f"hdf5://{source}/{shot}/"
 

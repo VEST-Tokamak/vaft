@@ -284,10 +284,16 @@ class HSDSIMASHandle:
     def close(self) -> None:
         if self.closed:
             return
-        for domain in self._domains.values():
-            domain.close()
+        error = None
+        for domain in tuple(self._domains.values()):
+            try:
+                domain.close()
+            except Exception as exc:
+                error = error or exc
         self._domains.clear()
         self.closed = True
+        if error is not None:
+            raise error
 
     def __enter__(self) -> "HSDSIMASHandle":
         return self.open()

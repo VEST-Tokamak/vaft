@@ -1,0 +1,471 @@
+{
+  "status": "full main census complete; partial scientific qualification",
+  "source": "main",
+  "base_commit": "d17d43eadb068436a0719d88b35c31714c3d4e3a",
+  "frozen_scientific_code_sha256": "8ad632807b4b2cf98f07a5208c80591a88f32f0b5f8f1cf3db3c3c9dd5f103c4",
+  "metadata_repairs": {
+    "verified_unique_shots": 5097,
+    "scalar_fills": 5096,
+    "existing_empty_entry_initializations": 1,
+    "undated_remaining": 3675
+  },
+  "census": {
+    "population": 39476,
+    "state": "complete",
+    "server_job": "/home/user1/work/issue2354-qualification-20261126/phase2/main-census-r8-20261126",
+    "manifest_sha256": "09ac671d422cce8bdc397d397585174dd58e0a375d5a8f8aacccf265075657e0",
+    "acquisition_status": {
+      "valid": 35801,
+      "missing": 3675
+    },
+    "overview_classes": {
+      "BD failure": 15652,
+      "Plasma": 13569,
+      "Vacuum": 7444,
+      "Unassessed": 2811
+    },
+    "extraction": {
+      "shot_overview": {
+        "rows": 39476,
+        "shots": 39476
+      },
+      "equilibrium_global": {
+        "rows": 13512,
+        "shots": 2692
+      },
+      "core_profiles": {
+        "rows": 0,
+        "shots": 0
+      }
+    },
+    "failed_fields_by_preset": [
+      {
+        "preset": "shot_overview",
+        "fields": 16871,
+        "affected_shots": 2816
+      }
+    ],
+    "skips_by_preset_and_status": [
+      {
+        "preset": "core_profiles",
+        "status": "missing_ids",
+        "count": 39476
+      },
+      {
+        "preset": "equilibrium_global",
+        "status": "missing_ids",
+        "count": 36784
+      }
+    ]
+  },
+  "pipeline2": {
+    "profile_population": {
+      "population": "all 137 Thomson upload shots from FileDB audit; separate from main HSDS inventory",
+      "shots": 137,
+      "stage_counts": {
+        "thomson": {
+          "not_reached": 5,
+          "success": 132
+        },
+        "ces": {
+          "not_reached": 5,
+          "unavailable": 129,
+          "success": 3
+        },
+        "core_profiles": {
+          "not_reached": 5,
+          "unavailable": 53,
+          "success": 79
+        }
+      },
+      "exceptions": {
+        "KeyError": 5
+      },
+      "successful_profile_shots": [
+        39906,
+        39915,
+        39916,
+        39917,
+        40282,
+        40323,
+        40324,
+        40325,
+        40326,
+        40327,
+        40328,
+        40329,
+        40330,
+        40331,
+        41261,
+        41262,
+        41278,
+        41282,
+        41520,
+        41672,
+        42742,
+        42743,
+        42745,
+        42759,
+        42857,
+        42858,
+        42859,
+        42893,
+        42894,
+        42895,
+        42896,
+        42926,
+        42927,
+        42928,
+        42929,
+        42931,
+        42932,
+        42933,
+        42934,
+        42947,
+        42962,
+        42963,
+        42980,
+        42985,
+        42986,
+        42987,
+        42988,
+        42999,
+        43000,
+        43002,
+        44162,
+        44165,
+        44395,
+        44397,
+        44399,
+        44400,
+        44402,
+        44403,
+        44404,
+        44405,
+        44411,
+        44412,
+        44413,
+        44418,
+        44419,
+        44420,
+        44421,
+        44427,
+        44428,
+        44430,
+        44438,
+        44439,
+        44780,
+        44781,
+        45534,
+        45537,
+        45538,
+        45965,
+        45966
+      ],
+      "products_root": "/home/user1/work/issue2354-qualification-20261126/phase2/pipeline2-population-readiness/filedb",
+      "limits": "no HSDS writes; no scientific QA; legacy plain JSON accepted explicitly in this qualification, not migrated in production"
+    },
+    "profile_causes": {
+      "causes": {
+        "no_time_aligned_equilibrium": 13,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/45414/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/42221/output/efit.json.gz": 1,
+        "efit_product_absent": 18,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/43880/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/42233/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/42223/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/43881/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/42232/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/43877/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/45409/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/43876/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/45417/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/45412/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/45408/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/42206/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/41277/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/42209/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/41275/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/45411/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/43798/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/45531/output/efit.json.gz": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/48224/output/efit.json": 1,
+        "the efit product carries no equilibrium.time: /srv/vest.filedb/omas/efit/magnetic/42231/output/efit.json.gz": 1
+      },
+      "slices": {
+        "kinetic": 0,
+        "electron_only": 343,
+        "no_equilibrium": 571
+      },
+      "exceptions": [
+        {
+          "shot": 41717,
+          "type": "KeyError",
+          "message": "\"41717_NeTe.mat has no 'time' field and no sibling Thomson file for shot 41717 carries a time axis of 5 or 10 samples to match it against. Refusing to invent timestamps.\""
+        },
+        {
+          "shot": 41718,
+          "type": "KeyError",
+          "message": "\"41718_NeTe.mat has no 'time' field and no sibling Thomson file for shot 41718 carries a time axis of 5 or 10 samples to match it against. Refusing to invent timestamps.\""
+        },
+        {
+          "shot": 41670,
+          "type": "KeyError",
+          "message": "\"41670_NeTe.mat has no 'time' field and no sibling Thomson file for shot 41670 carries a time axis of 5 or 10 samples to match it against. Refusing to invent timestamps.\""
+        },
+        {
+          "shot": 22027,
+          "type": "KeyError",
+          "message": "\"Unsupported Thomson MAT schema in /srv/vest.diagnostic/NeTe_Shot22027.mat. Expected v9 keys (time_TS/poly*), suffixed keys (tsTime_<shot>/Te_<shot>/...), or simple keys ['Ne', 'Te', 'sigmaNe', 'sigmaTe']; available keys: ['poly1R1_Ne_bay_234', 'poly1R1_Ne_bay_under234', 'poly1R1_Ne_bay_upper234', 'poly1R1_REM_Ne', 'poly1R1_REM_Te', 'poly1R1_REM_Te_lower', 'poly1R1_REM_Te_upper', 'poly1R1_Te_bay_234', 'poly1R1_Te_bay_under234', 'poly1R1_Te_bay_upper234', 'poly2R3_Ne_bay_234', 'poly2R3_Ne_bay_under234', 'poly2R3_Ne_bay_upper234', 'poly2R3_REM_Ne', 'poly2R3_REM_Te', 'poly2R3_REM_Te_lower', 'poly2R3_REM_Te_upper', 'poly2R3_Te_bay_234', 'poly2R3_Te_bay_under234', 'poly2R3_Te_bay_upper234', 'time_TS']\""
+        },
+        {
+          "shot": 41646,
+          "type": "KeyError",
+          "message": "\"41646_NeTe.mat has no 'time' field and no sibling Thomson file for shot 41646 carries a time axis of 5 or 10 samples to match it against. Refusing to invent timestamps.\""
+        }
+      ],
+      "measured_ion_profile_shots": [],
+      "legacy_efit_json_inputs": 3
+    },
+    "positive_upload": {
+      "source": "qualification-2354-pipeline2",
+      "scope": "task-owned qualification source; main scientific products unchanged",
+      "shot": 39915,
+      "core_profile_slices": 6,
+      "stages": [
+        {
+          "stage": "thomson",
+          "ids": [
+            "thomson_scattering"
+          ],
+          "uri": "hdf5://qualification-2354-pipeline2/39915/",
+          "round_trip": {
+            "passed": true,
+            "classification": "unintended_regression",
+            "path_count": 45,
+            "classifications": {
+              "exact_parity": 43,
+              "acceptable_numerical_parity": 0,
+              "intentional_improvement": 0,
+              "unintended_regression": 2,
+              "unavailable_reference": 0
+            },
+            "kinds": {
+              "exact": 43,
+              "structure.missing_reference": 0,
+              "structure.missing_candidate": 0,
+              "structure.shape": 0,
+              "structure.type": 0,
+              "metadata": 2,
+              "time": 0,
+              "numerical": 0,
+              "value": 0
+            },
+            "write_provenance_excluded": 2,
+            "empty_arrays_unwritten": 0
+          }
+        },
+        {
+          "stage": "core_profiles",
+          "ids": [
+            "core_profiles"
+          ],
+          "uri": "hdf5://qualification-2354-pipeline2/39915/",
+          "round_trip": {
+            "passed": true,
+            "classification": "unintended_regression",
+            "path_count": 133,
+            "classifications": {
+              "exact_parity": 131,
+              "acceptable_numerical_parity": 0,
+              "intentional_improvement": 0,
+              "unintended_regression": 2,
+              "unavailable_reference": 0
+            },
+            "kinds": {
+              "exact": 131,
+              "structure.missing_reference": 0,
+              "structure.missing_candidate": 0,
+              "structure.shape": 0,
+              "structure.type": 0,
+              "metadata": 2,
+              "time": 0,
+              "numerical": 0,
+              "value": 0
+            },
+            "write_provenance_excluded": 2,
+            "empty_arrays_unwritten": 0
+          }
+        }
+      ],
+      "prior_stage_preserved": true
+    },
+    "electron_efit": {
+      "attempts": [
+        {
+          "chi2": null,
+          "converged": false,
+          "reason": "no PLASMA scale converged",
+          "scale": null,
+          "status": "no_output",
+          "time_ms": 312.0
+        },
+        {
+          "chi2": 220.1,
+          "converged": true,
+          "reason": "",
+          "scale": 1.0,
+          "status": "success",
+          "time_ms": 315.0
+        }
+      ],
+      "dilution": {
+        "applied": true,
+        "closure": "infer_kinetic_closure",
+        "composition_source": "core_profiles.ion (origin=derived)",
+        "mode": "species",
+        "n_i_over_n_e_axis": 0.7012664190711414,
+        "n_i_over_n_e_edge": 1.0757722516210644,
+        "slice_time_s": 0.315
+      },
+      "reconstruction": {
+        "chi2": 220.1,
+        "converged": true,
+        "reason": "",
+        "scale": 1.0,
+        "status": "ok"
+      },
+      "status": "success"
+    },
+    "native_profile_parity": {
+      "workload": "local native IMAS HDF5 serialization of all successfully generated FileDB core_profiles; NOT HSDS transport",
+      "source_population": "FileDB TS uploads; distinct from main coverage",
+      "shots": 79,
+      "passed": 79,
+      "failed": 0,
+      "initial_open_fds": 4,
+      "final_open_fds": 4,
+      "max_rss_mib_after": 254.22265625,
+      "limits": "reference-path parity with explicit write-provenance / empty-array policy; not all DD attributes or scientific QA"
+    },
+    "main_intersection": {
+      "profile_success_shots": 79,
+      "main_inventoried": 79,
+      "main_has_equilibrium": 79,
+      "main_missing_shots": [],
+      "main_has_no_equilibrium_shots": [],
+      "main_core_profiles_present": 0,
+      "population_note": "intersection only; no union of FileDB and main populations"
+    }
+  },
+  "evidence": {
+    "acquisition-repair.summary.json": {
+      "sha256": "27b78355cee2af0bffcf01bec892d73b557d0c72c2c9cc74b7d4eaad3e9a95dd",
+      "local_path": "/Users/yun/.cache/vaft/operational-history-2354/phase2/live/acquisition-repair.summary.json"
+    },
+    "raw-dump-additional-repair.summary.json": {
+      "sha256": "939b72475560aea26b4a56d0277b04ef668981e62e1bad062fad60cbefc1c94e",
+      "local_path": "/Users/yun/.cache/vaft/operational-history-2354/phase2/live/raw-dump-additional-repair.summary.json"
+    },
+    "raw-dump-summary.json": {
+      "sha256": "8b2bdce0a933b65a8faf74a869979413263bba1b8647964d55549ef4e827b66f",
+      "local_path": "/Users/yun/.cache/vaft/operational-history-2354/phase2/live/raw-dump-summary.json"
+    },
+    "pipeline2-upload-qualification.json": {
+      "sha256": "fa1e527155ff5dc2559a1ce8b6df029166f7d733a1583e0ec4ee5f5bd765bc45",
+      "local_path": "/Users/yun/.cache/vaft/operational-history-2354/phase2/live/pipeline2-upload-qualification.json"
+    },
+    "electron-efit-39915.json": {
+      "sha256": "b7d74ce7e19c2d6ad7395e63388b6e53005ff0dfe219ef537d5b8f95902b2ec9",
+      "local_path": "/Users/yun/.cache/vaft/operational-history-2354/phase2/live/electron-efit-39915.json"
+    },
+    "profile-population-summary.json": {
+      "sha256": "45e53184873947f5c1e1323eb7d68fa45e32b625ececcebde2a313a8b86befca",
+      "local_path": "/Users/yun/.cache/vaft/operational-history-2354/phase2/live/profile-population-summary.json"
+    },
+    "profile-population-causes.json": {
+      "sha256": "e85d604e8afe1c3e7bffe5ab3bef93af72fa6007d29d5154f219e4042ba30312",
+      "local_path": "/Users/yun/.cache/vaft/operational-history-2354/phase2/live/profile-population-causes.json"
+    },
+    "profile-main-intersection.json": {
+      "sha256": "61285abe500d9d25a8ce35ec91317525c4ea5c61f8ce3b2caa6dee2d9916a3cf",
+      "local_path": "/Users/yun/.cache/vaft/operational-history-2354/phase2/live/profile-main-intersection.json"
+    }
+  },
+  "validation": {
+    "core_before_optional_domain_fix": {
+      "passed": 17743,
+      "skipped": 2778,
+      "seconds": 929.01
+    },
+    "optional_domain_history_lazy_tests": {
+      "passed": 75,
+      "seconds": 9.3
+    },
+    "summary_timing_regressions": {
+      "passed": 160,
+      "seconds": 141.36
+    },
+    "final_core": {
+      "passed": 17775,
+      "skipped": 2778,
+      "deselected": 13896,
+      "warnings": 2104,
+      "seconds": 848.11,
+      "environment": "macOS Python 3.12, PYTHONPATH pinned to worktree",
+      "log": "/Users/yun/.cache/vaft/operational-history-2354/phase2/core-r8-verified.log"
+    },
+    "full_offline_notebook": {
+      "status": "passed",
+      "notebook_sha256": "17b502bf3d1dc3bd81ffc582fa7155a3a7e1a7e2fc02bfe0563dd4378686f76b",
+      "rendered_png_outputs": 5,
+      "http_requests": "blocked in kernel",
+      "cells": 20
+    },
+    "optional_domain_ip_fallback_integration": {
+      "passed": 7,
+      "seconds": 2.33
+    },
+    "build": "passed",
+    "twine": "passed",
+    "distribution_allowlist": {
+      "status": "passed",
+      "wheel_files": 812,
+      "sdist_files": 823,
+      "wheel_mib": 17.6
+    },
+    "installed_wheel_smoke": "passed: installed package origin, UTC mapping and six-entry offline snapshot analysis; HTTP blocked",
+    "changed_python_F821": {
+      "status": "passed",
+      "files": 44
+    },
+    "git_diff_check": "passed",
+    "core_r8_initial": {
+      "failed": 1,
+      "passed": 17743,
+      "skipped": 2778,
+      "seconds": 950.88,
+      "failure": "subprocess imported original editable checkout instead of current worktree; test now pins PYTHONPATH"
+    },
+    "subprocess_source_and_lazy_regressions": {
+      "passed": 72,
+      "seconds": 7.31
+    },
+    "core_retry_before_list_order_fix": {
+      "passed": 17774,
+      "failed": 1,
+      "failure": "new module inserted out of alphabetical order in core selection; fixed and full suite passed"
+    },
+    "core_selection_and_source_followup": {
+      "passed": 82,
+      "seconds": 10.14
+    },
+    "offline_completed_shard_rehearsal": {
+      "shots": 200,
+      "rendered_figures": 5,
+      "errors": 0,
+      "focused_tests_passed": 56,
+      "finding": "observed shots can share an acquisition timestamp; display their shot labels together"
+    }
+  }
+}

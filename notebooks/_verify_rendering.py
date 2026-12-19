@@ -33,6 +33,7 @@ NOTEBOOKS = REPO_ROOT / "notebooks"
 #: Notebooks that run without a database connection or external codes, with the
 #: environment each one requires.
 OFFLINE_NOTEBOOKS: dict[str, dict[str, str]] = {
+    "vest_operational_history.ipynb": {},
     "plotting_sample_using_vaft_plot_module.ipynb": {},
     "vest_experimental_data_list.ipynb": {},
     "confinement_time_scaling.ipynb": {},

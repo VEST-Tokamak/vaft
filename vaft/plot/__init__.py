@@ -478,6 +478,7 @@ from .renderers.tables import (
     magnetics_table_vacuum_benchmark_aggregate,
 )
 from .parameter_history import plot_parameter_history
+from .campaign_history import campaign_history, history_availability, campaign_activity
 from .analytic import (
     miller_surfaces_model,
     plasma_state_projection_model,
@@ -562,6 +563,9 @@ _SUPPORT_EXPORTS = (
     "save_figure",
     "save_rendered",
     "plot_parameter_history",
+    "campaign_history",
+    "campaign_activity",
+    "history_availability",
     "miller_surfaces_model",
     "plasma_state_projection_model",
     "plot_miller_surfaces",

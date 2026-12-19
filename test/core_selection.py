@@ -115,6 +115,7 @@ CORE_MODULES: tuple[str, ...] = (
     # Regime bins, export and cohort cases: hand-built ODS, no solver.
     "test_equilibrium_regime_descriptors.py",
     "test_layout_contract.py",
+    "test_lazy_ods.py",
     "test_line_abscissa.py",
     "test_machine_geometry_registry.py",
     # Magnetics missing-channel reasons: two synthetic-dump diagnostics
@@ -122,6 +123,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_magnetics_missing_channel_reasons.py",
     "test_magnetics_spatial.py",
     "test_mirnov_spatial_phase.py",
+    # Inventory population, source isolation and snapshot integrity; stub I/O, ~3 s.
+    "test_operational_history.py",
     "test_panels_suptitle_placement.py",
     "test_parameter_history.py",
     "test_plot_3d_contract.py",
@@ -133,6 +136,7 @@ CORE_MODULES: tuple[str, ...] = (
     "test_plot_taxonomy.py",
     "test_process_magnetics_geometry.py",
     "test_profile_coordinates.py",
+    "test_pulse_time_propagation.py",
     # Raw DAQ sources per registry id: resolver contract, no mapper run.
     "test_raw_sources.py",
     "test_selection_validity.py",
@@ -144,6 +148,7 @@ CORE_MODULES: tuple[str, ...] = (
     # shot-boundary checks across every vest.yaml diagnostic:
     # 33 s before B2's parse cache, ~1-2 s serial after it.
     "test_acquisition_checks.py",
+    "test_acquisition_metadata_patch.py",
     "test_vest_config_loading.py",
     "test_vest_effective_config.py",
     "test_vest_yaml_boundaries.py",

@@ -51,8 +51,105 @@ from typing import Any, Callable, Sequence
 
 import numpy as np
 
-SCENARIOS = ("lazy_scalar", "lazy_large", "prefetch", "eager_canonical", "eager_h5image", "eager_full")
+DEFAULT_SCENARIOS = ("lazy_scalar", "lazy_large", "prefetch", "eager_canonical", "eager_h5image", "eager_full")
 EAGER = {"eager_canonical": "canonical", "eager_h5image": "h5image", "eager_full": "auto"}
+HISTORY_WORKLOADS = ('acquisition', 'shot_overview', 'equilibrium_global', 'core_profiles')
+HISTORY_SCENARIOS = tuple(f'history_{w}_{mode}' for w in HISTORY_WORKLOADS for mode in ('lazy', 'prefetch', 'eager')) + ('history_availability', 'history_native_acquisition_lazy', 'history_native_acquisition_eager', 'history_native_equilibrium_lazy', 'history_native_equilibrium_eager')
+SCENARIOS = DEFAULT_SCENARIOS + HISTORY_SCENARIOS
+EAGER.update({name: 'canonical' for name in HISTORY_SCENARIOS if name.endswith('_eager')})
+
+
+def native_equilibrium_probes(ids):
+    """Native scalar/array/time/unit probes, preserving shape and dtype in digests."""
+    probes = {'equilibrium.time': digest(ids.time.value),
+              'ids_properties.homogeneous_time': digest(ids.ids_properties.homogeneous_time.value)}
+    def keep(path, node):
+        probes[path] = digest(node.value)
+        probes[f'units.{path}'] = digest(node.metadata.units)
+    for index, state in enumerate(ids.time_slice):
+        for name in SCALARS:
+            node = state.global_quantities
+            for part in name.split('.'):
+                node = getattr(node, part)
+            keep(f'equilibrium.time_slice.{index}.global_quantities.{name}', node)
+        if len(state.profiles_2d):
+            keep(f'equilibrium.time_slice.{index}.profiles_2d.0.psi', state.profiles_2d[0].psi)
+    return probes
+
+
+def history_workload(scenario, shot, source, cache_dir):
+    """Canonical history task, with the same scope and extraction rules per mode."""
+    import pandas as pd
+    import vaft.database as database
+    from vaft.database import _summary as summary
+    from vaft.database import _summary_provenance as provenance
+    from vaft.database.history import _fatal
+    from vaft.database.lazy_common import discover_hsds_ids
+    import h5pyd
+    if scenario == 'history_availability':
+        return {'available_ids': digest(discover_hsds_ids(h5pyd, source, shot))}
+    native = scenario.startswith('history_native_')
+    mode = scenario.rsplit('_', 1)[-1]
+    workload = scenario.removeprefix('history_native_' if native else 'history_').rsplit('_', 1)[0]
+    paths = ['dataset_description'] if workload == 'acquisition' else (['equilibrium'] if native else summary._preset_paths(database.get_summary_preset(workload)))
+    representation = 'imas' if native else 'omas'
+    ods = None
+    handle = None
+    try:
+        if mode == 'eager':
+            ods = database.load(shot, source=source, paths=paths, representation=representation, transport='canonical', cache=cache_dir or 'off')
+        else:
+            handle = database.open(shot, source=source, paths=paths, representation=representation)
+            ods = handle.get('dataset_description' if workload == 'acquisition' else 'equilibrium') if native else handle
+            if mode == 'prefetch':
+                for name in paths:
+                    try:
+                        ods.prefetch(name)
+                    except (KeyError, FileNotFoundError):
+                        pass
+        if native and workload == 'equilibrium':
+            return native_equilibrium_probes(ods)
+        if workload == 'acquisition':
+            result = {}
+            for path in ('pulse_time_begin', 'data_entry.machine', 'data_entry.pulse', 'data_entry.run', 'data_entry.user', 'ids_properties.homogeneous_time'):
+                try:
+                    if native:
+                        leaf = ods
+                        for name in path.split('.'):
+                            leaf = getattr(leaf, name)
+                        value = leaf.value
+                    else:
+                        value = ods[f'dataset_description.{path}']
+                    result[f'dataset_description.{path}'] = digest(value)
+                except (KeyError, AttributeError, ValueError) as exc:
+                    if _fatal(exc):
+                        raise
+                    result[f'dataset_description.{path}'] = digest('MISSING')
+            return result
+        definition = database.get_summary_preset(workload)
+        with provenance.recording() as recorder:
+            rows = definition.extractor(ods, shot)
+            date = summary._pulse_time_begin(ods)
+        table = summary._shot_frame(rows, definition, workload, shot, source, date)
+        if table is None:
+            return {'summary_rows': digest(0)}
+        record = summary._shot_record(recorder, table, definition, date)
+        result = {f'summary.{column}': digest(table[column].to_numpy()) for column in table}
+        for column in ('column', 'status', 'reason', 'inputs'):
+            result[f'provenance.{column}'] = digest(record[column].to_numpy())
+        return result
+    finally:
+        if handle is not None:
+            handle.close()
+
+
+def _reference_key(scenario, shot):
+    if scenario.startswith('history_native_'):
+        return (shot, 'history_' + scenario.removeprefix('history_native_').rsplit('_', 1)[0])
+    if scenario.startswith('history_') and scenario != 'history_availability':
+        return (shot, scenario.rsplit('_', 1)[0])
+    return (shot, 'legacy')
+
 #: IDS every scenario reads, and the probe values whose digests must agree.
 IDS = ("equilibrium", "magnetics", "pf_active")
 SCALARS = ("ip", "li_3", "beta_pol", "magnetic_axis.r", "magnetic_axis.z")
@@ -163,14 +260,25 @@ def run_scenario(scenario: str, shot: int, source: str, cache_dir: str | None) -
     import vaft.database as database
     from vaft.database.instrumentation import record_io
 
+    if scenario in HISTORY_SCENARIOS:
+        # Match the original benchmark contract: workload-module imports happen
+        # before timing, in every fresh client process.
+        import pandas  # noqa: F401
+        import vaft.database._summary  # noqa: F401
+        import vaft.database._summary_provenance  # noqa: F401
+        import vaft.database.history  # noqa: F401
     started = time.perf_counter()
     error = None
     digests: dict[str, str] = {}
     probe_errors: list[str] = []
     run_id = os.environ.get("VAFT_BENCHMARK_RUN_ID") or uuid.uuid4().hex[:12]
+    cache_before = sum(p.stat().st_size for p in Path(cache_dir).rglob('*') if p.is_file()) if cache_dir and Path(cache_dir).exists() else 0
+    ods = None
     with record_io(run_id=run_id) as recorder:
         try:
-            if scenario in EAGER:
+            if scenario in HISTORY_SCENARIOS:
+                digests = history_workload(scenario, shot, source, cache_dir)
+            elif scenario in EAGER:
                 ods = database.load(shot, source, cache=cache_dir or "off", transport=EAGER[scenario])
                 digests = read_probes(ods, large=True, errors=probe_errors)
             else:
@@ -179,13 +287,19 @@ def run_scenario(scenario: str, shot: int, source: str, cache_dir: str | None) -
                     for ids in IDS:
                         try:
                             ods.prefetch(ids)
-                        except Exception:  # an IDS the shot does not have
+                        except (KeyError, FileNotFoundError):  # absent IDS only; auth/transport remain failures
                             pass
                 digests = read_probes(ods, large=scenario == "lazy_large", errors=probe_errors)
         except Exception as exc:  # a failed client is a result, recorded with the rest
             error = f"{type(exc).__name__}: {exc}"[:300]
+        finally:
+            close = getattr(ods, 'close', None)
+            if close is not None:
+                close()
+    cache_after = sum(p.stat().st_size for p in Path(cache_dir).rglob('*') if p.is_file()) if cache_dir and Path(cache_dir).exists() else 0
     return {"wall_s": time.perf_counter() - started, "io": recorder.summary(), "peak_rss_mb": _peak_rss_mb(),
-            "digests": digests, "probe_errors": probe_errors, "error": error, "pid": os.getpid()}
+            "digests": digests, "probe_errors": probe_errors, "error": error, "pid": os.getpid(),
+            "cache_growth_bytes": cache_after-cache_before, "retries": None}
 
 
 def _client(args: tuple, barrier: Any, queue: Any, index: int) -> None:
@@ -276,6 +390,9 @@ def context_record(source: str, shots: Sequence[int], run_id: str) -> dict[str, 
         "vaft_dirty": bool(_git(root, "status", "--porcelain")), "h5pyd_version": h5pyd.__version__,
         "omas_version": omas.__version__, "python": platform.python_version(), "host": platform.node(),
         "server": server, "domains": identity,
+        "benchmark_sha256": hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),
+        "source_code_tree": __import__('vaft.database.history', fromlist=['_code_identity'])._code_identity(),
+        "source_bundle": json.loads((root / 'source-manifest.json').read_text()) if (root / 'source-manifest.json').exists() else None,
     }
 
 
@@ -294,17 +411,17 @@ def summarise(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
     reference: dict[int, dict[str, str]] = {}
     disagreement: dict[int, set[str]] = {}
     for r in records:
-        if r["scenario"] == "eager_canonical" and not r["error"]:
-            ref = reference.setdefault(r["shot"], {})
+        if (r["scenario"] == "eager_canonical" or (r["scenario"].startswith("history_") and r["scenario"].endswith("_eager"))) and not r["error"]:
+            ref = reference.setdefault(_reference_key(r["scenario"], r["shot"]), {})
             for path, value in r["digests"].items():
                 if path in ref and ref[path] != value:
-                    disagreement.setdefault(r["shot"], set()).add(path)
+                    disagreement.setdefault(_reference_key(r["scenario"], r["shot"]), set()).add(path)
                 ref.setdefault(path, value)
     rows = []
     for (scenario, shot, clients, cache_state), rs in sorted(groups.items()):
         ok = [r for r in rs if not r["error"]]
         wall = np.asarray([r["wall_s"] for r in ok], dtype=float)
-        ref = reference.get(shot, {})
+        ref = reference.get(_reference_key(scenario, shot), {})
         expected = {p for p in ref if scenario in EAGER or scenario == "lazy_large"
                     or not any(marker in p for marker in LARGE_ONLY)}
         mismatched = sorted({p for r in ok for p, d in r["digests"].items() if p in ref and ref[p] != d})
@@ -320,10 +437,12 @@ def summarise(records: list[dict[str, Any]]) -> list[dict[str, Any]]:
             "subprocess_seconds_median": float(np.median([r["io"]["subprocess_seconds"] for r in ok])) if ok else None,
             "peak_rss_mb_max": max((r["peak_rss_mb"] for r in ok), default=None),
             "probe_values": len(ok[0]["digests"]) if ok else 0,
+            "shots_per_s": len(ok)/sum(r["wall_s"] for r in ok) if ok and sum(r["wall_s"] for r in ok) else None,
+            "cache_growth_bytes_max": max((r.get("cache_growth_bytes", 0) for r in ok), default=None),
             "reference_available": bool(ref),
             "compared_to_eager_canonical": compared, "mismatched_paths": mismatched, "missing_paths": missing,
             "probe_errors": sum(len(r.get("probe_errors", [])) for r in rs),
-            "canonical_disagreement": sorted(disagreement.get(shot, set())) if scenario == "eager_canonical" else [],
+            "canonical_disagreement": sorted(disagreement.get(_reference_key(scenario, shot), set())) if scenario == "eager_canonical" or scenario.endswith("_eager") else [],
         })
     return rows
 
@@ -332,11 +451,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--shots", default="39915", help="comma-separated shots")
     parser.add_argument("--source", default="main")
-    parser.add_argument("--scenarios", default=",".join(SCENARIOS))
+    parser.add_argument("--scenarios", default=",".join(DEFAULT_SCENARIOS))
     parser.add_argument("--clients", default="1", help="comma-separated client counts, e.g. 1,2,4,8")
     parser.add_argument("--repeat", type=int, default=3)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--run-id", default=None)
+    parser.add_argument("--guard-local-writers", action="store_true", help="on the production HSDS host, stop if hsload/Snakemake is running")
     args = parser.parse_args(argv)
 
     shots = [int(s) for s in args.shots.split(",") if s.strip()]
@@ -345,9 +465,21 @@ def main(argv: Sequence[str] | None = None) -> int:
     if unknown:
         parser.error(f"unknown scenarios {unknown}; choose from {SCENARIOS}")
     clients = [int(c) for c in args.clients.split(",") if c.strip()]
+    if args.guard_local_writers and any(c > 4 for c in clients):
+        parser.error('production client counts must be <= 4')
+    def guard():
+        if args.guard_local_writers:
+            state = subprocess.run(['pgrep', '-f', r'(^|/)(hsload|snakemake)( |$)'], capture_output=True)
+            if state.returncode != 1:
+                raise RuntimeError('production writer active or writer state unknown; stop benchmark')
+    guard()
     run_id = args.run_id or time.strftime("%Y%m%dT%H%M%S") + "-" + uuid.uuid4().hex[:6]
     args.output.mkdir(parents=True, exist_ok=True)
     context = context_record(args.source, shots, run_id)
+    context['settings'] = {'scenarios': scenarios, 'clients': clients, 'repeat': args.repeat,
+                           'prefetch_workers': os.environ.get('VAFT_HSDS_PREFETCH_WORKERS', 'default'),
+                           'guard_local_writers': args.guard_local_writers,
+                           'cache_scope': 'local materialization cache; server cache uncontrolled'}
     records: list[dict[str, Any]] = []
     results_path = args.output / "results.jsonl"
     with tempfile.TemporaryDirectory(prefix="vaft-hsds-bench-") as tmp, results_path.open("w", encoding="utf-8") as out:
@@ -358,6 +490,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 for n in clients:
                     for repeat in range(args.repeat):
                         for state in states:
+                            guard()
                             for index, result in enumerate(run_group(scenario, shot, args.source, n, state, cache_root, run_id)):
                                 record = {"run_id": run_id, "scenario": scenario, "shot": shot, "clients": n,
                                           "client_index": index, "repeat": repeat, "cache_state": state, **result}

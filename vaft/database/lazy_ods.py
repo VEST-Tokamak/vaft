@@ -137,10 +137,16 @@ class HSDSStore(dynamic_ODS):
     def close(self) -> None:
         if self.closed:
             return
+        error = None
         for handle in tuple(self._handles.values()):
-            handle.close()
+            try:
+                handle.close()
+            except Exception as exc:
+                error = error or exc
         self._handles.clear()
         self.closed = True
+        if error is not None:
+            raise error
         # Keep the dynamic adapter active so OMAS routes an uncached access here
         # and receives a useful closed-store exception. Cached OMAS leaves never
         # call the adapter again.
@@ -169,7 +175,23 @@ class HSDSStore(dynamic_ODS):
         uri = f"hdf5://{self.source}/{self.shot}/{ids_name}.h5"
         handle = None
         try:
-            handle = self._h5pyd.File(uri, "r")
+            try:
+                handle = self._h5pyd.File(uri, "r")
+            except OSError as error:
+                # Explicit root selections are candidates, not proof that the
+                # optional domain exists. Only an open-time 404 is absence;
+                # an error while indexing an existing domain remains an error.
+                if error.errno != 404:
+                    raise
+                self._records[ids_name] = []
+                self._record_by_template[ids_name] = {}
+                self._children[ids_name] = {}
+                self._shape_datasets[ids_name] = {}
+                self._aos_shape_datasets[ids_name] = {}
+                self._available_ids_cache = tuple(
+                    name for name in self._available_ids() if name != ids_name
+                )
+                return
             self._metrics["ids_domain_open_count"] += 1
             self._index(ids_name, handle)
         except Exception as error:

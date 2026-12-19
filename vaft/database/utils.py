@@ -25,6 +25,7 @@ __all__ = [
     "TS_REGISTRY_GROUP",
     "ensure_imas_hdf5_userblock",
     "exist_shot",
+    "shot_entries",
     "is_connect",
     "processed_registry_uri",
     "read_legacy_processed_registry",
@@ -253,6 +254,29 @@ def _is_connection_failure(exc: BaseException) -> bool:
     return False
 
 
+def shot_entries(source: str) -> List[str]:
+    """Strict paginated namespace discovery, including empty numeric entries.
+
+    h5pyd 0.24 Folder.__iter__ calls _getSubdomains until an empty page and
+    yields basenames. Enumeration alone says nothing about IDS or data validity.
+    A context manager closes the HTTP connection even when a later page fails.
+    """
+    _quiet_http_loggers()
+    folder = h5pyd.Folder("/" + resolve_source(source) + "/", mode="r")
+    try:
+        if hasattr(folder, '__enter__'):
+            with folder as entries:
+                return list(entries)
+        return list(folder)
+    finally:
+        # Real h5pyd is idempotent; simple injected iterable backends may not
+        # expose a lifecycle at all.
+        if not hasattr(folder, '__enter__'):
+            close = getattr(folder, 'close', None)
+            if close is not None:
+                close()
+
+
 def _get_namespace_folders(source: str, sort: int = -1, *, strict: bool = False) -> List[str]:
     """Return the shot folders of one named source, with optional sorting.
 
@@ -260,7 +284,7 @@ def _get_namespace_folders(source: str, sort: int = -1, *, strict: bool = False)
     to all of them; listing must not depend on which namespace is asked for.
     """
     try:
-        folder = list(h5pyd.Folder("/" + source + "/", mode="r"))
+        folder = shot_entries(source)
         folder_list = [
             item for item in folder if not item.endswith(".h5") and item.isdigit()
         ]

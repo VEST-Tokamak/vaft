@@ -24,7 +24,7 @@ SHOT = C("shot", "", "VEST shot number.", ids_path="dataset_description.data_ent
 PULSE_TIME_BEGIN = C(
     "pulse_time_begin", "",
     "Acquisition timestamp of the shot as stored (ISO 8601 text, may be empty for older archives).",
-    ids_path="dataset_description.data_entry.pulse_time_begin",
+    ids_path="dataset_description.pulse_time_begin",
 )
 
 
