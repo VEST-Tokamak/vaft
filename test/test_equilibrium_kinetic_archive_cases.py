@@ -12,9 +12,17 @@ is never checked against itself.  Checks already made by
 
 from __future__ import annotations
 
+import hashlib
+import json
+import warnings
+from pathlib import Path
+from types import SimpleNamespace
+
 import numpy as np
 import pytest
 
+from vaft.data import open_adas
+from vaft.process import impurity
 from vaft.process.kinetic_closure import infer_ti_pressure_partition
 
 from _kinetic_state_fixture import (
@@ -94,6 +102,129 @@ def test_the_39915_state_table_has_the_archived_columns():
     columns, values = state_table(39915)
     assert columns[:3] == ["rho_tor_norm", "p_eq_Pa", "p_e_Pa"] and columns[-1] == "n_O_q8_m3"
     assert len(columns) == len(values) == 17 + 7 + 9
+
+
+# --- optional notebook replay ----------------------------------------------------------
+
+
+@pytest.fixture
+def replay_snapshots():
+    return {shot: load_archive(shot) for shot in (39915, 40326)}
+
+
+@pytest.fixture
+def run_replay(tmp_path, monkeypatch, replay_snapshots):
+    import archive_to_ods as archive
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("offline replay reached a download-capable ADF11 lookup")
+
+    monkeypatch.setattr(open_adas, "_user_cache_dir", lambda: tmp_path)
+    for name in ("get_adf11_path", "_download_adf11", "urlopen"):
+        monkeypatch.setattr(open_adas, name, forbidden)
+
+    path = Path(__file__).parents[1] / "notebooks/equilibrium_kinetic_consistency_and_inference.ipynb"
+    cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
+    source = next(cell["source"] for cell in cells if cell["id"] == "c3d900f3")
+
+    def run():
+        exec("".join(source), dict(archive=archive, snapshots=replay_snapshots, np=np,
+                                   hashlib=hashlib, warnings=warnings))
+
+    return run
+
+
+def test_replay_empty_cache_keeps_both_archives(run_replay, replay_snapshots, monkeypatch, capsys):
+    def unexpected(*args, **kwargs):
+        pytest.fail("missing tables must not invoke the resolver")
+
+    monkeypatch.setattr(impurity, "resolve_radial_composition", unexpected)
+    run_replay()
+    output = capsys.readouterr().out
+    for shot in (39915, 40326):
+        assert f"{shot}: ADF11 replay unavailable" in output
+        np.testing.assert_equal(replay_snapshots[shot], load_archive(shot))
+
+
+def test_replay_checks_corrupt_table_after_missing_tables(run_replay, tmp_path):
+    (tmp_path / "scd96_o.dat").write_bytes(b"corrupt")
+    with pytest.raises(AssertionError, match=r"ADF11 SHA-256 mismatch: scd96_o\.dat"):
+        run_replay()
+
+
+def test_replay_cache_io_error_is_not_absence(run_replay, tmp_path, monkeypatch):
+    target, read_bytes = tmp_path / "scd96_o.dat", Path.read_bytes
+
+    def fake_read_bytes(path):
+        if path == target:
+            raise PermissionError("denied scd96_o.dat")
+        return read_bytes(path)
+
+    monkeypatch.setattr(Path, "read_bytes", fake_read_bytes)
+    with pytest.raises(PermissionError, match=r"^denied scd96_o\.dat$"):
+        run_replay()
+
+
+@pytest.fixture
+def replay_tables(tmp_path, replay_snapshots):
+    # Pin distinct raw bytes only in these in-memory copies. No atomic data required.
+    tables = {e: (tmp_path / f"acd96_{e.lower()}.dat", tmp_path / f"scd96_{e.lower()}.dat")
+              for e in ("C", "O")}
+    for pair in tables.values():
+        for path in pair:
+            raw = path.name.encode("ascii") + b"\r\n"
+            path.write_bytes(raw)
+            for snapshot in replay_snapshots.values():
+                snapshot["openadas_charge_states"]["adf11_sha256"][path.name] = hashlib.sha256(raw).hexdigest()
+    return tables
+
+
+def test_replay_rejects_corruption_in_full_cache(run_replay, replay_tables):
+    replay_tables["C"][0].write_bytes(b"corrupt")
+    with pytest.raises(AssertionError, match=r"ADF11 SHA-256 mismatch: acd96_c\.dat"):
+        run_replay()
+
+
+def test_replay_resolver_failure_is_not_cache_absence(run_replay, replay_tables, monkeypatch):
+    def fail(*args, **kwargs):
+        raise FileNotFoundError("resolver failed")
+
+    monkeypatch.setattr(impurity, "resolve_radial_composition", fail)
+    with pytest.raises(FileNotFoundError, match="resolver failed"):
+        run_replay()
+
+
+@pytest.mark.parametrize("mismatch, target_shot", [
+    pytest.param(None, None, id="None"),
+    pytest.param("C", None, id="C"),
+    pytest.param("O", None, id="O"),
+    pytest.param("zeff", None, id="zeff"),
+    pytest.param("C", 40326, id="C-40326"),
+    pytest.param("O", 40326, id="O-40326"),
+    pytest.param("zeff", 40326, id="zeff-40326"),
+])
+def test_replay_passes_verified_pairs_and_checks_profiles(
+        run_replay, replay_tables, replay_snapshots, magnetic, monkeypatch, capsys, mismatch, target_shot):
+    def resolve(*args, time, tables, **kwargs):
+        assert tables == replay_tables
+        shot = {0.316: 39915, 0.322: 40326}[time]
+        charge = replay_snapshots[shot]["openadas_charge_states"]
+        profiles = {e: np.array(charge[e], float) for e in ("C", "O")}
+        profiles["zeff"] = magnetic[shot].zeff.copy()
+        if mismatch and target_shot in (None, shot):
+            profiles[mismatch] += 0.01
+        return SimpleNamespace(elements=("C", "O"), charge_state_fractions=(profiles["C"], profiles["O"]),
+                               zeff=profiles["zeff"])
+
+    monkeypatch.setattr(impurity, "resolve_radial_composition", resolve)
+    if mismatch:
+        with pytest.raises(AssertionError, match="Not equal to tolerance"):
+            run_replay()
+    else:
+        run_replay()
+        output = capsys.readouterr().out
+        for shot in (39915, 40326):
+            assert f"{shot}: OpenADAS replay matches" in output
 
 
 # --- the electron-kinetic EFIT ----------------------------------------------------------
