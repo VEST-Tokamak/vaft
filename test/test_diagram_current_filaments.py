@@ -218,3 +218,35 @@ def test_response_figure_outlines_one_column_and_one_row_and_sketches_them():
     column_arrows = [x for x in d.scene.role("sketch:column") if type(x).__name__ == "Arrow"]
     row_arrows = [x for x in d.scene.role("sketch:row") if type(x).__name__ == "Arrow"]
     assert len(column_arrows) == 4 and len(row_arrows) == 3
+
+
+@pytest.mark.parametrize("name, keys, index", [
+    ("current_filament_magnetic_response", ("matrix",), (0, 0)),
+    ("filament_singularity_regularization", ("core_b",), (0,)),
+    ("filament_lattice_phase_error", ("errors", "binary_coarse"), (0,)),
+])
+def test_mutating_a_returned_model_does_not_alter_later_diagrams(name, keys, index):
+    """#2468: the public model is a copy, so a caller's edits cannot reach the cached data behind later calls."""
+    fn = getattr(vaft.diagram, name)
+    first = fn().model
+    target = first
+    for key in keys:
+        target = target[key]
+    pristine = float(target[index])
+    nested = [key for key, value in first.items() if isinstance(value, dict)]
+    try:
+        target[index] = pristine + 1.0
+        for key in nested:
+            first[key]["__mutated__"] = True
+        fresh = fn().model
+        value = fresh
+        for key in keys:
+            value = value[key]
+        assert float(value[index]) == pristine
+        for key in nested:
+            assert fresh[key] is not first[key]
+            assert "__mutated__" not in fresh[key]
+    finally:
+        target[index] = pristine
+        for key in nested:
+            first[key].pop("__mutated__", None)
