@@ -1401,6 +1401,30 @@
       "sample_sha256": "70920441fd942ef10df841a06c392e7a2f016702f01af41ad4ad0d3362c9f5cb",
       "shot": 39915,
       "status": "rendered"
+    },
+    "waves_geometry3d": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "waves_geometry_poloidal": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "waves_geometry_topview": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "waves_overview_power_budget": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "waves_profile_electron_absorption": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
+    },
+    "waves_profile_wavevector": {
+      "reason": "no packaged sample carries the data this plot needs",
+      "status": "no_sample"
     }
   },
   "toolchain": {

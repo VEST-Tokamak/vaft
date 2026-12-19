@@ -12,6 +12,7 @@ from . import fields, geometry, gyrokinetics, images, lines, panels, profiles, s
 from . import tables
 from . import edge_q
 from . import transport_hierarchy
+from . import waves
 from .fields import render_field_2d
 from .geometry import draw_geometry_layer, render_geometry_layers
 from .images import render_image_2d, render_image_sequence
@@ -44,4 +45,5 @@ __all__ = [
     "spectrograms",
     "tables",
     "transport_hierarchy",
+    "waves",
 ]
