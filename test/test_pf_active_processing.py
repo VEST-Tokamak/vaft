@@ -340,6 +340,19 @@ def test_old_shot_pf6_current_near_minus_5000_is_left_alone(tmp_path):
 _GAP_SHOT = 48700  # PF5's field 5 was not recorded on 48644-48760
 
 
+@pytest.fixture
+def no_wiring(monkeypatch):
+    """The generic channel machinery, with the ShotLog wiring switched off.
+
+    48644-48760 are covered by ``pf_active.wiring`` since #2644 (PF5 was
+    connected to nothing there, so its empty channel is no longer a gap); the
+    tests below use the shot only as a record with one empty required channel.
+    """
+    from vaft.machine_mapping import pf_active
+
+    monkeypatch.setattr(pf_active, "connected_pf_coil_indices", lambda shot: None)
+
+
 def _gap_dump(tmp_path, fields=(4, 59, 62, 65)):
     source = tmp_path / "raw.json.gz"
     samples = np.sin(np.linspace(0.0, 20.0, 1200)) + np.linspace(0.0, 0.2, 1200)
@@ -347,6 +360,7 @@ def _gap_dump(tmp_path, fields=(4, 59, 62, 65)):
     return source
 
 
+@pytest.mark.usefixtures("no_wiring")
 def test_the_strict_reader_still_refuses_an_unrecorded_required_circuit(tmp_path):
     from vaft.database.raw import RawSignalUnavailableError
 
@@ -354,6 +368,7 @@ def test_the_strict_reader_still_refuses_an_unrecorded_required_circuit(tmp_path
         vfit_pf(_GAP_SHOT, raw_source=_gap_dump(tmp_path))
 
 
+@pytest.mark.usefixtures("no_wiring")
 def test_the_acquired_circuits_survive_one_unrecorded_channel(tmp_path):
     """48644-48760 lost PF1, PF2, PF6 and PF9/10 with PF5's one empty channel."""
     from vaft.machine_mapping.pf_active import vfit_pf_acquired
@@ -366,6 +381,7 @@ def test_the_acquired_circuits_survive_one_unrecorded_channel(tmp_path):
         assert np.all(np.isfinite(currents[coil_index])) and np.any(currents[coil_index] != 0.0)
 
 
+@pytest.mark.usefixtures("no_wiring")
 def test_no_acquired_circuit_at_all_still_raises(tmp_path):
     from vaft.database.raw import RawSignalUnavailableError
     from vaft.machine_mapping.pf_active import vfit_pf_acquired
@@ -386,6 +402,7 @@ def _gap_pf_ods(tmp_path):
     return ods
 
 
+@pytest.mark.usefixtures("no_wiring")
 def test_the_published_ids_marks_the_unrecorded_coil_as_nan(tmp_path):
     from vaft.machine_mapping.pf_active import unacquired_pf_coils
 
@@ -398,6 +415,7 @@ def test_the_published_ids_marks_the_unrecorded_coil_as_nan(tmp_path):
     assert f"pf_active.coil.{PF5_INDEX}.current.validity" not in ods
 
 
+@pytest.mark.usefixtures("no_wiring")
 def test_the_marker_survives_the_imas_round_trip_to_hsds(tmp_path):
     """Cold review: a validity flag was dropped by the IMAS writer, the NaN kept."""
     pytest.importorskip("imas")
@@ -414,6 +432,7 @@ def test_the_marker_survives_the_imas_round_trip_to_hsds(tmp_path):
     assert unacquired_pf_coils(loaded) == ["PF5"]
 
 
+@pytest.mark.usefixtures("no_wiring")
 def test_every_consumer_of_the_currents_refuses_an_unrecorded_coil(tmp_path):
     from omas import ODS
 
@@ -430,6 +449,7 @@ def test_every_consumer_of_the_currents_refuses_an_unrecorded_coil(tmp_path):
         build_efit_coil_currents(ODS(consistency_check=False)["pf_active"], ods["pf_active"])
 
 
+@pytest.mark.usefixtures("no_wiring")
 def test_a_complete_pf_active_passes_every_guard(tmp_path):
     from omas import ODS
 
@@ -448,6 +468,7 @@ def test_a_complete_pf_active_passes_every_guard(tmp_path):
     require_acquired_pf_currents(ods, _GAP_SHOT, "the eddy-current solve")
 
 
+@pytest.mark.usefixtures("no_wiring")
 def test_the_strict_reader_reports_the_lowest_empty_field_first(tmp_path):
     """Unchanged order: with PF5 (field 5) and PF1 (field 59) both empty, field 5."""
     from vaft.database.raw import RawSignalUnavailableError
@@ -455,6 +476,74 @@ def test_the_strict_reader_reports_the_lowest_empty_field_first(tmp_path):
     with pytest.raises(RawSignalUnavailableError, match="field 5"):
         vfit_pf(_GAP_SHOT, raw_source=_gap_dump(tmp_path, fields=(4, 62, 65)))
 
+
+
+
+# --------------------------------------------------------------------------
+# ShotLog wiring (#2644)
+# --------------------------------------------------------------------------
+
+
+def _hum_dump(tmp_path, shot, fields):
+    """Every listed field carries a waveform; field 5 is 60 Hz pickup."""
+    source = tmp_path / f"raw_{shot}.json.gz"
+    t = np.linspace(0.0, 1.0, 25000)
+    samples = {field: np.sin(np.linspace(0.0, 20.0, t.size)) for field in fields}
+    if 5 in samples:
+        samples[5] = 0.9 * np.sin(2 * np.pi * 60.0 * t)
+    _write_raw_dump(source, shot, samples)
+    return source
+
+
+def test_a_coil_no_supply_is_connected_to_carries_no_current(tmp_path):
+    """48355-48371: D1 drives PF2, so field 5 holds 60 Hz mains pickup.
+
+    vaft read it as PF5 and published +-9 kA; the vacuum magnetics residual on
+    48366 is 1.97 with PF5 = 0 and 17.7 with that current.
+    """
+    from vaft.machine_mapping.pf_active import connected_pf_coil_indices
+
+    shot = 48366
+    assert connected_pf_coil_indices(shot) == frozenset({0, 1, 5, 8, 9})
+    # Strict: field 5 is not required, not even read.
+    _time, currents = vfit_pf(shot, raw_source=_hum_dump(tmp_path, shot, (4, 59, 62, 65)))
+    assert np.all(currents[PF5_INDEX] == 0.0)
+    _time, currents = vfit_pf(shot, raw_source=_hum_dump(tmp_path, shot, (4, 5, 59, 62, 65)))
+    assert np.all(currents[PF5_INDEX] == 0.0)
+    assert np.any(currents[PF2_INDEX] != 0.0)
+
+
+def test_a_connected_coil_without_a_channel_is_unmeasured_not_idle(tmp_path):
+    """48644-48761: D1 drives PF3+PF4, E1 drives PF7, neither has a channel."""
+    from vaft.machine_mapping.pf_active import UnmeasuredPFCircuitError, vfit_pf_acquired
+
+    shot = 48700
+    source = _hum_dump(tmp_path, shot, (4, 59, 62, 65))
+    with pytest.raises(UnmeasuredPFCircuitError, match="PF3 was connected"):
+        vfit_pf(shot, raw_source=source)
+    _time, currents, unmeasured = vfit_pf_acquired(shot, raw_source=source)
+    assert set(unmeasured) == {2, 3, 6}
+    for index in (2, 3, 6):
+        assert np.all(np.isnan(currents[index]))
+    # PF5 was connected to nothing: a real zero, no longer a gap.
+    assert np.all(currents[PF5_INDEX] == 0.0)
+    # PF2 likewise (F1 had no coil), whatever field 4 picked up.
+    assert np.all(currents[PF2_INDEX] == 0.0)
+
+
+def test_a_correction_restores_a_coil_a_stale_card_left_off():
+    """48762's card is the previous day's (D1 > 34S), but field 5 holds a
+    clean PF5 pulse whose vacuum-fitted gain matches the era's -5e3."""
+    from vaft.machine_mapping.pf_active import connected_pf_coil_indices
+
+    assert PF5_INDEX in connected_pf_coil_indices(48762)
+    assert PF5_INDEX not in connected_pf_coil_indices(48761)
+
+
+def test_shots_outside_the_wiring_table_keep_the_channel_map():
+    from vaft.machine_mapping.pf_active import connected_pf_coil_indices
+
+    assert connected_pf_coil_indices(46742) is None
 
 
 # --------------------------------------------------------------------------

@@ -36,6 +36,13 @@ def write_card(ws: Any, top: int, shot: int, **values: Any) -> int:
     cell(s, 1, shot)
     if values.get("tf") is not None:
         cell(s, 2, values["tf"])
+    # Magnetic block: one row per supply, ``(row offset, coil, supply,
+    # switch, charging V, C)``; ``None`` leaves the cell blank, and a row with
+    # no supply carries settings for the supply above it.
+    for offset, coil, supply, switch, voltage, capacitance in values.get("supplies", ()):
+        for column, value in ((3, coil), (4, supply), (5, switch), (7, voltage), (9, capacitance)):
+            if value is not None:
+                cell(s + offset, column, value)
     # Diagnostic labels; the value is the cell to the right.
     for offset, label in enumerate(("TS", "IF", "IDS", "HXR", "SXR1", "SXR2")):
         cell(s + offset, 10, label)
@@ -80,7 +87,9 @@ def write_card(ws: Any, top: int, shot: int, **values: Any) -> int:
     cell(s, 22, "Remarks")
     if values.get("remark") is not None:
         cell(s + 1, 22, values["remark"])
-    return top + CARD_HEIGHT
+    # Real cards grow to fit their supplies (eight rows under the header).
+    deepest = max((row[0] for row in values.get("supplies", ())), default=0)
+    return top + max(CARD_HEIGHT, deepest + 3)
 
 
 def modern_workbook(path: Path, sheets: dict[str, list[dict[str, Any]]], title: str | None = None) -> Path:

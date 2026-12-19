@@ -334,6 +334,10 @@ def _apply_card(record: dict[str, Any], card: dict[str, Any]) -> None:
     planned["settings"] = planned.get("settings", []) + card["settings"]
     if "nbi_duration_ms" in card:
         planned["heating_and_current_drive"]["nbi_duration_ms"] = card["nbi_duration_ms"]
+    # The wiring is one statement about the whole machine, so a later card's
+    # replaces it rather than merging supply by supply.
+    if card.get("power_supplies"):
+        planned["magnetic"]["power_supplies"] = card["power_supplies"]
     outcome = record["observed_outcome"]
     outcome["plasma_current"].update(card["plasma_current"])
     for remark in card["remarks"]:
