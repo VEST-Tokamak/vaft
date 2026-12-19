@@ -46,7 +46,11 @@ def test_sector_decomposition_to_gpec_reproduces_the_phase_audit_coefficient_and
 
 def test_gpec_and_helical_kernels_are_the_conjugate_doubled_sector_coefficient():
     conjugate, factor = fourier_conversion(COIL_SECTOR_DECOMPOSITION, GPEC_HARMONIC)
-    assert conjugate and factor == 2.0
+    assert conjugate and factor == 2.0, (
+        "Sector to GPEC expected conjugate=True and factor=2.0, "
+        f"got conjugate={conjugate} and factor={factor}. "
+        "Check the opposite kernel signs and coefficient scales in vaft.data.fourier."
+    )
     assert fourier_conversion(GPEC_HARMONIC, GPEC_HARMONIC) == (False, 1.0)
 
 
