@@ -233,21 +233,43 @@ def test_end_to_end_on_a_synthetic_suite(tmp_path):
 
 
 def test_timings_accumulate_raw_durations_by_module_and_observed_phase():
-    observer = inventory.InventoryObserver()
-    log = observer.pytest_runtest_logreport
+    reports = []
     for _ in range(5):  # each rounds to 0.0 alone; the sum must survive
-        log(_report(passed=True, nodeid="a.py::test_x", duration=4e-7))
+        reports.append(_report(passed=True, nodeid="a.py::test_x", duration=4e-7))
     for _ in range(3):
-        log(_report(when="setup", passed=True, nodeid="a.py::K::test_y[1]", duration=0.0004))
-    log(_report(skipped=True, wasxfail="known", nodeid="a.py::test_xf", duration=0.00025))
+        reports.append(_report(when="setup", passed=True, nodeid="a.py::K::test_y[1]", duration=0.0004))
+    reports.append(_report(skipped=True, wasxfail="known", nodeid="a.py::test_xf", duration=0.00025))
     # Setup skip: no call report exists, so no call phase may appear.
-    log(_report(when="setup", skipped=True, longrepr=("b.py", 1, "Skipped: x"), nodeid="b.py::test_s", duration=0.0003))
-    log(_report(when="teardown", passed=True, nodeid="b.py::test_s", duration=0.0001))
-    log(_report(passed=True, nodeid="c.py::test_none"))  # no duration: not measured, not zero
+    reports.append(
+        _report(when="setup", skipped=True, longrepr=("b.py", 1, "Skipped: x"), nodeid="b.py::test_s", duration=0.0003)
+    )
+    reports.append(_report(when="teardown", passed=True, nodeid="b.py::test_s", duration=0.0001))
+    reports.append(_report(passed=True, nodeid="c.py::test_none"))  # no duration: not measured, not zero
 
-    default = inventory.build_report(observer, [], 0)
+    class NoDurationRead(SimpleNamespace):
+        @property
+        def duration(self):
+            raise AssertionError("default observer must not read report.duration")
+
+    # Default observer: collection of timings is off, duration is never touched.
+    plain = inventory.InventoryObserver()
+    assert plain.timings is False
+    for report in reports:
+        plain.pytest_runtest_logreport(report)
+    plain.pytest_runtest_logreport(
+        NoDurationRead(when="call", skipped=False, passed=True, failed=False, longrepr=None, nodeid="d.py::test_d")
+    )
+    assert plain.durations == {}
+    default = inventory.build_report(plain, [], 0)
     assert "timings" not in default
-    assert default["totals"]["executed"] == 8 and default["totals"]["xfailed"] == 1
+    assert default["totals"]["executed"] == 9 and default["totals"]["xfailed"] == 1
+
+    observer = inventory.InventoryObserver(timings=True)
+    for report in reports:
+        observer.pytest_runtest_logreport(report)
+    timed = inventory.build_report(observer, [], 0)
+    assert "timings" not in timed
+    assert timed["totals"]["executed"] == 8 and timed["totals"]["xfailed"] == 1
 
     timings = inventory.timings_section(observer)
     assert timings["informational"] is True
