@@ -600,3 +600,40 @@ namespace shape, public API surface, layer boundaries, registries and
 taxonomies, serialization round-trips, packaging policy. Scientific regression
 and validation coverage belongs in the full suite, which the `main` gate and the
 post-merge `develop` run both execute in full.
+
+When adding a test, decide on scope, intent and cost separately:
+
+- **Scope** — what it touches: a pure schema round-trip needs nothing external;
+  a test reading the VEST HSDS server is `integration`, runs when the server is
+  reachable, and self-skips with a reason only when it is not.
+- **Intent** — what a failure means: a broken public import is a contract
+  (a `core` candidate); a drifted equilibrium value is a scientific regression
+  that belongs in the full suite.
+- **Cost** — what it takes to run: executing a tutorial notebook is `slow`; a
+  wall-clock budget is `perf`; a cheap regression check still stays out of
+  `core`, because intent, not cost, decides that.
+
+### Inventorying a selection
+
+[`.github/scripts/test_inventory.py`](.github/scripts/test_inventory.py) is an
+opt-in, selection-neutral observer: it runs pytest with the arguments you pass,
+writes one JSON report of what that call collected, selected and deselected
+(module sizes, marker mix, parametrisation), and exits with pytest's own
+status. It filters, marks or fails nothing itself, and no workflow runs it.
+From the repository root, record a report, then compare a later run with it:
+
+```bash
+python .github/scripts/test_inventory.py --output inventory.json -- --collect-only -q -m "core and not perf"
+python .github/scripts/test_inventory.py --base inventory.json --output inventory-new.json -- --collect-only -q -m "core and not perf"
+```
+
+Compare only reports produced on the same environment and with the same pytest
+arguments, on revisions that contain the script; anything else mixes setup
+noise into the numbers. `--collect-only` covers collection only. Runtime skips,
+xfails and most warnings appear only when the tests execute; removing
+`--collect-only` executes the selected tests, so do that only when you need
+them. Run the inventory serially, without pytest-xdist (`-n`): under xdist the
+controller process may see no items and the report comes out empty. The
+`delta` is informational, not a threshold: items removed without a deselection
+hook (such as the helper dropped by `test/conftest.py`) do not appear, and an
+unreadable `--base` yields `delta.error` instead of a comparison.
