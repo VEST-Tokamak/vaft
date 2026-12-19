@@ -92,6 +92,8 @@ dependencies = [
 vaft = "vaft.cli._main:main"
 
 [project.optional-dependencies]
+# Andor SIF decoding for native IDS and CES detector acquisitions.
+spectroscopy = ["sif-parser>=0.3.6,<0.4"]
 # scikit-learn is needed only by `fit_profile(fitting_function='gp_sklearn')`.
 # The default 'gp' mode is implemented against scipy, so the package no longer
 # pays a heavy import for one optional fitting backend.
