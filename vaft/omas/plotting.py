@@ -1469,7 +1469,10 @@ def plot_nbi_time_energy(
     source: Any, *, ax: Any = None, show: bool = False,
     label: str | Sequence[str] = "shot", **options: Any,
 ) -> tuple[Any, Any]:
-    """Plot stored NBI full-component energy, including the VEST voltage estimate."""
+    """Plot stored NBI full-component energy, including the VEST voltage estimate.
+
+    Renders with :func:`vaft.plot.nbi_time_energy`.
+    """
     return render("nbi_time_energy", source, ax=ax, show=show, label=label, **options)
 
 
@@ -1478,6 +1481,8 @@ def plot_nbi_time_daq(
     label: str | Sequence[str] = "shot", **options: Any,
 ) -> Any:
     """Draw one audited legacy NBI DAQ channel for the VEST shot in the ODS.
+
+    Renders with :func:`vaft.plot.nbi_time_daq`.
 
     Select a DAQ field code or mapped name with ``channel=``. By default this
     selects 138 (plasma electrode voltage) when present, or the first available
@@ -1493,6 +1498,8 @@ def plot_nbi_time_scope(
 ) -> tuple[Any, Any]:
     """Plot a verified FileDB scope channel identified by the mapped NBI IDS.
 
+    Renders with :func:`vaft.plot.nbi_time_scope`.
+
     The default field is extracted electrical power in kW. Choose another
     channel with ``field=`` and set ``filedb_root=`` when FileDB is mounted
     elsewhere. An ODC or list overlays the shots in source order. The plotted
@@ -1505,7 +1512,10 @@ def plot_nbi_geometry_topview(
     source: Any, *, ax: Any = None, show: bool = False,
     label: str | Sequence[str] = "shot", **options: Any,
 ) -> tuple[Any, Any]:
-    """Draw the NBI source and beam axis in plan view with available wall rings."""
+    """Draw the NBI source and beam axis in plan view with available wall rings.
+
+    Renders with :func:`vaft.plot.nbi_geometry_topview`.
+    """
     return render("nbi_geometry_topview", source, ax=ax, show=show, label=label, **options)
 
 
