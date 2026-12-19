@@ -20,9 +20,6 @@ from vaft.plot.backend.facade import install_facades
 from vaft.plot.registry import canonical_names, specs
 
 
-pytestmark = pytest.mark.core
-
-
 def _install(module_globals):
     return install_facades(
         module_globals, normalize=lambda *a, **k: (), namespace="vaft.omas", subject="ods"

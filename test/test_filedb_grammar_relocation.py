@@ -24,9 +24,6 @@ from vaft.database.filedb import (
 )
 
 
-pytestmark = pytest.mark.core
-
-
 SHOT = 39915
 
 
