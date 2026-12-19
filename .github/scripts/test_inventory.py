@@ -27,6 +27,15 @@ removed by test/conftest.py) are invisible, so ``collected`` can be below
 pytest's "collected N items"; only ``Function`` items with a ``callspec``
 count as parametrized; skips, xfails and most warnings need execution, not
 ``--collect-only``; under pytest-xdist the controller may see no items.
+
+Timings (``--timings``, off by default; without it the report is unchanged):
+adds an informational ``timings`` section summing pytest's own
+``report.duration`` seconds per module (nodeid before ``::``) and phase
+(setup/call/teardown), with the number of reports observed. Sums are rounded
+only after accumulation. Skipped and xfailed reports count, including setup
+skips that have no call phase; phases never reported are absent, never zero.
+It excludes collection time, session/plugin overhead and wall clock, so it is
+empty under ``--collect-only``. Informational only: no threshold or gate.
 """
 
 from __future__ import annotations
@@ -92,6 +101,7 @@ class InventoryObserver:
         self.xpassed = Counter()
         self.executed = 0
         self.warnings = []
+        self.durations = {}  # (module, phase) -> [raw seconds sum, observations]
 
     def pytest_configure(self, config):
         self.rootpath = getattr(config, "rootpath", None)
@@ -110,6 +120,11 @@ class InventoryObserver:
             self.collection_errors += 1
 
     def pytest_runtest_logreport(self, report):
+        duration, nodeid = getattr(report, "duration", None), getattr(report, "nodeid", None)
+        if isinstance(duration, Real) and not isinstance(duration, bool) and nodeid is not None:
+            slot = self.durations.setdefault((nodeid.split("::", 1)[0], report.when), [0.0, 0])
+            slot[0] += duration
+            slot[1] += 1
         if report.when == "call" or (report.when == "setup" and not report.passed):
             self.executed += 1
         wasxfail = getattr(report, "wasxfail", None)
@@ -149,6 +164,19 @@ class InventoryObserver:
 
 def _ranked(counter, top):
     return sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[: max(top, 0)]
+
+
+def timings_section(observer):
+    """Per-module, per-phase pytest durations; rounded after summing."""
+    modules = {}
+    for (module, phase), (seconds, count) in sorted(observer.durations.items()):
+        modules.setdefault(module, {})[phase] = {"seconds": round(seconds, 6), "count": count}
+    return {
+        "informational": True,
+        "source": "pytest report.duration",
+        "excludes": ["collection", "wall clock"],
+        "modules": modules,
+    }
 
 
 def build_report(observer, pytest_args, exit_status, top=20):
@@ -286,6 +314,10 @@ def main(argv=None):
     parser.add_argument("--output", required=True, help="path of the JSON report to write")
     parser.add_argument("--base", help="previous report; adds an informational delta")
     parser.add_argument("--top", type=int, default=20, help="modules and parametrized functions to list")
+    parser.add_argument(
+        "--timings", action="store_true",
+        help="add informational per-module setup/call/teardown durations (excludes collection)",
+    )
     options = parser.parse_args(own)
 
     if str(REPO_ROOT) not in sys.path:
@@ -294,6 +326,8 @@ def main(argv=None):
     observer = InventoryObserver()
     exit_status = pytest.main(list(pytest_args), plugins=[observer])
     report = build_report(observer, pytest_args, exit_status, top=options.top)
+    if options.timings:
+        report["timings"] = timings_section(observer)
     if options.base:
         report["delta"] = load_delta(report, options.base)
 
