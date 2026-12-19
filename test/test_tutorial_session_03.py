@@ -217,7 +217,7 @@ def test_the_notebook_runs_on_database_shots(book):
     """
     if not (Path.home() / ".hscfg").is_file():
         pytest.skip("no ~/.hscfg: HSDS credentials are not configured")
-    if not os.environ.get("VAFT_DATABASE_TESTS"):
+    if os.environ.get("VAFT_DATABASE_TESTS") != "1":
         pytest.skip("set VAFT_DATABASE_TESTS=1 to execute the tutorial against the database")
     lab = nbformat.from_dict(nbformat.read(NOTEBOOK, as_version=4))
     for cell_id, (offline, lab_line) in DATABASE_SWAPS.items():
