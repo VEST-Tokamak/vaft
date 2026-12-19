@@ -12,12 +12,7 @@ having: a well-formed chain verifies, a chain across two runs is caught, and a
 chain with nothing recorded reports that rather than passing.
 """
 
-import pytest
-
 from vaft.database.provenance import NOT_RECORDED, verify_chain
-
-
-pytestmark = pytest.mark.core
 
 
 EFIT_GFILE = "a" * 64

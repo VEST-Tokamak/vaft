@@ -24,9 +24,6 @@ from vaft.database.retirement import (
 )
 
 
-pytestmark = pytest.mark.core
-
-
 @pytest.fixture
 def holdings(monkeypatch):
     """A fake HSDS: `{(shot, source): [ids, ...]}`, patched at the read seam."""

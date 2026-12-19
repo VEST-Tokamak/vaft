@@ -64,6 +64,24 @@ def test_every_exclusion_exists_matches_a_glob_and_says_why():
     assert not set(CORE_EXCLUDED) & set(globbed_modules())
 
 
+def test_core_marked_items_come_from_declared_modules(request):
+    """`core` is applied only through core_selection.py, never in-module.
+
+    Checks the items this run collected, so a subset invocation checks its subset.
+    """
+    marked = {path.resolve() for path in {item.path for item in request.session.items if item.get_closest_marker("core")}}
+    declared = {path.resolve() for path in core_paths()}
+    root = REPO_ROOT.resolve()
+    undeclared = sorted(
+        path.relative_to(root).as_posix() if path.is_relative_to(root) else f"{path} (outside {root})"
+        for path in marked - declared
+    )
+    assert not undeclared, (
+        f"{undeclared} carry pytest.mark.core but are not in test/core_selection.py. "
+        "Add each to CORE_MODULES (or CORE_GLOBS) and drop its in-module core marker."
+    )
+
+
 def test_every_entry_is_a_test_module():
     wrong = [name for name in CORE_MODULES if not Path(name).name.startswith("test_")]
     assert not wrong, f"CORE_MODULES may only name test modules: {wrong}"

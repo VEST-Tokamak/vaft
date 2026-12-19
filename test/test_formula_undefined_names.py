@@ -30,9 +30,6 @@ from vaft.formula.equilibrium import (
 REPO = Path(__file__).resolve().parents[1]
 
 
-pytestmark = pytest.mark.core
-
-
 def test_the_synchrotron_power_density_is_callable_and_matches_its_own_docstring():
     """The docstring states the scaling this reduces to; hold it to that.
 

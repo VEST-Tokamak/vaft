@@ -27,9 +27,6 @@ from vaft.machine_mapping.mhd_linear import (
 )
 
 
-pytestmark = pytest.mark.core
-
-
 GRID = [1, 2]
 
 

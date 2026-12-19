@@ -44,9 +44,6 @@ _SPEC.loader.exec_module(_PATHS)
 stability_product = _PATHS.stability_product
 
 
-pytestmark = pytest.mark.core
-
-
 SHOT = 39915
 TIME_MS = 325
 MODE = 1

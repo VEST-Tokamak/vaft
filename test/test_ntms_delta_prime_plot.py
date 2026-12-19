@@ -20,9 +20,6 @@ from vaft.plot.backend.recipes import RECIPES
 from vaft.plot.registry import canonical_names
 
 
-pytestmark = pytest.mark.core
-
-
 def _ods(surfaces_by_time, *, times=(0.316, 0.317), name="classical"):
     """`surfaces_by_time[t] = [(n_tor, m_pol, delta_prime), ...]`."""
     ods = ODS(consistency_check=False)

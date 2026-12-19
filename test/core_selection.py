@@ -475,6 +475,16 @@ CORE_MODULES: tuple[str, ...] = (
     # Preprocessing consolidation: each canonical owner held to frozen
     # copies of the helpers it replaced, on synthetic records. Pure NumPy, ~2 s.
     "test_baseline_consolidation.py",
+    # Architecture, scientific and data contracts that once marked themselves
+    # core in-module; declared here so the gate stays one list.
+    "test_filedb_grammar_relocation.py",
+    "test_formula_undefined_names.py",
+    "test_mhd_linear_product_isolation.py",
+    "test_ntms_delta_prime_plot.py",
+    "test_plot_facade_generation.py",
+    "test_provenance_chain.py",
+    "test_source_retirement.py",
+    "test_two_branch_stability_regression.py",
     # The gate's own contract.
     "test_core_selection.py",
 )
