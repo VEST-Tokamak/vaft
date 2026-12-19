@@ -1169,7 +1169,8 @@ def kinetic_overview_state(
             # Laid out again for what changed above, with the format's padding.
             from ..style import finalize
 
-            finalize(figure, grid, show=False, tight_layout=True, pad=_kinetic_pad(style, ax))
+            finalize(figure, grid, show=False, tight_layout=True, pad=_kinetic_pad(style, ax),
+                         gap=_kinetic_gap(style, ax))
         if show:
             plt.show()
     else:
@@ -1186,7 +1187,8 @@ def kinetic_overview_state(
 
             for _ in range(5):
                 before = np.array([a.get_position().bounds for a in grid.ravel()])
-                finalize(figure, grid, show=False, tight_layout=True, pad=_kinetic_pad(style, ax))
+                finalize(figure, grid, show=False, tight_layout=True, pad=_kinetic_pad(style, ax),
+                         gap=_kinetic_gap(style, ax))
                 if np.allclose(before, [a.get_position().bounds for a in grid.ravel()], atol=1e-4):
                     break
         if show and deferred:
@@ -1194,15 +1196,26 @@ def kinetic_overview_state(
     return figure, axes
 
 
-def _kinetic_pad(style: Mapping[str, Any], ax: Any) -> float | None:
-    """The layout padding the presentation format of this render used, or ``None``."""
+def _kinetic_format(style: Mapping[str, Any], ax: Any) -> Any:
+    """The presentation format this render used, or ``None``."""
     from ..presentation import DEFAULT_FORMAT, FORMATS
 
     name = style.get("format")
     if name in (None, "", "none") and ax is None and style.get("figsize") is None:
         name = DEFAULT_FORMAT
-    fmt = FORMATS.get(name) if isinstance(name, str) else None
+    return FORMATS.get(name) if isinstance(name, str) else None
+
+
+def _kinetic_pad(style: Mapping[str, Any], ax: Any) -> float | None:
+    """The layout padding the presentation format of this render used, or ``None``."""
+    fmt = _kinetic_format(style, ax)
     return None if fmt is None else fmt.outer_pad_pt / fmt.base_font_pt
+
+
+def _kinetic_gap(style: Mapping[str, Any], ax: Any) -> float | None:
+    """The space between panels the presentation format of this render used, or ``None``."""
+    fmt = _kinetic_format(style, ax)
+    return None if fmt is None else fmt.panel_gap_pt / fmt.base_font_pt
 
 
 @_panel_renderer(

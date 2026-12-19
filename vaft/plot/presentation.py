@@ -429,6 +429,13 @@ class Presentation:
             return None
         return self.format.outer_pad_pt / self.format.base_font_pt
 
+    @property
+    def gap(self) -> float | None:
+        """Space between neighbouring panels for ``tight_layout``, in font units."""
+        if self.format is None:
+            return None
+        return self.format.panel_gap_pt / self.format.base_font_pt
+
     def figsize(
         self, model: Any, fallback: tuple[float, float] | None, *, colorbar: bool | None = None,
     ) -> tuple[float, float] | None:
@@ -524,6 +531,8 @@ class Presentation:
                 "figure.titlesize": base * fmt.title_scale,
                 # Panel gaps relative to Matplotlib's own 0.2 at the screen
                 # format's 8 pt, so a tighter format closes the gaps with it.
+                # These hold only for a figure no tight_layout runs on; a laid-out
+                # figure gets panel_gap_pt as w_pad/h_pad (Presentation.gap).
                 "figure.subplot.wspace": 0.2 * fmt.panel_gap_pt / 8.0,
                 "figure.subplot.hspace": 0.2 * fmt.panel_gap_pt / 8.0,
             })
@@ -949,7 +958,9 @@ def presented(default_figsize: tuple[float, float] | None = None) -> Callable:
                 if ax is None and presentation.pad is not None:
                     from .style import finalize
 
-                    finalize(figure, axes, show=False, tight_layout=True, pad=presentation.pad)
+                    finalize(
+                        figure, axes, show=False, tight_layout=True, pad=presentation.pad, gap=presentation.gap,
+                    )
                     # Only an R-Z view the machine or the field grid sizes is
                     # fitted: a boundary alone keeps the fallback ratio, so the
                     # canvas does not follow the plasma from shot to shot, and

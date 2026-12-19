@@ -122,6 +122,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_magnetics_missing_channel_reasons.py",
     "test_magnetics_spatial.py",
     "test_mirnov_spatial_phase.py",
+    # Neighbouring panels keep the presentation format's panel gap.
+    "test_panels_panel_gap.py",
     "test_panels_suptitle_placement.py",
     "test_parameter_history.py",
     "test_plot_3d_contract.py",
