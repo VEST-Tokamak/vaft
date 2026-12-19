@@ -58,7 +58,10 @@ def test_module_does_not_import_pyplot(path):
     offenders = _pyplot_imports(path)
     if relative in ALLOWLIST:
         pytest.skip(f"{relative} is an allowlisted in-flight shim")
-    assert not offenders, f"{relative} imports pyplot: {offenders}"
+    assert not offenders, (
+        f"{relative} imports pyplot at {offenders}. "
+        "Delegate rendering to vaft.plot. Keep the allowlist unchanged."
+    )
 
 
 def test_allowlist_entries_still_exist_and_still_need_the_exemption():

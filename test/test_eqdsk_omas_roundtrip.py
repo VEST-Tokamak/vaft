@@ -40,7 +40,10 @@ def test_geqdsk_to_omas_round_trip_preserves_every_field():
 def test_geqdsk_to_omas_round_trip_does_not_transpose_psirz_on_a_square_grid():
     """Direct regression for the transpose bug: NW == NH is VEST's normal case."""
     direct = read_geqdsk(data_path("efit/g039915.00319"))
-    assert direct["NW"] == direct["NH"], "fixture must be square to exercise the bug"
+    assert direct["NW"] == direct["NH"], (
+        f"GEQDSK fixture has NW={direct['NW']}, NH={direct['NH']}. "
+        "Use a square grid to exercise ambiguous PSIRZ axis order."
+    )
 
     roundtrip = from_omas(direct.to_omas())
 
@@ -48,11 +51,24 @@ def test_geqdsk_to_omas_round_trip_does_not_transpose_psirz_on_a_square_grid():
     restored_psi = np.asarray(roundtrip["PSIRZ"])
     # psi gains 2*pi on the way in and loses it on the way out,
     # which re-rounds the last ulp; tight allclose keeps the transpose check.
-    np.testing.assert_allclose(original_psi, restored_psi, rtol=1e-12)
+    np.testing.assert_allclose(
+        original_psi,
+        restored_psi,
+        rtol=1e-12,
+        err_msg=(
+            "PSIRZ (Wb/rad) differs between the original GEQDSK (first array) "
+            "and the OMAS round trip (second). Check (R, Z) order in "
+            "to_omas/from_omas before CHEASE. "
+            "The tolerance allows 2*pi conversion roundoff."
+        ),
+    )
     # A transposed square array is not generally equal to itself unless it
     # happens to be symmetric -- confirm the fixture's psi genuinely isn't,
     # so this test could actually have caught the bug.
-    assert not np.allclose(original_psi, original_psi.T)
+    assert not np.allclose(original_psi, original_psi.T), (
+        f"Fixture PSIRZ {original_psi.shape} is numerically symmetric. "
+        "Use an asymmetric fixture so a transpose is detectable."
+    )
 
 
 
