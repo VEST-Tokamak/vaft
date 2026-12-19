@@ -11,7 +11,7 @@ import numpy as np
 from scipy.io import loadmat
 
 from .registry import port_phi
-from .utils import resolve_data_root, set_path
+from .utils import path_exists, resolve_data_root, set_path
 
 try:
     import uncertainties.unumpy as unumpy
@@ -368,8 +368,12 @@ def _has_v9_channel_keys(mat_data: dict[str, Any]) -> bool:
     """Whether every polychromator key the v9 reader indexes is present."""
     return all(
         f"{tag}_{quantity}" in mat_data
+        and (
+            {f"{tag}_{quantity}_under", f"{tag}_{quantity}_upper"}.issubset(mat_data)
+            or f"{tag}_sigma{quantity}" in mat_data
+        )
         for _, _, _, tag in _CHANNEL_META
-        for quantity in ("Te", "sigmaTe", "Ne", "sigmaNe")
+        for quantity in ("Te", "Ne")
     )
 
 
@@ -377,22 +381,100 @@ def _set_dynamic_from_v9(mat_data: dict[str, Any], ods: Any) -> None:
     time = _normalize_thomson_time_to_seconds(_as_real_array(mat_data["time_TS"]))
     set_path(ods, "thomson_scattering.time", time)
     for channel, _, _, tag in _CHANNEL_META:
-        set_path(
-            ods,
-            f"thomson_scattering.channel.{channel}.t_e.data",
-            _uarray_or_values(
-                _as_real_array(mat_data[f"{tag}_Te"]).reshape(-1),
-                _sanitize_sigma(mat_data[f"{tag}_sigmaTe"]).reshape(-1),
-            ),
-        )
-        set_path(
-            ods,
-            f"thomson_scattering.channel.{channel}.n_e.data",
-            _uarray_or_values(
-                _as_real_array(mat_data[f"{tag}_Ne"]).reshape(-1),
-                _sanitize_sigma(mat_data[f"{tag}_sigmaNe"]).reshape(-1),
-            ),
-        )
+        for quantity, node in (("Te", "t_e"), ("Ne", "n_e")):
+            key = f"{tag}_{quantity}"
+            prefix = f"thomson_scattering.channel.{channel}.{node}"
+            if f"{key}_under" in mat_data and f"{key}_upper" in mat_data:
+                _write_asymmetric_fit(
+                    ods, prefix, mat_data[key], mat_data[f"{key}_under"],
+                    mat_data[f"{key}_upper"], time.size,
+                )
+            else:
+                set_path(
+                    ods,
+                    f"{prefix}.data",
+                    _uarray_or_values(
+                        _as_real_array(mat_data[key]).reshape(-1),
+                        _sanitize_sigma(mat_data[f"{tag}_sigma{quantity}"]).reshape(-1),
+                    ),
+                )
+
+
+def _write_asymmetric_fit(
+    ods: Any, prefix: str, value: Any, lower: Any, upper: Any, sample_count: int,
+    *, mask_invalid_values: bool = False,
+) -> None:
+    """Translate MATLAB fit endpoints to positive IMAS error magnitudes."""
+    center, low, high = (
+        np.asarray(array, dtype=complex).reshape(-1) for array in (value, lower, upper)
+    )
+    if any(array.size != sample_count for array in (center, low, high)):
+        raise ValueError(f"{prefix} does not match the Thomson time axis")
+    nominal = np.real(center)
+    valid = np.isfinite(nominal) & (nominal > 0) & (np.imag(center) == 0)
+    values = np.where(valid, nominal, np.nan) if mask_invalid_values else nominal
+    set_path(ods, f"{prefix}.data", values)
+    set_path(ods, f"{prefix}.data_error_upper",
+             np.where(valid, _sanitize_sigma(high - center), np.nan))
+    set_path(ods, f"{prefix}.data_error_lower",
+             np.where(valid, _sanitize_sigma(center - low), np.nan))
+
+
+def _legacy_fit_channels(mat_data: dict[str, Any]) -> dict[tuple[int, int], str]:
+    """Find complete spatial channels in the v4–v7 fit exports."""
+    channels: dict[tuple[int, int], str] = {}
+    for key in mat_data:
+        match = re.fullmatch(r"poly(\d+)R([1-5])_Te(?:_bay_(1234|2345|234))?", key)
+        if match is None:
+            continue
+        poly, radius, filters = match.groups()
+        tag = f"poly{poly}R{radius}"
+        quantities = ("Te", "Ne")
+        if filters:
+            keys = [
+                f"{tag}_{quantity}_bay_{part}{filters}"
+                for quantity in quantities for part in ("", "under", "upper")
+            ]
+        else:
+            keys = [
+                f"{tag}_{quantity}{part}"
+                for quantity in quantities for part in ("", "_under", "_upper")
+            ]
+        if all(key in mat_data for key in keys):
+            channel = (int(poly), int(radius))
+            if channel in channels:
+                # The v4 plotting script uses filters 2345 when both it and
+                # the 234 fit are exported for the same polychromator.
+                pair = {channels[channel], filters}
+                if pair != {"234", "2345"}:
+                    raise ValueError(f"Ambiguous Thomson fits for {tag}: {pair}")
+                filters = "2345"
+            channels[channel] = filters or ""
+    return channels
+
+
+def _set_dynamic_from_legacy_fits(
+    mat_data: dict[str, Any], ods: Any, channels: dict[tuple[int, int], str]
+) -> None:
+    time = _normalize_thomson_time_to_seconds(mat_data["time_TS"])
+    if not time.size or not np.all(np.isfinite(time)) or np.any(np.diff(time) <= 0):
+        raise ValueError("Invalid Thomson time_TS axis")
+
+    set_path(ods, "thomson_scattering.time", time)
+    for index, ((poly, radius), filters) in enumerate(sorted(channels.items())):
+        tag = f"poly{poly}R{radius}"
+        prefix = f"thomson_scattering.channel.{index}"
+        set_path(ods, f"{prefix}.position.r", _CHANNEL_META[radius - 1][1])
+        set_path(ods, f"{prefix}.position.z", 0.0)
+        set_path(ods, f"{prefix}.name", f"Polychrometer {poly}R{radius}")
+        for quantity, node in (("Te", "t_e"), ("Ne", "n_e")):
+            suffixes = (f"_bay_{filters}", f"_bay_under{filters}", f"_bay_upper{filters}")
+            if not filters:
+                suffixes = ("", "_under", "_upper")
+            value, lower, upper = (mat_data[f"{tag}_{quantity}{suffix}"] for suffix in suffixes)
+            _write_asymmetric_fit(
+                ods, f"{prefix}.{node}", value, lower, upper, time.size, mask_invalid_values=True,
+            )
 
 
 def _suffixed_key_root(mat_data: dict[str, Any], shotnumber: int) -> str | None:
@@ -607,6 +689,18 @@ def vfit_thomson_scattering_dynamic(
     if "time_TS" in mat_data and _has_v9_channel_keys(mat_data):
         _set_dynamic_from_v9(mat_data, ods)
         return
+
+    if "time_TS" in mat_data:
+        channels = _legacy_fit_channels(mat_data)
+        if channels:
+            # The historical polychromator number and radial slot can differ.
+            # Discard default v9 geometry and use the in-file slot assignments.
+            if isinstance(ods, dict):
+                ods.get("thomson_scattering", {}).pop("channel", None)
+            elif path_exists(ods, "thomson_scattering.channel"):
+                del ods["thomson_scattering.channel"]
+            _set_dynamic_from_legacy_fits(mat_data, ods, channels)
+            return
 
     suffix = _suffixed_key_root(mat_data, shotnumber)
     if suffix is not None:
