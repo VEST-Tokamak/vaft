@@ -127,10 +127,13 @@ def server(baseline):
             pass
 
     httpd = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
-    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    # A short poll interval only shortens how long shutdown() waits for the
+    # serving loop to notice; request timeouts are unaffected.
+    thread = threading.Thread(target=httpd.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True)
     thread.start()
     yield {"url": f"http://127.0.0.1:{httpd.server_address[1]}/assets", "served": served, "requests": requests}
     httpd.shutdown()
+    thread.join()
     httpd.server_close()
 
 
