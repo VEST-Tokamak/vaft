@@ -287,7 +287,7 @@ def test_the_table_agrees_with_the_ods_mapping_where_definitions_match(tmp_path)
     assert abs(ods["equilibrium.vacuum_toroidal_field.b0"][0]) == pytest.approx(row["toroidal_field"])
 
 
-@pytest.mark.skipif(not __import__("os").environ.get("VAFT_NETWORK_TESTS"),
+@pytest.mark.skipif(__import__("os").environ.get("VAFT_NETWORK_TESTS") != "1",
                     reason="set VAFT_NETWORK_TESTS=1 to fetch the pinned PR08 discharges")
 @pytest.mark.parametrize("machine, shot", [("mast", "8302"), ("d3d", "81507"), ("jet", "19649")])
 def test_real_discharges_agree_with_the_ods_mapping_at_the_0d_time(machine, shot):

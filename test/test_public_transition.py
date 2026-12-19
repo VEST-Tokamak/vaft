@@ -266,7 +266,7 @@ def test_margin_plot_refuses_a_margin_from_another_table(tcv):
 
 
 @pytest.mark.skipif(
-    not os.environ.get("VAFT_NETWORK_TESTS"),
+    os.environ.get("VAFT_NETWORK_TESTS") != "1",
     reason="set VAFT_NETWORK_TESTS=1 to fetch the real TCV L-H release from Zenodo",
 )
 def test_real_tcv_release_matches_its_own_martin_scaling():

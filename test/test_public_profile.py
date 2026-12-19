@@ -401,7 +401,7 @@ def test_pinned_registry_is_complete():
 
 
 @pytest.mark.skipif(
-    not os.environ.get("VAFT_NETWORK_TESTS"),
+    os.environ.get("VAFT_NETWORK_TESTS") != "1",
     reason="set VAFT_NETWORK_TESTS=1 to fetch a pinned PR08 discharge",
 )
 def test_real_mast_discharge():
