@@ -855,7 +855,7 @@ def test_no_heavy_adapter_starts_its_own_process(module):
 
 
 @pytest.mark.skipif(
-    not os.environ.get("VAFT_REMOTE_LIVE_TEST"),
+    os.environ.get("VAFT_REMOTE_LIVE_TEST") != "1",
     reason="set VAFT_REMOTE_LIVE_TEST=1 and the VAFT_REMOTE_* variables to submit for real",
 )
 def test_live_submission_against_a_real_host(tmp_path):
