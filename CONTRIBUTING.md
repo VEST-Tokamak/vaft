@@ -613,6 +613,39 @@ When adding a test, decide on scope, intent and cost separately:
   wall-clock budget is `perf`; a cheap regression check still stays out of
   `core`, because intent, not cost, decides that.
 
+### Writing a focused test
+
+Choose a directory by the code or scientific domain it covers. Group related
+behaviours in a cohesive file. Decide intent, required resources and cost
+separately using the markers above.
+
+Name the behaviour and its observable result. Arrange the smallest useful
+input, exercise the behaviour and assert the result. Keep fixtures local when
+only one module needs them. Classes can group examples that share a subject.
+Section labels are optional.
+
+- In `test/test_resample_anti_alias.py`, plain interpolation of a 40 kHz tone
+  onto a 25 kHz grid produces a 10 kHz alias. If that positive control fails,
+  check the input and measurement before interpreting the filter result.
+  In `test_resample_to_time_rejects_the_same_tone`, the amplitude at 10 kHz
+  and the absolute peak belong together because both check rejection on the
+  same output.
+- In `test_short_source_is_not_decimated_into_an_alias`, a record too short
+  to filter once fell back to interpolation and let the alias through.
+  Check that the default warns and returns NaNs. The explicit
+  `unfiltered="keep"` option warns and preserves interpolation on that input.
+- In `test/test_efit_config.py`,
+  `test_invalid_scientific_configuration_fails_before_execution` checks
+  `ValueError` and the matching diagnostic together. A later solver failure
+  would leave configuration validation untested.
+
+Split unrelated failures when one assertion would hide the other. During
+review, look for mixed responsibilities in files over 500 lines, hidden setup
+in test definitions over 40 lines or local fixture chains deeper than three
+levels, and unexpected work in unit test calls over 100 ms excluding setup
+and teardown. These prompts are advisory. See the
+[measurements and their limitations](https://github.com/VEST-Tokamak/vaft/issues/2769#issuecomment-7863792246).
+
 ### Inventorying a selection
 
 [`.github/scripts/test_inventory.py`](.github/scripts/test_inventory.py) is an
