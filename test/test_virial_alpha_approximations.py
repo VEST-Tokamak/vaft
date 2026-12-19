@@ -302,6 +302,32 @@ def test_alpha_2_is_invariant_to_boundary_orientation():
     assert thin_cw == pytest.approx(thin_ccw, rel=1e-9)
 
 
+def test_alpha_2_orientation_invariance_holds_when_edges_hit_sub_samples():
+    """The rectangle's edges pass through quadrature sub-samples.
+
+    At these points, using the raw contour for the outer weights can make
+    the result depend on traversal direction. Both directions must use the
+    same normalized contour.
+    """
+    r_mesh, z_mesh = np.meshgrid(
+        np.linspace(1.0, 2.0, 17), np.linspace(-0.5, 0.5, 17), indexing="ij"
+    )
+    r_bdry = np.array([1.125, 1.875, 1.875, 1.125, 1.125])
+    z_bdry = np.array([-0.375, -0.375, 0.375, 0.375, -0.375])
+    b_r, b_z = -z_mesh / r_mesh, np.ones_like(z_mesh)
+    forward = virial_alpha_conformal_annulus(
+        r_mesh, z_mesh, b_r, b_z, r_bdry, z_bdry, thickness=0.25
+    )
+    reverse = virial_alpha_conformal_annulus(
+        r_mesh, z_mesh, b_r, b_z, r_bdry[::-1], z_bdry[::-1], thickness=0.25
+    )
+    assert forward["valid"], forward["reason"]
+    assert reverse["valid"], reverse["reason"]
+    # Both directions normalize to identical inputs, so results match exactly.
+    assert reverse["n_cells"] == forward["n_cells"]
+    assert reverse["alpha"] == forward["alpha"]
+
+
 def test_alpha_2_scales_out_of_the_field_magnitude():
     """alpha is a ratio: doubling B leaves it alone."""
     case = _case(0.7, 1.6, nr=129, nz=193)
