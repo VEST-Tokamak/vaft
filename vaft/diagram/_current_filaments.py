@@ -42,6 +42,7 @@ References
 
 from __future__ import annotations
 
+import copy
 import math
 from functools import lru_cache
 from typing import List, Tuple
@@ -735,8 +736,9 @@ def current_filament_magnetic_response(*, labels: bool = True) -> Diagram:
                 items.append(Label((x_l + 0.45, y_l), text, _TEXT, anchor="west", role="legend"))
             y_l -= 0.7
     return Diagram("current_filament_magnetic_response", Scene(tuple(items)),
-                   model={"matrix": m["matrix"], "groups": m["groups"], "plasma_signals": m["plasma_signals"],
-                          "n_loops": m["n_loops"], "n_probes": m["n_probes"]})
+                   model=copy.deepcopy({"matrix": m["matrix"], "groups": m["groups"],
+                                        "plasma_signals": m["plasma_signals"], "n_loops": m["n_loops"],
+                                        "n_probes": m["n_probes"]}))
 
 
 # ---------------------------------------------------------------------------
@@ -1022,9 +1024,10 @@ def filament_singularity_regularization(*, labels: bool = True) -> Diagram:
                            " needs the core: $L = \\mu_0 R(\\ln(8R/a) - 7/4)$",
                            _TEXT + ",align=center", anchor="north", role="caption"))
     return Diagram("filament_singularity_regularization", Scene(tuple(items)),
-                   model={"x": m["x"], "ring_b": m["ring_b"], "core_b": m["core_b"], "ring_psi": m["ring_psi"],
-                          "core_psi": m["core_psi"], "samples_b": m["samples_b"],
-                          "samples_psi": m["samples_psi"], "xs": m["xs"]})
+                   model=copy.deepcopy({"x": m["x"], "ring_b": m["ring_b"], "core_b": m["core_b"],
+                                        "ring_psi": m["ring_psi"], "core_psi": m["core_psi"],
+                                        "samples_b": m["samples_b"], "samples_psi": m["samples_psi"],
+                                        "xs": m["xs"]}))
 
 
 def _lattice_sketch(items: List, x0: float, y0: float, phase: float, size: float) -> None:
@@ -1176,8 +1179,8 @@ def filament_lattice_phase_error(*, labels: bool = True) -> Diagram:
                            "$\\psi$ at $d = 1.5a$ against 23,040 rings; $I_k$ not renormalized",
                            _TEXT, anchor="north", role="caption"))
     return Diagram("filament_lattice_phase_error", Scene(tuple(items)),
-                   model={"errors": m["errors"], "current_errors": m["current_errors"], "phases": m["phases"],
-                          "boundary_cell": cell})
+                   model=copy.deepcopy({"errors": m["errors"], "current_errors": m["current_errors"],
+                                        "phases": m["phases"], "boundary_cell": cell}))
 
 
 #: Public names this module adds to :mod:`vaft.diagram`; ``python -m vaft.diagram.build --index``
