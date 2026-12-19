@@ -1,54 +1,32 @@
-"""Opt-in inventory of what a pytest invocation collects, selects and reports.
+"""Opt-in inventory of what one pytest invocation collects, selects and reports.
 
 Usage, from the repository root::
 
     python .github/scripts/test_inventory.py --output REPORT.json \\
         [--base PREVIOUS.json] [--top N] -- --collect-only -q -m "core and not perf"
 
-Everything after ``--`` is passed to ``pytest.main`` unchanged, so execution
-arguments work too (``-- -q -m core test``). With nothing after ``--`` the
-default is a safe collection only: ``--collect-only -q test``. The script exits
-with pytest's own exit status; the report is written whatever that status is.
+Arguments after ``--`` go to ``pytest.main`` unchanged (default:
+``--collect-only -q test``). The exit status is pytest's own; the report is
+always written, and a bad ``--base`` only yields ``delta.error``.
 
-Scope
-    Independent of every gate. It is not a selector, a marker source, a
-    conftest or a CI check: it registers one observer plugin for this single
-    ``pytest.main(..., plugins=[observer])`` call, reads hook arguments and the
-    final ``session.items``, and never filters, reorders, re-collects or marks
-    an item. Nothing in it fails a build; the delta against ``--base`` is
-    informational only.
+Scope: a read-only observer plugin for this single call. It never filters,
+reorders or marks items, is not a gate and fails nothing.
 
-Intent
-    Make the shape of a selection reviewable: how many items each module
-    contributes, what ``-m``/``-k`` deselected, which markers dominate, which
-    parametrisations multiply the suite, what was skipped and why, and which
-    warnings the run emits, so drift shows up as a diff of one JSON file.
+Intent: make a selection reviewable as one deterministic JSON diff: module
+sizes, what ``-m``/``-k`` deselected, marker mix, parametrisation, skips and
+warnings.
 
-Cost dimensions it exposes
-    * item counts per module and in total (collection and runtime scale with
-      them);
-    * parametrize expansion per function (one definition, many items);
-    * ``integration``/``perf``/``slow`` markers (network, wall clock, release
-      only work) for both selected and deselected items;
-    * skips, split into collection-time (module never imported/collected, e.g.
-      ``importorskip``) and runtime (setup/call skipped, including a ``skipif``
-      whose condition held). A ``skipif`` marker on an item is only counted as a
-      marker, never as a skip. Expected failures (xfailed/xpassed) are kept
-      apart from skips;
-    * warnings by category and by source file (deprecation debt).
+Cost: counts cover the whole collected population (selected + deselected):
+modules ranked by size, parametrize expansion per (class-qualified) function,
+``integration``/``perf``/``slow`` markers, collection vs runtime skips (a
+``skipif`` marker is a marker, not a skip), xfail/xpass and warnings by
+category and source. Selected-only figures sit beside the collected ones.
 
-Report
-    One deterministic JSON document (sorted keys, sorted lists, no timestamps).
-
-Limitations
-    * ``collected`` is ``selected + deselected``. Items removed without a
-      ``pytest_deselected`` call (test/conftest.py drops the OMAS
-      ``test_machine_mapping_functions`` helper this way) are invisible, so the
-      figure can be lower than pytest's own "collected N items".
-    * Runtime skips, expected failures and most warnings only exist when tests
-      execute; under ``--collect-only`` those sections are empty.
-    * Under pytest-xdist, collection happens on workers, so the controller's
-      ``session.items`` (and therefore the item sections) may be empty.
+Limitations: items dropped without ``pytest_deselected`` (e.g. the OMAS helper
+removed by test/conftest.py) are invisible, so ``collected`` can be below
+pytest's "collected N items"; only ``Function`` items with a ``callspec``
+count as parametrized; skips, xfails and most warnings need execution, not
+``--collect-only``; under pytest-xdist the controller may see no items.
 """
 
 from __future__ import annotations
@@ -57,6 +35,7 @@ import argparse
 import json
 import sys
 from collections import Counter
+from numbers import Real
 from pathlib import Path
 
 import pytest
@@ -64,7 +43,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_PYTEST_ARGS = ["--collect-only", "-q", "test"]
 TRACKED_MARKERS = ("core", "integration", "perf", "slow")
-SCHEMA = "vaft-test-inventory/1"
+SCHEMA = "vaft-test-inventory/2"
 
 
 def _strip_skip_prefix(text):
@@ -86,18 +65,15 @@ def item_record(item):
     """Plain-data view of a collected item; reads attributes, changes nothing."""
     nodeid = item.nodeid
     module = nodeid.split("::", 1)[0]
-    markers = sorted({mark.name for mark in item.iter_markers()})
-    callspec = getattr(item, "callspec", None)
     originalname = getattr(item, "originalname", None) or getattr(item, "name", nodeid)
-    parent = getattr(item, "parent", None)
     # The parent's node id is class-qualified for methods; deriving the
     # function from the nodeid instead would break on IDs containing "[".
-    parent_id = getattr(parent, "nodeid", None) or module
+    parent_id = getattr(getattr(item, "parent", None), "nodeid", None) or module
     return {
         "nodeid": nodeid,
         "module": module,
-        "markers": markers,
-        "parametrized": callspec is not None,
+        "markers": sorted({mark.name for mark in item.iter_markers()}),
+        "parametrized": getattr(item, "callspec", None) is not None,
         "function": f"{parent_id}::{originalname}",
     }
 
@@ -117,7 +93,6 @@ class InventoryObserver:
         self.executed = 0
         self.warnings = []
 
-    # -- hooks ------------------------------------------------------------
     def pytest_configure(self, config):
         self.rootpath = getattr(config, "rootpath", None)
 
@@ -148,15 +123,15 @@ class InventoryObserver:
             self.runtime_skips[_report_reason(report.longrepr)] += 1
 
     def pytest_warning_recorded(self, warning_message, when, nodeid, location):
+        category = warning_message.category
         self.warnings.append(
             {
-                "category": getattr(warning_message.category, "__name__", str(warning_message.category)),
+                "category": getattr(category, "__name__", str(category)),
                 "source": self._source(getattr(warning_message, "filename", "") or ""),
                 "when": when,
             }
         )
 
-    # -- helpers ----------------------------------------------------------
     def _source(self, filename):
         if not filename:
             return "<unknown>"
@@ -172,14 +147,20 @@ class InventoryObserver:
         return path.as_posix()
 
 
+def _ranked(counter, top):
+    return sorted(counter.items(), key=lambda kv: (-kv[1], kv[0]))[: max(top, 0)]
+
+
 def build_report(observer, pytest_args, exit_status, top=20):
     selected, deselected = observer.selected, observer.deselected
+    population = selected + deselected
 
     modules = {}
     for key, records in (("selected", selected), ("deselected", deselected)):
         for rec in records:
             entry = modules.setdefault(rec["module"], {"selected": 0, "deselected": 0})
             entry[key] += 1
+    largest = _ranked(Counter({m: c["selected"] + c["deselected"] for m, c in modules.items()}), top)
 
     def marker_counts(records):
         counts = Counter({name: 0 for name in TRACKED_MARKERS})
@@ -187,8 +168,8 @@ def build_report(observer, pytest_args, exit_status, top=20):
             counts.update(rec["markers"])
         return dict(counts)
 
-    expansions = Counter(rec["function"] for rec in selected if rec["parametrized"])
-    major = sorted(expansions.items(), key=lambda kv: (-kv[1], kv[0]))[:top]
+    expansions = Counter(rec["function"] for rec in population if rec["parametrized"])
+    selected_expansions = Counter(rec["function"] for rec in selected if rec["parametrized"])
 
     by_category = Counter(w["category"] for w in observer.warnings)
     by_source = {}
@@ -197,9 +178,10 @@ def build_report(observer, pytest_args, exit_status, top=20):
         cats[w["category"]] = cats.get(w["category"], 0) + 1
 
     totals = {
-        "collected": len(selected) + len(deselected),
+        "collected": len(population),
         "selected": len(selected),
         "deselected": len(deselected),
+        "modules": len(modules),
         "collection_errors": observer.collection_errors,
         "collection_skips": sum(observer.collection_skips.values()),
         "runtime_skips": sum(observer.runtime_skips.values()),
@@ -207,6 +189,7 @@ def build_report(observer, pytest_args, exit_status, top=20):
         "xpassed": sum(observer.xpassed.values()),
         "warnings": len(observer.warnings),
         "parametrized_items": sum(expansions.values()),
+        "parametrized_selected": sum(selected_expansions.values()),
         "executed": observer.executed,
     }
     return {
@@ -215,10 +198,16 @@ def build_report(observer, pytest_args, exit_status, top=20):
         "exit_status": int(exit_status),
         "totals": totals,
         "modules": modules,
+        "largest_modules": [
+            {"module": name, "collected": count, **modules[name]} for name, count in largest
+        ],
         "markers": {"selected": marker_counts(selected), "deselected": marker_counts(deselected)},
         "parametrize": {
             "functions": len(expansions),
-            "major": [{"function": name, "items": count} for name, count in major],
+            "major": [
+                {"function": name, "items": count, "selected": selected_expansions[name]}
+                for name, count in _ranked(expansions, top)
+            ],
         },
         "skips": {
             "collection": dict(observer.collection_skips),
@@ -230,24 +219,50 @@ def build_report(observer, pytest_args, exit_status, top=20):
     }
 
 
+def _numeric_map(value, where):
+    """A {name: number} mapping from a base report, else ValueError."""
+    if value is None:
+        return {}
+    if not isinstance(value, dict) or not all(
+        isinstance(v, Real) and not isinstance(v, bool) for v in value.values()
+    ):
+        raise ValueError(f"base {where} is not a mapping of numbers")
+    return value
+
+
 def compute_delta(current, base):
-    """Informational change of totals and selected-marker counts; never gates."""
+    """Informational change of totals and selected-marker counts; never gates.
+
+    Raises ValueError when ``base`` is not a report-shaped mapping.
+    """
+    if not isinstance(base, dict):
+        raise ValueError("base is not a JSON object")
+    markers = base.get("markers", {})
+    if not isinstance(markers, dict):
+        raise ValueError("base markers is not a JSON object")
+    old_totals = _numeric_map(base.get("totals"), "totals")
+    old_markers = _numeric_map(markers.get("selected"), "markers.selected")
 
     def diff(cur, old):
-        keys = sorted(set(cur) | set(old))
         return {
             k: {"base": old.get(k, 0), "current": cur.get(k, 0), "change": cur.get(k, 0) - old.get(k, 0)}
-            for k in keys
+            for k in sorted(set(cur) | set(old))
         }
 
     return {
         "informational": True,
-        "totals": diff(current.get("totals", {}), base.get("totals", {})),
-        "selected_markers": diff(
-            current.get("markers", {}).get("selected", {}),
-            base.get("markers", {}).get("selected", {}),
-        ),
+        "totals": diff(current["totals"], old_totals),
+        "selected_markers": diff(current["markers"]["selected"], old_markers),
     }
+
+
+def load_delta(current, base_path):
+    """Delta against the report at ``base_path``; any read/shape problem becomes an error entry."""
+    try:
+        base = json.loads(Path(base_path).read_text(encoding="utf-8"))
+        return compute_delta(current, base)
+    except (OSError, ValueError, RecursionError) as exc:
+        return {"informational": True, "error": f"{type(exc).__name__}: base unusable"}
 
 
 def split_argv(argv):
@@ -270,7 +285,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description="Opt-in pytest suite inventory (informational).")
     parser.add_argument("--output", required=True, help="path of the JSON report to write")
     parser.add_argument("--base", help="previous report; adds an informational delta")
-    parser.add_argument("--top", type=int, default=20, help="parametrized functions to list")
+    parser.add_argument("--top", type=int, default=20, help="modules and parametrized functions to list")
     options = parser.parse_args(own)
 
     if str(REPO_ROOT) not in sys.path:
@@ -279,13 +294,8 @@ def main(argv=None):
     observer = InventoryObserver()
     exit_status = pytest.main(list(pytest_args), plugins=[observer])
     report = build_report(observer, pytest_args, exit_status, top=options.top)
-
     if options.base:
-        try:
-            base = json.loads(Path(options.base).read_text(encoding="utf-8"))
-            report["delta"] = compute_delta(report, base)
-        except (OSError, ValueError) as exc:
-            report["delta"] = {"informational": True, "error": f"{type(exc).__name__}: base unreadable"}
+        report["delta"] = load_delta(report, options.base)
 
     output = Path(options.output)
     output.parent.mkdir(parents=True, exist_ok=True)

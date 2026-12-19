@@ -41,28 +41,39 @@ def test_parameter_expansion_and_marker_selection_from_synthetic_items():
         _item("test_a.py::TestK::test_q[1]", "test_a.py::TestK", "test_q", ["parametrize", "core"], True),
         _item("test_b.py::test_plain", "test_b.py", "test_plain", ["core"]),
     ]
-    slow = _item("test_b.py::test_slow", "test_b.py", "test_slow", ["slow", "integration"])
-    observer.pytest_deselected([slow])
+    deselected = [
+        _item("test_b.py::test_slow", "test_b.py", "test_slow", ["slow", "integration"]),
+        # Wholly deselected parametrisation, as with `-m core` on an unmarked module.
+        *(_item(f"test_c.py::TestR::test_r[{i}]", "test_c.py::TestR", "test_r", ["slow"], True) for i in range(3)),
+    ]
+    observer.pytest_deselected(deselected)
     observer.pytest_collection_finish(SimpleNamespace(items=items))
 
     report = inventory.build_report(observer, ["-m", "not slow"], 0)
 
-    assert report["totals"]["collected"] == 5
-    assert report["totals"]["selected"] == 4
-    assert report["totals"]["deselected"] == 1
-    assert report["modules"] == {
-        "test_a.py": {"selected": 3, "deselected": 0},
-        "test_b.py": {"selected": 1, "deselected": 1},
-    }
+    totals = report["totals"]
+    assert (totals["collected"], totals["selected"], totals["deselected"], totals["modules"]) == (8, 4, 4, 3)
+    assert (totals["parametrized_items"], totals["parametrized_selected"]) == (6, 3)
+    assert report["modules"]["test_b.py"] == {"selected": 1, "deselected": 1}
+    assert report["largest_modules"] == [
+        {"module": "test_a.py", "collected": 3, "selected": 3, "deselected": 0},
+        {"module": "test_c.py", "collected": 3, "selected": 0, "deselected": 3},
+        {"module": "test_b.py", "collected": 2, "selected": 1, "deselected": 1},
+    ]
     assert report["markers"]["selected"]["core"] == 2
     assert report["markers"]["selected"]["slow"] == 0
     assert report["markers"]["selected"]["perf"] == 0
-    assert report["markers"]["deselected"]["slow"] == 1
+    assert report["markers"]["deselected"]["slow"] == 4
     assert report["markers"]["deselected"]["integration"] == 1
+    assert report["parametrize"]["functions"] == 3
     assert report["parametrize"]["major"] == [
-        {"function": "test_a.py::test_p", "items": 2},
-        {"function": "test_a.py::TestK::test_q", "items": 1},
+        {"function": "test_c.py::TestR::test_r", "items": 3, "selected": 0},
+        {"function": "test_a.py::test_p", "items": 2, "selected": 2},
+        {"function": "test_a.py::TestK::test_q", "items": 1, "selected": 1},
     ]
+    top1 = inventory.build_report(observer, [], 0, top=1)
+    assert [m["module"] for m in top1["largest_modules"]] == ["test_a.py"]
+    assert [f["function"] for f in top1["parametrize"]["major"]] == ["test_c.py::TestR::test_r"]
     # The observer only read the list it was given.
     assert [i.nodeid for i in items][0] == "test_a.py::test_p[a[0]]" and len(items) == 4
 
@@ -96,7 +107,7 @@ def test_skips_expected_failures_and_warnings_stay_separate():
     }
 
 
-def test_delta_is_informational_and_rendering_is_deterministic():
+def test_delta_is_informational_and_rendering_is_deterministic(tmp_path):
     observer = inventory.InventoryObserver()
     observer.pytest_collection_finish(
         SimpleNamespace(items=[_item("t.py::test_a", "t.py", "test_a", ["core"])])
@@ -112,6 +123,27 @@ def test_delta_is_informational_and_rendering_is_deterministic():
     assert delta["selected_markers"]["core"]["change"] == -2
     assert current["exit_status"] == 0  # a shrinking suite changes nothing here
     assert inventory.render(current) == inventory.render(json.loads(inventory.render(current)))
+
+    good = tmp_path / "good.json"
+    good.write_text(json.dumps(base), encoding="utf-8")
+    assert inventory.load_delta(current, good) == delta
+    for name, text in {
+        "list": "[]",
+        "text_total": '{"totals": {"selected": "3"}}',
+        "bool_total": '{"totals": {"selected": true}}',
+        "totals_list": '{"totals": [1]}',
+        "markers_list": '{"markers": []}',
+        "truncated": '{"totals": ',
+        "binary": None,
+    }.items():
+        path = tmp_path / f"{name}.json"
+        if text is None:
+            path.write_bytes(b"\xff\xfe\x00")
+        else:
+            path.write_text(text, encoding="utf-8")
+        bad = inventory.load_delta(current, path)
+        assert bad["informational"] is True and "unusable" in bad["error"], name
+    assert "unusable" in inventory.load_delta(current, tmp_path / "missing.json")["error"]
 
 
 def test_argv_split_defaults_to_safe_collection():
@@ -140,7 +172,8 @@ def test_end_to_end_on_a_synthetic_suite(tmp_path):
                     assert w
 
             @pytest.mark.slow
-            def test_slow():
+            @pytest.mark.parametrize("s", [1, 2, 3, 4])
+            def test_slow(s):
                 pass
 
             @pytest.mark.integration
@@ -162,11 +195,14 @@ def test_end_to_end_on_a_synthetic_suite(tmp_path):
         "import pytest\npytest.skip('no backend', allow_module_level=True)\n\ndef test_never():\n    pass\n",
         encoding="utf-8",
     )
+    (tmp_path / "test_gamma.py").write_text("def test_g():\n    pass\n", encoding="utf-8")
+    (tmp_path / "base.json").write_text("[]", encoding="utf-8")
     out = tmp_path / "out" / "report.json"
     env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
     env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
     args = [
-        sys.executable, str(SCRIPT), "--output", str(out), "--",
+        sys.executable, str(SCRIPT), "--output", str(out), "--top", "1",
+        "--base", str(tmp_path / "base.json"), "--",
         "-q", "-p", "no:cacheprovider", "-c", str(tmp_path / "pytest.ini"),
         "--rootdir", str(tmp_path), "-m", "not slow", str(tmp_path),
     ]
@@ -175,16 +211,21 @@ def test_end_to_end_on_a_synthetic_suite(tmp_path):
 
     report = json.loads(out.read_text(encoding="utf-8"))
     assert report["exit_status"] == 0
-    assert report["totals"]["selected"] == 8
-    assert report["totals"]["deselected"] == 1
-    assert report["modules"]["test_alpha.py"] == {"selected": 8, "deselected": 1}
-    assert report["markers"]["deselected"]["slow"] == 1
+    totals = report["totals"]
+    assert (totals["selected"], totals["deselected"], totals["modules"]) == (9, 4, 2)
+    assert (totals["parametrized_items"], totals["parametrized_selected"]) == (9, 5)
+    assert report["modules"]["test_alpha.py"] == {"selected": 8, "deselected": 4}
+    assert report["largest_modules"] == [
+        {"module": "test_alpha.py", "collected": 12, "selected": 8, "deselected": 4}
+    ]
+    assert report["markers"]["deselected"]["slow"] == 4
     assert report["markers"]["selected"]["integration"] == 1
     assert report["markers"]["selected"]["skipif"] == 1
+    assert report["parametrize"]["functions"] == 3
     assert report["parametrize"]["major"] == [
-        {"function": "test_alpha.py::test_p", "items": 3},
-        {"function": "test_alpha.py::TestK::test_q", "items": 2},
+        {"function": "test_alpha.py::test_slow", "items": 4, "selected": 0}
     ]
+    assert "unusable" in report["delta"]["error"]  # malformed base, pytest status kept
     assert report["skips"] == {"collection": {"no backend": 1}, "runtime": {"no hsds": 1}}
     assert report["expected_failures"]["xfailed"] == {"known": 1}
     assert report["warnings"]["by_source"]["test_alpha.py"] == {"UserWarning": 1}
