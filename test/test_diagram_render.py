@@ -108,15 +108,60 @@ def test_the_committed_reference_diagrams_are_fresh():
     assert build.check(ASSETS) == []
 
 
-def test_check_catches_a_hand_edited_or_orphaned_asset(tmp_path):
-    for item in ASSETS.iterdir():
-        shutil.copy(item, tmp_path / item.name)
-    target = tmp_path / "magnetic_island_top.svg"
-    target.write_text(target.read_text().replace("</svg>", "<!-- edited --></svg>"))
-    (tmp_path / "stray.svg").write_text("<svg/>")
-    problems = build.check(tmp_path)
-    assert any("magnetic_island_top.svg" in p and "hand" in p for p in problems)
-    assert any("stray.svg" in p for p in problems)
+#: Three small, valid calls that stand in for the full asset tree in the tests that mutate or
+#: migrate assets. Their mode numbers differ, so each has its own TikZ source and source hash.
+COMPACT_CALLS = (
+    ("surface_2_1.svg", "rational_surface", {"m": 2, "n": 1}),
+    ("surface_3_2.svg", "rational_surface", {"m": 3, "n": 2}),
+    ("surface_4_3.svg", "rational_surface", {"m": 4, "n": 3}),
+)
+HAND_EDITED = "the SVG does not match its build record (edited by hand?)"
+STALE = "stale -- its TikZ source or the render recipe changed; run python -m vaft.diagram.build"
+
+
+@pytest.fixture
+def compact_assets(tmp_path, monkeypatch):
+    """A temporary asset directory with three recorded SVGs, and a CANONICAL that names only them.
+
+    Each file is laid out as the build writes it: a small SVG body shaped like the renderer's
+    output, under the record line from with_svg_record carrying the call text and the real
+    source hash of its diagram. The full committed tree is covered by the freshness and
+    per-record tests; this keeps the mutation tests from copying every asset.
+    """
+    canonical = {}
+    sources = set()
+    for name, builder, kwargs in COMPACT_CALLS:
+        m, n = kwargs["m"], kwargs["n"]
+        body = (
+            "<?xml version='1.0' encoding='UTF-8'?>\n"
+            "<svg version='1.1' xmlns='http://www.w3.org/2000/svg' xmlns:xlink='http://www.w3.org/1999/xlink'"
+            " width='120pt' height='90pt' viewBox='0 0 120 90'>\n"
+            "<g id='page1'>\n"
+            f"<path d='M10 80Q60 {80 - 10 * m} 110 {80 - 20 * n}' fill='none' stroke='#000'/>\n"
+            f"<circle cx='{20 * m}' cy='{80 - 20 * n}' r='1.7'/>\n"
+            "</g>\n"
+            "</svg>\n"
+        )
+        source = build._diagram(builder, kwargs).source_sha256
+        sources.add(source)
+        text = _render.with_svg_record(body, build._call_text(builder, kwargs), source)
+        (tmp_path / name).write_text(text, encoding="utf-8", newline="\n")
+        canonical[name] = (builder, dict(kwargs))
+    assert len(sources) == len(COMPACT_CALLS)
+    monkeypatch.setattr(build, "CANONICAL", canonical)
+    return tmp_path
+
+
+def test_check_catches_a_hand_edited_or_orphaned_asset(compact_assets):
+    assert build.check(compact_assets) == []
+    target = compact_assets / "surface_3_2.svg"
+    target.write_text(target.read_text(encoding="utf-8").replace("</svg>", "<!-- edited --></svg>"),
+                      encoding="utf-8")
+    (compact_assets / "stray.svg").write_text("<svg/>", encoding="utf-8")
+    assert build.check(compact_assets) == [
+        f"surface_3_2.svg: {HAND_EDITED}",
+        "stray.svg: orphaned asset, not produced by the build",
+    ]
 
 
 @needs_tex
@@ -140,21 +185,17 @@ def test_rendering_is_deterministic_and_saves(tmp_path):
     assert first == second
 
 
-def _copy_assets(tmp_path):
-    for item in ASSETS.iterdir():
-        shutil.copy(item, tmp_path / item.name)
-    return tmp_path
-
-
-def test_check_catches_a_stale_or_missing_asset(tmp_path, monkeypatch):
-    _copy_assets(tmp_path)
-    (tmp_path / "magnetic_island_3d.svg").unlink()
-    problems = build.check(tmp_path)
-    assert any("magnetic_island_3d.svg" in p and "missing" in p for p in problems)
-    # a change to the render recipe makes every asset stale
+def test_check_catches_a_stale_or_missing_asset(compact_assets, monkeypatch):
+    assert build.check(compact_assets) == []
+    (compact_assets / "surface_3_2.svg").unlink()
+    assert build.check(compact_assets) == ["surface_3_2.svg: missing"]
+    # a change to the render recipe makes every remaining asset stale
     monkeypatch.setattr(_render, "RENDER_RECIPE", _render.RENDER_RECIPE + " changed")
-    problems = build.check(tmp_path)
-    assert sum("stale" in p for p in problems) == len(build.CANONICAL) - 1  # all but the missing one
+    assert build.check(compact_assets) == [
+        f"surface_2_1.svg: {STALE}",
+        "surface_3_2.svg: missing",
+        f"surface_4_3.svg: {STALE}",
+    ]
 
 
 def test_the_committed_assets_are_checked_out_with_lf_everywhere():
@@ -168,14 +209,21 @@ def test_the_committed_assets_are_checked_out_with_lf_everywhere():
     assert out.stdout.count("eol: lf") == 2, out.stdout
 
 
-def test_check_reports_a_raising_builder_and_goes_on(tmp_path, monkeypatch):
-    """One builder raising aborted the whole freshness report with a traceback; it is now one problem line and
-    the other assets are still checked. Cold review 0.8.0 diagram-A F4."""
-    _copy_assets(tmp_path)
-    monkeypatch.setitem(build.CANONICAL, "magnetic_island_top.svg", ("magnetic_island", {"projection": "nope"}))
-    problems = build.check(tmp_path)
-    assert problems == [p for p in problems if "magnetic_island_top.svg" in p and "builder raised ValueError" in p]
-    assert len(problems) == 1
+def test_check_reports_a_raising_builder_and_goes_on(compact_assets, monkeypatch):
+    """One builder raising aborted the whole freshness report with a traceback; it is now one problem
+    line and the assets after it are still checked, so a later hand edit is reported too."""
+    assert build.check(compact_assets) == []
+    with pytest.raises(ValueError) as raised:
+        vaft.diagram.magnetic_island(projection="nope")
+    monkeypatch.setitem(build.CANONICAL, "surface_2_1.svg", ("magnetic_island", {"projection": "nope"}))
+    assert next(iter(build.CANONICAL)) == "surface_2_1.svg"  # the broken builder is checked first
+    target = compact_assets / "surface_4_3.svg"
+    target.write_text(target.read_text(encoding="utf-8").replace("</svg>", "<!-- edited --></svg>"),
+                      encoding="utf-8")
+    assert build.check(compact_assets) == [
+        f"surface_2_1.svg: builder raised ValueError: {raised.value}",
+        f"surface_4_3.svg: {HAND_EDITED}",
+    ]
 
 
 def test_the_tex_pipe_is_decoded_as_utf8_with_replacement(monkeypatch, tmp_path):
@@ -213,29 +261,36 @@ def test_the_record_round_trips_and_survives_a_double_hyphen():
     assert back == body and record["call"] == "vaft.diagram.f(label='a--b')" and record["source_sha256"] == "s" * 64
 
 
-def test_check_refuses_an_unrecorded_svg_and_a_resurrected_manifest(tmp_path):
-    _copy_assets(tmp_path)
-    name = next(iter(build.CANONICAL))
-    _, body = build.read_record(tmp_path / name)
-    (tmp_path / name).write_text(body, encoding="utf-8")  # a stale branch's file from before per-SVG records
-    (tmp_path / build.LEGACY_MANIFEST).write_text("{}\n", encoding="utf-8")
-    problems = build.check(tmp_path)
-    assert f"{name}: no build record; run python -m vaft.diagram.build" in problems
-    assert any(p.startswith(f"{build.LEGACY_MANIFEST}: obsolete") for p in problems)
+def test_check_refuses_an_unrecorded_svg_and_a_resurrected_manifest(compact_assets):
+    assert build.check(compact_assets) == []
+    name = "surface_3_2.svg"
+    _, body = build.read_record(compact_assets / name)
+    # a stale branch's file from before per-SVG records
+    (compact_assets / name).write_text(body, encoding="utf-8", newline="\n")
+    (compact_assets / build.LEGACY_MANIFEST).write_text("{}\n", encoding="utf-8")
+    problems = build.check(compact_assets)
+    assert len(problems) == 2, problems
+    assert problems[0] == f"{name}: no build record; run python -m vaft.diagram.build"
+    assert problems[1].startswith(f"{build.LEGACY_MANIFEST}: obsolete")
+    assert problems[1].endswith("git rm it and run python -m vaft.diagram.build")
 
 
-def test_build_migrates_a_legacy_manifest_without_re_rendering(tmp_path, monkeypatch):
-    _copy_assets(tmp_path)
+def test_build_migrates_a_legacy_manifest_without_re_rendering(compact_assets, monkeypatch):
+    assert build.check(compact_assets) == []
+    recorded = {name: (compact_assets / name).read_text(encoding="utf-8") for name in build.CANONICAL}
     legacy = {}
     for name in build.CANONICAL:
-        record, body = build.read_record(tmp_path / name)
-        (tmp_path / name).write_text(body, encoding="utf-8")
+        record, body = build.read_record(compact_assets / name)
+        (compact_assets / name).write_text(body, encoding="utf-8", newline="\n")
+        assert build.read_record(compact_assets / name)[0] is None
         legacy[name] = {"source_sha256": record["source_sha256"], "svg_sha256": record["svg_sha256"]}
-    (tmp_path / build.LEGACY_MANIFEST).write_text(json.dumps({"diagrams": legacy}), encoding="utf-8")
+    (compact_assets / build.LEGACY_MANIFEST).write_text(json.dumps({"diagrams": legacy}), encoding="utf-8")
     monkeypatch.setattr(_render, "render_svg", lambda tikz: pytest.fail("a fresh asset was re-rendered"))
-    assert build.build(tmp_path) == []
-    assert not (tmp_path / build.LEGACY_MANIFEST).exists()
-    assert build.check(tmp_path) == []
+    assert build.build(compact_assets) == []
+    assert not (compact_assets / build.LEGACY_MANIFEST).exists()
+    # each body is kept byte for byte and gets back the record it had before the migration
+    assert {name: (compact_assets / name).read_text(encoding="utf-8") for name in build.CANONICAL} == recorded
+    assert build.check(compact_assets) == []
 
 
 def test_a_path_longer_than_the_tex_line_buffer_is_split_and_a_short_one_is_not():

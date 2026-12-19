@@ -232,8 +232,10 @@ def test_every_layer_is_fully_catalogued(coverage, snapshots):
     assert coverage.check_diagram(snapshots["diagram"], ROOT) == []
 
 
-def _docs_tree(tmp_path, snapshots):
-    docs = tmp_path / "docs"
+@pytest.fixture(scope="module")
+def _docs_template(snapshots, tmp_path_factory):
+    """The docs tree, serialized once per module; tests get copies via ``docs_tree``."""
+    docs = tmp_path_factory.mktemp("docs_template") / "docs"
     (docs / "_data").mkdir(parents=True)
     names = {"formula": "formula_catalog.yml", "process": "process_catalog.yml",
              "plot": "plot_catalog.yml", "diagram": "diagram_catalog.yml"}
@@ -248,15 +250,21 @@ def _docs_tree(tmp_path, snapshots):
     return docs
 
 
-def test_the_script_checks_what_generators_yml_declares(coverage, snapshots, tmp_path):
-    docs = _docs_tree(tmp_path, snapshots)
+@pytest.fixture
+def docs_tree(_docs_template, tmp_path):
+    """A private full copy of the template, so edits cannot leak between tests."""
+    return Path(shutil.copytree(_docs_template, tmp_path / "docs"))
+
+
+def test_the_script_checks_what_generators_yml_declares(coverage, docs_tree):
+    docs = docs_tree
     assert coverage.check(docs, root=ROOT) == []
     (docs / "_data" / "plot_catalog.yml").unlink()
     assert coverage.check(docs, root=ROOT) == ["_data/plot_catalog.yml is declared but was not generated"]
 
 
-def test_the_script_refuses_to_judge_another_copy_of_vaft(coverage, snapshots, tmp_path):
-    docs = _docs_tree(tmp_path, snapshots)
+def test_the_script_refuses_to_judge_another_copy_of_vaft(coverage, docs_tree):
+    docs = docs_tree
     problems = coverage.check(docs)            # root defaults to tmp_path, which is not where vaft lives
     assert len(problems) == 1 and "not from the tree being documented" in problems[0]
 
@@ -465,14 +473,14 @@ def test_a_diagram_builder_nobody_exported_is_caught(coverage, snapshots, monkey
     ]
 
 
-def test_a_vaft_module_served_from_another_tree_is_caught(coverage, snapshots, tmp_path, monkeypatch):
+def test_a_vaft_module_served_from_another_tree_is_caught(coverage, docs_tree, tmp_path, monkeypatch):
     import types
 
     stray = types.ModuleType("vaft.somewhere_else")
     stray.__file__ = str(tmp_path / "elsewhere" / "vaft" / "somewhere_else.py")
     monkeypatch.setitem(sys.modules, "vaft.somewhere_else", stray)
     assert coverage.foreign_modules(ROOT) == [f"vaft.somewhere_else ({stray.__file__})"]
-    docs = _docs_tree(tmp_path, snapshots)
+    docs = docs_tree
     problems = coverage.check(docs, root=ROOT)
     assert problems == [f"vaft.somewhere_else ({stray.__file__}) was imported from outside the tree being documented ({ROOT})"]
 
