@@ -194,16 +194,24 @@ def test_replay_resolver_failure_is_not_cache_absence(run_replay, replay_tables,
         run_replay()
 
 
-@pytest.mark.parametrize("mismatch", [None, "C", "O", "zeff"])
+@pytest.mark.parametrize("mismatch, target_shot", [
+    pytest.param(None, None, id="None"),
+    pytest.param("C", None, id="C"),
+    pytest.param("O", None, id="O"),
+    pytest.param("zeff", None, id="zeff"),
+    pytest.param("C", 40326, id="C-40326"),
+    pytest.param("O", 40326, id="O-40326"),
+    pytest.param("zeff", 40326, id="zeff-40326"),
+])
 def test_replay_passes_verified_pairs_and_checks_profiles(
-        run_replay, replay_tables, replay_snapshots, magnetic, monkeypatch, capsys, mismatch):
+        run_replay, replay_tables, replay_snapshots, magnetic, monkeypatch, capsys, mismatch, target_shot):
     def resolve(*args, time, tables, **kwargs):
         assert tables == replay_tables
         shot = {0.316: 39915, 0.322: 40326}[time]
         charge = replay_snapshots[shot]["openadas_charge_states"]
         profiles = {e: np.array(charge[e], float) for e in ("C", "O")}
         profiles["zeff"] = magnetic[shot].zeff.copy()
-        if mismatch:
+        if mismatch and target_shot in (None, shot):
             profiles[mismatch] += 0.01
         return SimpleNamespace(elements=("C", "O"), charge_state_fractions=(profiles["C"], profiles["O"]),
                                zeff=profiles["zeff"])
