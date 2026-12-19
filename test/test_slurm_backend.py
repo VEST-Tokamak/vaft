@@ -170,6 +170,8 @@ else:
     final = ("COMPLETED" if rc == 0 else "FAILED") + f"|{rc}:0"
 if not (state / f"{job}.state").read_text().startswith("CANCELLED"):
     record(job, final)
+if os.environ.get("FAKE_SLURM_ACK_REAP"):  # opt-in: the job script was actually reaped
+    (state / f"{job}.reaped").touch()
 """
 
 
@@ -862,23 +864,25 @@ def test_a_handle_whose_squeue_never_answers_raises_instead_of_spinning(tmp_path
 
     monkeypatch.setenv("FAKE_SQUEUE_FLAKY", "100000")
     monkeypatch.setenv("FAKE_SLURM_NO_SACCT", "1")
+    monkeypatch.setenv("FAKE_SLURM_ACK_REAP", "1")
     work = _workdir(tmp_path)
     handle = _batch().submit(_python(work, "import time; time.sleep(30)"))
-    deadline = time.monotonic() + 60
-    while not handle.done() and time.monotonic() < deadline:
-        pass
-    assert handle.done()
-    with pytest.raises(RuntimeError, match="could not be followed"):
-        handle.result()
-    subprocess_kill = slurm.directory / "1000.pid"
-    if subprocess_kill.exists():  # do not leave the fake job sleeping
-        import os
-        import signal
-
-        try:
-            os.killpg(int(subprocess_kill.read_text()), signal.SIGKILL)
-        except ProcessLookupError:
+    reaped = slurm.directory / f"{handle.job_id}.reaped"
+    try:
+        deadline = time.monotonic() + 60
+        while not handle.done() and time.monotonic() < deadline:
             pass
+        assert handle.done()
+        with pytest.raises(RuntimeError, match="could not be followed"):
+            handle.result()
+        # the tracking failure cancels the job; fake scancel already sent TERM
+        assert slurm("scancel")[-1][-1] == handle.job_id
+        assert (slurm.directory / f"{handle.job_id}.state").read_text().startswith("CANCELLED")
+    finally:
+        settle = time.monotonic() + 30
+        while not reaped.exists() and time.monotonic() < settle:
+            time.sleep(0.05)
+        assert reaped.exists()  # the job script was reaped, not merely marked cancelled
 
 
 def test_a_batch_handle_polls_squeue_at_most_once_per_interval(tmp_path, slurm, monkeypatch):
