@@ -1408,7 +1408,24 @@ def nbi_time_scope(
 def nbi_time_daq(
     model: LineSeries, *, ax: Axes | None = None, show: bool = False, **style: Any
 ) -> tuple[Figure, Axes]:
-    """Draw one DAQ channel in the extracted model's physical or raw units."""
+    """Draw one DAQ channel in the extracted model's physical or raw units.
+
+    Interpretation
+    --------------
+    Compare the shape and timing of one channel across shots on the VEST
+    time axis. Read the vertical axis label before comparing amplitudes
+    because some shots retain raw values.
+
+    Options
+    -------
+    The data adapter selects a field by code or mapped name with `channel`.
+    It applies `time_range` in seconds before converting the display units.
+
+    Limitations
+    -----------
+    The adapter cannot overlay raw and calibrated traces on the same axis. A
+    shift between traces alone does not establish a change in beam timing.
+    """
     return render_line_series(model, ax=ax, show=show, **style)
 
 
