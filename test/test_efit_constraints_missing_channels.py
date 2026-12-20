@@ -90,7 +90,7 @@ def _write_raw_dump(path: Path, shot: int, n_samples: int) -> None:
         else:
             data = np.sin(t * 10) * 0.01 + 0.02
         fields[str(code)] = {"data": data.tolist(), "type": "slow"}
-    with gzip.open(path, "wt", encoding="utf-8") as handle:
+    with gzip.open(path, "wt", encoding="utf-8", compresslevel=1) as handle:
         json.dump({"shot": shot, "fields": fields}, handle)
 
 
