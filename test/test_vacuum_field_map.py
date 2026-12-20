@@ -7,6 +7,8 @@ than per frame, that the flux still matches the path it replaces, and that the
 array orientation is the one the axes claim.
 """
 
+import warnings
+
 import numpy as np
 import pytest
 
@@ -111,6 +113,50 @@ def test_the_cache_does_not_grow_without_bound(solved):
 # ---------------------------------------------------------------------------
 # Agreement with the path it replaces
 # ---------------------------------------------------------------------------
+
+@pytest.mark.parametrize(
+    "a, b, must_warn, under",
+    [
+        (0.5, 0.1, False, "raise"),
+        (0.5, 0.0, True, "raise"),
+        (0.5, 1e-10, True, "raise"),
+        (np.float16(0.5), np.float16(0.0015), False, "raise"),
+        # A small float16 source can underflow in the discarded field
+        # calculation, so the warning sequence must match the reference even
+        # for a vertically separated grid.
+        (np.float16(0.0015), np.float16(0.2), False, "warn"),
+        # First representable separation beyond the default mask if the 0.01 m shift grows.
+        (0.5, np.nextafter(0.01 / 3.0, np.inf), False, "raise"),
+    ],
+)
+def test_grid_response_matches_flux_and_warnings(a, b, must_warn, under):
+    r = np.array([0.49, 0.5, 0.51, 0.6], dtype=np.float64)
+    z = np.array([0.0], dtype=np.float64)
+    ods = {
+        "pf_active": {"coil": []},
+        "pf_passive": {"loop": []},
+        "equilibrium": {
+            "time_slice.0.profiles_2d.0.grid.dim1": r,
+            "time_slice.0.profiles_2d.0.grid.dim2": z,
+        },
+    }
+    with np.errstate(all="raise", under=under):
+        with warnings.catch_warnings(record=True) as reference_warnings:
+            warnings.simplefilter("always")
+            expected = pw.compute_br_bz_phi(r, z.repeat(r.size), a, b)[2][:, None]
+        with warnings.catch_warnings(record=True) as actual_warnings:
+            warnings.simplefilter("always")
+            actual = pw.compute_grid_response_ods(ods, plasma=[[a, b]])
+
+    if must_warn:
+        assert actual_warnings
+    assert [(w.category, str(w.message)) for w in actual_warnings] == [
+        (w.category, str(w.message)) for w in reference_warnings
+    ]
+    assert actual.shape == expected.shape == (r.size, 1)
+    assert actual.dtype == expected.dtype
+    assert actual.tobytes() == expected.tobytes()
+
 
 def test_the_flux_matches_compute_null_ods(solved):
     """Re-pointing the vacuum psi map onto this evaluator must not move it.

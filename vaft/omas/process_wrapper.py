@@ -36,6 +36,7 @@ from vaft.process import (
     trajectory_world_points,
 )
 from vaft.formula.equilibrium import poloidal_field_factor
+from vaft.formula.green import green_r as _green_r
 from vaft.omas.general import ods_cocos
 from vaft.formula import (
     spitzer_resistivity_from_T_e_Z_eff_ln_Lambda,
@@ -276,6 +277,35 @@ def compute_point_response_ods(
         logger.error(f"Missing required data in ODS: {e}")
         raise
 
+
+def _grid_flux(r, z, a, b):
+    """Use direct flux when conservative sufficient bounds allow skipping Br and Bz.
+
+    These bounds impose no physical restrictions. With the default 0.01 m
+    radial shift, vertical separation keeps the direct and both shifted
+    evaluations outside the near-filament mask. The bounds keep shifted
+    radii positive and 1 - m above 1.38e-8, well clear of the 1e-15
+    singularity floor, so skipping those evaluations preserves warnings.
+    """
+    if (
+        type(a) in (float, np.float64)
+        and type(b) in (float, np.float64)
+        and type(r) is np.ndarray
+        and type(z) is np.ndarray
+        and r.dtype == z.dtype == np.dtype(float)
+        and r.shape == z.shape
+        and r.size
+        and 0.001 <= a <= 10
+        and abs(b) <= 10
+        and r.min() > 0.011
+        and r.max() <= 10
+        and np.max(np.abs(z)) <= 10
+        and np.min(np.abs(z - b)) > 0.01 / 3.0
+    ):
+        return _green_r(r, z, a, b)
+    return compute_br_bz_phi(r, z, a, b)[2]
+
+
 def compute_grid_response_ods(
     ods: ODS,
     plasma: List[List[float]] = None
@@ -336,7 +366,7 @@ def compute_grid_response_ods(
                 r2_coil = pf[f'coil.{ii}.element.{jj}.geometry.rectangle.r']
                 z2_coil = pf[f'coil.{ii}.element.{jj}.geometry.rectangle.z']
                 
-                _, _, phi_grid_flat_for_element = compute_br_bz_phi(R_obs_flat, Z_obs_flat, r2_coil, z2_coil)
+                phi_grid_flat_for_element = _grid_flux(R_obs_flat, Z_obs_flat, r2_coil, z2_coil)
                 current_coil_total_phi += phi_grid_flat_for_element * nbturns
             temp_coil_psi_sum[:, ii] = current_coil_total_phi
         cpsi[:, :nbcoil] = temp_coil_psi_sum
@@ -352,7 +382,7 @@ def compute_grid_response_ods(
                 r2_loop = pfp[f'loop.{ii}.element[0].geometry.rectangle.r']
                 z2_loop = pfp[f'loop.{ii}.element[0].geometry.rectangle.z']
             
-            _, _, phi_grid_flat = compute_br_bz_phi(R_obs_flat, Z_obs_flat, r2_loop, z2_loop)
+            phi_grid_flat = _grid_flux(R_obs_flat, Z_obs_flat, r2_loop, z2_loop)
             cpsi[:, nbcoil + ii] = phi_grid_flat
         logger.info("Loop contributions complete.")
 
@@ -361,7 +391,7 @@ def compute_grid_response_ods(
             logger.info(f"Processing {nbplas} plasma points...")
             for ii_plas in range(nbplas):
                 r2_plas, z2_plas = plasma_points_arr[ii_plas]
-                _, _, phi_grid_flat = compute_br_bz_phi(R_obs_flat, Z_obs_flat, r2_plas, z2_plas)
+                phi_grid_flat = _grid_flux(R_obs_flat, Z_obs_flat, r2_plas, z2_plas)
                 cpsi[:, nbcoil + nbloop + ii_plas] = phi_grid_flat
             logger.info("Plasma contributions complete.")
         
