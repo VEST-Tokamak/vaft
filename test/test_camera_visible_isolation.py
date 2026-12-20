@@ -152,18 +152,34 @@ class TestRoutineAndFluctuationStayApart:
 
     def test_products_of_the_two_trees_never_share_a_path(self, tmp_path):
         """Both trees can hold the same shot number; their products must not collide."""
+        from vaft.database.filedb import FileDB
+
         shot = 27134
-        routine = tmp_path / "ods" / "camera_visible" / str(shot)
-        fluctuation = tmp_path / "ods" / "camera_visible_fluctuation" / str(shot)
-        assert routine != fluctuation
+        routine = INGEST._product_path(tmp_path, "camera_visible", shot)
+        fluctuation = INGEST._product_path(tmp_path, "camera_visible_fluctuation", shot)
+        assert routine.parent != fluctuation.parent
         # The tree name is in the filename too, so even a flattened copy stays distinct.
-        assert f"{shot}_camera_visible.h5" != f"{shot}_camera_visible_fluctuation.h5"
+        assert routine.name != fluctuation.name
+        assert routine == FileDB(tmp_path).omas_product("camera_visible", shot=shot)
+        assert fluctuation == FileDB(tmp_path).omas_product(
+            "camera_visible_fluctuation", shot=shot
+        )
 
     def test_each_tree_keeps_its_own_registry(self, tmp_path):
         """One shared registry let a second run erase the first one's records."""
-        routine = tmp_path / "ods" / "camera_visible" / INGEST.REGISTRY_NAME
-        fluctuation = tmp_path / "ods" / "camera_visible_fluctuation" / INGEST.REGISTRY_NAME
+        from vaft.database.filedb import FileDB
+
+        routine = INGEST._stage_directory(tmp_path, "camera_visible") / INGEST.REGISTRY_NAME
+        fluctuation = (
+            INGEST._stage_directory(tmp_path, "camera_visible_fluctuation")
+            / INGEST.REGISTRY_NAME
+        )
         assert routine != fluctuation
+        assert routine.parent == FileDB(tmp_path).omas("camera_visible", shot=27134).parent
+        assert (
+            fluctuation.parent
+            == FileDB(tmp_path).omas("camera_visible_fluctuation", shot=27134).parent
+        )
 
         INGEST.save_registry(routine, {"camera_visible/41451": {"status": "success"}})
         INGEST.save_registry(
@@ -175,7 +191,7 @@ class TestRoutineAndFluctuationStayApart:
         }
 
     def test_a_second_run_merges_rather_than_replaces(self, tmp_path):
-        path = tmp_path / "ods" / "camera_visible" / INGEST.REGISTRY_NAME
+        path = INGEST._stage_directory(tmp_path, "camera_visible") / INGEST.REGISTRY_NAME
         INGEST.save_registry(path, {"camera_visible/1": {"status": "success"}})
         INGEST.save_registry(path, {"camera_visible/2": {"status": "failed"}})
         assert set(json.loads(path.read_text())) == {"camera_visible/1", "camera_visible/2"}
