@@ -55,8 +55,8 @@ def test_known_layouts(extract, fname, expected):
 
 
 def test_shot_tag_wins_over_trailing_number(extract):
-    """'NeTe_Shot<shot>_v9' must resolve via the Shot tag, not the version digits."""
-    assert extract("NeTe_Shot48223_v9_rev.mat") == 48223
+    """A synthetic lowercase shot tag still identifies the shot before the version digits."""
+    assert extract("NeTe_shot48223_v9_rev.mat") == 48223
 
 
 def test_unknown_layout_returns_none(extract):
