@@ -309,13 +309,14 @@ def order_convergence(
                 _, I_red = wm.solve_reduced_eddy(ops, all_drives[name], time, V=V, dt_sub=dt_sub)
                 cost = _clock.perf_counter() - started
                 err = I_red - I_full
+                reference_dissipation = max(np.sum(r * I_full**2), 1e-300)
                 row: dict[str, Any] = {
                     "rule": rule, "M_total": int(V.shape[1]), "M_repr": M_repr, "drive": name,
                     "current_l2": _relative(err, I_full),
-                    "current_dissipation": float(np.sqrt(np.sum(r * err**2) / max(np.sum(r * I_full**2), 1e-300))),
+                    "current_dissipation": float(np.sqrt(np.sum(r * err**2) / reference_dissipation)),
                     "current_by_segment": {
                         seg.id: float(np.sqrt(np.sum(r[seg.index] * err[:, seg.index]**2)
-                                              / max(np.sum(r * I_full**2), 1e-300)))
+                                              / reference_dissipation))
                         for seg in basis.segments
                     },
                     "tau_min_retained": float(min(basis.tau()[i] for i, lab in enumerate(basis.labels()) if lab in set(labels))) if rule not in ("moments",) else float("nan"),

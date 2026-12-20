@@ -339,8 +339,8 @@ RAW_TIME = np.arange(N_SAMPLES) * DT
 
 
 def _dump_with_fields(tmp_path, **fields_by_id):
-    """A raw dump reusing a packaged shot, with the given slow fields replaced."""
-    fields = _packaged_fields(SYNTHETIC_SHOT)
+    """A raw dump under the packaged shot number holding only the given slow fields."""
+    fields = {}
     for field_id, values in fields_by_id.items():
         fields[str(field_id)] = {"data": np.asarray(values, dtype=float).tolist(), "type": "slow"}
     path = tmp_path / f"vest_{SYNTHETIC_SHOT}_daq_raw.json.gz"
@@ -383,6 +383,7 @@ def test_plasma_window_falls_back_to_the_range_and_says_so(tmp_path):
     assert choice.source == "analysis_range"
     assert choice.fallback
     assert (choice.start, choice.end) == (0.28, 0.36)
+    assert choice.evidence["h_alpha"] is not None and choice.evidence["ip"] is not None
     report = magnetics.diamagnetic_saturation_report(SYNTHETIC_SHOT, raw_source=_raw(SYNTHETIC_SHOT))
     assert magnetics._diamagnetic_method_name(report, choice).endswith("; analysis-range fallback")
 
