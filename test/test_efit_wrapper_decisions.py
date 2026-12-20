@@ -88,6 +88,7 @@ def test_trailing_probes_get_no_decision_and_a_condemned_loop_is_rejected():
 def test_the_wrapper_has_no_manual_list_argument(monkeypatch, capsys):
     monkeypatch.setenv("COLUMNS", "100")
     monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.setenv("PYTHON_COLORS", "0")
     monkeypatch.delenv("FORCE_COLOR", raising=False)
     monkeypatch.setattr("sys.argv", [str(SCRIPT), "--help"])
     with pytest.raises(SystemExit) as exit_info:
