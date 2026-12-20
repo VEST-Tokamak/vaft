@@ -1133,11 +1133,8 @@ def _reachability(
             for target in _targets(callee, defs, by_short):
                 edges[scope].add(target)
     class_names = {q for m in modules for q in m.classes}
-    # Link each definition to every enclosing class. All proper dotted
-    # ancestors are walked (not just the direct parent), so a class still
-    # reaches a nested definition whose intermediate scope has no recorded
-    # definition of its own; exact dotted ancestors also avoid prefix
-    # collisions such as ``C`` matching ``Case``.
+    # Preserve the previous dotted-prefix rule by visiting every enclosing
+    # class, even when an intermediate scope has no recorded definition.
     for child in defs:
         ancestor = child.rpartition(".")[0]
         while ancestor:
