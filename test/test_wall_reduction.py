@@ -298,6 +298,36 @@ def test_step_dissipation_errors_use_the_steps_own_full_solution(system):
     assert step["current_by_segment"] == alone["current_by_segment"]
 
 
+@pytest.mark.parametrize(
+    "index, expected",
+    [(1, {"A": 1.0, "B": 0.0}), (3, {"A": 0.0, "B": 1.0})],
+)
+def test_an_omitted_source_response_is_the_whole_dissipation_error(index, expected):
+    """With independent diagonal circuits only the driven element carries
+    current. Its fast mode is omitted when each segment keeps its slowest
+    mode, so the reduced current vanishes and the whole error, exactly one,
+    sits in the driven element's segment while the other segment has none.
+    A final-sample step leaves one nonzero contribution to each nonzero sum,
+    so the exact assertions avoid reduction-order rounding."""
+    from vaft.validation import wall_reduction as wr
+
+    R = np.diag([1 / 64, 1 / 16, 1 / 32, 1 / 8])
+    M = np.eye(4) / 1024
+    L = np.zeros((4, 1))
+    L[index, 0] = 1 / 2048
+    basis = build_wall_mode_basis(R, M, [("A", np.array([0, 1])), ("B", np.array([2, 3]))])
+    time = np.arange(21) / 100.0
+    drive = (time == time[-1]).astype(float)[:, None]
+    mapping = {"R_mat": R, "M_mat": M, "L_mat": L, "basis": basis,
+               "time": time, "drive": drive, "n_coils": 1}
+    (row,) = [row for row in wr.order_convergence(mapping, rules=("uniform",), orders=(2,),
+                                                   drives=("shot",), dt_sub=0.005)
+              if row["rule"] != "full"]
+    assert row["M_repr"] == (1, 1)
+    assert row["current_dissipation"] == 1.0
+    assert row["current_by_segment"] == expected
+
+
 # --- finding plasma-free shots ---------------------------------------------
 
 def test_shots_are_classified_by_plasma_and_coil_peaks_with_evidence():
