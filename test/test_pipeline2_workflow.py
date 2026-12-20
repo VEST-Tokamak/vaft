@@ -102,17 +102,11 @@ def test_the_snakefile_parses_and_builds_every_stage(tmp_path):
         "generate_composition_ods",
         "generate_ti_inferred_ods",
         "generate_resistive_zeff_ods",
+        # A loop binding error can collapse the two EFIT rule names. This checks names only.
         "generate_electron_efit_ods",
         "generate_kinetic_efit_ods",
     ):
         assert rule in result.stdout, f"{rule} missing from the DAG\n{result.stdout[-2000:]}"
-
-
-def test_both_kinetic_lineages_become_their_own_rule(tmp_path):
-    """The loop that generates them is where a closure mistake would collapse them."""
-    result = _dry_run(tmp_path)
-    assert "generate_electron_efit_ods" in result.stdout
-    assert "generate_kinetic_efit_ods" in result.stdout
 
 
 def test_replication_adds_one_rule_per_stage(tmp_path):

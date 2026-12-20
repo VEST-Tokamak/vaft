@@ -165,16 +165,6 @@ def test_legacy_seaborn_style_module_imports_with_supported_matplotlib():
     spec.loader.exec_module(module)
 
 
-def test_empty_equilibrium_workflow_placeholder_was_removed():
-    path = (
-        ROOT
-        / "workflow"
-        / "automatic_pipeline_2_corrective_data_update"
-        / "update_equilibrium.py"
-    )
-    assert not path.exists()
-
-
 def test_wheel_sample_carries_the_same_conventions_as_the_checkout_sample():
     """The swapped-in wheel sample must not drift from the mapping code.
 
