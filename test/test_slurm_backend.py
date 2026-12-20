@@ -42,7 +42,7 @@ pytestmark = pytest.mark.skipif(IS_WINDOWS, reason="Slurm and its job scripts ar
 
 _COMMON = textwrap.dedent(
     """
-    import json, os, signal, subprocess, sys, time
+    import json, os, sys
     from pathlib import Path
     state = Path(os.environ["FAKE_SLURM_DIR"])
     with (state / "calls.jsonl").open("a") as log:
@@ -58,6 +58,7 @@ _COMMON = textwrap.dedent(
 
 _FAKES = {
     "sbatch": """
+        import subprocess
         options = dict(a.split("=", 1) for a in sys.argv[1:-1] if a.startswith("--") and "=" in a)
         if os.environ.get("FAKE_SLURM_REJECT"):
             # FAKE_SLURM_REJECT_MESSAGE stands in for a site login banner
@@ -119,6 +120,7 @@ _FAKES = {
         print((state / f"{job}.state").read_text())
     """,
     "scancel": """
+        import signal
         job = sys.argv[-1]
         record(job, "CANCELLED by 501|0:15")
         pid = state / f"{job}.pid"
