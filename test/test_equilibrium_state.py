@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ast
 import copy
+import functools
 import importlib.util
 import json
 import math
@@ -409,27 +410,39 @@ def test_both_state_tables_declare_the_radius_of_every_field_or_radius_dependent
 # --- the VEST Tier A atlas as an equilibrium-state table -----------------------
 
 
-def _atlas_rows(ods, rows, *, quality="good"):
-    """The atlas base table the build script would write for these slices, failures included."""
+@pytest.fixture(scope="module")
+def _atlas_rows(vest_ods):
+    """Build the atlas base table the build script would write for these slices, failures included."""
     import pandas as pd
 
     beb = _atlas_base()
-    out = []
-    for row in rows:
-        try:
-            atlas = beb._row(ods, float(row["time_s"]))
-        except Exception as error:   # build_efit_base.main records a raising slice as failed
-            atlas = {"base_status": "failed", "base_reason": f"{type(error).__name__}: {error}"}
-        atlas.update(shot=39915, time_efit_s=float(row["time_s"]), efit_lineage="magnetics", efit_quality=quality)
-        out.append(atlas)
-    return pd.DataFrame(out)
+
+    @functools.cache   # a raising slice is not cached and is retried each time
+    def row_at(time):
+        return beb._row(vest_ods, time)
+
+    def build(rows, *, quality="good"):
+        out = []
+        for row in rows:
+            try:
+                raw = row_at(float(row["time_s"]))
+            except Exception as error:   # build_efit_base.main records a raising slice as failed
+                atlas = {"base_status": "failed", "base_reason": f"{type(error).__name__}: {error}"}
+            else:
+                # deepcopy: callers and the metadata below must not mutate the shared cached row
+                atlas = copy.deepcopy(raw)
+            atlas.update(shot=39915, time_efit_s=float(row["time_s"]), efit_lineage="magnetics", efit_quality=quality)
+            out.append(atlas)
+        return pd.DataFrame(out)
+
+    return build
 
 
-def test_the_atlas_table_reproduces_the_equilibrium_state_table(vest_ods, vest_rows):
+def test_the_atlas_table_reproduces_the_equilibrium_state_table(_atlas_rows, vest_rows):
     from vaft.omas import ATLAS_EXTRA_UNITS, atlas_state_table
 
     valid = [r for r in vest_rows if r["state_status"] == "valid"]
-    table = atlas_state_table(_atlas_rows(vest_ods, valid))
+    table = atlas_state_table(_atlas_rows(valid))
     assert table.attrs["units"] == {**EQUILIBRIUM_STATE_UNITS, **ATLAS_EXTRA_UNITS}
     assert table.attrs["conventions"] == equilibrium_state_table([]).attrs["conventions"]
     compared = 0
@@ -450,10 +463,10 @@ def test_the_atlas_table_reproduces_the_equilibrium_state_table(vest_ods, vest_r
     assert compared >= 5
 
 
-def test_the_atlas_table_reads_the_csv_the_build_script_writes(vest_ods, vest_rows, tmp_path):
+def test_the_atlas_table_reads_the_csv_the_build_script_writes(_atlas_rows, vest_rows, tmp_path):
     from vaft.omas import atlas_state_table
 
-    base = _atlas_rows(vest_ods, [r for r in vest_rows if r["state_status"] == "valid"][:3])
+    base = _atlas_rows([r for r in vest_rows if r["state_status"] == "valid"][:3])
     base.loc[2, ["base_status", "base_reason"]] = ["failed", "raised ValueError"]
     path = tmp_path / "efit_base.csv"
     base.to_csv(path, index=False)
@@ -464,12 +477,12 @@ def test_the_atlas_table_reads_the_csv_the_build_script_writes(vest_ods, vest_ro
         assert list(from_csv[name]) == pytest.approx(list(in_memory[name]), nan_ok=True), name
 
 
-def test_the_atlas_table_keeps_failed_rows_and_refuses_another_table(vest_ods, vest_rows):
+def test_the_atlas_table_keeps_failed_rows_and_refuses_another_table(_atlas_rows, vest_rows):
     import pandas as pd
 
     from vaft.omas import atlas_state_table
 
-    base = _atlas_rows(vest_ods, [r for r in vest_rows if r["state_status"] == "valid"][:2])
+    base = _atlas_rows([r for r in vest_rows if r["state_status"] == "valid"][:2])
     base.loc[1, ["base_status", "base_reason"]] = ["product_changed", "product sha256 differs"]
     table = atlas_state_table(base)
     assert list(table["state_status"]) == ["valid", "product_changed"]
