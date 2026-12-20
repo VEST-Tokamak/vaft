@@ -407,7 +407,7 @@
    ],
    "configuration_dependencies": [],
    "regression_tests": [
-    "test/test_resample_anti_alias.py",
+    "test/domains/process/signal_processing/test_resample_anti_alias.py",
     "test/test_resample_short_run_alias.py"
    ],
    "migration_status": "migrated",
