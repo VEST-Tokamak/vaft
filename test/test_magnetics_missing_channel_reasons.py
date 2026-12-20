@@ -71,7 +71,7 @@ def _fields(n_samples: int = N_SAMPLES) -> dict[str, dict]:
 
 
 def _write(path: Path, fields: dict[str, dict]) -> Path:
-    with gzip.open(path, "wt", encoding="utf-8") as handle:
+    with gzip.open(path, "wt", encoding="utf-8", compresslevel=1) as handle:
         json.dump({"shot": SHOT, "fields": fields}, handle)
     return path
 
