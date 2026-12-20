@@ -71,6 +71,22 @@ def test_every_row_has_the_required_fields(products):
     assert keys == sorted(keys) and len(keys) == len(set(keys))
 
 
+def test_class_reaches_nested_definitions_by_dotted_ancestry_only():
+    generator = _generator()
+    root = Path("/nonexistent-audit-root")
+    entry = generator._ModuleScan(root, root / "vaft" / "demo.py")
+    entry.defs["vaft.demo.C"] = 1
+    entry.classes.add("vaft.demo.C")
+    owned = generator._ModuleScan(root, root / "vaft" / "demo" / "C" / "nested.py")
+    owned.defs["vaft.demo.C.nested.leaf"] = 1
+    foreign = generator._ModuleScan(root, root / "vaft" / "demo" / "Case" / "nested.py")
+    foreign.defs["vaft.demo.Case.nested.leaf"] = 1
+    modules = [entry, owned, foreign]
+    defs, by_short = generator._definition_index(modules)
+    reached = generator._reachability(modules, defs, by_short, {"demo": ["vaft.demo"]})
+    assert reached["demo"] == {"vaft.demo.<module>", "vaft.demo.C", "vaft.demo.C.nested.leaf"}
+
+
 def _load(path: Path):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 

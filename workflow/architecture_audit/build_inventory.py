@@ -1133,10 +1133,17 @@ def _reachability(
             for target in _targets(callee, defs, by_short):
                 edges[scope].add(target)
     class_names = {q for m in modules for q in m.classes}
-    for qualified in class_names:
-        for child in list(defs):
-            if child.startswith(qualified + "."):
-                edges[qualified].add(child)
+    # Link each definition to every enclosing class. All proper dotted
+    # ancestors are walked (not just the direct parent), so a class still
+    # reaches a nested definition whose intermediate scope has no recorded
+    # definition of its own; exact dotted ancestors also avoid prefix
+    # collisions such as ``C`` matching ``Case``.
+    for child in defs:
+        ancestor = child.rpartition(".")[0]
+        while ancestor:
+            if ancestor in class_names:
+                edges[ancestor].add(child)
+            ancestor = ancestor.rpartition(".")[0]
     reached: dict[str, set[str]] = {}
     for pipeline, names in entries.items():
         seen: set[str] = set()
