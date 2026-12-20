@@ -230,21 +230,21 @@ def test_an_explicit_surface_needs_no_q_profile(eq):
     assert _outboard_width(topology) == pytest.approx(W, abs=1e-6)
 
 
-def test_o_and_x_points_sit_at_the_documented_phases(eq):
-    topology = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W))
-    sfl = topology.sfl_map
+def test_o_and_x_points_sit_at_the_documented_phases(eq, sfl):
+    topology = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W), sfl_map=sfl)
+    returned_sfl = topology.sfl_map
     assert topology.o_points.shape == (2, 2)
-    o_theta = np.sort(sfl.theta_star(*topology.o_points.T))
-    x_theta = np.sort(sfl.theta_star(*topology.x_points.T))
+    o_theta = np.sort(returned_sfl.theta_star(*topology.o_points.T))
+    x_theta = np.sort(returned_sfl.theta_star(*topology.x_points.T))
     np.testing.assert_allclose(o_theta, [0.0, np.pi], atol=2e-3)
     np.testing.assert_allclose(x_theta, [np.pi / 2, 3 * np.pi / 2], atol=2e-3)
     # The helical flux is -1 at an O-point and +1 at an X-point: on the
     # resonant surface x = 0, so Omega = -cos(xi) there.
-    r_s = float(sfl.outboard_radius(topology.psi_n_s))
+    r_s = float(returned_sfl.outboard_radius(topology.psi_n_s))
     for points, expected in ((topology.o_points, -1.0), (topology.x_points, 1.0)):
-        x = sfl.outboard_radius(sfl.psi_norm(*points.T)) - r_s
+        x = returned_sfl.outboard_radius(returned_sfl.psi_norm(*points.T)) - r_s
         np.testing.assert_allclose(x, 0.0, atol=1e-5)
-        xi = 2 * sfl.theta_star(*points.T)
+        xi = 2 * returned_sfl.theta_star(*points.T)
         np.testing.assert_allclose(8 * (x / W) ** 2 - np.cos(xi), expected, atol=1e-4)
     assert np.nanmin(topology.helical_flux) == pytest.approx(-1.0, abs=0.1)
     # The island region is where the two branches enclose it.
@@ -252,8 +252,8 @@ def test_o_and_x_points_sit_at_the_documented_phases(eq):
     assert not topology.inside_separatrix[~topology.inside_boundary].any()
 
 
-def test_phase_translates_the_island_without_resizing_it(eq):
-    base = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W))
+def test_phase_translates_the_island_without_resizing_it(eq, sfl):
+    base = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W), sfl_map=sfl)
     turned = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W, phase=np.pi / 2),
                                       sfl_map=base.sfl_map)
     o_theta = np.sort(base.sfl_map.theta_star(*turned.o_points.T))
@@ -372,8 +372,8 @@ def _profile(psi_n):
     return (1.0 - psi_n) ** 2
 
 
-def test_zero_amplitude_returns_the_axisymmetric_background(eq):
-    topology = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W))
+def test_zero_amplitude_returns_the_axisymmetric_background(eq, sfl):
+    topology = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W), sfl_map=sfl)
     eps, delta = island_emissivity(topology, profile=_profile, amplitude=0.0)
     assert np.all(delta == 0.0)
     inside = topology.inside_boundary
@@ -393,8 +393,8 @@ def test_full_flattening_takes_the_resonant_value_inside_the_island(eq):
     assert np.all(delta[inner] <= 0.0) and np.all(delta[outer] >= 0.0)
 
 
-def test_island_only_model_and_tabulated_profiles(eq):
-    topology = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W))
+def test_island_only_model_and_tabulated_profiles(eq, sfl):
+    topology = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W), sfl_map=sfl)
     eps, delta = island_emissivity(topology, model="island", amplitude=3.0)
     np.testing.assert_array_equal(eps, delta)
     assert np.nanmax(delta) == pytest.approx(3.0, rel=1e-3)
@@ -404,8 +404,8 @@ def test_island_only_model_and_tabulated_profiles(eq):
     np.testing.assert_allclose(tab, fun, atol=2e-5)
 
 
-def test_emissivity_rejects_bad_models(eq):
-    topology = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W))
+def test_emissivity_rejects_bad_models(eq, sfl):
+    topology = magnetic_island_topology(eq, MagneticIslandSpec(2, 1, W), sfl_map=sfl)
     with pytest.raises(ValueError, match="model"):
         island_emissivity(topology, profile=_profile, model="gaussian")
     with pytest.raises(ValueError, match="profile"):
