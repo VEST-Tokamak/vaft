@@ -325,3 +325,93 @@ def test_timings_option_end_to_end_is_opt_in_and_keeps_status(tmp_path):
 
     collect_rc, collected = run("collect", "--timings", extra=["--collect-only"])
     assert collect_rc == 0 and collected["timings"]["modules"] == {}
+
+
+def test_parameter_path_counts_only_exact_literal_labels():
+    observer = inventory.InventoryObserver()
+    selected = [
+        _item("t.py::test_p[data/a.txt]", "t.py", "test_p", params=True),
+        _item("t.py::test_p[data/m.txt]", "t.py", "test_p", params=True),
+        *(_item("t.py::test_p[data/r.txt]", "t.py", "test_p", params=True) for _ in range(2)),
+        _item("t.py::test_p[x[data/c.txt]]", "t.py", "test_p", params=True),  # custom bracket ID
+        _item("t.py::test_p[pre-data/s.txt]", "t.py", "test_p", params=True),  # suffix decoy
+        _item("t.py::test_n[data/n.txt]", "t.py", "test_n"),  # not parametrized
+    ]
+    deselected = [
+        _item("t.py::TestK::test_q[data/k.json]", "t.py::TestK", "test_q", params=True),
+        _item("u.py::test_u[data/m.txt]", "u.py", "test_u", params=True),
+    ]
+    observer.pytest_deselected(deselected)
+    observer.pytest_collection_finish(SimpleNamespace(items=selected))
+    before = inventory.render(inventory.build_report(observer, [], 0))
+    basis = {"informational": True, "basis": "literal pytest parameter ID"}
+
+    def section(path):
+        return inventory.parameter_path_section(observer, path)
+
+    assert section("data/k.json") == dict(
+        basis, path="data/k.json", selected=0, deselected=1, status="unique_label",
+        nodeid="t.py::TestK::test_q[data/k.json]",
+    )
+    assert section("data/a.txt")["nodeid"] == "t.py::test_p[data/a.txt]"
+    assert section("data/m.txt") == dict(basis, path="data/m.txt", selected=1, deselected=1, status="ambiguous")
+    assert section("data/r.txt") == dict(basis, path="data/r.txt", selected=2, deselected=0, status="ambiguous")
+    for path in ("data/c.txt", "data/s.txt", "data/n.txt", "data/missing.txt", "other/a.txt", "DATA/a.txt",
+                 "a/data/a.txt"):
+        assert section(path) == dict(basis, path=path, selected=0, deselected=0, status="unmatched"), path
+    for path in ("a.txt", "", "data/", "/data/a.txt", "data//a.txt", "./data/a.txt", "data/../data/a.txt",
+                 "data/..", "/home/someone/secret/data/a.txt", "data\\a.txt", "C:/data/a.txt",
+                 "C:\\data\\a.txt", "data/a b.txt", "data/a.txt\n", "data/\u00e4.txt", "x[data/c.txt]"):
+        assert section(path) == dict(basis, status="unsupported"), path
+    # Pure: the default report is unchanged by any lookup.
+    assert inventory.render(inventory.build_report(observer, [], 0)) == before
+    assert "parameter_path" not in json.loads(before)
+
+
+def test_parameter_path_option_end_to_end_is_opt_in_and_keeps_status(tmp_path):
+    (tmp_path / "test_one.py").write_text(
+        textwrap.dedent(
+            """
+            import pytest
+
+            @pytest.mark.parametrize("p", [1, 2], ids=["data/a.txt", "data/b.txt"])
+            def test_p(p):
+                pass
+
+            class TestK:
+                @pytest.mark.parametrize("p", [1], ids=["data/k.json"])
+                def test_q(self, p):
+                    pass
+
+            def test_bad():
+                assert False
+            """
+        ),
+        encoding="utf-8",
+    )
+    env = {k: v for k, v in os.environ.items() if k != "PYTEST_ADDOPTS"}
+    env["PYTEST_DISABLE_PLUGIN_AUTOLOAD"] = "1"
+    pytest_args = ["-q", "-p", "no:cacheprovider", "--rootdir", str(tmp_path), "-k", "not test_q", str(tmp_path)]
+
+    def run(name, *own, extra=()):
+        out = tmp_path / f"{name}.json"
+        args = [sys.executable, str(SCRIPT), "--output", str(out), *own, "--", *extra, *pytest_args]
+        result = subprocess.run(args, cwd=tmp_path, env=env, capture_output=True, text=True, timeout=120)
+        return result.returncode, out.read_text(encoding="utf-8")
+
+    plain_rc, plain = run("plain")
+    path_rc, enabled = run("path", "--parameter-path", "data/k.json")
+    assert plain_rc == path_rc == 1
+    report = json.loads(enabled)
+    assert report["exit_status"] == 1
+    assert report.pop("parameter_path") == {
+        "informational": True, "basis": "literal pytest parameter ID", "path": "data/k.json",
+        "selected": 0, "deselected": 1, "status": "unique_label", "nodeid": "test_one.py::TestK::test_q[data/k.json]",
+    }
+    assert inventory.render(report) == plain and "parameter_path" not in json.loads(plain)
+
+    collect_rc, collected = run("collect", "--parameter-path", "data/a.txt", extra=["--collect-only"])
+    collected = json.loads(collected)
+    assert collect_rc == 0 and collected["totals"]["executed"] == 0
+    assert collected["parameter_path"]["status"] == "unique_label"
+    assert (collected["parameter_path"]["selected"], collected["parameter_path"]["deselected"]) == (1, 0)
