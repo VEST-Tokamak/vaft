@@ -80,6 +80,25 @@ def test_unphysical_coefficients_are_refused(bad):
         pp.predator_prey_rhs(1.0, 1.0, **bad)
 
 
+@pytest.mark.parametrize("field", ["gamma_eff", "turbulence"])
+@pytest.mark.parametrize("strict, value, reason", [
+    pytest.param(True, np.inf, "finite", id="invariant-infinity"),
+    pytest.param(False, np.inf, "finite", id="rhs-infinity"),
+    pytest.param(True, -0.0, "positive", id="invariant-negative-zero"),
+    pytest.param(False, -np.finfo(float).smallest_subnormal, "non-negative", id="rhs-negative-subnormal"),
+])
+def test_predator_prey_scalar_domain(field, strict, value, reason):
+    inputs = dict(PARAMS, turbulence=1.0, zonal=1.0)
+    inputs[field] = np.array(value)
+    model = pp.predator_prey_invariant if strict else pp.predator_prey_rhs
+    with pytest.raises(ValueError, match=rf"^{field} must be (?:strictly )?{reason}\b"):
+        model(**inputs)
+
+
+def test_predator_prey_rhs_accepts_signed_zero():
+    assert pp.predator_prey_rhs(np.array(-0.0), np.array(0.0), **dict(PARAMS, gamma_eff=np.array(0.0))) == (0.0, 0.0)
+
+
 def test_strict_positivity_where_the_formula_needs_it():
     with pytest.raises(ValueError):
         pp.predator_prey_fixed_point(**dict(PARAMS, coupling_suppression=0.0))
