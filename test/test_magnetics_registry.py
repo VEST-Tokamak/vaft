@@ -25,6 +25,7 @@ import hashlib
 import json
 import math
 import re
+from copy import deepcopy
 from pathlib import Path
 
 import pytest
@@ -383,12 +384,19 @@ def test_the_static_manifest_records_the_registry_fingerprint():
 # ---------------------------------------------------------------------------
 
 
-def _variant(tmp_path, mutate):
-    content = yaml.safe_load(VEST_YAML.read_text(encoding="utf-8"))
-    mutate(content[0]["diagnostics"]["equilibrium_magnetics"])
-    path = tmp_path / "vest.yaml"
-    path.write_text(yaml.safe_dump(content, sort_keys=False), encoding="utf-8")
-    return str(path)
+@pytest.fixture(scope="module")
+def _variant():
+    baseline = yaml.safe_load(VEST_YAML.read_text(encoding="utf-8"))
+
+    def write(tmp_path, mutate):
+        # Mutate a private deep copy so no case can leak into the shared baseline.
+        content = deepcopy(baseline)
+        mutate(content[0]["diagnostics"]["equilibrium_magnetics"])
+        path = tmp_path / "vest.yaml"
+        path.write_text(yaml.safe_dump(content, sort_keys=False), encoding="utf-8")
+        return str(path)
+
+    return write
 
 
 def _records(block):
@@ -415,7 +423,7 @@ def _overrides(block):
         (lambda b: _records(b).insert(0, _records(b).pop(70)), "not its list position"),
     ],
 )
-def test_malformed_records_are_rejected(tmp_path, mutate, match):
+def test_malformed_records_are_rejected(tmp_path, mutate, match, _variant):
     path = _variant(tmp_path, mutate)
     with pytest.raises(VestConfigurationError, match=match):
         resolve_equilibrium_magnetics_sensors(info_file=path)
@@ -434,13 +442,13 @@ def test_malformed_records_are_rejected(tmp_path, mutate, match):
         (lambda b: _records(b)[35].update(aliases=[]), "neither its name"),
     ],
 )
-def test_malformed_wiring_is_rejected(tmp_path, mutate, match):
+def test_malformed_wiring_is_rejected(tmp_path, mutate, match, _variant):
     path = _variant(tmp_path, mutate)
     with pytest.raises(VestConfigurationError, match=match):
         resolve_equilibrium_magnetics_sensors(39437, info_file=path)
 
 
-def test_a_legacy_index_override_resolves_like_the_id_form(tmp_path):
+def test_a_legacy_index_override_resolves_like_the_id_form(tmp_path, _variant):
     def legacy(block):
         _overrides(block)[0] = {"index": 35, "r": 0.796, "z": 0.06, "field_code": 170, "calibration": 0.004539265}
         _overrides(block)[1] = {"index": 47, "r": 0.796, "z": -0.42, "field_code": 225, "calibration": -0.00452284}
