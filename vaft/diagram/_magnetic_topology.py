@@ -380,7 +380,10 @@ def _lobe_model(eq, guess, eps, m, n, phase, iterations, points) -> dict:
             Z = xp[1] + side * 2e-5 * v[1] * lam ** s
             seg = [np.stack([R, Z], -1)]
             for _ in range(iterations):
-                R, Z = fmap(R, Z, backward=backward)
+                # an escaped branch still needs one NaN segment per period, and a partly escaped
+                # vector keeps the full grid so its surviving points stay aligned with the seeds
+                if R.size == 0 or not (np.isnan(R).all() and np.isnan(Z).all()):
+                    R, Z = fmap(R, Z, backward=backward)
                 # rounded every period to 10 nm: the map is chaotic near the X-point (lambda ~ 8), and a
                 # last-bit difference between platforms must die in the rounding, not grow into the drawing
                 R, Z = np.round(R, 8), np.round(Z, 8)

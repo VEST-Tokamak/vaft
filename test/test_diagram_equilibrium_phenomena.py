@@ -357,6 +357,40 @@ def test_the_lobe_map_reads_psi_in_the_records_own_unit():
         mt.lobe_model_for(unknown)
 
 
+def test_lobe_map_preserves_partial_grids_and_pads_escaped_branches(monkeypatch):
+    """Partly escaped manifold vectors keep the full grid; fully escaped ones skip the map but keep their padding."""
+    from vaft.process.equilibrium import solovev_example
+
+    original = mt._FieldLineMap.__call__
+    calls = []
+
+    def fake(self, R, Z, backward=False):
+        if np.size(R) == 1:  # the fixed-point solver
+            return original(self, R, Z, backward=backward)
+        assert np.shape(R) == (3,) and np.shape(Z) == (3,)
+        assert not (np.isnan(R).all() and np.isnan(Z).all()), "an all-NaN grid reached the map"
+        R, Z = np.array(R, dtype=float), np.array(Z, dtype=float)
+        if np.isfinite(R).all() and np.isfinite(Z).all():
+            calls.append((backward, "live"))
+            R[[0, 2]] = np.inf  # the outer two leave the box, the middle stays where it is
+            return R, Z
+        assert np.isnan(R[[0, 2]]).all() and np.isnan(Z[[0, 2]]).all()
+        assert np.isfinite(R[1]) and np.isfinite(Z[1])
+        calls.append((backward, "mixed"))
+        return np.full(3, np.inf), np.full(3, np.inf)
+
+    monkeypatch.setattr(mt._FieldLineMap, "__call__", fake)
+    m = mt.lobe_model_for(solovev_example("single_null", a_parameter=0.0), points=3, iterations=4)
+    assert calls == [(False, "live"), (False, "mixed")] * 2 + [(True, "live"), (True, "mixed")] * 2
+    for name in ("unstable", "stable"):
+        assert len(m["manifolds"][name]) == 2
+        for branch in m["manifolds"][name]:
+            assert branch.shape == (15, 2)
+            assert np.isfinite(branch[:3]).all()
+            assert np.isnan(branch[[3, 5]]).all() and np.isfinite(branch[4]).all()
+            assert np.isnan(branch[6:]).all()
+
+
 def test_the_kink_model_label_prints_the_coefficient_the_drawing_uses():
     """A negative or complex sideband was printed as its modulus while the displacement used the signed/complex
     value, so the figure's equation disagreed with its drawing by a phase. Cold review 0.8.0 diagram-B F3."""
