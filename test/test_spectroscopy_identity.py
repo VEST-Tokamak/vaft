@@ -199,7 +199,7 @@ def _matched(term):
         ("C", ["CII_4267", "CIII_1909"]),
         ("Carbon", ["CII_4267", "CIII_1909"]),
         ("O", ["OI_7770", "OII_3726", "OV_629"]),
-        ("H_alpha", ["H-alpha_6563"]),
+        ("H_beta", ["H-beta_4861"]),
         ("H", ["H-alpha_6563", "H-beta_4861", "H-gamma_4340"]),
     ],
 )
