@@ -624,7 +624,7 @@ input, exercise the behaviour and assert the result. Keep fixtures local when
 only one module needs them. Classes can group examples that share a subject.
 Section labels are optional.
 
-- In `test/test_resample_anti_alias.py`, plain interpolation of a 40 kHz tone
+- In `test/domains/process/signal_processing/test_resample_anti_alias.py`, plain interpolation of a 40 kHz tone
   onto a 25 kHz grid produces a 10 kHz alias. If that positive control fails,
   check the input and measurement before interpreting the filter result.
   In `test_resample_to_time_rejects_the_same_tone`, the amplitude at 10 kHz
