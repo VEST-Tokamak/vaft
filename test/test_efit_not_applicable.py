@@ -244,17 +244,30 @@ def _error():
 def test_a_wrong_sign_pickup_swing_is_not_a_missed_discharge():
     """48932-48937: -12 to -22 kA of PF pickup ahead of a +5 kA pulse.  The
     swing is current in the wrong direction, not a discharge the window missed."""
+    t, inputs = grid(), []
 
-    def ip(t):
-        y = current(t, onset=0.3104, offset=0.3267, peak=5e3)
+    def with_pickup(y):
         swing = (t >= 0.3010) & (t < 0.3060)
         y[swing] -= 20e3 * np.sin(np.pi * (t[swing] - 0.3010) / 0.005)
+        inputs.append(y.copy())
         return y
 
-    ods = _class_shot(ip)
+    def averaged(y):  # independent ±0.5 ms closed-interval box average at each sample
+        return np.array([np.mean(y[(t >= c - 0.0005) & (t <= c + 0.0005)]) for c in t])
+
+    ods = _class_shot(lambda t: with_pickup(current(t, onset=0.3104, offset=0.3267, peak=5e3)))
+    box = averaged(inputs[-1])
+    peak = float(np.max(box))
+    assert float(np.min(box)) < -15e3 and 0.0 < peak < 15e3
     reason = CONSTRAINTS._efit_not_applicable(ods, _error())
     assert reason is not None and "in the discharge direction" in reason
-    assert reason.startswith("peak |Ip| 5.")
+    assert reason.startswith(f"peak |Ip| {peak / 1e3:.1f} kA ")
+
+    # fixed anchor: a noise-free flat +5 kA pulse under the same pickup, no RNG draws
+    flat = with_pickup(np.where((t >= 0.3104) & (t <= 0.3267), 5e3, 0.0))
+    reason = CONSTRAINTS._efit_not_applicable(_class_shot(lambda _: flat), _error())
+    assert reason is not None and "in the discharge direction" in reason
+    assert reason.startswith("peak |Ip| 5.0 kA ")
 
 
 def test_single_sample_ringing_is_judged_on_the_box_averaged_current():
