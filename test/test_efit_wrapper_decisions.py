@@ -85,12 +85,17 @@ def test_trailing_probes_get_no_decision_and_a_condemned_loop_is_rejected():
     assert not any(REASON_MANUAL_LIST in reason for d in decisions.entries.values() for reason in d.reasons)
 
 
-def test_the_wrapper_has_no_manual_list_argument():
-    import argparse
-
-    source = SCRIPT.read_text(encoding="utf-8")
-    assert '"--broken"' not in source and "manual_rejections" not in source
-    assert "--detect-broken" in source
+def test_the_wrapper_has_no_manual_list_argument(monkeypatch, capsys):
+    monkeypatch.setenv("COLUMNS", "100")
+    monkeypatch.setenv("NO_COLOR", "1")
+    monkeypatch.delenv("FORCE_COLOR", raising=False)
+    monkeypatch.setattr("sys.argv", [str(SCRIPT), "--help"])
+    with pytest.raises(SystemExit) as exit_info:
+        MODULE.main()
+    assert exit_info.value.code == 0
+    options = capsys.readouterr().out.replace(",", " ").split()
+    assert "--detect-broken" in options
+    assert "--broken" not in options
 
 
 def test_the_recovery_backend_follows_the_fit_option():
