@@ -276,6 +276,28 @@ def test_moment_patterns_beat_the_same_number_of_slowest_modes_for_a_slow_drive(
     assert err(I_m) < err(I_t)
 
 
+def test_step_dissipation_errors_use_the_steps_own_full_solution(system):
+    """A uniform selection keeps the same basis whatever the scoring drive,
+    so the step row of a shot-and-step study must score exactly like a
+    study whose only drive is that step waveform: each reduced solve is
+    measured against the full solve of its own drive."""
+    from vaft.validation import wall_reduction as wr
+
+    R, M, L, basis, time, drive = system
+    mapping = {"R_mat": R, "M_mat": M, "L_mat": L, "basis": basis,
+               "time": time, "drive": drive, "n_coils": drive.shape[1]}
+    options = dict(rules=("uniform",), orders=(3,), dt_sub=5e-3)
+    (step,) = [row for row in wr.order_convergence(mapping, drives=("shot", "step"), **options)
+               if row["drive"] == "step" and row["rule"] != "full"]
+    alone_mapping = dict(mapping, drive=wr.drive_set(mapping, ("step",))["step"])
+    (alone,) = [row for row in wr.order_convergence(alone_mapping, drives=("shot",), **options)
+                if row["rule"] != "full"]
+    assert np.isfinite(step["current_dissipation"]) and step["current_dissipation"] > 0.0
+    assert step["current_dissipation"] == alone["current_dissipation"]
+    assert set(step["current_by_segment"]) == {"A", "B", "C"}
+    assert step["current_by_segment"] == alone["current_by_segment"]
+
+
 # --- finding plasma-free shots ---------------------------------------------
 
 def test_shots_are_classified_by_plasma_and_coil_peaks_with_evidence():
