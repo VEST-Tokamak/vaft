@@ -39,12 +39,24 @@ session overhead outside those phases and wall clock are excluded, so it is
 empty under ``--collect-only``. Plugin hooks that run inside a phase are part of
 that phase's duration. ``--base`` delta does not compare timings.
 Informational only: no threshold or gate.
+
+Parameter path (one optional ``--parameter-path REL/PATH`` before ``--``; off
+by default): adds an informational ``parameter_path`` section counting selected
+and deselected parametrized items whose whole node ID equals their
+class-qualified function plus ``[REL/PATH]``. Only slash-separated relative
+paths of two or more ``[A-Za-z0-9._-]`` components (no ``.``/``..``) are
+supported; others report ``unsupported`` without echoing the input. No path
+resolution, case folding or filesystem read. One occurrence is
+``unique_label`` (with its node ID), none ``unmatched``, more ``ambiguous``. A
+literal ID label cannot establish that a file exists, was read, is owned or is
+sufficiently tested, and this is not a selection argument.
 """
 
 from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from collections import Counter
 from numbers import Real
@@ -187,6 +199,26 @@ def timings_section(observer):
     }
 
 
+def parameter_path_section(observer, path):
+    """Count exact pytest ID labels only; they do not establish file access or coverage."""
+    result = {"informational": True, "basis": "literal pytest parameter ID"}
+    parts = path.split("/")
+    if len(parts) < 2 or any(part in (".", "..") or not re.fullmatch(r"[A-Za-z0-9._-]+", part) for part in parts):
+        return dict(result, status="unsupported")
+    result["path"] = path
+    hits = []
+    for group in ("selected", "deselected"):
+        matches = [
+            rec["nodeid"] for rec in getattr(observer, group)
+            if rec["parametrized"] and rec["nodeid"] == f"{rec['function']}[{path}]"
+        ]
+        result[group] = len(matches)
+        hits.extend(matches)
+    if len(hits) == 1:
+        return dict(result, status="unique_label", nodeid=hits[0])
+    return dict(result, status="ambiguous" if hits else "unmatched")
+
+
 def build_report(observer, pytest_args, exit_status, top=20):
     selected, deselected = observer.selected, observer.deselected
     population = selected + deselected
@@ -326,6 +358,11 @@ def main(argv=None):
         "--timings", action="store_true",
         help="add informational per-module setup/call/teardown durations (excludes collection)",
     )
+    parser.add_argument(
+        "--parameter-path", metavar="REL/PATH",
+        help="report informational counts of parametrized items whose literal pytest ID label is "
+        "REL/PATH; cannot show a file exists, was read, is owned or is covered; not a selector",
+    )
     options = parser.parse_args(own)
 
     if str(REPO_ROOT) not in sys.path:
@@ -336,6 +373,8 @@ def main(argv=None):
     report = build_report(observer, pytest_args, exit_status, top=options.top)
     if options.timings:
         report["timings"] = timings_section(observer)
+    if options.parameter_path is not None:
+        report["parameter_path"] = parameter_path_section(observer, options.parameter_path)
     if options.base:
         report["delta"] = load_delta(report, options.base)
 

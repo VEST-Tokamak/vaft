@@ -1915,21 +1915,6 @@ def test_nubeam_uninstall_never_touches_the_source_itself():
         )
 
 
-def test_nubeam_uninstall_is_valid_shell():
-    bash = _usable_bash()
-    if bash is None:
-        pytest.skip("no usable POSIX bash on this machine")
-    completed = subprocess.run(
-        [bash, "-n", str(NUBEAM_DIR / "uninstall.sh")],
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=120,
-    )
-    assert completed.returncode == 0, completed.stderr
-
-
 @pytest.mark.parametrize("name", NUBEAM_POSIX_SCRIPTS)
 def test_nubeam_posix_recipe_is_valid_shell(name):
     bash = _usable_bash()
