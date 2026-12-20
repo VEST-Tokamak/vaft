@@ -58,6 +58,8 @@ References
 
 from __future__ import annotations
 
+import math
+
 import numpy as np
 
 __all__ = [
@@ -89,6 +91,10 @@ def _out(value):
 
 def _rate(value, name, *, strict: bool):
     array = np.asarray(value, dtype=float)
+    if array.ndim == 0:
+        scalar = float(array)
+        if math.isfinite(scalar) and (scalar > 0 if strict else scalar >= 0):
+            return array
     if not np.all(np.isfinite(array)):
         raise ValueError(f"{name} must be finite")
     if np.any(array < 0.0) or (strict and np.any(array == 0.0)):
@@ -99,6 +105,10 @@ def _rate(value, name, *, strict: bool):
 
 def _intensity(value, name, *, strict: bool):
     array = np.asarray(value, dtype=float)
+    if array.ndim == 0:
+        scalar = float(array)
+        if math.isfinite(scalar) and (scalar > 0 if strict else scalar >= 0):
+            return array
     if not np.all(np.isfinite(array)):
         raise ValueError(f"{name} must be finite")
     if strict and np.any(array <= 0.0):
