@@ -106,6 +106,7 @@ def test_batch_leaves_the_callers_environment_alone():
 def test_batch_reports_the_config_dir_it_exports_when_the_default_is_unwritable(monkeypatch, tmp_path):
     import matplotlib
     import tempfile
+    from unittest.mock import patch
 
     fallback = os.path.join(tempfile.gettempdir(), "matplotlib-vaft-test")
     monkeypatch.delenv("MPLBACKEND", raising=False)
@@ -114,13 +115,17 @@ def test_batch_reports_the_config_dir_it_exports_when_the_default_is_unwritable(
     monkeypatch.setattr(_setup, "_chosen_backend", lambda: None)
     monkeypatch.setattr(_setup, "_use_agg", lambda: None)
     monkeypatch.setattr(matplotlib, "get_configdir", lambda: fallback)
-    result = setup("batch")
-    assert os.environ["MPLCONFIGDIR"] == fallback
-    assert dict(result.details)["MPLCONFIGDIR"] == fallback
-    assert any("not writable" in reason for reason in result.reasons)
-    assert "MPLCONFIGDIR" in str(result)
+    # setup() exports the fallback itself; removing it via monkeypatch.delenv would
+    # record that temporary path and restore it at teardown, leaking it into later
+    # tests. patch.dict restores the environment snapshot taken before setup() runs.
+    with patch.dict(os.environ):
+        result = setup("batch")
+        assert os.environ["MPLCONFIGDIR"] == fallback
+        assert dict(result.details)["MPLCONFIGDIR"] == fallback
+        assert any("not writable" in reason for reason in result.reasons)
+        assert "MPLCONFIGDIR" in str(result)
+    assert "MPLCONFIGDIR" not in os.environ
     # A writable default is never overridden: nothing is exported or reported.
-    monkeypatch.delenv("MPLCONFIGDIR")
     monkeypatch.setattr(matplotlib, "get_configdir", lambda: str(tmp_path / ".matplotlib"))
     result = setup("batch")
     assert "MPLCONFIGDIR" not in os.environ and result.details == ()
