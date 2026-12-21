@@ -1,6 +1,7 @@
 """One physical coordinate across static scenes, lazy frames and quantitative views."""
 
 import json
+from copy import deepcopy
 from dataclasses import replace
 
 import matplotlib
@@ -26,6 +27,40 @@ from vaft.process.particle import particle_motion_case
 @pytest.fixture(scope="module")
 def experiment():
     return particle_motion_case("exb_drift", duration=10, dt=0.05)
+
+
+@pytest.fixture(scope="module")
+def default_case():
+    """Lazy ``particle_motion_case(case)`` that solves each long default case once.
+
+    The trail and timebase tests both need the same default tokamak_trapped and
+    symmetry_breaking runs, the slowest solves in this module, so their setup
+    belongs together; each case is solved on first request only. Arrays are
+    read-only, but metadata mappings are not guaranteed to be, so every request
+    gets a detached comparison with deep-copied metadata so one test cannot
+    leak edits into another.
+    """
+    solved = {}
+
+    def get(case):
+        if case not in ("tokamak_trapped", "symmetry_breaking"):
+            return particle_motion_case(case)
+        if case not in solved:
+            solved[case] = particle_motion_case(case)
+        comparison = solved[case]
+        return replace(
+            comparison,
+            full=replace(
+                comparison.full, metadata=deepcopy(dict(comparison.full.metadata))
+            ),
+            guiding_center=replace(
+                comparison.guiding_center,
+                metadata=deepcopy(dict(comparison.guiding_center.metadata)),
+            ),
+            metadata=deepcopy(dict(comparison.metadata)),
+        )
+
+    return get
 
 
 @pytest.mark.parametrize(
@@ -218,12 +253,12 @@ def _gyrations(velocity):
 
 
 @pytest.mark.parametrize("case", ["tokamak_trapped", "symmetry_breaking"])
-def test_long_full_orbit_trails_resolve_the_gyration(case):
+def test_long_full_orbit_trails_resolve_the_gyration(case, default_case):
     """A fixed 1200-point grid drew ~3 points per turn on these ~400-gyration
     orbits, so the trail zigzagged by ~0.5 rho."""
     from vaft.diagram._particle_states import _trail
 
-    full = particle_motion_case(case).full
+    full = default_case(case).full
     trail = _trail(full, full.time[-1])
     assert len(trail) / _gyrations(full.velocity) >= 20
 
@@ -256,10 +291,10 @@ def test_equation_rows_stay_single_height():
 @pytest.mark.parametrize(
     "case", ["gyration", "grad_b_drift", "magnetic_mirror", "tokamak_trapped", "symmetry_breaking"]
 )
-def test_fixed_step_timebase_is_stored_as_its_exact_recurrence(case):
+def test_fixed_step_timebase_is_stored_as_its_exact_recurrence(case, default_case):
     """Lossless only: the compact form is accepted when it replays the Boris
     timestamps bit for bit (t0 + i*dt does not; the integrator accumulates)."""
-    experiment = particle_motion_case(case)
+    experiment = default_case(case)
     record = json.loads(json.dumps(particle_provenance_record(experiment)))
     stored = record["native_full_time_s"]
     assert isinstance(stored, dict) and stored["rule"] == "accumulate"
