@@ -353,7 +353,11 @@ def test_a_run_with_no_transport_product_writes_nothing(tmp_path, ods):
 
 
 def test_a_single_surface_run_maps_to_a_one_point_profile(ods):
-    """N_RADIAL defaults to 1, and a one-point profile is honest, not an error."""
+    """N_RADIAL defaults to 1, and a one-point profile is honest, not an error.
+
+    With no existing grid to honour in the empty slice, one surface is a
+    legitimate one-point profile.
+    """
     single = collect_neo_outputs(SINGLE_RUN)
     report = core_profiles_from_neo(ods, single, time=0.3)
     assert report["written"] == ["j_bootstrap"]
@@ -860,11 +864,3 @@ def test_a_run_that_reaches_no_grid_point_is_not_reported_as_written():
     assert report["written"] == []
     assert any("entirely" in reason for reason in report["skipped"])
     assert "core_profiles.profiles_1d.0.j_bootstrap" not in ods
-
-
-def test_a_single_surface_run_still_maps_into_an_empty_slice(ods, native):
-    """With no grid to honour, one surface is a legitimate one-point profile."""
-    single = collect_neo_outputs(SINGLE_RUN)
-    report = core_profiles_from_neo(ods, single, time=0.3)
-    assert report["written"] == ["j_bootstrap"]
-    assert np.asarray(ods["core_profiles.profiles_1d.0.j_bootstrap"]).size == 1
