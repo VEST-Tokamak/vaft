@@ -161,6 +161,31 @@ def test_flux_is_logarithmic_for_the_ring_and_finite_for_the_core():
     assert m["core_psi"][0] == pytest.approx(np.log(8 * r / a) - 1.5, rel=1e-3)
 
 
+@pytest.mark.parametrize("samples", [32, 5])
+def test_filament_lattice_weights_match_per_offset_containment(samples):
+    from matplotlib.path import Path
+
+    from vaft.process.equilibrium import fractional_cell_weights_from_boundary
+
+    r = np.array([0.12, 0.24, 0.37, 0.55, 0.76])
+    z = np.array([-0.36, -0.11, 0.08, 0.33])
+    boundary = np.array([[0.18, -0.20], [0.57, -0.27], [0.66, 0.09], [0.35, 0.28], [0.18, -0.20]])
+    path = Path(boundary)
+    rm, zm = np.meshgrid(r, z, indexing="ij")
+    dr, dz = np.gradient(r)[:, None], np.gradient(z)[None, :]
+    offsets = (np.arange(samples) + 0.5) / samples - 0.5
+    counts = np.zeros(rm.shape, dtype=int)
+    for radial in offsets:
+        for vertical in offsets:
+            points = np.column_stack(((rm + radial * dr).ravel(), (zm + vertical * dz).ravel()))
+            counts += path.contains_points(points, radius=1e-14).reshape(rm.shape)
+
+    expected = counts / (samples * samples)
+    assert np.any((expected > 0) & (expected < 1))
+    actual = fractional_cell_weights_from_boundary(r, z, *boundary.T, samples_per_axis=samples)
+    np.testing.assert_array_equal(actual, expected)
+
+
 def test_binary_lattice_total_current_changes_with_phase_fractional_does_not():
     totals = {frac: [cf._lattice_core(cf._H_COARSE * cf._CORE_A, ph, frac)[2].sum() for ph in (0.0, 0.3, 0.6)]
               for frac in (False, True)}
