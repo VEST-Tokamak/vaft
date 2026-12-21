@@ -57,11 +57,16 @@ def test_the_s_alpha_plane_names_its_model(inputs):
                               axis_rz=axis_rz)
     fig, ax = local_mhd_criteria_s_alpha(profile)
     assert any("s–α circular, first stability" == t.get_text() for t in ax.get_legend().get_texts())
+    (first,) = [line for line in ax.get_lines() if line.get_label() == "s–α circular, first stability"]
+    y = np.asarray(first.get_ydata(), dtype=float)
+    finite = y[np.isfinite(y)]  # inapplicable points are NaN
+    assert finite.size > 0
+    assert np.all(finite > 0)
     assert not ax.patches  # no shaded "unstable" region beyond the model's boundary
     plt.close(fig)
 
 
-def test_the_curvature_maps_are_centred_diverging_fields(inputs):
+def test_the_curvature_maps_are_centred_diverging_fields(inputs, monkeypatch):
     from matplotlib.colors import TwoSlopeNorm
 
     from vaft.process.local_mhd_criteria import curvature_map
@@ -79,7 +84,19 @@ def test_the_curvature_maps_are_centred_diverging_fields(inputs):
     # pass silently, and kappa_g must be negative above the midplane, positive below
     # (canonical orientation), where the drawn field puts it.
     crop = {k: (v[:, 20:-7] if np.ndim(v) == 2 else v) for k, v in maps.items()}
-    fig, axis = local_mhd_criteria_field_curvature(crop, quantity="kappa_g")
+    real_contourf = matplotlib.axes.Axes.contourf
+    captured = []
+
+    def recording_contourf(self, *args, **kwargs):
+        field = args[2] if len(args) >= 3 else args[0]
+        captured.append(np.array(field, dtype=float, copy=True))
+        return real_contourf(self, *args, **kwargs)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(matplotlib.axes.Axes, "contourf", recording_contourf)
+        fig, axis = local_mhd_criteria_field_curvature(crop, quantity="kappa_g")
+    assert len(captured) == 1
+    np.testing.assert_array_equal(captured[0], crop["kappa_g"].T)
     drawn = axis.collections[0]
     z = crop["Z"][0, :]
     values = crop["kappa_g"].T
