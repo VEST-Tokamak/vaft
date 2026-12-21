@@ -96,15 +96,16 @@ def test_the_s_alpha_region_labels_sit_in_their_regions(s_max, alpha_max):
     chart = vaft.diagram.s_alpha_ballooning(s_max=s_max, alpha_max=alpha_max).model
     labels = chart.labels
     assert "first" in labels
-    for name, (a, s) in labels.items():
+    # each label's boundaries depend only on its own shear, so one vector call covers them all
+    first, second = s_alpha_marginal_alpha(np.array([s for _, s in labels.values()]))
+    for i, (name, (a, s)) in enumerate(labels.items()):
         assert 0 < a < alpha_max and 0 < s < s_max, name
-        first, second = s_alpha_marginal_alpha(s)
         if name == "first":
-            assert s_alpha_ballooning_stable(s, a) and a < first
+            assert s_alpha_ballooning_stable(s, a) and a < first[i]
         elif name == "unstable":
             assert not s_alpha_ballooning_stable(s, a)
         else:
-            assert s_alpha_ballooning_stable(s, a) and a > second
+            assert s_alpha_ballooning_stable(s, a) and a > second[i]
 
 
 # --- Hugill and Troyon -------------------------------------------------------------
