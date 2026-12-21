@@ -328,6 +328,34 @@ def test_an_omitted_source_response_is_the_whole_dissipation_error(index, expect
     assert row["current_by_segment"] == expected
 
 
+def test_an_omitted_source_response_is_the_whole_observation_error_for_each_drive():
+    """Only the omitted fast loop is driven and observed, so the reduced
+    response is zero and each observation error equals its own full signal
+    in magnitude. Each drive must therefore normalize to exactly one, even
+    though the ramp and step drives give different full responses."""
+    from vaft.validation import wall_reduction as wr
+
+    R = np.diag([1 / 64, 1 / 16])
+    M = np.eye(2) / 1024
+    L = np.array([[0.0], [1 / 2048]])
+    basis = build_wall_mode_basis(R, M, [("A", np.array([0, 1]))])
+    time = np.arange(21) / 100.0
+    drive = np.linspace(0.0, 1.0, 21)[:, None]
+    mapping = {"R_mat": R, "M_mat": M, "L_mat": L, "basis": basis,
+               "time": time, "drive": drive, "n_coils": 1}
+    keys = ("probe", "flux_loop", "boundary_b", "boundary_psi", "grid_psi")
+    observation = {key: np.array([[0.0, float(i)]]) for i, key in enumerate(keys, 1)}
+    rows = [row for row in wr.order_convergence(mapping, rules=("uniform",), orders=(1,),
+                                                 drives=("shot", "step"), observation=observation,
+                                                 dt_sub=0.005)
+            if row["rule"] != "full"]
+    assert [row["drive"] for row in rows] == ["shot", "step"]
+    for row in rows:
+        assert row["M_repr"] == (1,), row["drive"]
+        for key in keys + ("probe_peak",):
+            assert row[key] == 1.0, (row["drive"], key)
+
+
 # --- finding plasma-free shots ---------------------------------------------
 
 def test_shots_are_classified_by_plasma_and_coil_peaks_with_evidence():
