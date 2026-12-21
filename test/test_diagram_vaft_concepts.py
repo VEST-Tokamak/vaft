@@ -51,6 +51,12 @@ def test_the_drawn_edges_are_the_model_edges(name, diagram):
     recorded = sorted(f"{a}->{b}" for a, b, _ in diagram.model.get("edges", ()))
     assert drawn == recorded  # each edge drawn exactly once
     assert {kind for *_, kind in diagram.model.get("edges", ())} <= set(vc.EDGE_KINDS)
+    for a, b, kind in diagram.model.get("edges", ()):
+        if kind == "both":
+            items = diagram.scene.role(f"edge:{a}->{b}")
+            assert len(items) == 1, f"{name}: {a}->{b} drawn {len(items)} times"
+            (item,) = items
+            assert isinstance(item, Arrow) and item.both, f"{name}: {a}->{b} is not a two-headed arrow"
 
 
 @pytest.mark.parametrize("name, diagram", list(_all_variants()))
@@ -425,8 +431,7 @@ def test_boundary_models_split_modelling_and_drop_data_driven():
                                                      boundary_models=True)
     assert d.model["activities"] == ("experiment", "theory", "fixed_boundary", "free_boundary")
     assert d.model["routes"]["free_boundary"] == "TokaMaker, TES"
-    assert {("fixed_boundary", "hub", "both"), ("free_boundary", "hub", "both")} <= set(d.model["edges"]) or \
-        len(d.model["edges"]) == 4
+    assert {("fixed_boundary", "hub", "both"), ("free_boundary", "hub", "both")} <= set(d.model["edges"])
     with pytest.raises(ValueError, match="boundary_models"):
         vaft.diagram.integrated_scientific_framework(frame=False, analysis=False, boundary_models=True)
     with pytest.raises(ValueError, match="references"):

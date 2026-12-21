@@ -70,6 +70,12 @@ def test_the_drawn_edges_are_the_model_edges(name, diagram):
     recorded = sorted(f"{a}->{b}" for a, b, _ in diagram.model["edges"])
     assert drawn == recorded  # each edge drawn exactly once
     assert {kind for *_, kind in diagram.model["edges"]} <= set(vc.EDGE_KINDS)
+    for a, b, kind in diagram.model["edges"]:
+        if kind == "both":
+            items = diagram.scene.role(f"edge:{a}->{b}")
+            assert len(items) == 1, f"{name}: {a}->{b} drawn {len(items)} times"
+            (item,) = items
+            assert isinstance(item, Arrow) and item.both, f"{name}: {a}->{b} is not a two-headed arrow"
 
 
 @pytest.mark.parametrize("name, diagram", VARIANTS)
