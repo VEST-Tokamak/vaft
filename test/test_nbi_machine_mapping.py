@@ -40,7 +40,13 @@ def test_tangency_radius_is_a_magnitude(ods):
 
 
 def test_the_injection_sense_is_kept_not_discarded(ods):
-    """Taking the magnitude is only correct because the sense goes here."""
+    """Taking the magnitude is only correct because the sense goes here.
+
+    NUBEAM signs the tangency radius; IMAS stores a positive magnitude, so the
+    sign must survive as the direction.  The port independently agrees: 2
+    o'clock to 7 o'clock is clockwise from above, which is negative phi.  If
+    placing the source at its port ever flips this, one fact has been misread.
+    """
     assert ods[f"{GROUP}.direction"] == -1
 
 
@@ -125,16 +131,6 @@ def test_a_source_that_cannot_be_placed_is_reported_not_put_at_the_port(monkeypa
     report = nbi(out)
     assert not any(key.endswith(("position.phi", "position.r")) for key in out.flat())
     assert "position.r and position.phi" in " ".join(report["absent"])
-
-
-def test_the_beam_still_runs_in_the_negative_toroidal_direction(ods):
-    """The port and the NUBEAM-derived direction are independent and agree.
-
-    2 o'clock to 7 o'clock is toward increasing clock number, which is
-    clockwise from above, which is negative phi.  If placing the source at its
-    port ever flips this, one of the two facts has been misread.
-    """
-    assert ods[f"{GROUP}.direction"] == -1
 
 
 # --------------------------------------------------------------------------
