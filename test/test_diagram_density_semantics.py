@@ -100,7 +100,7 @@ def test_negative_validity_rejects_and_a_channel_outside_the_boundary_is_flagged
 
 
 def test_error_bars_span_two_sigma_on_the_density_axis(figure):
-    from vaft.diagram._density_semantics import _PLOT_DY, _Y_RANGE
+    from vaft.diagram._density_semantics import _PLOT_DY, _PLOT_X, _Y_RANGE
 
     T = figure.model.thomson
     cm_per_unit = (_PLOT_DY[1] - _PLOT_DY[0]) / (_Y_RANGE[1] - _Y_RANGE[0])
@@ -108,6 +108,11 @@ def test_error_bars_span_two_sigma_on_the_density_axis(figure):
     lengths = sorted(abs(b.points[1][1] - b.points[0][1]) for b in bars)
     expected = sorted(2 * T.sigma[T.usable] / 1e18 * cm_per_unit)
     np.testing.assert_allclose(lengths, expected, atol=1e-9)
+    # each bar's span belongs to the channel drawn at its own psi_N position
+    pairs = sorted((b.points[0][0], abs(b.points[1][1] - b.points[0][1])) for b in bars)
+    x = _PLOT_X[0] + T.psi_norm[T.usable] * (_PLOT_X[1] - _PLOT_X[0])
+    span = 2 * T.sigma[T.usable] / 1e18 * cm_per_unit
+    np.testing.assert_allclose(pairs, sorted(zip(x, span)), atol=1e-9)
 
 
 def test_rho_tor_norm_is_the_equilibrium_table_not_sqrt_psi_n(figure):
@@ -165,7 +170,7 @@ def test_the_map_is_masked_outside_the_boundary_and_never_negative(figure):
 
 
 def test_an_off_midplane_channel_is_omitted_from_the_cut_not_relabelled(sample):
-    from vaft.diagram._density_semantics import _scene
+    from vaft.diagram._density_semantics import _MARKER_R, _PLOT_X, _R_RANGE, _scene
 
     ods = copy.deepcopy(sample)
     ods["thomson_scattering.channel.3.position.z"] = 0.10
@@ -174,6 +179,12 @@ def test_an_off_midplane_channel_is_omitted_from_the_cut_not_relabelled(sample):
     scene = _scene(m)
     assert len(scene.role("ts:mid")) == 4
     assert len(scene.role("ts:psi")) == 5
+    # the four drawn markers sit at the raw radii of channels 0, 1, 2 and 4, not at channel 3's
+    centres = sorted(np.mean([p[0] for p in dot.points]) for dot in scene.role("ts:mid"))
+    raw_r = np.array([float(ods[f"thomson_scattering.channel.{i}.position.r"]) for i in (0, 1, 2, 4)])
+    expected = sorted(_PLOT_X[0] + (raw_r - _R_RANGE[0]) / (_R_RANGE[1] - _R_RANGE[0])
+                      * (_PLOT_X[1] - _PLOT_X[0]))
+    np.testing.assert_allclose(centres, expected, atol=_MARKER_R * 1e-3)
 
 
 def test_the_midplane_points_sit_at_their_physical_r(figure):
@@ -306,11 +317,17 @@ def test_every_panel_uses_the_equilibrium_slice_at_the_requested_time(sample):
     ods["equilibrium.vacuum_toroidal_field.b0"] = np.repeat(ods["equilibrium.vacuum_toroidal_field.b0"][0], 2)
     shifted = "equilibrium.time_slice.0.profiles_2d.0.psi"
     ods[shifted] = np.asarray(ods[shifted]) + 0.002   # the decoy slice is visibly different
+    decoy_rho = "equilibrium.time_slice.0.profiles_1d.rho_tor_norm"
+    y = np.asarray(ods[decoy_rho])
+    ods[decoy_rho] = y + 0.025 * y * (1 - y)          # monotone, endpoints unchanged, table differs
     m = _model(ods, time=0.3003, refine=1)
     assert m.metadata["equilibrium_slice"] == 1
     reference = _model(sample, refine=1)
     usable = reference.thomson.usable
     np.testing.assert_allclose(m.thomson.psi_norm[usable], reference.thomson.psi_norm[usable], atol=1e-12)
+    for name in ("grid_r", "grid_z", "map_n_e", "midplane_n_e", "table_psi_norm", "table_rho_tor_norm"):
+        np.testing.assert_array_equal(getattr(m, name), getattr(reference, name))
+    np.testing.assert_array_equal(m.thomson.rho_tor_norm, reference.thomson.rho_tor_norm)
 
 
 def test_a_grid_psi_in_another_convention_falls_back_to_rho(sample):
