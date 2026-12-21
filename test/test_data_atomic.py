@@ -91,16 +91,22 @@ def test_nothing_in_vaft_or_its_tests_imports_the_old_module():
     package = Path(vaft.__file__).parent
     tests = Path(__file__).resolve().parent
     offenders = []
+    leaf = LEGACY.rsplit(".", 1)[-1]
     for root in (package, tests):
         for path in sorted(root.rglob("*.py")):
             if path == package / "spectroscopy.py":
                 continue
-            for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
+            source = path.read_text(encoding="utf-8")
+            tree = ast.parse(source)
+            # non-ASCII identifiers can NFKC-normalise to the leaf, so only ASCII files may skip the walk
+            if source.isascii() and leaf not in source:
+                continue
+            for node in ast.walk(tree):
                 if isinstance(node, ast.ImportFrom) and node.module == LEGACY:
                     offenders.append(f"{path.relative_to(root.parent)}:{node.lineno}")
                 elif isinstance(node, ast.Import) and any(alias.name == LEGACY for alias in node.names):
                     offenders.append(f"{path.relative_to(root.parent)}:{node.lineno}")
                 elif (isinstance(node, ast.ImportFrom) and node.module == "vaft"
-                      and any(alias.name == "spectroscopy" for alias in node.names)):
+                      and any(alias.name == leaf for alias in node.names)):
                     offenders.append(f"{path.relative_to(root.parent)}:{node.lineno}")
     assert not offenders, f"import vaft.data.atomic / vaft.data.spectroscopy instead: {offenders}"

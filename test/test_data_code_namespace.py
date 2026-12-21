@@ -203,9 +203,14 @@ def test_no_shipped_source_imports_omfit():
     until the pipeline ran in production.
     """
     offenders = []
+    banned = "omfit_classes"
     for directory in ("vaft", "workflow", "test"):
         for path in sorted((REPO_ROOT / directory).rglob("*.py")):
-            tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
+            source = path.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=str(path))
+            # non-ASCII identifiers can NFKC-normalise to the name, so only ASCII files may skip the walk
+            if source.isascii() and banned not in source:
+                continue
             for node in ast.walk(tree):
                 if isinstance(node, ast.Import):
                     names = [alias.name for alias in node.names]
@@ -213,7 +218,7 @@ def test_no_shipped_source_imports_omfit():
                     names = [node.module or ""]
                 else:
                     continue
-                if any(name.split(".")[0] == "omfit_classes" for name in names):
+                if any(name.split(".")[0] == banned for name in names):
                     rel = path.relative_to(REPO_ROOT)
                     offenders.append(f"{rel}:{node.lineno}")
 

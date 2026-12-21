@@ -143,12 +143,17 @@ _ROOT = Path(__file__).resolve().parents[1]
 
 
 def _resample_calls():
+    target = "resample_to_time"
     for path in sorted((_ROOT / "vaft").rglob("*.py")) + sorted((_ROOT / "workflow").rglob("*.py")):
-        tree = ast.parse(path.read_text(encoding="utf-8"))
+        source = path.read_text(encoding="utf-8")
+        tree = ast.parse(source)
+        # non-ASCII identifiers can NFKC-normalise to the name, so only ASCII files may skip the walk
+        if source.isascii() and target not in source:
+            continue
         for node in ast.walk(tree):
             if isinstance(node, ast.Call):
                 name = getattr(node.func, "id", None) or getattr(node.func, "attr", None)
-                if name == "resample_to_time":
+                if name == target:
                     yield path.relative_to(_ROOT).as_posix(), node
 
 
