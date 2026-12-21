@@ -46,6 +46,11 @@ def entries(sample):
     return normalize_entries(sample)
 
 
+@pytest.fixture(scope="module")
+def _plot_record(sample):
+    return next(r for r in vaft.omas.available_plots(sample) if r.name == "equilibrium_field_2d")
+
+
 @pytest.fixture(autouse=True)
 def _close():
     yield
@@ -208,8 +213,8 @@ def test_the_slice_overview_stays_free_of_the_machine(entries):
 # discovery, controls, rendering
 # ---------------------------------------------------------------------------
 
-def test_discovery_states_the_fields_and_narrows_them(sample):
-    record = next(r for r in vaft.omas.available_plots(sample) if r.name == "equilibrium_field_2d")
+def test_discovery_states_the_fields_and_narrows_them(sample, _plot_record):
+    record = copy.deepcopy(_plot_record)
     assert record.fields["default"] == "psi"
     assert record.fields["options"] == EQUILIBRIUM_FIELD_NAMES
     assert record.overlays == POLOIDAL_OVERLAYS
@@ -225,10 +230,10 @@ def test_discovery_states_the_fields_and_narrows_them(sample):
     assert "pressure" in narrowed.fields["declared"]
 
 
-def test_the_control_layer_offers_field_and_overlay(sample):
+def test_the_control_layer_offers_field_and_overlay(sample, _plot_record):
     from vaft.plot.controls import controls_for
 
-    record = next(r for r in vaft.omas.available_plots(sample) if r.name == "equilibrium_field_2d")
+    record = copy.deepcopy(_plot_record)
     names = [c.name for c in controls_for(record)]
     assert names == ["time_slice", "units", "field", "overlay", "style", "theme"]
     field = next(c for c in controls_for(record) if c.name == "field")
@@ -282,12 +287,12 @@ def test_the_vectorised_field_matches_the_point_interpolator(sample):
         np.testing.assert_allclose([component[i, j] for component in grid], point(r[i], z[j]), rtol=1e-12)
 
 
-def test_the_unit_and_style_controls_belong_to_the_flux_field(sample):
+def test_the_unit_and_style_controls_belong_to_the_flux_field(_plot_record):
     """Their values must not travel onto a field with another quantity."""
     from vaft.plot.controls import controls_for
     from vaft.plot.navigation import ControlState
 
-    record = next(r for r in vaft.omas.available_plots(sample) if r.name == "equilibrium_field_2d")
+    record = copy.deepcopy(_plot_record)
     state = ControlState(controls_for(record))
     assert state.as_options()["units"] == "mWb" and state.as_style() == {}
     assert state.as_options()["style"] == "surfaces"

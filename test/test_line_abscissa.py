@@ -43,6 +43,11 @@ def entries(sample):
     return normalize_entries(sample)
 
 
+@pytest.fixture(scope="module")
+def _plot_record(sample):
+    return next(r for r in vaft.omas.available_plots(sample) if r.name == "equilibrium_time_q95")
+
+
 @pytest.fixture(autouse=True)
 def _close():
     yield
@@ -162,8 +167,8 @@ def test_the_reconstruction_overlay_is_refused_off_the_time_axis(entries):
 # discovery, controls, equivalence
 # ---------------------------------------------------------------------------
 
-def test_discovery_states_the_abscissae_and_narrows_them_to_the_input(sample):
-    record = next(r for r in vaft.omas.available_plots(sample) if r.name == "equilibrium_time_q95")
+def test_discovery_states_the_abscissae_and_narrows_them_to_the_input(sample, _plot_record):
+    record = copy.deepcopy(_plot_record)
     assert record.abscissa == {
         "default": "time", "options": ("time", "ip", "index"), "declared": ("time", "ip", "index"),
     }
@@ -181,10 +186,10 @@ def test_discovery_states_the_abscissae_and_narrows_them_to_the_input(sample):
     assert "ip" in narrowed.abscissa["declared"]
 
 
-def test_the_control_layer_offers_the_abscissa(sample):
+def test_the_control_layer_offers_the_abscissa(sample, _plot_record):
     from vaft.plot.controls import controls_for
 
-    record = next(r for r in vaft.omas.available_plots(sample) if r.name == "equilibrium_time_q95")
+    record = copy.deepcopy(_plot_record)
     control = next(c for c in controls_for(record) if c.name == "x")
     assert control.options == ("time", "ip", "index") and control.default == "time"
     result = vaft.omas.plot_equilibrium_time_q95(sample, interactive=True, interaction_backend="none")

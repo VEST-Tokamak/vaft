@@ -8,6 +8,8 @@ control.  ``frequency_range=`` is the analysed band for every method.
 
 from __future__ import annotations
 
+import copy
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -37,6 +39,11 @@ def sample():
 @pytest.fixture(scope="module")
 def entries(sample):
     return normalize_entries(sample)
+
+
+@pytest.fixture(scope="module")
+def _plot_record(sample):
+    return next(r for r in vaft.omas.available_plots(sample) if r.name == NAME)
 
 
 @pytest.fixture(autouse=True)
@@ -124,8 +131,8 @@ def test_every_spectrogram_takes_the_method_including_the_interferometer(sample,
         build_model("interferometer_spectrogram", entries, method="hann_fft")
 
 
-def test_discovery_advertises_the_methods_and_their_parameters(sample):
-    record = next(r for r in vaft.omas.available_plots(sample) if r.name == NAME)
+def test_discovery_advertises_the_methods_and_their_parameters(sample, _plot_record):
+    record = copy.deepcopy(_plot_record)
     assert record.analysis_methods == SPECTROGRAM_METHODS
     assert record.analysis["default"] == "stft"
     assert record.analysis["methods"]["hann_fft"] == ("window_size", "time_resolution")
@@ -135,10 +142,10 @@ def test_discovery_advertises_the_methods_and_their_parameters(sample):
     assert "stft: nperseg, noverlap, window, detrend" in detail
 
 
-def test_the_control_layer_offers_the_method(sample):
+def test_the_control_layer_offers_the_method(sample, _plot_record):
     from vaft.plot.controls import controls_for
 
-    record = next(r for r in vaft.omas.available_plots(sample) if r.name == NAME)
+    record = copy.deepcopy(_plot_record)
     control = next(c for c in controls_for(record) if c.name == "method")
     assert control.options == SPECTROGRAM_METHODS and control.default == "stft"
     result = vaft.omas.plot_mirnov_spectrogram(sample, interactive=True, interaction_backend="none")
