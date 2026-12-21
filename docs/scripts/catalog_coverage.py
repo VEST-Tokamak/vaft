@@ -92,6 +92,14 @@ def _load(path: Path):
     return yaml.safe_load(path.read_text(encoding="utf-8"))
 
 
+def _load_catalog(path: Path):
+    """A generated catalog, read with libyaml's safe loader when PyYAML has it."""
+    import yaml
+
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    return yaml.load(path.read_text(encoding="utf-8"), Loader=loader)  # noqa: S506 - a safe loader
+
+
 def _entry_names(entry: dict) -> list[str]:
     return [entry["name"], *(entry.get("aliases") or [])]
 
@@ -634,7 +642,7 @@ def check(docs: Path = DOCS, root: Path | None = None) -> list[str]:
         if not output.is_file():
             problems.append(f"{generator['output']} is declared but was not generated")
             continue
-        snapshot = _load(output) or {}
+        snapshot = _load_catalog(output) or {}
         problems.extend(checker(snapshot, root))
         problems.extend(check_sources(generator["module"], snapshot, root))
     for module in foreign_modules(root):
