@@ -275,9 +275,10 @@ def test_the_discovery_layer_is_not_part_of_the_package_import():
 
 
 def test_importing_one_submodule_does_not_drag_in_its_siblings():
-    submodules, _ = _import_in_subprocess("import vaft.process.signal_processing")
+    submodules, heavy = _import_in_subprocess("import vaft.process.signal_processing")
 
     assert submodules == {"vaft.process.signal_processing"}
+    assert heavy == set()
 
 
 def test_a_scipy_only_kernel_costs_nothing_heavier_than_scipy():
@@ -309,7 +310,7 @@ def test_a_private_or_dunder_probe_imports_nothing():
 @pytest.mark.parametrize(
     "submodule",
     ["camera_geometry", "cocos", "fluctuation", "impa", "langmuir",
-     "magnetics", "numerical", "onset", "signal_processing"],
+     "numerical", "onset"],
 )
 def test_submodules_that_need_no_heavy_dependency_do_not_load_one(submodule):
     _, heavy = _import_in_subprocess(f"import vaft.process.{submodule}")
@@ -330,6 +331,7 @@ def test_magnetics_no_longer_pulls_in_widgets_or_the_database():
     assert "ipywidgets" not in heavy
     assert "vaft.database" not in heavy
     assert "matplotlib" not in heavy
+    assert heavy == set()
 
 
 def test_no_submodule_imports_the_package_it_lives_in():
