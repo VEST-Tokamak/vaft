@@ -45,19 +45,9 @@ def build():
 
 
 @pytest.fixture(scope="module")
-def snapshots():
-    """Every catalog this branch declares, generated once from this checkout."""
-    import vaft.diagram.docs_catalog as diagram_catalog
-    import vaft.formula.catalog as formula_catalog
-    import vaft.plot.docs_catalog as plot_catalog
-    import vaft.process.catalog as process_catalog
-
-    return {
-        "formula": formula_catalog.documentation_snapshot(),
-        "process": process_catalog.documentation_snapshot(),
-        "plot": plot_catalog.documentation_snapshot(),
-        "diagram": diagram_catalog.documentation_snapshot(),
-    }
+def snapshots(docs_catalog_builds):
+    """Every catalog this branch declares; a private copy of the session build."""
+    return copy.deepcopy(docs_catalog_builds)
 
 
 # --------------------------------------------------------------------------
