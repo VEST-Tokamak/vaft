@@ -95,9 +95,9 @@ def test_a_policy_without_its_shape_is_rejected(tmp_path):
 
 @pytest.fixture(scope="module")
 def sample():
-    from vaft.omas.sample import sample_ods
+    from _sample_fixtures import pinned_39915_ods
 
-    return sample_ods(39915)
+    return pinned_39915_ods()
 
 
 def test_with_an_equilibrium_the_estimate_tracks_its_q95(sample):

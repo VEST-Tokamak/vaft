@@ -76,6 +76,35 @@ def packaged_ods(relative_path: str) -> ODS:
     return _cached(source).copy()
 
 
+#: Data-dictionary version the 39915 JSON sample is pinned to for
+#: :func:`pinned_39915_ods`; passed explicitly rather than inferred.
+PINNED_39915_IMAS_VERSION = "3.41.0"
+
+
+def pinned_39915_ods() -> ODS:
+    """A private copy of the packaged 39915 JSON sample, loaded at a pinned DD version.
+
+    Each call resolves ``vaft.data.sample(39915, representation="omas")`` afresh,
+    so the file is verified/located on every request; only the parse is reused.
+    The fixed, verified JSON sample is parsed in memory with no open handle, so
+    it is safe to retain. The pristine ODS lives only in
+    :func:`_pinned_cached` and is never handed out -- every caller gets its own
+    ``.copy()``, so no mutable state is shared between tests.
+
+    Kept separate from :func:`sample_ods` on purpose: ``_cached``/``_load``
+    infer the version and suppress warnings, whereas this load names
+    ``imas_version`` explicitly and lets any warning surface.
+    """
+    source = vaft.data.sample(39915, representation="omas")
+    return _pinned_cached(Path(source), PINNED_39915_IMAS_VERSION).copy()
+
+
+@functools.lru_cache(maxsize=1)
+def _pinned_cached(source: Path, version: str) -> ODS:
+    """The pristine pinned-version 39915 product. Never returned -- only copied."""
+    return vaft.omas.load(source, imas_version=version)
+
+
 #: Suffixes whose load is parsed wholly into memory, leaving nothing open
 #: behind it. Only these are cached.
 _CACHEABLE_SUFFIXES = (".json", ".json.gz")
