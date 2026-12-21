@@ -18,11 +18,11 @@ already carry are the only source of truth.
 writes the deterministic YAML snapshot the documentation site renders.
 
 One thing this catalog records that the formula one does not: whether each
-function *conforms* to the contract.  The processing layer is being brought
-under the contract one submodule at a time, and the site has to
-say which categories are documented and which are still pending, so every
+function *conforms* to the contract.  Every submodule of the processing layer
+has been brought under the contract, and the flag remains a diagnostic: every
 spec carries its parser errors and every category says whether all of its
-functions are clean.
+functions are clean, so the site and the test suite can name exactly what a
+regression broke.
 """
 
 from __future__ import annotations

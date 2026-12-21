@@ -9,11 +9,6 @@ physics judgement rather than parseable content: which functions need no
 Provenance because they are pure numerics, which are multi-stage and must
 list their Processing steps, which change the processing state and must say
 so, and which are convention-sensitive.
-
-``PENDING`` names the submodules not yet brought under the contract.  A
-submodule is removed from it when it conforms, and a test below refuses to let a
-module leave early or stay once it conforms, so the split is enforceable
-rather than aspirational.
 """
 
 from __future__ import annotations
@@ -28,11 +23,6 @@ from vaft.process._docstring import (
     SECTION_VOCABULARY,
     VEST_SPECIFIC,
 )
-
-#: Submodules whose functions are not yet documented under the contract.
-#: Every submodule is now under the contract, so PENDING is empty and the
-#: gate below holds it that way: a module that stops conforming fails.
-PENDING: frozenset[str] = frozenset()
 
 #: Pure numerics and bookkeeping: no source adds anything.
 DEFINITIONAL = frozenset({
@@ -819,28 +809,27 @@ CONVENTION_SENSITIVE = frozenset({
     "stability_atlas_populations",
 })
 
-SPECS = [spec for spec in catalog.list_processes() if spec.category not in PENDING]
+SPECS = catalog.list_processes()
 IDS = [spec.qualname for spec in SPECS]
 
 
 # --- the split ------------------------------------------------------------------
 
 
-def test_pending_names_real_categories():
-    assert PENDING <= set(catalog.CATEGORIES), sorted(PENDING - set(catalog.CATEGORIES))
-
-
-def test_pending_is_exactly_the_set_of_non_conforming_categories():
-    """A module may not leave PENDING early, nor linger once it conforms."""
-    actual = {doc.name for doc in catalog.categories() if not doc.conforming}
-    assert actual == PENDING, {
-        "should be pending": sorted(actual - PENDING),
-        "should be removed from PENDING": sorted(PENDING - actual),
+def test_every_process_category_conforms():
+    """Every catalog category is collected and conforms; none is exempt."""
+    assert SPECS, "no process functions collected; the contract enforces nothing"
+    expected = set(catalog.CATEGORIES)
+    collected = {spec.category for spec in SPECS}
+    assert collected == expected, {
+        "collected but not a catalog category": sorted(collected - expected),
+        "catalog category with no collected functions": sorted(expected - collected),
     }
-
-
-def test_something_is_under_the_contract():
-    assert SPECS, "every category is pending; the contract enforces nothing"
+    docs = catalog.categories()
+    covered = {doc.name for doc in docs}
+    assert expected <= covered, sorted(expected - covered)
+    nonconforming = sorted(doc.name for doc in docs if not doc.conforming)
+    assert not nonconforming, nonconforming
 
 
 # --- structural, per function ------------------------------------------------
@@ -957,7 +946,7 @@ def test_policy_lists_name_real_functions():
 
 
 def test_policy_lists_only_govern_functions_under_the_contract():
-    """A name on a policy list for a pending module is a promise nobody checks."""
+    """Policy lists name only canonical functions the contract collects, so each entry is checked."""
     governed = {spec.name for spec in SPECS}
     for name, policy in (
         ("DEFINITIONAL", DEFINITIONAL),
@@ -972,7 +961,7 @@ def test_policy_lists_only_govern_functions_under_the_contract():
 
 
 @pytest.mark.parametrize(
-    "doc", [d for d in catalog.categories() if d.name not in PENDING], ids=lambda d: d.name
+    "doc", catalog.categories(), ids=lambda d: d.name
 )
 def test_module_docstrings_carry_a_title_and_overview(doc):
     assert doc.title.endswith("."), doc.title
