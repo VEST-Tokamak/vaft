@@ -25,8 +25,8 @@ DOCS = ROOT / "docs"
 
 
 @pytest.fixture(scope="module")
-def snapshot():
-    return api.documentation_snapshot()
+def snapshot(docs_api_build):
+    return copy.deepcopy(docs_api_build)
 
 
 @pytest.fixture(scope="module")

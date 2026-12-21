@@ -65,3 +65,32 @@ def _local_execution_backend(monkeypatch):
         "SLURM_CPUS_ON_NODE",
     ):
         monkeypatch.delenv(name, raising=False)
+
+
+# Opt-in, session-scoped documentation catalog builds shared by the docs test
+# modules. Consumers take private copies (copy.deepcopy) so no test can mutate
+# another's view; the standalone determinism checks still regenerate the
+# catalogs independently. Imports stay inside the bodies so collecting any
+# other test module does not import the catalog builders.
+@pytest.fixture(scope="session")
+def docs_api_build():
+    """The API catalog, built once per session from this checkout."""
+    from vaft import _api_catalog
+
+    return _api_catalog.documentation_snapshot()
+
+
+@pytest.fixture(scope="session")
+def docs_catalog_builds():
+    """The four declared docs catalogs, built once per session from this checkout."""
+    import vaft.diagram.docs_catalog as diagram_catalog
+    import vaft.formula.catalog as formula_catalog
+    import vaft.plot.docs_catalog as plot_catalog
+    import vaft.process.catalog as process_catalog
+
+    return {
+        "formula": formula_catalog.documentation_snapshot(),
+        "process": process_catalog.documentation_snapshot(),
+        "plot": plot_catalog.documentation_snapshot(),
+        "diagram": diagram_catalog.documentation_snapshot(),
+    }

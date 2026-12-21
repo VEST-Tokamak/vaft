@@ -37,20 +37,14 @@ def coverage():
 
 
 @pytest.fixture(scope="module")
-def snapshots():
-    from vaft import _api_catalog
-    from vaft.diagram import docs_catalog as diagram_catalog
-    from vaft.formula import catalog as formula_catalog
-    from vaft.plot import docs_catalog as plot_catalog
-    from vaft.process import catalog as process_catalog
-
-    return {
-        "vaft.formula.catalog": formula_catalog.documentation_snapshot(),
-        "vaft.process.catalog": process_catalog.documentation_snapshot(),
-        "vaft.plot.docs_catalog": plot_catalog.documentation_snapshot(),
-        "vaft.diagram.docs_catalog": diagram_catalog.documentation_snapshot(),
-        "vaft._api_catalog": _api_catalog.documentation_snapshot(),
-    }
+def snapshots(docs_catalog_builds, docs_api_build):
+    return copy.deepcopy({
+        "vaft.formula.catalog": docs_catalog_builds["formula"],
+        "vaft.process.catalog": docs_catalog_builds["process"],
+        "vaft.plot.docs_catalog": docs_catalog_builds["plot"],
+        "vaft.diagram.docs_catalog": docs_catalog_builds["diagram"],
+        "vaft._api_catalog": docs_api_build,
+    })
 
 
 def _expected(obj) -> dict:
