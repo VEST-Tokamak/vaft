@@ -245,8 +245,9 @@ def _docs_template(snapshots, tmp_path_factory):
     declared["generators"] = [g for g in declared["generators"] if Path(g["output"]).name in names.values()
                               or g["module"] == "vaft.machine_mapping.registry"]
     (docs / "generators.yml").write_text(yaml.safe_dump(declared), encoding="utf-8")
+    dumper = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
     for kind, name in names.items():
-        (docs / "_data" / name).write_text(yaml.safe_dump(snapshots[kind]), encoding="utf-8")
+        (docs / "_data" / name).write_text(yaml.dump(snapshots[kind], Dumper=dumper), encoding="utf-8")
     return docs
 
 
