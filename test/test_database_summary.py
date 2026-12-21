@@ -724,9 +724,9 @@ def test_equilibrium_summary_fills_the_shape_and_volume_columns():
     """
     import numpy as np
 
-    from vaft.omas.sample import sample_ods
+    from _sample_fixtures import pinned_39915_ods
 
-    ods = sample_ods()
+    ods = pinned_39915_ods()
 
     row = summary_module.extract_equilibrium_global(ods, 39915)[0]
     empty = {

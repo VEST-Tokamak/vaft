@@ -355,10 +355,10 @@ def test_an_unfitted_diamagnetic_flux_stays_independent_validation(entry):
 
 
 def test_the_packaged_sample_s_fitted_flux_never_lands_on_the_independent_axis():
-    from vaft.omas import sample_ods
+    from _sample_fixtures import pinned_39915_ods
     from vaft.validation import validate_equilibrium
 
-    report = validate_equilibrium(sample_ods(), checks=("diagnostic_fit", "physical_validity"), time_slice=0)
+    report = validate_equilibrium(pinned_39915_ods(), checks=("diagnostic_fit", "physical_validity"), time_slice=0)
     dia = report["diagnostic_fit"]["diamagnetic_flux"]
     assert dia["slices"][0]["fit_role"] == "fitted" and dia["slices"][0]["sigma_from_weight"] == pytest.approx(1.0)
     assert _dia_axis(report) == ("inference", "used_for_inference")
@@ -385,10 +385,10 @@ def test_a_fitted_key_that_cannot_mean_anything_is_refused(keys, error):
 def test_the_real_report_round_trips_through_the_adapter():
     import json
 
-    from vaft.omas import sample_ods
+    from _sample_fixtures import pinned_39915_ods
     from vaft.validation import validate_equilibrium
 
-    report = validate_equilibrium(sample_ods(), checks=("verification", "diagnostic_fit"), time_slice=0)
+    report = validate_equilibrium(pinned_39915_ods(), checks=("verification", "diagnostic_fit"), time_slice=0)
     evidence = evidence_from_equilibrium_report(report)
     assert evidence, "the sample report produced no evidence"
     assert {item.key.split(".", 1)[0] for item in evidence} == {"verification", "diagnostic_fit"}

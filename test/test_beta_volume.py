@@ -46,9 +46,9 @@ def test_a_non_positive_field_energy_is_refused(b2):
 
 def _sample():
     pytest.importorskip("omas")
-    from vaft.omas.sample import sample_ods
+    from _sample_fixtures import pinned_39915_ods
 
-    return sample_ods()
+    return pinned_39915_ods()
 
 
 def test_the_equilibrium_toroidal_field_reduces_to_the_vacuum_one_for_a_flat_f():
