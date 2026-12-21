@@ -44,6 +44,15 @@ def _series_of(model):
     return [(m.title, [(s.label, s.x.size) for s in getattr(m, "series", ())]) for m in model.models]
 
 
+def _assert_same_traces(left, right):
+    assert _series_of(left) == _series_of(right)
+    for a, b in zip(left.models, right.models):
+        for index, (sa, sb) in enumerate(zip(getattr(a, "series", ()), getattr(b, "series", ()))):
+            context = f"panel {a.title!r}, channel {index} {sa.label!r}"
+            np.testing.assert_array_equal(sa.x, sb.x, err_msg=f"x differs: {context}")
+            np.testing.assert_array_equal(sa.y, sb.y, err_msg=f"y differs: {context}")
+
+
 # ---------------------------------------------------------------------------
 # the composite record
 # ---------------------------------------------------------------------------
@@ -125,7 +134,7 @@ def test_an_unavailable_member_is_left_out_not_resurrected(sample):
 
 def test_an_empty_choice_means_the_default(sample):
     entries = normalize_entries(sample)
-    assert _series_of(build_model(NAME, entries, members=())) == _series_of(build_model(NAME, entries))
+    _assert_same_traces(build_model(NAME, entries, members=()), build_model(NAME, entries))
 
 
 # ---------------------------------------------------------------------------
@@ -139,21 +148,27 @@ def test_the_static_figure_for_the_controls_values_is_the_interactive_one(sample
     # renderer modes included (validity="mask" is the overview's own default).
     assert state.as_style() == {"validity": "mask"}
     live = build_model(NAME, entries, **state.as_options())
-    assert _series_of(live) == _series_of(build_model(NAME, entries))
+    _assert_same_traces(live, build_model(NAME, entries))
     state.update(members=("flux_loop_time_flux", "spectrometer_uv_time_intensity"), selection="all")
     live = build_model(NAME, entries, **state.as_options())
     static = build_model(NAME, entries, members=["flux_loop_time_flux", "spectrometer_uv_time_intensity"], selection="all")
-    assert _series_of(live) == _series_of(static)
+    _assert_same_traces(live, static)
 
 
 def test_toggling_a_panel_off_redraws_with_fewer_axes(sample):
     result = vaft.omas.plot_diagnostics_overview(sample, interactive=True, interaction_backend="none")
     assert [c.name for c in result.controls][0] == "members"
     assert result.axes.shape == (5,)
+    initial = [ax.get_title() for ax in result.axes]
+    assert len(initial) == 5
     result.state.set("members", ("flux_loop_time_flux", "mirnov_time_voltage"))
     assert result.axes.shape == (2,)
+    assert [ax.get_title() for ax in result.axes] == [
+        RECIPES["flux_loop_time_flux"].title, RECIPES["mirnov_time_voltage"].title,
+    ]
     result.state.set("members", ())
     assert result.axes.shape == (5,)
+    assert [ax.get_title() for ax in result.axes] == initial
     plt.close(result.figure)
 
 

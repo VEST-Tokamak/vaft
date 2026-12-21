@@ -18,6 +18,7 @@ import pytest
 
 import vaft
 import vaft.omas
+from vaft.plot.backend.recipes import RECIPES
 from vaft.plot.models import Panels
 
 from _sample_fixtures import packaged_ods
@@ -230,6 +231,7 @@ def test_the_diagnostics_overview_draws_only_the_members_the_shot_holds(shots):
                                 "thomson_scattering_time_electron_density", "charge_exchange_time_ion_temperature",
                                 "spectrometer_uv_time_intensity", "barometry_time_pressure") if m in available]
         assert len(expected) == len(drawn)
+        assert [panel.get_title() for panel in drawn] == [RECIPES[m].title for m in expected], shot
         plt.close(figure)
 
 
