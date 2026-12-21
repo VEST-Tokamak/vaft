@@ -303,9 +303,10 @@ quantities described under formula docstrings above.
 validated-workflow default, numerical convenience, ...); `Provenance` takes
 the same `.. [1] text` form as `References` but cites a MATLAB file, a
 `vest.yaml` key or an issue as readily as a paper.
-`test/test_process_docstrings.py` enforces it, and its `PENDING` list names any
-submodule not yet converted (empty today: every module conforms); a module leaves
-that list only when every function in it conforms, and the catalog's own `conforming` flag is what
+`test/test_process_docstrings.py` enforces it for every category in
+`vaft.process.catalog.CATEGORIES`: each must collect at least one function and
+every function in it must conform, so a new or edited module that breaks the
+contract fails the suite. The catalog's own `conforming` flag is what
 the site reads to decide which categories get a reference page.
 
 Machine policy does not live in `vaft/process`. A number that is true of VEST
