@@ -1515,7 +1515,34 @@ def fractional_cell_weights_from_boundary(
     # Midpoint sub-sampling on each local control cell.
     offsets = (np.arange(samples_per_axis, dtype=float) + 0.5) / samples_per_axis - 0.5
     inside_acc = np.zeros(R_grid.shape, dtype=float)
+    limits = np.finfo(float)
+    # Cap temporary arrays at 8192 sample points per radial offset.
+    batch_vertical = (
+        type(samples_per_axis) is int
+        and 16 <= samples_per_axis <= 64
+        and R_grid.ndim == Z_grid.ndim == 2
+        and R_grid.shape == Z_grid.shape
+        and 0 < samples_per_axis * R_grid.size <= 8192
+        and R_bdry.ndim == Z_bdry.ndim == 1
+        and R_bdry.size == Z_bdry.size >= 4
+        and R_bdry[0] == R_bdry[-1]
+        and Z_bdry[0] == Z_bdry[-1]
+        and np.isfinite(poly_verts).all()
+        # Bounds retain scalar warning behavior for extremes; the smallest
+        # nonzero offset magnitude is at least 1/128.
+        and all(np.all(np.abs(a) <= limits.max / 2) for a in (R_grid, Z_grid, dR, dZ))
+        and all(np.all(a >= 128 * limits.tiny) for a in (dR, dZ))
+    )
     for oR in offsets:
+        if batch_vertical:
+            sample_R = R_grid + oR * dR
+            sample_Z = Z_grid[None, :, :] + offsets[:, None, None] * dZ[None, :, :]
+            sample_R = np.broadcast_to(sample_R, sample_Z.shape)
+            points = np.column_stack((sample_R.ravel(order="C"), sample_Z.ravel(order="C")))
+            inside = path.contains_points(points, radius=1e-14).reshape(sample_Z.shape)
+            # Boolean sums give exact integer counts, at most 64**2 per cell.
+            inside_acc += inside.sum(axis=0)
+            continue
         for oZ in offsets:
             sample_R = R_grid + oR * dR
             sample_Z = Z_grid + oZ * dZ
