@@ -93,6 +93,20 @@ def donor_directory(tmp_path):
     return directory
 
 
+@pytest.fixture
+def shim_cache(tmp_path, monkeypatch):
+    """Keep the real cache checks wherever POSIX ownership is available."""
+    cache = tmp_path / "cache"
+    if not hasattr(compat.os, "getuid"):
+        def private_directory(directory):
+            assert directory == cache
+            cache.mkdir(exist_ok=True)
+            return cache
+
+        monkeypatch.setattr(compat, "_private_directory", private_directory)
+    return cache
+
+
 class FailingThenRecordingLoader:
     """Fails by-name lookups (no system libnsl.so.1); records path loads."""
 
@@ -100,9 +114,18 @@ class FailingThenRecordingLoader:
         self.loaded: list[str] = []
 
     def __call__(self, name, **_kwargs):
-        if "/" not in name:
+        if "/" not in name and "\\" not in name:
             raise OSError(f"{name}: cannot open shared object file")
         self.loaded.append(name)
+
+
+def test_loader_rejects_basenames_and_records_both_path_styles():
+    loader = FailingThenRecordingLoader()
+    with pytest.raises(OSError):
+        loader("libnsl.so.1")
+    loader("/cache/libnsl.so.1")
+    loader(r"C:\cache\libnsl.so.1")
+    assert loader.loaded == ["/cache/libnsl.so.1", r"C:\cache\libnsl.so.1"]
 
 
 def _ensure(libs, **kwargs):
@@ -125,15 +148,15 @@ def test_parser_rejects_what_it_does_not_understand(image):
     assert compat._elf_dynamic_strings(image) is None
 
 
-def test_shim_rewrites_only_the_soname(tmp_path, donor_directory):
+def test_shim_rewrites_only_the_soname(shim_cache, donor_directory):
     donor = donor_directory / "libnsl.so.3"
-    shim = compat._build_soname_shim(donor, "libnsl.so.1", tmp_path / "cache")
+    shim = compat._build_soname_shim(donor, "libnsl.so.1", shim_cache)
     assert _soname(shim) == "libnsl.so.1"
     original, rewritten = donor.read_bytes(), shim.read_bytes()
     assert len(original) == len(rewritten)
     assert sum(a != b for a, b in zip(original, rewritten)) == 1  # the "3" -> "1"
     # Content-keyed: a second call reuses the file instead of rewriting it.
-    assert compat._build_soname_shim(donor, "libnsl.so.1", tmp_path / "cache") == shim
+    assert compat._build_soname_shim(donor, "libnsl.so.1", shim_cache) == shim
 
 
 def test_shim_refuses_a_soname_of_another_length(tmp_path):
@@ -143,12 +166,12 @@ def test_shim_refuses_a_soname_of_another_length(tmp_path):
         compat._build_soname_shim(donor, "libnsl.so.1", tmp_path / "cache")
 
 
-def test_affected_wheel_without_system_libnsl_gets_a_shim(tmp_path, affected_wheel, donor_directory):
+def test_affected_wheel_without_system_libnsl_gets_a_shim(shim_cache, affected_wheel, donor_directory):
     loader = FailingThenRecordingLoader()
     status = _ensure(
         affected_wheel,
         search_directories=[donor_directory],
-        cache_directory=tmp_path / "cache",
+        cache_directory=shim_cache,
         loader=loader,
     )
     assert status == "shimmed"
@@ -312,17 +335,17 @@ def test_a_home_lookup_failure_still_offers_the_temp_cache(monkeypatch):
     assert len(directories) == 1 and directories[0].name.startswith("vaft-compat-")
 
 
-def test_the_shim_is_loaded_without_rtld_global(tmp_path, affected_wheel, donor_directory):
+def test_the_shim_is_loaded_without_rtld_global(shim_cache, affected_wheel, donor_directory):
     """A libnsl2 donor pulls in the system libtirpc; global scope would let it
     override imas_core's bundled copy."""
     modes = []
+    load_path = FailingThenRecordingLoader()
 
     def loader(name, **kwargs):
-        if "/" not in name:
-            raise OSError("absent")
+        load_path(name, **kwargs)
         modes.append(kwargs)
 
-    _ensure(affected_wheel, search_directories=[donor_directory], cache_directory=tmp_path / "c", loader=loader)
+    _ensure(affected_wheel, search_directories=[donor_directory], cache_directory=shim_cache, loader=loader)
     assert modes == [{}]
 
 
