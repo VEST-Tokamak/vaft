@@ -113,6 +113,25 @@ def test_committed_artifacts_and_manifest_integrity(tmp_path):
         catalog_rows(tmp_path)
 
 
+def test_every_hashed_source_is_pinned_to_lf_in_gitattributes():
+    """A CRLF checkout changes the source bytes hashed by the animation manifest."""
+    path = ROOT / "docs/assets/animations/manifest.json"
+    manifest = json.loads(path.read_text(encoding="utf-8"))
+    sources = {
+        source["path"]
+        for animation in manifest["animations"]
+        for source in animation["sources"]
+    }
+    rules = {}
+    for line in (ROOT / ".gitattributes").read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            pattern, *attrs = line.split()
+            rules[pattern] = attrs
+    missing = sorted(path for path in sources if "eol=lf" not in rules.get(path, []))
+    assert not missing, missing
+
+
 def test_manifest_uses_utf8_even_with_windows_default_encoding(monkeypatch):
     from pathlib import Path
 
