@@ -41,7 +41,7 @@ The one item still waiting is #2209 (#2195, no-plasma shots), which is open and 
 |---|---|---|
 | Phase D qualification, #2191 | BEFORE 75b154e31 (post-#2135) vs AFTER 52576480a (the #2189 head; `vaft/` and `workflow/` equal develop f7472664d). Vestserver raw data, 50 shots: every ODS leaf and all 364 k-files per state byte-identical; 266 records, 262 passed, 4 blocked (46403), 0 failed, 0 unexplained; every difference `metadata_only` | `qualification_report.md`, `qualification_results.json` |
 | Per-PR equivalence | each B/C PR's frozen-copy or capture comparison (bit-identical, exact or `metadata_only`) | the PR bodies and the tests they add |
-| #2182 (B3.12) | approved scientific correction: NaN where a short run could not be filtered, with analytic chirp and synthetic short-run tests. It is not in #2191's AFTER state (52576480a), so #2191 does not cover it (§10) | `test/test_resample_short_run_alias.py`, `test/test_consolidation_numerics.py` |
+| #2182 (B3.12) | approved scientific correction: NaN where a short run could not be filtered, with analytic chirp and synthetic short-run tests. It is not in #2191's AFTER state (52576480a), so #2191 does not cover it (§10) | `test/test_resample_short_run_alias.py`, `test/domains/process/signal_processing/test_consolidation_numerics.py` |
 | Guards | the architecture invariants, enforced on both develop gates | `test/test_architecture_guards.py` (#2170, #2181, #2196) |
 
 #2191 cases cited below:
