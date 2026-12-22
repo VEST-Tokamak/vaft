@@ -216,7 +216,7 @@
    ],
    "regression_tests": [
     "test/test_preprocessing_duplicates.py",
-    "test/test_fir_filter.py"
+    "test/domains/process/signal_processing/test_fir_filter.py"
    ],
    "migration_status": "migrated",
    "retained_direct_callers": {
@@ -279,7 +279,7 @@
     "vest.yaml filter taps per diagnostic"
    ],
    "regression_tests": [
-    "test/test_fir_filter.py",
+    "test/domains/process/signal_processing/test_fir_filter.py",
     "test/test_pf_current_filter.py"
    ],
    "migration_status": "migrated",
@@ -532,7 +532,7 @@
     "vest.yaml saturation limits / PF repair values"
    ],
    "regression_tests": [
-    "test/test_consolidation_numerics.py",
+    "test/domains/process/signal_processing/test_consolidation_numerics.py",
     "test/test_diamagnetic_flux_saturation.py",
     "test/test_pf_active_processing.py"
    ],
@@ -605,7 +605,7 @@
    ],
    "configuration_dependencies": [],
    "regression_tests": [
-    "test/test_consolidation_numerics.py"
+    "test/domains/process/signal_processing/test_consolidation_numerics.py"
    ],
    "migration_status": "canonical_unchanged"
   },
