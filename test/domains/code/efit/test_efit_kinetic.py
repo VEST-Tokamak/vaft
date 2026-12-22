@@ -5,7 +5,7 @@ run the EFIT binary.  A tiny dict-backed fake ODS mimics the OMAS dotted-path
 access used by ``kinetic_pressure_points`` so we can assert the pressure math
 without constructing a real omas.ODS.
 
-Run with: ``pytest test/test_efit_kinetic.py -q``.
+Run with: ``pytest test/domains/code/efit/test_efit_kinetic.py -q``.
 """
 
 import re
