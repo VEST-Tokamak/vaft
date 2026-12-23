@@ -7,7 +7,7 @@ IMAS mapping or does not yet implement the physically complete step, the spec
 says so (``mapping_todo`` on the node, ``todos`` on the workflow) instead of
 drawing an unsupported capability. ``api`` paths name the implementing
 function and ``equation`` paths the ``vaft.formula`` definition;
-``test/test_diagram_workflows.py`` resolves both.
+``test/domains/diagram/test_diagram_workflows.py`` resolves both.
 """
 
 from __future__ import annotations

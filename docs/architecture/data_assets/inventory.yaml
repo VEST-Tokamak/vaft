@@ -135,6 +135,7 @@ groups:
     - notebooks/vest_experimental_data_list.ipynb
     - test/_sample_fixtures.py
     - test/data/consolidation/case_manifest.yaml
+    - test/domains/diagram/test_diagram_density_semantics.py
     - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
     - test/domains/plot/test_figure_options.py
     - test/domains/plot/test_figure_presentation_extras.py
@@ -156,7 +157,6 @@ groups:
     - test/test_database_summary_equilibrium_magnetics.py
     - test/test_database_summary_from_ods.py
     - test/test_diagnostics_interactive.py
-    - test/test_diagram_density_semantics.py
     - test/test_diamagnetic_flux_sign.py
     - test/test_diamagnetism_volume_normaliser.py
     - test/test_display_policy.py
@@ -654,6 +654,7 @@ groups:
     - test/_synthetic_inputs.py
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/diagram/test_diagram_density_semantics.py
     - test/test_adapter_ordering_provenance.py
     - test/test_canonical_rho_tor.py
     - test/test_cgyro_oracle.py
@@ -661,7 +662,6 @@ groups:
     - test/test_chease_scan.py
     - test/test_classical_transport_summary.py
     - test/test_cocos_conventions.py
-    - test/test_diagram_density_semantics.py
     - test/test_eqdsk_boundary_x_point.py
     - test/test_eqdsk_derived_quantities.py
     - test/test_equilibrium_derived_profiles.py
@@ -2128,9 +2128,9 @@ samples:
     - docs/_guide/Profiles.md
     - docs/architecture/consolidation/qualification_report.md
     - test/data/consolidation/case_manifest.yaml
+    - test/domains/diagram/test_diagram_density_semantics.py
     - test/test_core_profile_field.py
     - test/test_database_summary_from_ods.py
-    - test/test_diagram_density_semantics.py
     - test/test_diamagnetism_volume_normaliser.py
     - test/test_genray_adapter.py
     - test/test_genray_integration.py
@@ -2430,13 +2430,13 @@ data_dependent_skips:
   method: git grep -E '(pytest\.skip|skipif)\(.*(sample|repository-only|not available|unavailable|not
     archived|lfs|LFS|pointer)' over test/ (one-line reasons only), plus users of test/lfs_assets.py
   files:
+  - path: test/domains/diagram/test_diagram_density_semantics.py
+    skip_sites: 1
   - path: test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
     skip_sites: 1
   - path: test/test_adapter_ordering_provenance.py
     skip_sites: 1
   - path: test/test_camera_fluctuation_real.py
-    skip_sites: 1
-  - path: test/test_diagram_density_semantics.py
     skip_sites: 1
   - path: test/test_digitizer_hdf5.py
     skip_sites: 1

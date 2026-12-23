@@ -15,7 +15,7 @@ from vaft.diagram import _render, build
 
 HAS_TEX = all(shutil.which(tool) for tool in ("latex", "dvisvgm"))
 needs_tex = pytest.mark.skipif(not HAS_TEX, reason="latex and dvisvgm are not installed")
-ASSETS = Path(__file__).resolve().parents[1] / "docs" / "assets" / "diagrams"
+ASSETS = Path(__file__).resolve().parents[3] / "docs" / "assets" / "diagrams"
 
 
 def _modules_after(statement):
