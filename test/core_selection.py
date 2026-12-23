@@ -514,7 +514,7 @@ CORE_MODULES: tuple[str, ...] = (
 #: registry entry resolves, and the committed SVGs match their TikZ source. A new
 #: ``test_diagram_*.py`` too slow for this gate is listed in ``CORE_EXCLUDED`` below
 #: (a ``slow`` marker alone fails ``test_core_excludes_slow_modules``).
-CORE_GLOBS: tuple[str, ...] = ("test_diagram_*.py",)
+CORE_GLOBS: tuple[str, ...] = ("test_diagram_*.py", "domains/diagram/test_diagram_*.py")
 
 #: Glob matches kept out of the gate, each with the reason that fits on one line.
 #: Wall clock measured serially on a developer Mac (2026-12-03). The three

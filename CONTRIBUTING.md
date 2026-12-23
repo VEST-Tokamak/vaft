@@ -241,11 +241,12 @@ SVGs and its own guide section -- no shared list:
    `vaft.diagram` cannot import a broken index -- and commit the result.
    `vaft.diagram.__all__` keeps the frozen legacy order and appends new names
    sorted. `--check` fails while the index is stale.
-4. **Test.** Add `test/test_diagram_<family>.py`. Every `test_diagram_*.py`
-   joins the develop gate through `CORE_GLOBS` in `test/core_selection.py`;
-   one too slow for that gate is listed in `CORE_EXCLUDED` there with its
-   reason (a `slow` marker alone is not enough: the gate refuses `slow`
-   modules rather than skipping them).
+4. **Test.** Add `test/domains/diagram/test_diagram_<family>.py`. For the
+   develop gate, `CORE_GLOBS` in `test/core_selection.py` selects every
+   `test_diagram_*.py` in both `test/` and `test/domains/diagram/` unless
+   listed in `CORE_EXCLUDED`. If a module is too slow for the gate, list it
+   there with a reason. A `slow` marker alone is insufficient because the
+   gate rejects modules marked `slow` instead of skipping them.
 5. **SVGs.** Run `python -m vaft.diagram.build` (needs `latex` and `dvisvgm`)
    and commit the rendered SVGs; `python -m vaft.diagram.build --check` must
    report no problems.

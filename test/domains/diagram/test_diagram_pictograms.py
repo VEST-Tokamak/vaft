@@ -16,7 +16,7 @@ from vaft.diagram._render import Diagram, tikz_document
 from vaft.diagram._scene import Image, Label, Polyline, Scene
 from _diagram_docs import guide_text
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def _bounds(points):

@@ -251,7 +251,7 @@ def test_the_archive_is_an_input_to_new_research_not_an_end():
     kinds = {(a, b): k for a, b, k in d.model["edges"]}
     assert d.model["tracks"] == ("machine", "studies", "research")
     # Detailed VEST history lives in the reference page beyond the README.
-    reference = " ".join((Path(__file__).resolve().parents[1] / "docs/_pages/about.md").read_text(encoding="utf-8").lower().split())
+    reference = " ".join((Path(__file__).resolve().parents[3] / "docs/_pages/about.md").read_text(encoding="utf-8").lower().split())
     for topic in ("diagnostic development", "disruptions", "equilibrium reconstruction", "current drive"):
         assert any(topic in entry for entry in d.model["entries"]["studies"]) and topic in reference
     assert all((f"track:{t}", "archive") in kinds for t in d.model["tracks"])
