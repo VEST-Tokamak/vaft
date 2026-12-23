@@ -154,7 +154,7 @@ Timings are local wall clock on the shared 10-core MacBook, `-n 0`, at
 
 | Module | Tests | Wall clock | What it protects | Proposal |
 |---|---|---|---|---|
-| `test/test_vest_yaml_boundaries.py` | 62 | 33.2 s at 7b1fcf192; 1.7 s locally and 0.9 s on vestserver (`-n 0`) after #2177's mtime-keyed parse cache | revision overlap and shot-range boundaries across vest.yaml diagnostics | **joined core in #2196** (the "VEST configuration" group of `core_selection.py`): at about 1-2 s it is cheaper than most boundary checks there |
+| `test/domains/machine_mapping/test_vest_yaml_boundaries.py` | 62 | 33.2 s at 7b1fcf192; 1.7 s locally and 0.9 s on vestserver (`-n 0`) after #2177's mtime-keyed parse cache | revision overlap and shot-range boundaries across vest.yaml diagnostics | **joined core in #2196** (the "VEST configuration" group of `core_selection.py`): at about 1-2 s it is cheaper than most boundary checks there |
 | `test/test_pipeline1_workflow.py` | 19 | 42.9 s | Snakemake parse and DAG dry-run of Pipeline 1 (shells out to `snakemake`) | **keep out of core.** It costs more than `test_vest_yaml_boundaries.py` and shells out to an external tool, which core excludes by policy (`core_selection.py` docstring). Phase C (#2164) PRs run it explicitly. It needs a writable snakemake cache directory (`~/Library/Caches/snakemake` on macOS): 16 of 19 tests fail without one |
 
 ## Change log

@@ -317,7 +317,7 @@ fraction, which radial coordinate profiles are fitted in -- belongs in
 `inferred`) and its provenance, is resolved per shot by a function in
 `vaft/machine_mapping` (for kinetic profiles,
 `vest_core_profiles_policy(shot)`), and is handed to the generic routine by
-the pipeline that calls it. `test/test_vest_core_profiles_policy.py` pins
+the pipeline that calls it. `test/domains/machine_mapping/test_vest_core_profiles_policy.py` pins
 that `vaft.process.profile` and `vaft.process.atomic` hold no such number
 and never import the machine layer.
 
