@@ -80,11 +80,11 @@ CORE_MODULES: tuple[str, ...] = (
     "test_process_catalog.py",
     "test_setup.py",
     # Layer boundaries. Source-level architecture checks -- no solves, no I/O.
+    "architecture/test_api_layer_boundaries.py",
+    "architecture/test_architecture_guards.py",
     "contracts/test_machine_mapping_boundaries.py",
-    "test_api_layer_boundaries.py",
-    "test_architecture_guards.py",
     # Phase A audit inventories regenerate from the tree and must match (~11 s).
-    "test_architecture_audit_inventory.py",
+    "architecture/test_architecture_audit_inventory.py",
     "test_code_parameters_writers.py",
     "test_no_bare_downsample.py",
     "test_no_pyplot_outside_plot.py",
@@ -258,7 +258,7 @@ CORE_MODULES: tuple[str, ...] = (
     # The generated import graph is checked against Grimp, which stays optional,
     # the dependency/external-code registry against pyproject and install/,
     # and the generated ontology's identity contract.
-    "test_dependency_graph.py",
+    "architecture/test_dependency_graph.py",
     "test_docs_api.py",
     "test_docs_catalogs.py",
     "test_docs_content.py",
@@ -359,7 +359,7 @@ CORE_MODULES: tuple[str, ...] = (
     # SXR constant-offset baselines, one owner. Synthetic, ~3 s.
     "test_sxr_baseline_owner.py",
     # Canonical API ownership matrix is true of the code. AST, ~8 s.
-    "test_api_ownership.py",
+    "architecture/test_api_ownership.py",
     # Projection and top views of the magnetics geometry registry.
     "domains/plot/machine_geometry/test_magnetics_geometry_registry.py",
     # Box average at every sample, one owner.

@@ -46,7 +46,7 @@ analyser, and `import vaft` never needs it. `--check` compares an existing
 snapshot with what the tree derives. The page renders it with the shared graph
 viewer in `assets/graph/` and Cytoscape.js, vendored under `assets/lib/`:
 the version is pinned in `package.json`, and `assets/lib/vendor.yml` records
-the file's checksum, which `test/test_dependency_graph.py` verifies. To upgrade,
+the file's checksum, which `test/architecture/test_dependency_graph.py` verifies. To upgrade,
 bump the pin, copy `dist/cytoscape.min.js` from `npm pack cytoscape@<version>`
 into a new versioned directory, and update the manifest and
 `_includes/graph/viewer.html`.

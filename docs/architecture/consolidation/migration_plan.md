@@ -216,7 +216,7 @@ Each slice runs:
   - `legacy.correct_flux_loop` / `vest_signal_onoffsetpeak`, if `fl_correct_option` stays 0.
 - `tdst_gate.sh` runs the same selection.
 - `verify_dist.py` + wheel smoke test.
-- Add `test/test_architecture_audit_inventory.py` to the core selection only after
+- Add `test/architecture/test_architecture_audit_inventory.py` to the core selection only after
   B1 lands. The JSON stores no line numbers, so plain line shifts do not stale it.
   A PR that adds, removes or rewrites a scanned call, or renames a curated
   function, has to regenerate it. The generator refuses curated rows with no

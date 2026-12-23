@@ -42,7 +42,7 @@ The one item still waiting is #2209 (#2195, no-plasma shots), which is open and 
 | Phase D qualification, #2191 | BEFORE 75b154e31 (post-#2135) vs AFTER 52576480a (the #2189 head; `vaft/` and `workflow/` equal develop f7472664d). Vestserver raw data, 50 shots: every ODS leaf and all 364 k-files per state byte-identical; 266 records, 262 passed, 4 blocked (46403), 0 failed, 0 unexplained; every difference `metadata_only` | `qualification_report.md`, `qualification_results.json` |
 | Per-PR equivalence | each B/C PR's frozen-copy or capture comparison (bit-identical, exact or `metadata_only`) | the PR bodies and the tests they add |
 | #2182 (B3.12) | approved scientific correction: NaN where a short run could not be filtered, with analytic chirp and synthetic short-run tests. It is not in #2191's AFTER state (52576480a), so #2191 does not cover it (§10) | `test/test_resample_short_run_alias.py`, `test/domains/process/signal_processing/test_consolidation_numerics.py` |
-| Guards | the architecture invariants, enforced on both develop gates | `test/test_architecture_guards.py` (#2170, #2181, #2196) |
+| Guards | the architecture invariants, enforced on both develop gates | `test/architecture/test_architecture_guards.py` (#2170, #2181, #2196) |
 
 #2191 cases cited below:
 
@@ -188,7 +188,7 @@ owner.
 | B3.6 plot-recipe Butterworth | **implemented** (`butterworth_highpass`) | #2179; guard (i) (#2196) |
 | B3.7 plot SXR baseline | **retained** in #2179 (window semantics differ), then superseded by B3.11: the plot calls the one owner | #2179; #2197 |
 | B3.8 comments | **implemented** | #2179 |
-| B3.9 API ownership matrix | **implemented**: `api_ownership.json`, validated against the code by `test/test_api_ownership.py`. It agrees with the canonical owners named in the register (P4, P14 and P18, for example). Its status vocabulary differs where the register judges the legacy row and the JSON judges the surviving function: P5/P17 and P8; see the register note. Its "retire in E" notes on `process_signal` and `vest_coil_current_noise_reduction` mean the deferred P13 decision (#2206); neither function is deprecated | #2198 |
+| B3.9 API ownership matrix | **implemented**: `api_ownership.json`, validated against the code by `test/architecture/test_api_ownership.py`. It agrees with the canonical owners named in the register (P4, P14 and P18, for example). Its status vocabulary differs where the register judges the legacy row and the JSON judges the surviving function: P5/P17 and P8; see the register note. Its "retire in E" notes on `process_signal` and `vest_coil_current_noise_reduction` mean the deferred P13 decision (#2206); neither function is deprecated | #2198 |
 | B3.10 box average | **implemented**, equivalent | #2183; #2191: all 364 k-files per state identical (the 16 shots with constraint slices) |
 | B3.11 SXR baselines | **implemented** (one owner `sxr_offset_baseline`, bit-identical to frozen copies; merged after #2191, so its evidence is its own test) | #2197 |
 | B3.12 short-run anti-alias | **implemented** (approved scientific correction); the #2172 strict xfail became a positive test in this PR | #2182 |

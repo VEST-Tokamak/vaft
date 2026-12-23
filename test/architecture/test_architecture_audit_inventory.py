@@ -22,7 +22,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 GENERATOR = ROOT / "workflow" / "architecture_audit" / "build_inventory.py"
 OUTPUT = ROOT / "docs" / "architecture" / "consolidation"
 #: The three retired magnetics YAMLs, kept as a fixture.

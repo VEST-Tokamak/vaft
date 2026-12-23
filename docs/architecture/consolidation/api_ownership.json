@@ -17,7 +17,7 @@
   "retained_specialization",
   "current"
  ],
- "validated_by": "test/test_api_ownership.py: APIs resolve (a missing module is an error), removed names are gone and others exist, affected_callers and retained_direct_callers equal the references resolved through the imports in scope and compared by object identity, short_record per caller, the TF/Ip-reference filtfilt minimum from vest.yaml taps, resolver unit tests and negative controls",
+ "validated_by": "test/architecture/test_api_ownership.py: APIs resolve (a missing module is an error), removed names are gone and others exist, affected_callers and retained_direct_callers equal the references resolved through the imports in scope and compared by object identity, short_record per caller, the TF/Ip-reference filtfilt minimum from vest.yaml taps, resolver unit tests and negative controls",
  "rows": [
   {
    "operation": "linear baseline (index-based degree-1 polyfit)",

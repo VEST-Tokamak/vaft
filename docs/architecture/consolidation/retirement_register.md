@@ -19,7 +19,7 @@ pipeline-1 stages (its §10). Cases are cited below by their #2191 name.
 
 The mapping of every Phase A finding to its disposition is
 [`final_reconciliation.md`](final_reconciliation.md). The guards in
-`test/test_architecture_guards.py` (core gate) enforce this register. See
+`test/architecture/test_architecture_guards.py` (core gate) enforce this register. See
 [Enforcement](#enforcement).
 
 ## Status vocabulary (#2168 §4)
@@ -108,7 +108,7 @@ deferred P13 decision (#2206). Neither function is deprecated.
 
 ## Enforcement
 
-`test/test_architecture_guards.py` is in `test/core_selection.py`
+`test/architecture/test_architecture_guards.py` is in `test/core_selection.py`
 `CORE_MODULES`, in the "Layer boundaries" group. Both routes to `merge-gate`
 therefore run it. Package CI `core-test` and `.github/scripts/tdst_gate.sh`
 both run `pytest -m "core and not perf"` after `pip install -e ".[dev]"`, and

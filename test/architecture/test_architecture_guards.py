@@ -67,7 +67,7 @@ from typing import Iterable, Mapping, NamedTuple
 import pytest
 import yaml
 
-REPO_ROOT = Path(__file__).resolve().parents[1]
+REPO_ROOT = Path(__file__).resolve().parents[2]
 SCAN_ROOTS = ("vaft", "workflow")
 REGISTER = "docs/architecture/consolidation/retirement_register.md"
 
