@@ -52,14 +52,14 @@ TEST_ROOT = Path(__file__).resolve().parent
 CORE_MODULES: tuple[str, ...] = (
     # Import and namespace shape. If these break, nothing downstream is
     # trustworthy -- and they are the cheapest tests in the repository.
+    "domains/database/test_database_export.py",
+    "domains/database/test_database_namespace.py",
     "domains/formula/test_formula_lazy_namespace.py",
     "test_coil_geometry_3d_shim.py",
     "test_compat_libnsl.py",
     "test_compat_runtime.py",
     "test_data_atomic.py",
     "test_data_code_namespace.py",
-    "test_database_export.py",
-    "test_database_namespace.py",
     "test_import.py",
     "test_local_importers.py",
     "test_process_lazy_namespace.py",
@@ -193,6 +193,7 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_models_magnetics.py",
     "contracts/test_models_plasma.py",
     "contracts/test_models_uncertainty.py",
+    "domains/database/test_turbulent_transport_summary.py",
     "test_code_parameters_contract.py",
     "test_code_parameters_entry_payload.py",
     "test_database_summary.py",
@@ -205,7 +206,6 @@ CORE_MODULES: tuple[str, ...] = (
     "test_public_profile.py",
     "test_public_transition.py",
     "test_shotlog.py",
-    "test_turbulent_transport_summary.py",
     # Packaging and documentation policy. Metadata reads; they catch the
     # breakage `package` cannot see until it is already building a wheel.
     "contracts/test_dependency_policy_matrix.py",
@@ -291,7 +291,7 @@ CORE_MODULES: tuple[str, ...] = (
     "test_operational_space.py",
     # The new-shot worker: SQLite state, fake SQL and a fake runner only.
     # The per-shot master lock: an in-memory HSDS, ~4 s of threads.
-    "test_hsds_master_lock.py",
+    "domains/database/test_hsds_master_lock.py",
     "test_pipeline_worker.py",
     # Stability atlas (lane N): real DCON/RDCON output (trimmed netCDF files)
     # read back through the readers, the edge classifier and the ntms mapping,
@@ -478,13 +478,13 @@ CORE_MODULES: tuple[str, ...] = (
     "test_baseline_consolidation.py",
     # Architecture, scientific and data contracts that once marked themselves
     # core in-module; declared here so the gate stays one list.
+    "domains/database/test_source_retirement.py",
     "domains/formula/test_formula_undefined_names.py",
     "test_filedb_grammar_relocation.py",
     "test_mhd_linear_product_isolation.py",
     "test_ntms_delta_prime_plot.py",
     "test_plot_facade_generation.py",
     "test_provenance_chain.py",
-    "test_source_retirement.py",
     "test_two_branch_stability_regression.py",
     # The gate's own contract.
     "test_core_selection.py",
