@@ -469,3 +469,16 @@ def test_reference_category_pages_use_the_shared_template(page):
     assert body.strip() == (
         f'{{% include reference/category.html kind="{kind}" category="{category}" %}}'
     )
+
+
+def test_every_formula_category_with_functions_has_a_reference_page():
+    """The API and diagram indexes link ``/reference/formula/<category>/`` for every listed function.
+
+    A new submodule registered in the catalog without its page only failed
+    the Docs build's link check (#2562), after merge-gate had already passed.
+    """
+    from vaft.formula.catalog import categories
+
+    missing = [c.name for c in categories() if c.count
+               and not (DOCS / "_guide" / f"Formula_reference_{c.name}.md").is_file()]
+    assert not missing, f"formula categories without docs/_guide/Formula_reference_<name>.md: {missing}"

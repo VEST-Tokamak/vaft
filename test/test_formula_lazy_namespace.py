@@ -56,6 +56,7 @@ _IMPORT_ORDER = (
     "kinetic",
     "turbulence",
     "transport",
+    "inductive_sensor",
 )
 
 
