@@ -71,7 +71,7 @@ fixture and assertions alongside the definition.
    `separatrix_q_asymptotic` gives dimensionless `|q| ≈ A ln(1/δ) + B`,
    `δ = 1 − ψ_N`. Inputs require `0 < δ < 1` and `A > 0`. The approximation
    requires δ near zero inside a diverted separatrix with a non-degenerate
-   X-point. Check the expression in `test/test_formula_separatrix.py`,
+   X-point. Check the expression in `test/domains/formula/test_formula_separatrix.py`,
    `test_the_log_asymptote_and_its_gradient`. Limited plasmas are outside scope.
 3. **Where does VEST Thomson density come from?** Trace
    `docs/_guide/VEST_diagnostics.md` to `vaft/machine_mapping/vest.yaml:3778`

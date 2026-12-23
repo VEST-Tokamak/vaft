@@ -52,6 +52,7 @@ TEST_ROOT = Path(__file__).resolve().parent
 CORE_MODULES: tuple[str, ...] = (
     # Import and namespace shape. If these break, nothing downstream is
     # trustworthy -- and they are the cheapest tests in the repository.
+    "domains/formula/test_formula_lazy_namespace.py",
     "test_coil_geometry_3d_shim.py",
     "test_compat_libnsl.py",
     "test_compat_runtime.py",
@@ -59,15 +60,14 @@ CORE_MODULES: tuple[str, ...] = (
     "test_data_code_namespace.py",
     "test_database_export.py",
     "test_database_namespace.py",
-    "test_formula_lazy_namespace.py",
     "test_import.py",
     "test_local_importers.py",
     "test_process_lazy_namespace.py",
     # Public API surface: catalogs, registries and the CLI must keep agreeing
     # with what the packages actually export.
+    "domains/formula/test_formula_catalog.py",
     "test_cli.py",
     "test_external_archive.py",
-    "test_formula_catalog.py",
     "test_help.py",
     "test_hsds_configure.py",
     "test_mcp_execution.py",
@@ -220,8 +220,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_purge_candidates.py",
     # The plasma-model guide's generated tables and glossary against the
     # formalism record: file read plus two registry imports.
+    "domains/formula/test_formula_docstrings.py",
     "test_docs_plasma_model_guide.py",
-    "test_formula_docstrings.py",
     # vaft/data/legacy registry (#2598): every file classified, pinned bytes unchanged.
     "test_legacy_registry.py",
     "test_notebook_outputs.py",
@@ -275,7 +275,7 @@ CORE_MODULES: tuple[str, ...] = (
     "test_pipeline3_summary_scripts.py",
     # Operational boundaries: every published limit is called and
     # checked against its source's numbers and its permitted side. Pure NumPy.
-    "test_formula_boundaries.py",
+    "domains/formula/test_formula_boundaries.py",
     # Edge-q estimates: the START/ITER q95 scaling, the q* proxies, the
     # machine policy and their extraction from the packaged sample. Pure NumPy.
     "test_edge_q_estimate.py",
@@ -381,8 +381,8 @@ CORE_MODULES: tuple[str, ...] = (
     # Impurity composition (lane L): the mixture algebra against the
     # issue's exact reference values, the precedence resolver on tiny ODSs, and
     # the vest.yaml impurity_model preset it reads. Pure NumPy, under 10 s.
-    "test_formula_fast_ion.py",
-    "test_formula_impurity.py",
+    "domains/formula/test_formula_fast_ion.py",
+    "domains/formula/test_formula_impurity.py",
     "test_impurity_charge_states.py",
     "test_kinetic_closure_nubeam.py",
     "test_process_impurity.py",
@@ -396,10 +396,10 @@ CORE_MODULES: tuple[str, ...] = (
     # Turbulence-zonal-flow predator-prey reduced model: analytic kernels
     # checked against a numerical orbit, and the process layer (intensity split,
     # cycle metrics, trajectory fit) on synthetic orbits. Under 30 s.
-    "test_formula_turbulence.py",
+    "domains/formula/test_formula_turbulence.py",
     # Transport and turbulence reference relations: analytic limits, sign
     # conventions and the TGLF gyro-Bohm units. Pure NumPy, under 5 s.
-    "test_formula_transport.py",
+    "domains/formula/test_formula_transport.py",
     "test_process_gyrokinetics.py",
     # Retained native fields, scientific identity, statistics, comparisons and IMAS round trips.
     "test_cgyro_time.py",
@@ -407,7 +407,7 @@ CORE_MODULES: tuple[str, ...] = (
     "test_gyrokinetic_result_contracts.py",
     # Reduced MHD stability kernels: Suydam, circular Mercier, the GGJ
     # D_I/D_R identity, the magnetic well and Bussac against analytic limits.
-    "test_formula_reduced_stability.py",
+    "domains/formula/test_formula_reduced_stability.py",
     # Credibility and applicability (lane AP): the six-axis taxonomy and
     # the ordering-margin evaluation on synthetic states, plus two clean-interpreter
     # import checks that keep both off the default processing path. Under 10 s.
@@ -415,8 +415,8 @@ CORE_MODULES: tuple[str, ...] = (
     # Scientific contract interoperability: unit scale factors, declared
     # Fourier conventions and the identity/unit/COCOS/Fourier compatibility
     # assessment on its reference cases. Metadata and NumPy; under 5 s.
+    "domains/formula/test_formula_units.py",
     "test_data_fourier_convention.py",
-    "test_formula_units.py",
     "test_scientific_compatibility.py",
     # Scientific evidence and transformation provenance (#2165): transformation
     # records, the transformation (T) axis and the result context over a
@@ -425,20 +425,20 @@ CORE_MODULES: tuple[str, ...] = (
     # Sensitivity contract (lane AP): finite differences against the
     # analytic Green field, J Sigma J^T against Monte Carlo on a closed-form map; per-formula
     # propagation and analytic Jacobians of the pilot formulas. ~3 s.
-    "test_formula_uncertainty.py",
+    "domains/formula/test_formula_uncertainty.py",
     "test_sensitivity_contract.py",
     # Asymptotic ordering parameters: Lundquist, inertial lengths,
     # Braginskii times, Knudsen, magnetization against the NRL formulary.
-    "test_formula_ordering.py",
+    "domains/formula/test_formula_ordering.py",
     # Reduced-representation taxonomy: the Reduction vocabulary, its
     # parser, the catalog's exposure and filters, and the family metadata.
-    "test_formula_taxonomy.py",
+    "domains/formula/test_formula_taxonomy.py",
     # Ballooning normalisations: the volume shear and alpha reduce exactly
     # to s-hat and the CHT alpha for circular large-aspect-ratio surfaces.
-    "test_formula_ballooning_normalisation.py",
+    "domains/formula/test_formula_ballooning_normalisation.py",
     # Separatrix q asymptotics and X-point geometry: the formulas called, and the
     # q traced on analytic Solov'ev field lines against the X-point coefficient. Under 30 s.
-    "test_formula_separatrix.py",
+    "domains/formula/test_formula_separatrix.py",
     # DCON local-criterion and edge-scan post-processing (lane N) on the
     # real DCON fixtures mapped through mhd_linear. Under 10 s.
     "test_process_mhd_stability.py",
@@ -478,8 +478,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_baseline_consolidation.py",
     # Architecture, scientific and data contracts that once marked themselves
     # core in-module; declared here so the gate stays one list.
+    "domains/formula/test_formula_undefined_names.py",
     "test_filedb_grammar_relocation.py",
-    "test_formula_undefined_names.py",
     "test_mhd_linear_product_isolation.py",
     "test_ntms_delta_prime_plot.py",
     "test_plot_facade_generation.py",

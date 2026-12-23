@@ -20,7 +20,7 @@ import pytest
 from vaft.formula import equilibrium, sensitivity
 from vaft.formula._propagation import analytic_jacobian
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 TAU = equilibrium.confinement_time_from_P_loss_W_th
 OHMIC = equilibrium.ohmic_heating_power_from_I_p_V_res
 POINT = {"P_loss": 1.0e5, "W_th": 2.0e3}
