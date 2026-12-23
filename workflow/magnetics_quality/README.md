@@ -19,7 +19,7 @@ PYTHONPATH=$PWD python workflow/magnetics_quality/scan_magnetics_quality.py \
     --shots 41000-41100 --source main --table /tmp/mq.json
 ```
 
-The table it writes is what `test/test_magnetics_quality_corpus.py` pins.
+The table it writes is what `test/domains/workflow/magnetics_quality/test_magnetics_quality_corpus.py` pins.
 Shots the source does not carry are recorded as `absent` and shots whose
 assessment raises are recorded as `error`: which shots could not be judged is
 part of the answer, not a gap in it.

@@ -119,8 +119,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_machine_geometry_registry.py",
     # Magnetics missing-channel reasons: two synthetic-dump diagnostics
     # builds, no solver, ~15 s.
-    "test_magnetics_missing_channel_reasons.py",
-    "test_magnetics_spatial.py",
+    "domains/omas/vest_upstream/test_magnetics_missing_channel_reasons.py",
+    "domains/plot/test_magnetics_spatial.py",
     "test_mirnov_spatial_phase.py",
     "test_panels_suptitle_placement.py",
     "test_parameter_history.py",
@@ -360,14 +360,15 @@ CORE_MODULES: tuple[str, ...] = (
     "test_sxr_baseline_owner.py",
     # Canonical API ownership matrix is true of the code. AST, ~8 s.
     "test_api_ownership.py",
+    # Projection and top views of the magnetics geometry registry.
+    "domains/plot/machine_geometry/test_magnetics_geometry_registry.py",
     # Box average at every sample, one owner.
     "test_box_average_series.py",
     "test_flux_loop_known_faults.py",
     "test_magnetic_decomposition.py",
-    "test_magnetics_geometry_registry.py",
     # The vest.yaml equilibrium magnetic sensor registry: schema,
     # frozen-fixture equality and output identity with the retired split-file loaders, ~30 s.
-    "test_magnetics_registry.py",
+    "domains/machine_mapping/magnetics/test_magnetics_registry.py",
     "test_plasma_current_quality.py",
     "test_shot_class_pickup.py",
     "test_tf_excursion_repair.py",

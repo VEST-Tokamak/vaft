@@ -43,7 +43,7 @@ from vaft.plot.machine_geometry import (
     project_machine_geometry,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 IMPA_SAMPLE = str(ROOT / "vaft" / "data" / "sample" / "legacy" / "shot_{shot}_impa.json.gz")
 MAGNETICS = ("flux_loop", "b_field_pol_probe", "b_field_tor_probe")
 
