@@ -136,7 +136,13 @@ groups:
     - test/_sample_fixtures.py
     - test/data/consolidation/case_manifest.yaml
     - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_figure_options.py
+    - test/domains/plot/test_figure_presentation_extras.py
     - test/domains/plot/test_magnetics_spatial.py
+    - test/domains/plot/test_plot_controls.py
+    - test/domains/plot/test_plot_default_legibility.py
+    - test/domains/plot/test_plot_line_smoothing.py
+    - test/domains/plot/test_plot_line_time_range.py
     - test/domains/validation/magnetics/test_magnetics_array_review.py
     - test/test_beta_display.py
     - test/test_beta_volume.py
@@ -177,8 +183,6 @@ groups:
     - test/test_equilibrium_state.py
     - test/test_equilibrium_teaching_views.py
     - test/test_equilibrium_validation.py
-    - test/test_figure_options.py
-    - test/test_figure_presentation_extras.py
     - test/test_fluctuation_diagnostics_plots.py
     - test/test_flux_exponent_ladder.py
     - test/test_flux_loop_assessment.py
@@ -229,13 +233,9 @@ groups:
     - test/test_plasma_features.py
     - test/test_plot_animation_contract.py
     - test/test_plot_composition.py
-    - test/test_plot_controls.py
     - test/test_plot_declared_bridge.py
-    - test/test_plot_default_legibility.py
     - test/test_plot_extract.py
     - test/test_plot_intent.py
-    - test/test_plot_line_smoothing.py
-    - test/test_plot_line_time_range.py
     - test/test_plot_machine_overview.py
     - test/test_plot_presentation.py
     - test/test_plot_recipe_reads.py
@@ -1518,7 +1518,11 @@ samples:
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
     - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_figure_options.py
+    - test/domains/plot/test_figure_presentation_extras.py
     - test/domains/plot/test_magnetics_spatial.py
+    - test/domains/plot/test_plot_controls.py
+    - test/domains/plot/test_plot_line_time_range.py
     - test/test_channel_selection.py
     - test/test_consolidation_baseline_capture.py
     - test/test_current_overview_reconstruction.py
@@ -1533,8 +1537,6 @@ samples:
     - test/test_equilibrium_psi_to_weber.py
     - test/test_equilibrium_state.py
     - test/test_equilibrium_teaching_views.py
-    - test/test_figure_options.py
-    - test/test_figure_presentation_extras.py
     - test/test_fluctuation_diagnostics_plots.py
     - test/test_formula_scaling_default.py
     - test/test_gui_app.py
@@ -1565,12 +1567,10 @@ samples:
     - test/test_parametric_equilibrium.py
     - test/test_plot_animation_contract.py
     - test/test_plot_composition.py
-    - test/test_plot_controls.py
     - test/test_plot_declared_bridge.py
     - test/test_plot_discovery.py
     - test/test_plot_extract.py
     - test/test_plot_intent.py
-    - test/test_plot_line_time_range.py
     - test/test_plot_presentation.py
     - test/test_plot_recipe_reads.py
     - test/test_plot_science_consolidation_p2.py
@@ -2259,7 +2259,11 @@ samples:
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
     - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_figure_options.py
+    - test/domains/plot/test_figure_presentation_extras.py
     - test/domains/plot/test_magnetics_spatial.py
+    - test/domains/plot/test_plot_controls.py
+    - test/domains/plot/test_plot_line_time_range.py
     - test/test_channel_selection.py
     - test/test_consolidation_baseline_capture.py
     - test/test_current_overview_reconstruction.py
@@ -2274,8 +2278,6 @@ samples:
     - test/test_equilibrium_psi_to_weber.py
     - test/test_equilibrium_state.py
     - test/test_equilibrium_teaching_views.py
-    - test/test_figure_options.py
-    - test/test_figure_presentation_extras.py
     - test/test_fluctuation_diagnostics_plots.py
     - test/test_formula_scaling_default.py
     - test/test_gui_app.py
@@ -2306,12 +2308,10 @@ samples:
     - test/test_parametric_equilibrium.py
     - test/test_plot_animation_contract.py
     - test/test_plot_composition.py
-    - test/test_plot_controls.py
     - test/test_plot_declared_bridge.py
     - test/test_plot_discovery.py
     - test/test_plot_extract.py
     - test/test_plot_intent.py
-    - test/test_plot_line_time_range.py
     - test/test_plot_presentation.py
     - test/test_plot_recipe_reads.py
     - test/test_plot_science_consolidation_p2.py
