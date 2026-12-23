@@ -18,7 +18,7 @@ from vaft.diagram import _vaft_concepts as V
 from vaft.diagram import pictograms as P
 from vaft.diagram._scene import Label, Polyline, Scene
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 #: (builder, kwargs, module, {annotated role: semantic name})
 CASES = (
