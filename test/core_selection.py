@@ -105,9 +105,9 @@ CORE_MODULES: tuple[str, ...] = (
     # Registry, taxonomy and display policy: the vocabulary the rest of the
     # package indexes itself by. The beta definitions: closed forms and
     # the packaged sample's volume beta, no solver.
+    "domains/omas/test_beta_volume.py",
     "domains/plot/test_diagnostics_interactive.py",
     "domains/plot/test_display_policy.py",
-    "test_beta_volume.py",
     "test_diagnostic_registry.py",
     "test_equilibrium_field_2d.py",
     # Read-only monitoring tables: stub backends and tmp FileDB, ~5 s.
@@ -363,14 +363,14 @@ CORE_MODULES: tuple[str, ...] = (
     # Projection and top views of the magnetics geometry registry.
     "domains/plot/machine_geometry/test_magnetics_geometry_registry.py",
     # Box average at every sample, one owner.
+    "domains/omas/test_magnetic_decomposition.py",
     "test_box_average_series.py",
     "test_flux_loop_known_faults.py",
-    "test_magnetic_decomposition.py",
     # The vest.yaml equilibrium magnetic sensor registry: schema,
     # frozen-fixture equality and output identity with the retired split-file loaders, ~30 s.
     "domains/machine_mapping/magnetics/test_magnetics_registry.py",
+    "domains/omas/test_shot_class_pickup.py",
     "test_plasma_current_quality.py",
-    "test_shot_class_pickup.py",
     "test_tf_excursion_repair.py",
     # PF coil-current filter: the named composition held to a frozen
     # copy of _legacy_pf_filter, coefficients and phase. Synthetic, ~3 s.

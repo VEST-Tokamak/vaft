@@ -159,7 +159,7 @@ def test_neo_conductivity_matches_sauter_resistance_at_its_own_charge(state48224
     from vaft.code.gacode.neo.outputs import collect_neo_outputs
     from vaft.machine_mapping.neoclassical import core_profiles_from_neo
 
-    fixtures = Path(__file__).parent / "data" / "gacode"
+    fixtures = Path(__file__).resolve().parents[2] / "data" / "gacode"
     ods = sample_ods(48224)
     native = collect_neo_outputs(fixtures / "neo_vest_48224_conductivity")
     charge = float(np.nanmean(np.asarray(native.effective_charge, dtype=float)))

@@ -19,7 +19,7 @@ from vaft.omas import (
 )
 
 
-REFERENCE_DIR = Path(__file__).parent / "data" / "vest_reference"
+REFERENCE_DIR = Path(__file__).resolve().parents[2] / "data" / "vest_reference"
 MANIFEST = REFERENCE_DIR / "manifest.yaml"
 TOLERANCES = REFERENCE_DIR / "tolerances.yaml"
 FIXTURE = REFERENCE_DIR / "shot-39915-compact.json.gz"
