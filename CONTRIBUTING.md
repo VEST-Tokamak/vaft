@@ -190,7 +190,7 @@ like `develop.json` above, substituting its own id.
 ## Formula docstrings
 
 Every public function in `vaft/formula` documents itself in one layout, and
-`test/test_formula_docstrings.py` enforces it: a one-sentence summary, the
+`test/domains/formula/test_formula_docstrings.py` enforces it: a one-sentence summary, the
 definition (math in `$..$`), numpydoc `Parameters` / `Returns` whose description
 paragraph closes with a unit tag such as `[Wb/rad]` or `[-]`, and any of the
 sections `Convention`, `Physical interpretation`, `Assumptions`, `Validity`,
@@ -204,7 +204,7 @@ convention-sensitive or empirical live in the test file.
 The docstring is the only source of truth: `vaft.formula.describe(name)`,
 `vaft.formula.search(text)` and `vaft.formula.list_formulas(category=...)` parse
 it on demand (the catalog is never imported by `import vaft.formula` or by a
-physics submodule -- `test/test_formula_catalog.py` pins that), and the site's
+physics submodule -- `test/domains/formula/test_formula_catalog.py` pins that), and the site's
 reference pages under `/reference/formula/` are generated from the same text by
 `python -m vaft.formula.catalog`, which `docs/build.py` runs for you.
 

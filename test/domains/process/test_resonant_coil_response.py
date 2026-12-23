@@ -143,7 +143,7 @@ def test_the_builder_reports_rms_per_window_and_never_zero_for_a_failure():
 
 # ------------------------------------------------- the GPEC reference
 
-DATA = json.loads((Path(__file__).parent / "data" / "gpec" / "resonant_diiid_like_1884" / "basis.json").read_text())
+DATA = json.loads((Path(__file__).resolve().parents[2] / "data" / "gpec" / "resonant_diiid_like_1884" / "basis.json").read_text())
 SAMPLES = {row["sample_id"]: row for row in DATA["samples"]}
 WINDOWS = {k: ResonantWindow(k, v["low"], v["high"], v["source"]) for k, v in DATA["windows"].items()}
 

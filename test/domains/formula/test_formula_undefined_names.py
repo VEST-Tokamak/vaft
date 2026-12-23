@@ -27,7 +27,7 @@ from vaft.formula.equilibrium import (
 )
 
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[3]
 
 
 def test_the_synchrotron_power_density_is_callable_and_matches_its_own_docstring():

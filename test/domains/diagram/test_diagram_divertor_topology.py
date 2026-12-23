@@ -21,7 +21,7 @@ from vaft.formula.equilibrium import separatrix_radial_separation
 from vaft.formula.sol import secondary_separatrix_exponential_factor, separatrix_imbalance_to_heat_flux_width
 from _diagram_docs import guide_text
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 BUILDERS = ("divertor_topology_classification", "secondary_separatrix_balance", "sol_magnetic_connectivity",
             "separatrix_balance_transport_scale", "separatrix_balance_calculation", "limited_plasma_topology",
             "lower_single_null_topology", "double_null_topology")

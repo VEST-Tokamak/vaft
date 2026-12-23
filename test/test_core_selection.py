@@ -282,7 +282,7 @@ def test_dash_m_core_selects_the_declared_modules_and_nothing_else():
     inside = "test_import.py"
     globbed = "domains/diagram/test_diagram_registry.py"
     outside = "test_aeqdsk.py"
-    excluded = "test_diagram_side_by_side.py"
+    excluded = "domains/diagram/test_diagram_side_by_side.py"
     assert inside in CORE_MODULES, f"{inside} is the core control; pick another"
     assert globbed in globbed_modules(), f"{globbed} is the glob-selected control; pick another"
     assert outside not in CORE_MODULES, f"{outside} is the non-core control; pick another"

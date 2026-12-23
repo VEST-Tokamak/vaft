@@ -34,7 +34,7 @@ from pathlib import Path
 
 import pytest
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 MATRIX = ROOT / "docs/architecture/consolidation/api_ownership.json"
 SCAN_ROOTS = ("vaft", "workflow")
 SKIP = ("workflow/architecture_audit/",)

@@ -24,7 +24,7 @@ from vaft.process.mhd_stability import (
     dcon_local_stability,
 )
 
-REFERENCE = Path(__file__).resolve().parent / "data" / "gpec" / "dcon_edge_792"
+REFERENCE = Path(__file__).resolve().parents[2] / "data" / "gpec" / "dcon_edge_792"
 
 
 def _row(tmp_path: Path, treatment: str) -> dict:

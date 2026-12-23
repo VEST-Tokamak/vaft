@@ -1,7 +1,7 @@
 # Third-party browser libraries served from this site instead of a CDN.
 #
 # Each file is copied unmodified from the npm tarball of the version pinned in
-# docs/package.json; test/test_dependency_graph.py checks the pin, the path and
+# docs/package.json; test/architecture/test_dependency_graph.py checks the pin, the path and
 # the checksum agree.  node_modules is never committed.
 libraries:
   - name: cytoscape

@@ -26,7 +26,7 @@ Use optional source evidence only if pinned to that same revision.
 1. **Map the contract.** Trace direct calls, imported aliases, wrappers,
    registries, lazy `__getattr__` and `__all__` exports through workflows,
    tests and examples. Check the [ownership matrix](../../../docs/architecture/consolidation/api_ownership.json)
-   and [caller checks](../../../test/test_api_ownership.py) where applicable.
+   and [caller checks](../../../test/architecture/test_api_ownership.py) where applicable.
    Record positional and keyword names, defaults, return shapes, exceptions
    and side effects for each public path.
 2. **Characterize before editing.** Use small local fixtures to capture
@@ -42,7 +42,7 @@ Use optional source evidence only if pinned to that same revision.
    deprecation for a decision.
 4. **Compare and prepare rollback.** Repeat the same cases through old and
    new paths. Check [lazy exports](../../../test/test_process_lazy_namespace.py)
-   and [aliases and layer boundaries](../../../test/test_api_layer_boundaries.py)
+   and [aliases and layer boundaries](../../../test/architecture/test_api_layer_boundaries.py)
    in a fresh interpreter. On drift, identify the smallest move to undo,
    including its caller and export changes, and the check that proves recovery.
 

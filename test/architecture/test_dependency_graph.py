@@ -25,7 +25,7 @@ import yaml
 # of the whole session (python-compat 3.10 leg on v0.8.0).
 tomllib = pytest.importorskip("tomllib")
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[2]
 DOCS = ROOT / "docs"
 
 from vaft import _dependency_graph as dependency_graph

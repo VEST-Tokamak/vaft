@@ -8,7 +8,7 @@ reads ``.data_error_upper`` explicitly (mirroring the already-correct Thomson
 path), ``_sanitize_std`` to stop single-channel weight blow-up, and writes
 ``ion.0.temperature_fit.measured_error_upper`` in ``core_profiles``.
 
-Run: ``pytest test_cx_weighting.py -v``
+Run: ``pytest test/domains/process/test_cx_weighting.py -v``
 """
 import numpy as np
 import pytest
