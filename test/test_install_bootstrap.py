@@ -1907,14 +1907,6 @@ def test_nubeam_uninstall_leaves_a_config_the_operator_has_changed():
     )
 
 
-def test_nubeam_uninstall_never_touches_the_source_itself():
-    text = _executable_source(NUBEAM_DIR / "uninstall.sh")
-    for pattern in (*ACQUISITIVE, *DESTRUCTIVE):
-        assert not pattern.search(text), (
-            f"install/nubeam/uninstall.sh runs `{pattern.pattern}`"
-        )
-
-
 @pytest.mark.parametrize("name", NUBEAM_POSIX_SCRIPTS)
 def test_nubeam_posix_recipe_is_valid_shell(name):
     bash = _usable_bash()

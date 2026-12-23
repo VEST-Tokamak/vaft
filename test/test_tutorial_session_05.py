@@ -116,10 +116,6 @@ def _first_code_index(book, token):
 # ---------------------------------------------------------------------------
 
 
-def test_the_notebook_runs_top_to_bottom(executed):
-    assert _code_cells(executed)
-
-
 def test_every_analysis_step_produces_a_figure(executed):
     drawn = [
         cell

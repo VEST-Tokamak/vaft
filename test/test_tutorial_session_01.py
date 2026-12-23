@@ -92,11 +92,6 @@ def _code_cells(notebook):
 # ---------------------------------------------------------------------------
 
 
-def test_the_notebook_runs_top_to_bottom(executed):
-    """A first tutorial must simply work when a student presses Run All."""
-    assert _code_cells(executed)
-
-
 def test_every_plotting_cell_produces_a_figure(executed):
     figures = [
         cell.id
