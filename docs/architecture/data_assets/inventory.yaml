@@ -135,6 +135,9 @@ groups:
     - notebooks/vest_experimental_data_list.ipynb
     - test/_sample_fixtures.py
     - test/data/consolidation/case_manifest.yaml
+    - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_magnetics_spatial.py
+    - test/domains/validation/magnetics/test_magnetics_array_review.py
     - test/test_beta_display.py
     - test/test_beta_volume.py
     - test/test_canonical_rho_tor.py
@@ -205,10 +208,7 @@ groups:
     - test/test_load_sample.py
     - test/test_magnetic_decomposition.py
     - test/test_magnetic_energy_contract.py
-    - test/test_magnetics_array_review.py
-    - test/test_magnetics_geometry_registry.py
     - test/test_magnetics_signal_quality.py
-    - test/test_magnetics_spatial.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_mirnov_distinct_acquisitions.py
@@ -368,6 +368,7 @@ groups:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/machine_mapping/magnetics/test_magnetics_registry.py
     - test/test_diagnostics_time_policies.py
     - test/test_diamagnetic_flux_saturation.py
     - test/test_diamagnetic_flux_sign.py
@@ -382,7 +383,6 @@ groups:
     - test/test_impa_selection.py
     - test/test_impa_stage.py
     - test/test_load_sample.py
-    - test/test_magnetics_registry.py
     - test/test_nbi_machine_mapping.py
     - test/test_nbi_registered_plots.py
     - test/test_nice_adapter.py
@@ -1517,6 +1517,8 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_magnetics_spatial.py
     - test/test_channel_selection.py
     - test/test_consolidation_baseline_capture.py
     - test/test_current_overview_reconstruction.py
@@ -1552,8 +1554,6 @@ samples:
     - test/test_line_abscissa.py
     - test/test_load_sample.py
     - test/test_magnetic_decomposition.py
-    - test/test_magnetics_geometry_registry.py
-    - test/test_magnetics_spatial.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_mirnov_spatial_phase.py
@@ -2258,6 +2258,8 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_magnetics_spatial.py
     - test/test_channel_selection.py
     - test/test_consolidation_baseline_capture.py
     - test/test_current_overview_reconstruction.py
@@ -2293,8 +2295,6 @@ samples:
     - test/test_line_abscissa.py
     - test/test_load_sample.py
     - test/test_magnetic_decomposition.py
-    - test/test_magnetics_geometry_registry.py
-    - test/test_magnetics_spatial.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_mirnov_spatial_phase.py
@@ -2430,6 +2430,8 @@ data_dependent_skips:
   method: git grep -E '(pytest\.skip|skipif)\(.*(sample|repository-only|not available|unavailable|not
     archived|lfs|LFS|pointer)' over test/ (one-line reasons only), plus users of test/lfs_assets.py
   files:
+  - path: test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    skip_sites: 1
   - path: test/test_adapter_ordering_provenance.py
     skip_sites: 1
   - path: test/test_camera_fluctuation_real.py
@@ -2441,8 +2443,6 @@ data_dependent_skips:
   - path: test/test_efit_tables.py
     skip_sites: 2
   - path: test/test_genray_integration.py
-    skip_sites: 1
-  - path: test/test_magnetics_geometry_registry.py
     skip_sites: 1
   - path: test/test_mcp_phase2.py
     skip_sites: 1

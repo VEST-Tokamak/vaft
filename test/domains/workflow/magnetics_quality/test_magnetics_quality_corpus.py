@@ -16,8 +16,8 @@ from pathlib import Path
 
 import pytest
 
-TABLE = Path(__file__).resolve().parent / "data" / "magnetics_quality.json"
-SCRIPT = Path(__file__).resolve().parents[1] / "workflow" / "magnetics_quality" / "scan_magnetics_quality.py"
+TABLE = Path(__file__).resolve().parents[3] / "data" / "magnetics_quality.json"
+SCRIPT = Path(__file__).resolve().parents[4] / "workflow" / "magnetics_quality" / "scan_magnetics_quality.py"
 PACKAGED = (39915, 41524, 41672)
 
 

@@ -132,7 +132,7 @@ Existing follow-ups used:
 | Q4 | five position-shaped ids (35/46/47/61/62) | **deferred** (owner decision). #2191 (§1, §6.3) supports the 35/47 *wiring* assignment experimentally (39436 ×6.3/×14.3, 39446 ×1.7/×2.1); it does not confirm the ids | #2181 keeps `id_basis: position` + `ladder_candidate`; #2202 |
 | Q5 | ODS identifier: DAQ label or physical id | **deferred** (public product-contract change). #2191 §9.2 re-flags it | #2202 |
 | Q6 | `sql_table.txt`-only sensors (fields 16, 17, 22, 23, 168) | **implemented** as documentation: the raw-DB name table is a separate contract, tested against all 75 registry labels. **Deferred**: whether those fields record | #2181 (register C6); #2203 |
-| Q7 | positional late-baseline loops 9–11 = fl_13–fl_15 | **validated** as behaviour: a test pins the positions. **Deferred**: the donor check | #2181 (`test/test_magnetics_registry.py`); #2203 |
+| Q7 | positional late-baseline loops 9–11 = fl_13–fl_15 | **validated** as behaviour: a test pins the positions. **Deferred**: the donor check | #2181 (`test/domains/machine_mapping/magnetics/test_magnetics_registry.py`); #2203 |
 
 Consumer map (§6), every entry migrated:
 

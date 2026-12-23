@@ -52,7 +52,7 @@ from vaft.machine_mapping.magnetics_registry import (
 )
 from vaft.machine_mapping.utils import VestConfigurationError, package_data_path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 LEGACY = ROOT / "test" / "data" / "legacy_magnetics"
 VEST_YAML = Path(package_data_path("vest.yaml"))
 RETIRED = ("MD.yaml", "VEST_MagneticsGeometry_Full_ver_2302.yaml", "table.yaml")

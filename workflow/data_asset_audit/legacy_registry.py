@@ -373,7 +373,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "consumers": [
             "vaft/database/raw.py:207 SQL_TABLE_PATH (vest_load_by_name)",
             "vaft/machine_mapping/raw_daq_sources.py:67 _daq_names",
-            "test/test_magnetics_registry.py:459",
+            "test/domains/machine_mapping/magnetics/test_magnetics_registry.py:467",
             "notebooks/vest_raw_signal_sql_database.ipynb cell 6",
             "test/verify_dist.py REQUIRED_FILES",
         ],
