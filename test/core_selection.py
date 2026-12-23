@@ -176,12 +176,12 @@ CORE_MODULES: tuple[str, ...] = (
     # The MITIM adapter runs a stub mitim_tools in this interpreter:
     # availability statuses, the per-run config, launch, timeout and discovery;
     # the r/a <-> rho_tor_norm bridge and the TGLF input comparison are pure.
-    "test_code_execution.py",
-    "test_code_resources.py",
-    "test_memory_gate.py",
-    "test_mitim_adapter.py",
-    "test_mitim_compare.py",
-    "test_process_tree.py",
+    "domains/code/mitim/test_mitim_adapter.py",
+    "domains/code/mitim/test_mitim_compare.py",
+    "domains/code/test_code_execution.py",
+    "domains/code/test_code_resources.py",
+    "domains/code/test_memory_gate.py",
+    "domains/code/test_process_tree.py",
     "test_remote_backend.py",
     "test_slurm_backend.py",
     # Serialization and schema smoke. The ODS/IMAS shapes everything reads and
@@ -296,11 +296,11 @@ CORE_MODULES: tuple[str, ...] = (
     # Stability atlas (lane N): real DCON/RDCON output (trimmed netCDF files)
     # read back through the readers, the edge classifier and the ntms mapping,
     # and the edge-scan driver's template patching. No solver runs.
-    "test_gpec_dcon_edge_reference.py",
+    "domains/code/gpec/test_gpec_dcon_edge_reference.py",
     # The advisory ordering state passed through every suite driver.
+    "domains/code/gpec/test_gpec_ordering_passthrough.py",
+    "domains/code/gpec/test_gpec_plasma_formalism.py",
     "domains/machine_mapping/test_mhd_linear_dcon_payload.py",
-    "test_gpec_ordering_passthrough.py",
-    "test_gpec_plasma_formalism.py",
     "test_gpec_rdcon_criteria.py",
     "test_rdcon_ods_closure.py",
     "test_stability_atlas_build.py",
@@ -308,18 +308,18 @@ CORE_MODULES: tuple[str, ...] = (
     "test_stability_atlas_population.py",
     # Legacy archive vs current pipeline: the DCON/RDCON text readers against one
     # real run's netCDF, slice pairing by time, paired statistics, renderers.
-    "test_gpec_text_output.py",
+    "domains/code/gpec/test_gpec_text_output.py",
     "test_pipeline_comparison.py",
     "test_stability_rdcon_stride_benchmark.py",
     "test_stability_validation.py",
     # GPEC adapter records: how a solver stop is worded and recorded --
     # time limit, memory limit, never admitted -- through stub executables and
     # a recording backend. No solver runs; about 20 s.
-    "test_gpec_adapter.py",
-    "test_gpec_pentrc_runner.py",
+    "domains/code/gpec/test_gpec_adapter.py",
+    "domains/code/gpec/test_gpec_pentrc_runner.py",
     # PENTRC log cap: head/tail kept, a stalled run stopped. Python
     # child processes only; about 3 s.
-    "test_gpec_log_cap.py",
+    "domains/code/gpec/test_gpec_log_cap.py",
     # Kinetic state (lane K): Thomson against EFIT pressure on
     # synthetic multi-slice equilibria stored out of time order. Pure NumPy.
     "test_kinetic_state.py",
@@ -445,10 +445,10 @@ CORE_MODULES: tuple[str, ...] = (
     # Plasma-formalism provenance: the seven audited cases as
     # records, the generic impossibilities, serialization and CGYRO's derived
     # record. Pure Python, ~3 s.
-    "test_plasma_formalism.py",
+    "domains/code/test_plasma_formalism.py",
     # GACODE-suite formalism: NEO/TGLF/TGLF-NN/CGYRO records derived from the
     # written input, and the distinctions that must not collapse. Pure Python, <1 s.
-    "test_gacode_plasma_formalism.py",
+    "domains/code/gacode/test_gacode_plasma_formalism.py",
     # Cross-backend formalism consistency: schema/semantic/backend layers,
     # reference and future fixtures, pairwise non-conflation, queries, grouping keys. Under 10 s.
     "test_formalism_consistency.py",

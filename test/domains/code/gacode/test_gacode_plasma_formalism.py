@@ -24,7 +24,7 @@ from vaft.code.gacode._formalism import (
     tglf_surrogate_plasma_formalism,
 )
 
-DATA = Path(__file__).parent / "data" / "gacode"
+DATA = Path(__file__).resolve().parents[3] / "data" / "gacode"
 
 
 def _input_tglf(name: str) -> dict:

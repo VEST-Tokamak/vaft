@@ -70,7 +70,7 @@ def test_the_workflow_name_still_resolves_to_the_same_function():
     from pathlib import Path
 
     script = (
-        Path(__file__).resolve().parents[1]
+        Path(__file__).resolve().parents[4]
         / "workflow" / "efit_numerics" / "baseline_termination.py"
     )
     spec = importlib.util.spec_from_file_location("baseline_termination_reexport", script)

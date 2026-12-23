@@ -28,7 +28,7 @@ from vaft.machine_mapping.coils_non_axisymmetric_geometry import (
 )
 from vaft.machine_mapping.conventions import VEST_GPEC_COIL_DIRECTIONS
 
-REFERENCE_DIR = Path(__file__).parent / "data" / "gpec_reference_48226"
+REFERENCE_DIR = Path(__file__).resolve().parents[3] / "data" / "gpec_reference_48226"
 REFERENCE_CURRENTS = (200.0, 200.0, 0.0, -200.0, -200.0, 0.0)
 
 GFILE_TEXT = "  EFITD   01/01/2024   #  48226  300ms        3  65  65\n 1.0 2.0 3.0\n"

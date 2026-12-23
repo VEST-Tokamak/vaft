@@ -560,7 +560,7 @@ def test_two_time_shared_conditioner_keeps_time_index_and_channel_identity(tmp_p
     from vaft.omas import load
     from vaft.code.nice.validate_reference import condition
 
-    repo = Path(__file__).parents[1]
+    repo = Path(__file__).resolve().parents[4]
     ods = load(vaft.data.sample_file(41672, "source/pipeline-until-efit.json.gz"))
     report = condition(ods, 41672, [0.331, 0.332], tmp_path / "condition", repo)
     assert np.allclose(ods["equilibrium.time"], [0.331, 0.332])

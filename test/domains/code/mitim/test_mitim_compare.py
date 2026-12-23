@@ -133,7 +133,7 @@ def test_the_mitim_bridge_never_uses_the_locale_encoding():
     import pathlib
     import re
 
-    root = pathlib.Path(__file__).resolve().parents[1]
+    root = pathlib.Path(__file__).resolve().parents[4]
     text_io = re.compile(r"(?<![\w.])open\(|\.read_text\(|\.write_text\(")
     files = sorted((root / "vaft/code/mitim").rglob("*.py")) + sorted(
         (root / "workflow/gyrokinetic").glob("*.py"))

@@ -23,7 +23,7 @@ from vaft.code.efit.rampup_ladder import (
     slice_acceptance,
 )
 
-REPOSITORY = Path(__file__).resolve().parents[1]
+REPOSITORY = Path(__file__).resolve().parents[4]
 SHOT = 42962
 
 

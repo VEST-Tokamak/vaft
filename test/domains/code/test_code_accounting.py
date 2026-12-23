@@ -366,7 +366,7 @@ def test_the_usage_meter_measures_children_outside_any_scheduler():
     from pathlib import Path
 
     # The child imports the vaft under test, not whichever one is installed.
-    root = str(Path(__file__).resolve().parents[1])
+    root = str(Path(__file__).resolve().parents[3])
     env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, [root, os.environ.get("PYTHONPATH")]))}
     result = subprocess.run([sys.executable, "-c", probe], check=True, capture_output=True, text=True, env=env)
     usage = json.loads(result.stdout.strip().splitlines()[-1])

@@ -135,6 +135,9 @@ groups:
     - notebooks/vest_experimental_data_list.ipynb
     - test/_sample_fixtures.py
     - test/data/consolidation/case_manifest.yaml
+    - test/domains/code/efit/test_efit_constraints_decisions.py
+    - test/domains/code/efit/test_efit_recovery.py
+    - test/domains/code/tes/test_tes_inputs.py
     - test/domains/diagram/test_diagram_density_semantics.py
     - test/domains/omas/test_beta_volume.py
     - test/domains/omas/test_core_profile_field.py
@@ -198,9 +201,7 @@ groups:
     - test/test_edge_q_estimate.py
     - test/test_efit_channel_policy.py
     - test/test_efit_config.py
-    - test/test_efit_constraints_decisions.py
     - test/test_efit_fit_quality.py
-    - test/test_efit_recovery.py
     - test/test_efit_temporal_harness.py
     - test/test_efit_validation_plots.py
     - test/test_equilibrium_camera_section.py
@@ -276,7 +277,6 @@ groups:
     - test/test_startup_plots.py
     - test/test_summary_preset_contract.py
     - test/test_summary_run_record.py
-    - test/test_tes_inputs.py
     - test/test_tokamaker_negative_f0_integration.py
     - test/test_transients.py
     - test/test_tutorial_session_01.py
@@ -368,6 +368,7 @@ groups:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/code/nice/test_nice_adapter.py
     - test/domains/machine_mapping/magnetics/test_magnetics_registry.py
     - test/test_diagnostics_time_policies.py
     - test/test_diamagnetic_flux_saturation.py
@@ -385,7 +386,6 @@ groups:
     - test/test_load_sample.py
     - test/test_nbi_machine_mapping.py
     - test/test_nbi_registered_plots.py
-    - test/test_nice_adapter.py
     - test/test_pipeline1_paths.py
     - test/test_quality_gate.py
     - test/test_raw_dump_preflight.py
@@ -654,12 +654,14 @@ groups:
     - test/_synthetic_inputs.py
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/code/chease/test_chease_cocos_parity.py
+    - test/domains/code/gacode/test_cgyro_oracle.py
+    - test/domains/code/gacode/test_gacode_input.py
+    - test/domains/code/mitim/test_mitim_adapter.py
     - test/domains/diagram/test_diagram_density_semantics.py
     - test/domains/omas/test_equilibrium_global_scalars.py
     - test/test_adapter_ordering_provenance.py
     - test/test_canonical_rho_tor.py
-    - test/test_cgyro_oracle.py
-    - test/test_chease_cocos_parity.py
     - test/test_chease_scan.py
     - test/test_classical_transport_summary.py
     - test/test_cocos_conventions.py
@@ -667,13 +669,11 @@ groups:
     - test/test_eqdsk_derived_quantities.py
     - test/test_equilibrium_derived_profiles.py
     - test/test_flux_surface_convergence.py
-    - test/test_gacode_input.py
     - test/test_grad_shafranov_residual.py
     - test/test_kinetic_chain_data.py
     - test/test_kinetic_profile_coordinates.py
     - test/test_kinetic_profiles_sample.py
     - test/test_load_sample.py
-    - test/test_mitim_adapter.py
     - test/test_neo_conductivity.py
     - test/test_neo_imas_mapping.py
     - test/test_neoclassical_comparison.py
@@ -747,10 +747,10 @@ groups:
     - docs/architecture/consolidation/migration_plan.md
     - test/data/efit_profile_model_study.json
     - test/data/efit_table_geometry_ab.json
+    - test/domains/code/efit/test_efit_era_tables.py
+    - test/domains/code/efit/test_efit_packaged_table.py
     - test/lfs_assets.py
     - test/test_efit_domain_grid.py
-    - test/test_efit_era_tables.py
-    - test/test_efit_packaged_table.py
     - test/test_efit_tables.py
     - test/test_efit_tables_workflow.py
     - test/test_efund_adapter.py
@@ -806,7 +806,7 @@ groups:
       workflow: 5
     files:
     - test/data/efit_table_geometry_ab.json
-    - test/test_efit_packaged_table.py
+    - test/domains/code/efit/test_efit_packaged_table.py
     - test/test_efit_tables.py
     - test/test_efund_adapter.py
     - vaft/code/efit/efund.py
@@ -888,6 +888,24 @@ groups:
     - test/data/efit_reference_set.json
     - test/data/gpec/mercier_reference_1902/dcon_di_dr.json
     - test/data/gpec_text/rdcon_42893_00337_n1/dcon.out
+    - test/domains/code/chease/test_chease_cocos_parity.py
+    - test/domains/code/chease/test_chease_parity.py
+    - test/domains/code/efit/test_efit_iteration_history.py
+    - test/domains/code/efit/test_efit_rampup_ladder.py
+    - test/domains/code/efit/test_efit_status.py
+    - test/domains/code/efit/test_kinetic_basis_rule.py
+    - test/domains/code/gpec/test_gpec_adapter.py
+    - test/domains/code/gpec/test_gpec_coil_input.py
+    - test/domains/code/gpec/test_gpec_dcon_staging.py
+    - test/domains/code/gpec/test_gpec_dcon_zero_crossing.py
+    - test/domains/code/gpec/test_gpec_ordering_passthrough.py
+    - test/domains/code/gpec/test_gpec_output.py
+    - test/domains/code/gpec/test_gpec_penetration_thresholds.py
+    - test/domains/code/gpec/test_gpec_plasma_formalism.py
+    - test/domains/code/gpec/test_gpec_suite_prepare_flag.py
+    - test/domains/code/tes/test_tes_outputs.py
+    - test/domains/code/tes/test_tes_scan.py
+    - test/domains/code/test_code_execution.py
     - test/domains/database/test_database_export.py
     - test/domains/database/test_derived_omas_cache.py
     - test/test_adapter_ordering_provenance.py
@@ -895,14 +913,11 @@ groups:
     - test/test_canonical_rho_tor.py
     - test/test_chease_adapter.py
     - test/test_chease_box.py
-    - test/test_chease_cocos_parity.py
-    - test/test_chease_parity.py
     - test/test_chease_scan.py
     - test/test_chease_synthesis_targets.py
     - test/test_chease_validation_plots.py
     - test/test_cocos_contour_q.py
     - test/test_cocos_conventions.py
-    - test/test_code_execution.py
     - test/test_code_parameters_contract.py
     - test/test_compact_representations.py
     - test/test_convert_cocos_identified.py
@@ -913,11 +928,8 @@ groups:
     - test/test_efit_code_parameters.py
     - test/test_efit_convergence_study.py
     - test/test_efit_diamagnetic_weight.py
-    - test/test_efit_iteration_history.py
     - test/test_efit_km_mapping.py
     - test/test_efit_presets.py
-    - test/test_efit_rampup_ladder.py
-    - test/test_efit_status.py
     - test/test_efit_temporal_harness.py
     - test/test_efit_verification_plot.py
     - test/test_efit_workflow_manifest.py
@@ -930,19 +942,9 @@ groups:
     - test/test_filedb.py
     - test/test_flare_runner.py
     - test/test_generate_chease_ods.py
-    - test/test_gpec_adapter.py
-    - test/test_gpec_coil_input.py
-    - test/test_gpec_dcon_staging.py
-    - test/test_gpec_dcon_zero_crossing.py
-    - test/test_gpec_ordering_passthrough.py
-    - test/test_gpec_output.py
-    - test/test_gpec_penetration_thresholds.py
-    - test/test_gpec_plasma_formalism.py
-    - test/test_gpec_suite_prepare_flag.py
     - test/test_grad_shafranov_residual.py
     - test/test_gs_residual_modes.py
     - test/test_gui_app.py
-    - test/test_kinetic_basis_rule.py
     - test/test_kinetic_chain_data.py
     - test/test_kinetic_profile_coordinates.py
     - test/test_local_importers.py
@@ -970,8 +972,6 @@ groups:
     - test/test_solovev_lab.py
     - test/test_stability_atlas_controls.py
     - test/test_synthetic_kinetic_profiles.py
-    - test/test_tes_outputs.py
-    - test/test_tes_scan.py
     - test/test_tokamaker_closure.py
     - test/test_tokamaker_evolve.py
     - test/test_tokamaker_outputs.py
@@ -1517,6 +1517,7 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/code/tes/test_tes_inputs.py
     - test/domains/omas/test_diamagnetism_volume_normaliser.py
     - test/domains/omas/test_formula_scaling_default.py
     - test/domains/omas/test_magnetic_decomposition.py
@@ -1594,7 +1595,6 @@ samples:
     - test/test_sample_release.py
     - test/test_spectrogram_methods.py
     - test/test_summary_run_record.py
-    - test/test_tes_inputs.py
     - test/test_transients.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_tutorial_session_05.py
@@ -2258,6 +2258,7 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/code/tes/test_tes_inputs.py
     - test/domains/omas/test_diamagnetism_volume_normaliser.py
     - test/domains/omas/test_formula_scaling_default.py
     - test/domains/omas/test_magnetic_decomposition.py
@@ -2335,7 +2336,6 @@ samples:
     - test/test_sample_release.py
     - test/test_spectrogram_methods.py
     - test/test_summary_run_record.py
-    - test/test_tes_inputs.py
     - test/test_transients.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_tutorial_session_05.py
@@ -2430,6 +2430,8 @@ data_dependent_skips:
   method: git grep -E '(pytest\.skip|skipif)\(.*(sample|repository-only|not available|unavailable|not
     archived|lfs|LFS|pointer)' over test/ (one-line reasons only), plus users of test/lfs_assets.py
   files:
+  - path: test/domains/code/mitim/test_mitim_adapter.py
+    skip_sites: 1
   - path: test/domains/diagram/test_diagram_density_semantics.py
     skip_sites: 1
   - path: test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
@@ -2445,8 +2447,6 @@ data_dependent_skips:
   - path: test/test_genray_integration.py
     skip_sites: 1
   - path: test/test_mcp_phase2.py
-    skip_sites: 1
-  - path: test/test_mitim_adapter.py
     skip_sites: 1
   - path: test/test_notebook_reliability.py
     skip_sites: 4
@@ -2467,7 +2467,7 @@ data_dependent_skips:
   - path: test/test_validation_credibility.py
     skip_sites: 1
   lfs_pointer_skip_users:
-  - test/test_efit_packaged_table.py
+  - test/domains/code/efit/test_efit_packaged_table.py
   - test/test_efit_tables.py
   - test/test_efit_tables_workflow.py
   - test/test_efund_adapter.py
