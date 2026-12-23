@@ -105,10 +105,10 @@ CORE_MODULES: tuple[str, ...] = (
     # Registry, taxonomy and display policy: the vocabulary the rest of the
     # package indexes itself by. The beta definitions: closed forms and
     # the packaged sample's volume beta, no solver.
+    "domains/plot/test_diagnostics_interactive.py",
+    "domains/plot/test_display_policy.py",
     "test_beta_volume.py",
     "test_diagnostic_registry.py",
-    "test_diagnostics_interactive.py",
-    "test_display_policy.py",
     "test_equilibrium_field_2d.py",
     # Read-only monitoring tables: stub backends and tmp FileDB, ~5 s.
     "test_equilibrium_monitoring.py",
@@ -134,8 +134,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_plot_taxonomy.py",
     "test_profile_coordinates.py",
     # Raw DAQ sources per registry id: resolver contract, no mapper run.
+    "domains/plot/test_selection_validity.py",
     "test_raw_sources.py",
-    "test_selection_validity.py",
     "test_spectrogram_methods.py",
     # VEST configuration loading, merge and revision rules, the effective
     # configuration with its overrides and fingerprint, and declared-versus-
@@ -325,8 +325,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_kinetic_state.py",
     # Atlas V&V population and snapshot contracts: synthetic tables,
     # mocked product evaluation and offline plot fixtures; no server or solver.
-    "test_equilibrium_quality_plots.py",
-    "test_kinetic_state_pressure_plots.py",
+    "domains/plot/test_equilibrium_quality_plots.py",
+    "domains/plot/test_kinetic_state_pressure_plots.py",
     "test_validation_kinetic_population.py",
     "test_verification_snapshot_capture.py",
     # Transport atlas (lane T): the shared transport-state resolver on the packaged
@@ -390,7 +390,7 @@ CORE_MODULES: tuple[str, ...] = (
     "test_process_species.py",
     # The impurity composition and stored Z_eff plots, on
     # synthetic ADF11 tables (no network). Under 10 s.
-    "test_impurity_plots.py",
+    "domains/plot/test_impurity_plots.py",
     "test_vest_core_profiles_policy.py",
     "test_zeff_projection.py",
     # Turbulence-zonal-flow predator-prey reduced model: analytic kernels
