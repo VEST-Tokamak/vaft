@@ -134,10 +134,6 @@ def _uncomment_database_lines(source):
 # ---------------------------------------------------------------------------
 
 
-def test_the_notebook_runs_top_to_bottom(executed):
-    assert _code_cells(executed)
-
-
 def test_every_analysis_step_produces_a_figure(executed):
     drawn = [
         cell
