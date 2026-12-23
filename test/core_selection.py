@@ -128,10 +128,10 @@ CORE_MODULES: tuple[str, ...] = (
     "test_plot_contract.py",
     "test_plot_intent.py",
     "test_plot_presentation.py",
-    # Reference values and ranges on line and profile plots, both orientations.
+    # Sensor geometry, plot reference lines and taxonomy, and profile coordinates.
+    "domains/process/test_process_magnetics_geometry.py",
     "test_plot_reference_lines.py",
     "test_plot_taxonomy.py",
-    "test_process_magnetics_geometry.py",
     "test_profile_coordinates.py",
     # Raw DAQ sources per registry id: resolver contract, no mapper run.
     "test_raw_sources.py",
@@ -152,13 +152,13 @@ CORE_MODULES: tuple[str, ...] = (
     "test_mode_frequency_overlay.py",
     # Quadratic coil-response algebra of a signed NTV torque: synthetic
     # Hermitian matrices, no solver, about a second.
-    "test_ntv_coil_response.py",
+    "domains/process/test_ntv_coil_response.py",
     # The direct GPEC -> PENTRC NTV reference replayed without a solver: the
     # committed 18 + 4 run table qualifies Q at converged tolerances only.
     "test_ntv_coil_reference_1887.py",
     # The verified resonant-field operator Phi = H conj(c) and stages A-D:
     # synthetic operators plus the committed 19-run GPEC reference, no solver.
-    "test_resonant_coil_response.py",
+    "domains/process/test_resonant_coil_response.py",
     # The coil operating-space result schema: synthetic
     # fixtures only, under a second.
     "test_coil_operating_space.py",
@@ -242,15 +242,15 @@ CORE_MODULES: tuple[str, ...] = (
     # hash-pinned artifact, registry resolution -- on the NumPy backend, and the
     # scikit-learn (ONNX) and PyTorch backends, which skip where not installed;
     # and the checker of the vaft-nn registry they resolve published models from.
+    "domains/process/test_ml_data_usage.py",
+    "domains/process/test_ml_experiment_store.py",
+    "domains/process/test_process_ml_contract.py",
+    "domains/process/test_process_ml_sklearn.py",
+    "domains/process/test_process_ml_structured.py",
+    "domains/process/test_process_ml_torch.py",
     "test_check_vaft_nn.py",
-    "test_ml_data_usage.py",
-    "test_ml_experiment_store.py",
     "test_ml_graph_experiments.py",
     "test_ml_validation_evidence.py",
-    "test_process_ml_contract.py",
-    "test_process_ml_sklearn.py",
-    "test_process_ml_structured.py",
-    "test_process_ml_torch.py",
     # Documentation drift. File reads and getattr only: what the READMEs claim
     # VAFT is, the site's navigation contract, and whether a documented snippet
     # names an API that exists -- a library rename breaks the last without its
@@ -400,7 +400,7 @@ CORE_MODULES: tuple[str, ...] = (
     # Transport and turbulence reference relations: analytic limits, sign
     # conventions and the TGLF gyro-Bohm units. Pure NumPy, under 5 s.
     "domains/formula/test_formula_transport.py",
-    "test_process_gyrokinetics.py",
+    "domains/process/test_process_gyrokinetics.py",
     # Retained native fields, scientific identity, statistics, comparisons and IMAS round trips.
     "test_cgyro_time.py",
     "test_gyrokinetic_cold_review.py",
@@ -441,7 +441,7 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/formula/test_formula_separatrix.py",
     # DCON local-criterion and edge-scan post-processing (lane N) on the
     # real DCON fixtures mapped through mhd_linear. Under 10 s.
-    "test_process_mhd_stability.py",
+    "domains/process/test_process_mhd_stability.py",
     # Plasma-formalism provenance: the seven audited cases as
     # records, the generic impossibilities, serialization and CGYRO's derived
     # record. Pure Python, ~3 s.

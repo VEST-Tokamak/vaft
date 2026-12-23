@@ -496,7 +496,7 @@ class TestNoPhysicalInterpretation:
     """The library must ship no spectral-slope constants of its own."""
 
     def test_module_source_holds_no_slope_constants(self):
-        source = Path(__file__).resolve().parents[1] / "vaft" / "process" / "fluctuation.py"
+        source = Path(__file__).resolve().parents[3] / "vaft" / "process" / "fluctuation.py"
         text = source.read_text(encoding="utf-8")
 
         forbidden = re.compile(r"-\s*(5\s*/\s*3|8\s*/\s*3|1\.6+7?|2\.6+7?)\b")
