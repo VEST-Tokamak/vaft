@@ -324,7 +324,7 @@ EXTERNAL_CODES: Tuple[ExternalCode, ...] = (
         installers=("install/install_efit.sh", "install/install_efit_windows.ps1"),
         provenance=("install/install_efit.sh", "install/install_efit_windows.ps1"), checker="install/check_efit.py",
         native="k-files in, g-/a-/m-files out (EFUND response tables beside them)",
-        standardized=(Standardized(("equilibrium",), "stage:efit"),),
+        standardized=(Standardized(("equilibrium", "summary"), "stage:efit"),),
         workflow=("routine:generate_kfile", "routine:run_efit_reconstruction", "routine:generate_efit_ods"),
         install_section="efit-and-efund-licensed-software-obtain-it-yourself",
         links=(_doi("L. L. Lao et al., Nucl. Fusion 25, 1611 (1985)", "10.1088/0029-5515/25/11/007"),),

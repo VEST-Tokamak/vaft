@@ -51,12 +51,14 @@ def normalize_ids(ids: str | Iterable[str] | None) -> tuple[str, ...] | None:
 
 def discover_hsds_ids(h5pyd_module: Any, directory: str, shot: int) -> tuple[str, ...]:
     """List canonical IDS image domains for a shot."""
-    return tuple(
-        sorted(
-            name[:-3]
-            for name in h5pyd_module.Folder(f"/{directory}/{shot}/", mode="r")
-            if name.endswith(".h5")
-            and name != "master.h5"
+    folder = h5pyd_module.Folder(f"/{directory}/{shot}/", mode="r")
+    try:
+        return tuple(sorted(
+            name[:-3] for name in folder
+            if name.endswith(".h5") and name != "master.h5"
             and not name.endswith(".h5image.h5")
-        )
-    )
+        ))
+    finally:
+        close = getattr(folder, "close", None)
+        if close is not None:
+            close()

@@ -12,7 +12,7 @@ from typing import Any
 from omas import ODS
 
 from vaft.data.eqdsk import read_geqdsk
-from vaft.omas import save as save_ods
+from vaft.omas import load as load_ods, save as save_ods
 from vaft.omas.vest_upstream import write_manifest
 
 
@@ -130,6 +130,7 @@ def main() -> int:
             "per-gfile comparison_metrics; validated by the chease FileDB stage."
         ),
     )
+    parser.add_argument("--upstream-ods", type=Path, default=None, help="EFIT product supplying acquisition metadata.")
     args = parser.parse_args()
 
     # force=True: vaft.database.raw installs a root handler at import time, which makes
@@ -168,6 +169,10 @@ def main() -> int:
             }
         )
 
+    acquisition_time = None
+    if args.upstream_ods is not None:
+        from vaft.machine_mapping.dataset_description import inherit_pulse_time_begin
+        acquisition_time = inherit_pulse_time_begin(ods, load_ods(args.upstream_ods))
     args.output.parent.mkdir(parents=True, exist_ok=True)
     # `vaft.omas.save`, not `save_omas_json`: the container is the product
     # name's suffix, which `FileDB.omas_product` chose. A writer that picks
@@ -186,6 +191,7 @@ def main() -> int:
             "status": "success" if gfiles and not parse_errors else
                       "partial" if gfiles else "no_output",
             "chease_status": status_text,
+            "acquisition_time": {"source": "upstream_efit_ods", "pulse_time_begin": acquisition_time},
             "gfiles": len(gfiles),
             "parse_errors": parse_errors,
             "records_summary": records_summary,

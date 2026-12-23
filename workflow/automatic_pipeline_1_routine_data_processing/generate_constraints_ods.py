@@ -736,6 +736,10 @@ def main() -> int:
         shutil.move(str(produced), str(args.output))
     if not args.output.exists():
         raise FileNotFoundError(f"Expected constraints output was not created: {args.output}")
+    from vaft.machine_mapping.dataset_description import inherit_pulse_time_begin
+    constraints = vaft.omas.load(args.output)
+    inherit_pulse_time_begin(constraints, ods)
+    vaft.omas.save(constraints, args.output)
     LOGGER.info("Constraints ODS saved to %s", args.output)
     return 0
 

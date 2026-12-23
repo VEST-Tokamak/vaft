@@ -670,15 +670,20 @@ def _is_empty_left_unwritten(entry) -> bool:
 def _round_trip(sent, *, shot: int, source: str, ids: tuple[str, ...], occurrence: int) -> dict[str, Any]:
     """Read the replica back and compare it against what was sent."""
     from ..omas.comparison import ParityClassification, compare_ods
+    from ..machine_mapping.dataset_description import PULSE_TIME_BEGIN_PATH, pulse_time_begin_utc
+    from ..machine_mapping.machine_history import pulse_datetime_timezone
     from . import load as load_remote
 
     # cache="off": the check must read the server, and a copy of what was just
     # uploaded is never read again -- with "auto" every validated replica
     # piled up in ~/.cache/vaft/hsds (539 GiB on vestserver).
+    expected_time = (pulse_time_begin_utc(sent[PULSE_TIME_BEGIN_PATH], source_timezone=pulse_datetime_timezone())
+                     if PULSE_TIME_BEGIN_PATH in sent else None)
+    read_ids = list(dict.fromkeys([*ids, *(['dataset_description'] if expected_time else [])]))
     replica = load_remote(
         shot,
         source=source,
-        paths=list(ids),
+        paths=read_ids,
         occurrence=occurrence or None,
         cache="off",
     )
@@ -691,6 +696,14 @@ def _round_trip(sent, *, shot: int, source: str, ids: tuple[str, ...], occurrenc
         candidate_label=f"hdf5://{source}/{shot}/",
     )
     summary = comparison.summary()
+    if expected_time:
+        actual_time = replica[PULSE_TIME_BEGIN_PATH] if PULSE_TIME_BEGIN_PATH in replica else None
+        if actual_time != expected_time:
+            raise RoundTripValidationError(
+                f'The {source} replica of shot {shot} lost or changed acquisition time: '
+                f'expected {expected_time!r}, observed {actual_time!r}'
+            )
+        summary['acquisition_time'] = {'passed': True, 'path': PULSE_TIME_BEGIN_PATH, 'utc': expected_time}
 
     # The comparator has no exclusion filter, so the write stamps are dropped
     # from the verdict here rather than from the inputs -- nothing is mutated,
@@ -958,6 +971,7 @@ def replicate_stage(
                         source=source,
                         occurrence=occurrence or None,
                         finalize_master=_master_finalizer(source, shot, previous_master),
+                        preserve_acquisition_time=True,
                     )
                     # Kept as a safety net: after a local merge it finds nothing to
                     # add and returns without writing. It still repairs a master

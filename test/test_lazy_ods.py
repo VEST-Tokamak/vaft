@@ -88,6 +88,74 @@ def make_ods(fake_hsds, ids=("equilibrium", "core_profiles")):
     return HSDSODS(store=store, consistency_check=False), store
 
 
+def test_selected_optional_domain_404_is_cached_absence(fake_hsds):
+    module, *_ = fake_hsds
+    original = module.File
+    attempts = []
+
+    def open_domain(uri, mode):
+        if uri.endswith('/spectrometer_uv.h5'):
+            attempts.append(uri)
+            raise OSError(404, 'Not Found')
+        return original(uri, mode)
+
+    module.File = open_domain
+    store = HSDSStore(39915, ids=('spectrometer_uv', 'equilibrium'), h5pyd_module=module)
+    ods = HSDSODS(store=store, consistency_check=False)
+    from vaft.ods_access import path_value
+    with ods:
+        assert path_value(ods, 'spectrometer_uv.channel.0.processed_line.0.intensity.data') is None
+        assert path_value(ods, 'spectrometer_uv.time') is None
+        assert ods['equilibrium.time_slice.0.global_quantities.ip'] == 10.
+        assert 'spectrometer_uv' not in store.keys([])
+    assert len(attempts) == 1
+    assert store.closed
+
+
+def test_missing_optical_domain_still_allows_canonical_current_timing():
+    from _plasma_timing_fixtures import current, grid
+    from vaft.database._summary import extract_shot_overview
+    from vaft.omas.plasma_timing import SOURCE_IP
+    t = grid()
+    magnetics = FakeFile('magnetics', FakeGroup({
+        'ip[]&AOS_SHAPE': FakeDataset([1]),
+        'ip[]&data': FakeDataset([current(t)]),
+        'ip[]&time': FakeDataset([t]),
+    }))
+    module = FakeH5pyd({'hdf5://main/39915/magnetics.h5': magnetics})
+    original = module.File
+    missing_opens = []
+    def open_domain(uri, mode):
+        if uri not in module.files:
+            missing_opens.append(uri)
+            raise OSError(404, 'Not Found')
+        return original(uri, mode)
+    module.File = open_domain
+    store = HSDSStore(39915, ids=('spectrometer_uv', 'magnetics', 'tf', 'barometry'), h5pyd_module=module)
+    with HSDSODS(store=store, consistency_check=False) as ods:
+        row = extract_shot_overview(ods, 39915)[0]
+    assert row['plasma_onset_source'] == SOURCE_IP
+    assert row['max_ip_kA'] > 40 and row['pulse_duration_s'] > .01
+    assert row['shot_class'] == 'Plasma'
+    assert np.isnan(row['mean_b_t_T'])
+    assert missing_opens.count('hdf5://main/39915/spectrometer_uv.h5') == 1
+    assert magnetics.closed
+
+
+@pytest.mark.parametrize('status', [401, 403, 429, 500, 503])
+def test_selected_optional_domain_transport_errors_are_not_absence(fake_hsds, status):
+    module, *_ = fake_hsds
+    def fail(*args):
+        raise OSError(status, 'request failed')
+    module.File = fail
+    ods, store = make_ods(fake_hsds, ids='spectrometer_uv')
+    with pytest.raises(OSError) as error:
+        with ods:
+            _ = ods['spectrometer_uv.time']
+    assert error.value.errno == status
+    assert store.closed
+
+
 def test_metadata_trie_opens_only_visited_ids_and_does_not_read_leaf(fake_hsds):
     module, datasets, *_ = fake_hsds
     ods, store = make_ods(fake_hsds)

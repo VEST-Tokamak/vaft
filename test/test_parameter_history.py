@@ -83,6 +83,23 @@ def test_date_axis_skips_missing_dates_without_aggregating():
     plt.close(figure)
 
 
+def test_date_axis_labels_multiple_shots_at_the_same_observed_timestamp():
+    frame = pd.DataFrame({
+        "shot": [10, 11, 11, 12],
+        "pulse_time_begin": ["2024-01-01"] * 3 + ["2024-01-02"],
+        "q_95": [1.0, 2.0, 3.0, 4.0],
+    })
+    figure, axes = plot_parameter_history(frame, y="q_95", x="date", secondary_x="shot")
+    try:
+        top = axes.child_axes[0]
+        figure.canvas.draw()
+        assert len(top.get_xticks()) == 2
+        assert [label.get_text() for label in top.get_xticklabels()] == ["10, 11", "12"]
+        assert axes.lines[0].get_ydata().tolist() == [1.0, 2.0, 3.0, 4.0]
+    finally:
+        plt.close(figure)
+
+
 def test_date_axis_requires_recorded_dates_and_rejects_conflicting_labels():
     frame = pd.DataFrame({"shot": [10, 11], "pulse_time_begin": [None, None], "q_95": [1.0, 2.0]})
     with pytest.raises(ValueError, match="pulse_time_begin"):

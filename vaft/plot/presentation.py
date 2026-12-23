@@ -349,6 +349,7 @@ GEOMETRY: Mapping[str, GeometryPolicy] = {
     "Image2D": GeometryPolicy("native"),
     "ImageSequence": GeometryPolicy("native"),
     "Panels": GeometryPolicy("grid"),
+    "_CampaignView": GeometryPolicy("grid"),
 }
 
 #: An R-Z view with nothing but a plasma boundary to go on keeps the

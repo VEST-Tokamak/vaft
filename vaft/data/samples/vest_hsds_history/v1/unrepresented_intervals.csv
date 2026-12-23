@@ -1,0 +1,6 @@
+source,first_shot,last_shot,count,reason,recoverability
+main,59,39914,39856,unrepresented shot-number interval,unknown
+main,39916,41523,1608,unrepresented shot-number interval,unknown
+main,41525,43016,1492,unrepresented shot-number interval,unknown
+main,43018,45967,2950,unrepresented shot-number interval,unknown
+main,45969,111960,65992,unrepresented shot-number interval,unknown

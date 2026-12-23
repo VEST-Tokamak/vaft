@@ -11,7 +11,7 @@ guide:
   prerequisites: Packaged data for offline use or h5pyd configuration for public HSDS reads.
   expected: An eager or lazy ODS, native IDS, local file result, or raw waveform without implicit writes.
 related:
-  notebooks: [database-initialization, data-conversion]
+  notebooks: [database-initialization, data-conversion, vest-operational-history]
   api: [database, omas, imas]
   data_sources: [hsds-public, raw-daq, sample-ods]
   outputs: [hsds-39915, imas-roundtrip]
@@ -20,11 +20,43 @@ related:
 `vaft.database` is the I/O layer of VAFT. It has **two independent back-ends**, and knowing which one
 you are talking to explains almost every argument on this page:
 
+## Inventory-based VEST operational history
+
+The [standalone operational-history notebook](https://github.com/VEST-Tokamak/vaft/blob/develop/notebooks/vest_operational_history.ipynb)
+starts offline from a small, versioned HSDS-derived snapshot. The
+[read-only exporter](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/operational_history/README.md)
+can refresh the full selected source with checkpoints; repeated notebook runs
+reuse snapshots rather than rescan HSDS. Tutorial 06 remains separate and uses
+the same history plotting API.
+
+The [main census and pipeline-2 verification report](https://github.com/VEST-Tokamak/vaft/blob/develop/workflow/operational_history/qualification_2354_live.md)
+tracks the later authorized date repairs, full scientific collection, actual
+profile uploads and isolated EFIT execution. It distinguishes execution and
+transport evidence from scientific validity and unattended deployment.
+
+Use `shot_inventory` as the left population, then `build_history_tables` for
+canonical summaries, YAML-derived machine events, qualified records and
+coverage. Empty/incomplete/undated HSDS entries and extraction failures remain
+visible. Numeric gaps are unrepresented shot-number intervals, not confirmed
+lost experiments. Scientific validity and applicability remain unknown without
+evidence; absent optional profile diagnostics are not automatically pipeline
+failures or failed equilibrium reconstructions.
+
+See the [database API guide]({{ '/reference/api/database/' | relative_url }}#choosing-an-access-mode)
+for selection among lazy `open`, explicit prefetch, eager `load`, and materialized
+summaries, including occurrence/DD-conversion limits and qualification results.
+
 ## Cross-shot parameter history
 
 Canonical summary tables include `shot` and `pulse_time_begin`, followed by
 the preset's quantities. The acquisition timestamp comes from
 `dataset_description.pulse_time_begin`; older shots may have no timestamp.
+This is the official field in DD 3.41 and 4.0; DD 4.1 moves it to
+`summary.pulse_time_begin` (the current VEST products use DD 3.41). The field
+means UTC. VEST raw DB/dump clocks were confirmed as `Asia/Seoul`; the mapper
+converts them to UTC with `Z`. Historical HSDS strings remain unchanged by
+analysis: `acquisition_time_audit` retains the original and derives a separate
+UTC coordinate with an explicit clock-quality status.
 
 <!-- docs-snippet: skip needs-database (summarises a shot range from a VEST database source) -->
 ```python

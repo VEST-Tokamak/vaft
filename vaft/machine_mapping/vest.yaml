@@ -2675,6 +2675,19 @@ impa:
 # vaft.machine_mapping.machine_history, which validates the block. Shot
 # bounds are inclusive, like every `revisions` table in this file.
 machine_history:
+  event_annotations:
+    0.diagnostics.pf_active.revisions.7:
+      category: calibration
+      label: PF1 DAQ scale calibration
+      interpretation: observed calibration configuration
+      evidence: PF1 field-59 scale comparison, VEST_PFwaveform.m and adjacent flux-loop
+        response; see comment at referenced revision
+    0.diagnostics.equilibrium_magnetics.processing.wiring.revisions.0:
+      category: diagnostic_wiring
+      label: Outboard Bz wiring configuration
+      boundary: after_to_shot
+      evidence: workflow/magnetics_geometry/verify_wiring.py; VFIT layout comparison
+        described at referenced revision
   # Static machine eras: one per machine access that changed a conductor the
   # static product carries. Each boundary is the first shot after
   # a multi-day gap in the raw `pulse_datetime`, when the vessel could be
@@ -2716,6 +2729,12 @@ machine_history:
       reference_shot: 45968
 
   daq:
+    # VEST shot.recordDateTime and legacy raw-dump pulse_datetime are local
+    # Korea wall clocks (maintainer confirmation, 2026-11-26, issue #2354).
+    # Apply this only to naive source timestamps; explicit offsets are retained
+    # as physical instants and converted to UTC for the official DD field.
+    pulse_timestamp:
+      timezone: Asia/Seoul
     # Fast-DAQ trigger offset [s]: a fast record starts at zero on its own
     # clock, and this is added to place it on the discharge clock. Applied by
     # the raw loader to every fast record (`vaft.database.raw`) and by the

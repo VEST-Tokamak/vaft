@@ -23,6 +23,31 @@ canonical schema is validated, #137).
 make run                 # snakemake --cores 30 --configfile config.yaml
 ```
 
+## Acquisition timestamp contract
+
+The VEST maintainer confirmed `shot.recordDateTime` and archived
+`pulse_datetime` as **Asia/Seoul** (#2354, 2026-11-26). The convention is
+configured once in `vest.yaml` under `machine_history.daq.pulse_timestamp`.
+Raw exports retain their source text and record `pulse_timezone`; diagnostics
+map the actual acquisition instant to **UTC with `Z`** at
+`dataset_description.pulse_time_begin` (the official DD 3.41/4.0 root path).
+Explicit input offsets take precedence. Processing time is never substituted
+for acquisition time. DD 4.1's move to `summary` requires a separate migration.
+
+Constraints, EFIT and CHEASE carry the same acquisition instant from their
+upstream ODS. Available downstream profile/kinetic/NEO inputs also retain it.
+Missing metadata stays missing; conflicting instants or shot identities are
+errors. Independent diagnostic exporters without acquisition metadata are not
+silently assigned an EFIT or processing date. Pipeline HSDS publication enables
+`preserve_acquisition_time=True`: under the shot lock, retain a known stored
+instant when a derived product lacks it and reject conflicting values before
+publication. Roundtrip checks include the UTC field when supplied locally.
+These guards prevent new loss; deploying this code does not itself repair
+historical products or trigger backfill.
+
+See the [read-only qualification report](../hsds_benchmark/qualification_2354.md)
+for observed stage loss in 41524, timezone quality and remaining limits.
+
 ## HSDS sources
 
 Each analysis lineage is stored in its own named HSDS source, so two valid

@@ -43,6 +43,7 @@ The figures below were exported on 2026-08-21 with `MPLBACKEND=Agg` and `VAFT_DO
 | Notebook | Purpose |
 | --- | --- |
 | [`database_initialization_and_load.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/database_initialization_and_load.ipynb) | Install VAFT, verify the HSDS connection, list public shots, and load a shot into an ODS. |
+| [`vest_operational_history.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/develop/notebooks/vest_operational_history.ipynb) | HSDS inventory, acquisition dates, YAML machine events, canonical performance and explicit data coverage; offline snapshot by default. |
 | [`vest_experimental_data_list.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/vest_experimental_data_list.ipynb) | Tour of IMAS/OMAS concepts and of which VEST diagnostics are mapped into the database today. |
 | [`vest_raw_signal_sql_database.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/vest_raw_signal_sql_database.ipynb) | Reach the legacy SQL DAQ store: field codes, slow vs fast channels, and raw waveform retrieval. |
 | [`verify_exist_shot_and_load.ipynb`](https://github.com/VEST-Tokamak/vaft/blob/{{ site.data.notebook_outputs.source_commit }}/notebooks/verify_exist_shot_and_load.ipynb) | Inspect published-shot status and verify selected read paths without changing the remote namespace. |

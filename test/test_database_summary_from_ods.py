@@ -233,3 +233,113 @@ def test_the_source_label_defaults_to_local(sample, monkeypatch):
     assert table[["source", "equilibrium_source"]].iloc[0].tolist() == ["local", "local"]
     named = database.summary(odss={SHOT: sample}, preset="labelled", source="campaign-a")
     assert named["source"].iloc[0] == "campaign-a"
+
+
+def test_efit_scalar_projection_preserves_canonical_values(sample, monkeypatch):
+    from vaft.database._equilibrium_scalars import materialize_efit_scalars
+    from vaft.database._summary import summary_from_ods
+
+    sample = copy.deepcopy(sample)
+    sample["equilibrium.code.parameters"] = '{"efit_collection": {"status": "success"}}'
+    original = summary_from_ods({SHOT: sample})
+    record = materialize_efit_scalars(sample, SHOT, diagnostics=sample)
+    assert record and record["stored"]["q_min"]
+    assert "summary.global_quantities.energy_mhd.value" in sample
+    original_geometry = vaft.omas.update_equilibrium_profiles_1d_geometry
+    traced = []
+
+    def observe_geometry(ods, *, time_slice=None, **kwargs):
+        traced.extend(range(len(ods["equilibrium.time_slice"])) if time_slice is None else time_slice)
+        return original_geometry(ods, time_slice=time_slice, **kwargs)
+
+    observe_geometry.__name__ = original_geometry.__name__
+    monkeypatch.setattr(vaft.omas, "update_equilibrium_profiles_1d_geometry", observe_geometry)
+    after = summary_from_ods({SHOT: sample}, provenance=True)
+    pd.testing.assert_frame_equal(original, after)
+    assert len(traced) < len(after)
+    provenance = after.attrs["provenance"].table
+    reused = provenance.loc[provenance.reason.eq("verified EFIT scalar projection")]
+    assert set(reused.column) == {
+        "q_min", "area_m2", "volume_m3", "energy_mhd_J",
+        "beta_pol", "beta_tor", "beta_normal", "li_3",
+    }
+    assert reused.status.eq("copied").all()
+
+
+def test_scalar_fill_checks_native_index_time_and_preserves_populated_values(tmp_path):
+    import h5py
+    import numpy as np
+
+    from vaft.database._equilibrium_scalars import IMAS_EMPTY_FLOAT, plan_legacy_scalar_fill
+
+    with h5py.File(tmp_path / "equilibrium.h5", "w") as handle:
+        root = handle.create_group("equilibrium")
+        root["time_slice[]&AOS_SHAPE"] = np.array([3], dtype="int32")
+        root["time_slice[]&time"] = [0.1, 0.2, 0.3]
+        name = "time_slice[]&global_quantities&volume"
+        root.create_dataset(name, data=[IMAS_EMPTY_FLOAT, 0.0, 1.0], fillvalue=IMAS_EMPTY_FLOAT)
+        candidates = [
+            {"eq_index": 0, "time_s": 0.1, "volume_m3": 2.0, "area_m2": 0.5},
+            {"eq_index": 1, "time_s": 0.2, "volume_m3": 2.0},
+            {"eq_index": 2, "time_s": 0.3, "volume_m3": 1.0},
+        ]
+        updates, conflicts, unchanged = plan_legacy_scalar_fill(root, candidates)
+        assert updates[name]["after"].tolist() == [2.0, 0.0, 1.0]
+        assert root[name][()].tolist() == [IMAS_EMPTY_FLOAT, 0.0, 1.0]
+        assert conflicts == [{"field": "volume_m3", "index": 1, "stored": 0.0, "candidate": 2.0}]
+        assert unchanged == 1
+        area = updates["time_slice[]&global_quantities&area"]
+        assert not area["existed"] and area["after"].tolist() == [0.5, IMAS_EMPTY_FLOAT, IMAS_EMPTY_FLOAT]
+        with pytest.raises(ValueError, match="mismatched"):
+            plan_legacy_scalar_fill(root, [{"eq_index": 0, "time_s": 0.2, "volume_m3": 2.0}])
+
+
+def test_scalar_patch_checks_revision_journals_and_verifies_readback(monkeypatch, tmp_path):
+    import json
+    from contextlib import contextmanager
+
+    import h5py
+    import h5pyd
+    import numpy as np
+
+    from vaft.database import metadata, ods
+    from vaft.database._equilibrium_scalars import IMAS_EMPTY_FLOAT, patch_legacy_equilibrium_scalars
+
+    path = tmp_path / "equilibrium.h5"
+    journal = tmp_path / "repair.jsonl"
+    with h5py.File(path, "w") as handle:
+        root = handle.create_group("equilibrium")
+        root["time_slice[]&AOS_SHAPE"] = np.array([2], dtype="int32")
+        root["time_slice[]&time"] = [0.1, 0.2]
+        root["code&parameters"] = '{"efit_collection": {"status": "success"}}'
+        root.create_dataset("time_slice[]&global_quantities&volume",
+                            data=[1.0, IMAS_EMPTY_FLOAT], fillvalue=IMAS_EMPTY_FLOAT)
+
+    @contextmanager
+    def local_domain(_uri, mode):
+        with h5py.File(path, mode) as handle:
+            handle.modified = "new"
+            yield handle
+
+    monkeypatch.setattr(metadata, "_domain", local_domain)
+    monkeypatch.setattr(h5pyd, "File", local_domain)
+    monkeypatch.setattr(ods, "_source_revision", lambda *_: ("rev", {"equilibrium.h5": {"last_modified": "old"}}))
+    rows = [{"eq_index": 1, "time_s": 0.2, "volume_m3": 2.0, "area_m2": 0.6}]
+    args = {"source": "main", "evidence": "test frozen inputs", "journal": journal}
+    with pytest.raises(ValueError, match="revision changed"):
+        patch_legacy_equilibrium_scalars(SHOT, rows, expected_revision="stale", **args)
+    preview = patch_legacy_equilibrium_scalars(SHOT, rows, expected_revision="rev", **args)
+    assert preview["status"] == "would_fill"
+    with h5py.File(path) as handle:
+        assert handle["equilibrium/time_slice[]&global_quantities&volume"][1] == IMAS_EMPTY_FLOAT
+    applied = patch_legacy_equilibrium_scalars(SHOT, rows, expected_revision="rev", dry_run=False, **args)
+    assert applied["status"] == "verified" and applied["compatibility_marker"]
+    with h5py.File(path) as handle:
+        root = handle["equilibrium"]
+        assert root["time_slice[]&global_quantities&volume"][()].tolist() == [1.0, 2.0]
+        record = json.loads(root["code&parameters"][()])
+        assert record["efit_collection"] == {"status": "success"}
+        assert record["vaft_equilibrium_scalars"]["stored"] == {"area_m2": [1], "volume_m3": [1]}
+    assert [json.loads(line)["status"] for line in journal.read_text().splitlines()] == [
+        "would_fill", "prepared", "verified",
+    ]

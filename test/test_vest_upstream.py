@@ -277,7 +277,7 @@ def test_diagnostics_ods_carries_the_raw_dumps_pulse_datetime(tmp_path):
         dt=4e-5,
     )
 
-    assert ods["dataset_description.pulse_time_begin"] == "2026-05-01T08:30:00"
+    assert ods["dataset_description.pulse_time_begin"] == "2026-04-30T23:30:00Z"
 
 
 def test_diagnostics_ods_leaves_pulse_time_unset_for_a_dump_without_one(tmp_path):

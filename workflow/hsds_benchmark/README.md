@@ -177,3 +177,29 @@ runner at 565b4b4a9. Wall-time p50 in seconds for shot 39915 (41524 is within ab
   roughly 4x a lazy scalar read.
 * The smoke run during a production backfill took 16.7 s for eager canonical cold, twice the 8.3 s
   here. Contention matters more than client count up to 4.
+
+## Operational-history qualification (#2354)
+
+The existing runner also accepts `history_<workload>_<mode>`, where workloads
+are `acquisition`, `shot_overview`, `equilibrium_global`, `core_profiles`, and
+modes are `lazy`, `prefetch`, `eager` (canonical transport). Each mode uses the
+same extraction and provenance rules and the same requested IDS. References
+are separated by workload. `history_availability` lists IDS domains without
+waveform payload; `history_native_acquisition_lazy/eager` compares native
+IMAS metadata as well. Unsupported/missing paths are reported; no native
+prefetch or lazy DD conversion is invented.
+
+```sh
+VAFT_HSDS_PREFETCH_WORKERS=1 python workflow/hsds_benchmark/run_benchmark.py \
+  --shots 39915,43017,45968 --source main --clients 1 --repeat 3 \
+  --scenarios history_acquisition_lazy,history_acquisition_prefetch,history_acquisition_eager,history_shot_overview_lazy,history_shot_overview_prefetch,history_shot_overview_eager \
+  --output /path/to/new-baseline
+```
+
+On the production host add `--guard-local-writers`; it refuses more than four
+clients and checks for local hsload/Snakemake processes between scenario runs.
+Arrange a quiescent window: the process check is not a distributed writer lock.
+Ensure the selected environment's `bin` directory is on PATH for `hsget`.
+The runner now closes lazy handles, reports local cache growth and throughput,
+and records unavailable retry counts as unknown. The [qualification report](qualification_2354.md)
+distinguishes verified results from unsupported or untested paths.

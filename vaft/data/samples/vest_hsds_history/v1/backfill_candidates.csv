@@ -1,0 +1,11 @@
+source,shot,preset,priority,candidate,evidence,recoverability
+main,58,core_profiles,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,58,equilibrium_global,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,39915,core_profiles,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,41524,core_profiles,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,43017,core_profiles,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,43017,equilibrium_global,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,45968,core_profiles,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,45968,equilibrium_global,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,111961,core_profiles,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence
+main,111961,equilibrium_global,2,investigate availability,required IDS absent; raw availability unknown,unknown; no raw-data or replication evidence

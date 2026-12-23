@@ -20,7 +20,7 @@ from vaft.code.efit.applicability import kfile_manifest_not_applicable_reason, k
 from vaft.code.efit.presets import PRESET_RECORD, efit_preset
 from vaft.code.efit.rampup_ladder import LADDER_RECORD
 from vaft.data.meqdsk import EFIT_MAPPING_SOURCE_REVISION
-from vaft.omas import save as save_ods
+from vaft.omas import load as load_ods, save as save_ods
 from vaft.omas.vest_upstream import write_manifest
 
 
@@ -202,6 +202,7 @@ def main() -> int:
     parser.add_argument("--gfile-manifest", required=True, type=Path, help="Input gfile manifest.")
     parser.add_argument("--status", required=True, type=Path, help="Input EFIT status file.")
     parser.add_argument("--constraints-ods", required=True, type=Path, help="Submitted EFIT constraints ODS.")
+    parser.add_argument("--diagnostics-ods", type=Path, help="Diagnostic TF reference for derived equilibrium scalars.")
     parser.add_argument("--kfile-manifest", required=True, type=Path, help="Input kfile manifest.")
     parser.add_argument("--artifact-manifest", required=True, type=Path, help="Structured EFIT artifact manifest.")
     parser.add_argument("--output", required=True, type=Path, help="Output EFIT ODS JSON.")
@@ -235,6 +236,8 @@ def main() -> int:
     slice_statuses = apply_ladder_provenance(result.slice_statuses, ladder) if result is not None else ()
     collected = result.ods if result is not None else None
     ods = collected if collected is not None else _minimal_efit_ods(args.shot, args.run, status_text)
+    scalar_record = None
+    scalar_error = None
     if collected is not None:
         ods["dataset_description.data_entry.machine"] = "VEST"
         ods["dataset_description.data_entry.pulse"] = int(args.shot)
@@ -260,7 +263,19 @@ def main() -> int:
             efit_preset=preset,
             rampup_ladder=_ladder_summary(ladder),
         )
+        if args.diagnostics_ods is not None:
+            from vaft.database._equilibrium_scalars import materialize_efit_scalars
 
+            try:
+                scalar_record = materialize_efit_scalars(
+                    ods, args.shot, diagnostics=load_ods(args.diagnostics_ods)
+                )
+            except (OSError, KeyError, ValueError, TypeError) as error:
+                scalar_error = f"{type(error).__name__}: {error}"
+                LOGGER.warning("EFIT scalar materialization failed for shot %s: %s", args.shot, scalar_error)
+
+    from vaft.machine_mapping.dataset_description import inherit_pulse_time_begin
+    acquisition_time = inherit_pulse_time_begin(ods, constraints_ods)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     # `vaft.omas.save`, not `save_omas_json`: the container is the product
     # name's suffix, which `FileDB.omas_product` chose. A writer that picks
@@ -280,7 +295,10 @@ def main() -> int:
             "status": "success" if collected is not None else "no_output",
             "efit_status": status_text,
             "slice_statuses": [status.to_dict() for status in slice_statuses],
+            "acquisition_time": {"source": "constraints_ods", "pulse_time_begin": acquisition_time},
             "mapping_diagnostics": list(result.mapping_diagnostics) if result else [],
+            "equilibrium_scalars": scalar_record,
+            "equilibrium_scalar_error": scalar_error,
         },
         args.metadata,
     )

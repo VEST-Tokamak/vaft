@@ -11,7 +11,7 @@ import pandas as pd
 from matplotlib.ticker import FixedFormatter, FixedLocator
 
 
-def _parse_dates(values: pd.Series) -> list[pd.Timestamp | None]:
+def _parse_dates(values: pd.Series, *, naive_timezone=None) -> list[pd.Timestamp | None]:
     """Parse each timestamp independently, including mixed ISO 8601 offsets."""
     parsed = []
     for value in values:
@@ -20,6 +20,8 @@ def _parse_dates(values: pd.Series) -> list[pd.Timestamp | None]:
             continue
         try:
             stamp = pd.Timestamp(value)
+            if pd.notna(stamp) and naive_timezone is not None:
+                stamp = (stamp.tz_localize(naive_timezone) if stamp.tzinfo is None else stamp).tz_convert("UTC")
         except (TypeError, ValueError, OverflowError):
             stamp = pd.NaT
         parsed.append(None if pd.isna(stamp) else stamp)
@@ -41,11 +43,9 @@ def _observed_ticks(
 ) -> tuple[list[float], list[list[object]]]:
     """Select sparse observed positions with the distinct labels seen at each.
 
-    A shot has one acquisition date and a date one shot, so for ``coordinate``
-    ``"shot"`` or ``"date"`` two different labels at one position are a
-    contradiction and are refused.  A numeric column (``time_s``, ...) is
-    repeated across shots by design -- a fixed-time preset puts every shot
-    at the same ``time_s`` -- so its distinct labels are kept together.
+    A shot can have only one recorded acquisition date. Several shots can
+    share a timestamp, and several rows can share a numeric coordinate such
+    as ``time_s``. Keep their observed labels together.
     """
     observed: dict[float, list[object]] = {}
     for position, label in zip(positions, labels):
@@ -55,7 +55,7 @@ def _observed_ticks(
         seen = observed.setdefault(position, [])
         if any(label == other for other in seen):
             continue
-        if seen and coordinate in ("shot", "date"):
+        if seen and coordinate == "shot":
             raise ValueError(
                 f"the same {coordinate} position has different secondary-axis values"
             )
@@ -77,6 +77,11 @@ def plot_parameter_history(
     secondary_x: str | None = None,
     date_column: str = "pulse_time_begin",
     ax=None,
+    marker="o",
+    linestyle="-",
+    color=None,
+    label=None,
+    alpha=None,
     show: bool = False,
 ):
     """Plot summary rows against shot, acquisition time, or a numeric column.
@@ -116,7 +121,7 @@ def plot_parameter_history(
 
     dates = None
     if x == "date" or secondary_x == "date":
-        dates = _parse_dates(df[date_column])
+        dates = _parse_dates(df[date_column], naive_timezone=df.attrs.get("naive_datetime_timezone"))
         if not any(date is not None for date in dates):
             raise ValueError(f"no usable acquisition dates in {date_column!r}")
 
@@ -136,7 +141,14 @@ def plot_parameter_history(
         axes = ax
         figure = axes.figure
     for column in columns:
-        axes.plot(positions[plotted], df[column].to_numpy()[plotted], marker="o", label=column)
+        axes.plot(positions[plotted], df[column].to_numpy()[plotted], marker=marker, linestyle=linestyle, color=color, label=label or column, alpha=alpha)
+    # Acquisition/shot coordinates remain observed evidence even when every
+    # requested quantity is missing. Do not let Matplotlib invent a 1970 date
+    # axis from its default numeric [0, 1] limits, or hide undated shot entries.
+    observed_positions = positions[np.isfinite(positions)]
+    if observed_positions.size:
+        axes.dataLim.update_from_data_x(observed_positions, ignore=False)
+        axes.autoscale_view(scalex=True, scaley=False)
     if x == "date":
         locator = mdates.AutoDateLocator()
         axes.xaxis.set_major_locator(locator)
@@ -168,6 +180,8 @@ def plot_parameter_history(
         secondary.xaxis.set_major_locator(FixedLocator(tick_positions))
         secondary.xaxis.set_major_formatter(FixedFormatter(tick_labels))
         secondary.set_xlabel(date_column if secondary_x == "date" else "shot")
+        if len(tick_positions) > 2 and np.min(np.diff(tick_positions)) < .1 * np.ptp(tick_positions):
+            secondary.tick_params(axis="x", labelrotation=45)
 
     if show:
         plt.show()
