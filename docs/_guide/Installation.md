@@ -39,7 +39,7 @@ repository.
 
 ### Optional-dependency groups
 
-The project defines fifteen extras (thirteen optional-dependency groups, the empty `gui` alias, and `dev`); none is needed for the first result on this page. The [software dependencies]({{ site.baseurl }}/reference/software-dependencies/) page groups every dependency and extra by the capability it provides, and [external scientific codes]({{ site.baseurl }}/reference/external-codes/) covers the solvers VAFT integrates but does not install as Python packages:
+The project defines sixteen extras (fourteen optional-dependency groups, the empty `gui` alias, and `dev`); none is needed for the first result on this page. The [software dependencies]({{ site.baseurl }}/reference/software-dependencies/) page groups every dependency and extra by the capability it provides, and [external scientific codes]({{ site.baseurl }}/reference/external-codes/) covers the solvers VAFT integrates but does not install as Python packages:
 
 | Extra | Installs | Needed for |
 | --- | --- | --- |
@@ -52,6 +52,7 @@ The project defines fifteen extras (thirteen optional-dependency groups, the emp
 | `jupyter3d` | k3d | `vaft.plot.k3d.to_k3d` and `coil_phase_explorer`: interactive 3-D scenes in Jupyter |
 | `video` | PyAV (av) | writing `.mp4`/`.webm` from `plot_*(..., animation=True)` and its inline notebook preview; `.gif` export needs no extra |
 | `public` | pyarrow | `vaft.data.public.load_public_equilibrium` for DIII-D (Fusion Equilibrium Challenge parquet) and MAST (FAIR-MAST Zarr chunks, zstd before Python 3.14); TCV, STEP, SPARC and VEST need no extra |
+| `spectroscopy` | sif-parser | `vaft.machine_mapping.charge_exchange.read_doppler_raw` on native IDS and CES Andor SIF acquisitions; ASC exports and the processed Doppler readers need no extra |
 | `accel` | numba | nothing yet: no VAFT module imports it. Reserved for acceleration that measurements justify (Open: #1013) |
 | `optimize` | optuna | nothing yet: reserved for domain-owned adaptive optimization in `vaft.process.*` / `vaft.code.*` (Open: #1875); a method that adopts it imports Optuna only when that strategy runs, and SciPy remains the default optimizer |
 | `mcp` | mcp (the Model Context Protocol SDK) | `python -m vaft.mcp` / `vaft mcp`: the local MCP server for agent clients (read tools; workflow execution on opt-in) ([MCP server]({{ site.baseurl }}/reference/mcp/)); `import vaft` never needs it |
