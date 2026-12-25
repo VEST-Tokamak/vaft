@@ -27,7 +27,7 @@ from vaft.code.gacode.tglf import (
     read_tglf_case,
 )
 
-FIXTURE = Path(__file__).parent / "data" / "gacode" / "tglf_reg05"
+FIXTURE = Path(__file__).resolve().parents[3] / "data" / "gacode" / "tglf_reg05"
 
 
 @pytest.fixture(scope="module")

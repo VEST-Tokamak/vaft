@@ -28,7 +28,7 @@ import pytest
 
 from vaft.code.gpec import DconOutput, read_dcon_output
 
-DATA = Path(__file__).resolve().parent / "data" / "gpec" / "dcon_edge_792"
+DATA = Path(__file__).resolve().parents[3] / "data" / "gpec" / "dcon_edge_792"
 PSIHIGH = 0.994  # packaged equil.in
 
 

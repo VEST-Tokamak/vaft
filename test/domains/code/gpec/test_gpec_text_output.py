@@ -22,7 +22,7 @@ from vaft.code.gpec import (
     read_pest3_matching_text,
 )
 
-RUN = Path(__file__).parent / "data" / "gpec_text" / "rdcon_42893_00337_n1"
+RUN = Path(__file__).resolve().parents[3] / "data" / "gpec_text" / "rdcon_42893_00337_n1"
 REFERENCE = json.loads((RUN / "reference.json").read_text(encoding="utf-8"))
 
 

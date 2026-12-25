@@ -52,14 +52,14 @@ TEST_ROOT = Path(__file__).resolve().parent
 CORE_MODULES: tuple[str, ...] = (
     # Import and namespace shape. If these break, nothing downstream is
     # trustworthy -- and they are the cheapest tests in the repository.
+    "domains/database/test_database_export.py",
+    "domains/database/test_database_namespace.py",
     "domains/formula/test_formula_lazy_namespace.py",
-    "test_coil_geometry_3d_shim.py",
+    "domains/machine_mapping/test_coil_geometry_3d_shim.py",
     "test_compat_libnsl.py",
     "test_compat_runtime.py",
     "test_data_atomic.py",
     "test_data_code_namespace.py",
-    "test_database_export.py",
-    "test_database_namespace.py",
     "test_import.py",
     "test_local_importers.py",
     "test_process_lazy_namespace.py",
@@ -105,10 +105,10 @@ CORE_MODULES: tuple[str, ...] = (
     # Registry, taxonomy and display policy: the vocabulary the rest of the
     # package indexes itself by. The beta definitions: closed forms and
     # the packaged sample's volume beta, no solver.
-    "test_beta_volume.py",
-    "test_diagnostic_registry.py",
-    "test_diagnostics_interactive.py",
-    "test_display_policy.py",
+    "domains/machine_mapping/test_diagnostic_registry.py",
+    "domains/omas/test_beta_volume.py",
+    "domains/plot/test_diagnostics_interactive.py",
+    "domains/plot/test_display_policy.py",
     "test_equilibrium_field_2d.py",
     # Read-only monitoring tables: stub backends and tmp FileDB, ~5 s.
     "test_equilibrium_monitoring.py",
@@ -134,8 +134,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_plot_taxonomy.py",
     "test_profile_coordinates.py",
     # Raw DAQ sources per registry id: resolver contract, no mapper run.
+    "domains/plot/test_selection_validity.py",
     "test_raw_sources.py",
-    "test_selection_validity.py",
     "test_spectrogram_methods.py",
     # VEST configuration loading, merge and revision rules, the effective
     # configuration with its overrides and fingerprint, and declared-versus-
@@ -143,10 +143,10 @@ CORE_MODULES: tuple[str, ...] = (
     # and synthetic records, no raw data, ~10 s. The revision-overlap and
     # shot-boundary checks across every vest.yaml diagnostic:
     # 33 s before B2's parse cache, ~1-2 s serial after it.
+    "domains/machine_mapping/test_vest_config_loading.py",
+    "domains/machine_mapping/test_vest_effective_config.py",
+    "domains/machine_mapping/test_vest_yaml_boundaries.py",
     "test_acquisition_checks.py",
-    "test_vest_config_loading.py",
-    "test_vest_effective_config.py",
-    "test_vest_yaml_boundaries.py",
     # Predicted mode-frequency tracks and the Mirnov mode_overlay:
     # analytic fixtures only, a few seconds.
     "test_mode_frequency_overlay.py",
@@ -176,12 +176,12 @@ CORE_MODULES: tuple[str, ...] = (
     # The MITIM adapter runs a stub mitim_tools in this interpreter:
     # availability statuses, the per-run config, launch, timeout and discovery;
     # the r/a <-> rho_tor_norm bridge and the TGLF input comparison are pure.
-    "test_code_execution.py",
-    "test_code_resources.py",
-    "test_memory_gate.py",
-    "test_mitim_adapter.py",
-    "test_mitim_compare.py",
-    "test_process_tree.py",
+    "domains/code/mitim/test_mitim_adapter.py",
+    "domains/code/mitim/test_mitim_compare.py",
+    "domains/code/test_code_execution.py",
+    "domains/code/test_code_resources.py",
+    "domains/code/test_memory_gate.py",
+    "domains/code/test_process_tree.py",
     "test_remote_backend.py",
     "test_slurm_backend.py",
     # Serialization and schema smoke. The ODS/IMAS shapes everything reads and
@@ -193,19 +193,19 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_models_magnetics.py",
     "contracts/test_models_plasma.py",
     "contracts/test_models_uncertainty.py",
+    "domains/database/test_turbulent_transport_summary.py",
+    "domains/machine_mapping/test_path_exists.py",
     "test_code_parameters_contract.py",
     "test_code_parameters_entry_payload.py",
     "test_database_summary.py",
     "test_dataset_description.py",
     "test_eqdsk_omas_roundtrip.py",
-    "test_path_exists.py",
     "test_public_confinement.py",
     "test_public_equilibria.py",
     "test_public_pr08_mhd_state.py",
     "test_public_profile.py",
     "test_public_transition.py",
     "test_shotlog.py",
-    "test_turbulent_transport_summary.py",
     # Packaging and documentation policy. Metadata reads; they catch the
     # breakage `package` cannot see until it is already building a wheel.
     "contracts/test_dependency_policy_matrix.py",
@@ -291,42 +291,42 @@ CORE_MODULES: tuple[str, ...] = (
     "test_operational_space.py",
     # The new-shot worker: SQLite state, fake SQL and a fake runner only.
     # The per-shot master lock: an in-memory HSDS, ~4 s of threads.
-    "test_hsds_master_lock.py",
+    "domains/database/test_hsds_master_lock.py",
     "test_pipeline_worker.py",
     # Stability atlas (lane N): real DCON/RDCON output (trimmed netCDF files)
     # read back through the readers, the edge classifier and the ntms mapping,
     # and the edge-scan driver's template patching. No solver runs.
-    "test_gpec_dcon_edge_reference.py",
+    "domains/code/gpec/test_gpec_dcon_edge_reference.py",
     # The advisory ordering state passed through every suite driver.
-    "test_gpec_ordering_passthrough.py",
-    "test_gpec_plasma_formalism.py",
+    "domains/code/gpec/test_gpec_ordering_passthrough.py",
+    "domains/code/gpec/test_gpec_plasma_formalism.py",
+    "domains/machine_mapping/test_mhd_linear_dcon_payload.py",
     "test_gpec_rdcon_criteria.py",
-    "test_mhd_linear_dcon_payload.py",
     "test_rdcon_ods_closure.py",
     "test_stability_atlas_build.py",
     "test_stability_atlas_controls.py",
     "test_stability_atlas_population.py",
     # Legacy archive vs current pipeline: the DCON/RDCON text readers against one
     # real run's netCDF, slice pairing by time, paired statistics, renderers.
-    "test_gpec_text_output.py",
+    "domains/code/gpec/test_gpec_text_output.py",
     "test_pipeline_comparison.py",
     "test_stability_rdcon_stride_benchmark.py",
     "test_stability_validation.py",
     # GPEC adapter records: how a solver stop is worded and recorded --
     # time limit, memory limit, never admitted -- through stub executables and
     # a recording backend. No solver runs; about 20 s.
-    "test_gpec_adapter.py",
-    "test_gpec_pentrc_runner.py",
+    "domains/code/gpec/test_gpec_adapter.py",
+    "domains/code/gpec/test_gpec_pentrc_runner.py",
     # PENTRC log cap: head/tail kept, a stalled run stopped. Python
     # child processes only; about 3 s.
-    "test_gpec_log_cap.py",
+    "domains/code/gpec/test_gpec_log_cap.py",
     # Kinetic state (lane K): Thomson against EFIT pressure on
     # synthetic multi-slice equilibria stored out of time order. Pure NumPy.
     "test_kinetic_state.py",
     # Atlas V&V population and snapshot contracts: synthetic tables,
     # mocked product evaluation and offline plot fixtures; no server or solver.
-    "test_equilibrium_quality_plots.py",
-    "test_kinetic_state_pressure_plots.py",
+    "domains/plot/test_equilibrium_quality_plots.py",
+    "domains/plot/test_kinetic_state_pressure_plots.py",
     "test_validation_kinetic_population.py",
     "test_verification_snapshot_capture.py",
     # Transport atlas (lane T): the shared transport-state resolver on the packaged
@@ -352,9 +352,9 @@ CORE_MODULES: tuple[str, ...] = (
     # explicit-drive magnetic decomposition on the packaged 39915
     # product (two eddy solves per case, ~20 s), and magnetics in the shared
     # machine-geometry registry plus the flux-loop top view.
+    "domains/machine_mapping/test_diagnostic_faults.py",
     "test_barometry_gauge_eras.py",
     "test_class_shot_checklist.py",
-    "test_diagnostic_faults.py",
     "test_efit_not_applicable.py",
     # SXR constant-offset baselines, one owner. Synthetic, ~3 s.
     "test_sxr_baseline_owner.py",
@@ -363,15 +363,15 @@ CORE_MODULES: tuple[str, ...] = (
     # Projection and top views of the magnetics geometry registry.
     "domains/plot/machine_geometry/test_magnetics_geometry_registry.py",
     # Box average at every sample, one owner.
+    "domains/machine_mapping/test_flux_loop_known_faults.py",
+    "domains/omas/test_magnetic_decomposition.py",
     "test_box_average_series.py",
-    "test_flux_loop_known_faults.py",
-    "test_magnetic_decomposition.py",
     # The vest.yaml equilibrium magnetic sensor registry: schema,
     # frozen-fixture equality and output identity with the retired split-file loaders, ~30 s.
     "domains/machine_mapping/magnetics/test_magnetics_registry.py",
+    "domains/machine_mapping/test_tf_excursion_repair.py",
+    "domains/omas/test_shot_class_pickup.py",
     "test_plasma_current_quality.py",
-    "test_shot_class_pickup.py",
-    "test_tf_excursion_repair.py",
     # PF coil-current filter: the named composition held to a frozen
     # copy of _legacy_pf_filter, coefficients and phase. Synthetic, ~3 s.
     "test_pf_current_filter.py",
@@ -390,8 +390,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_process_species.py",
     # The impurity composition and stored Z_eff plots, on
     # synthetic ADF11 tables (no network). Under 10 s.
-    "test_impurity_plots.py",
-    "test_vest_core_profiles_policy.py",
+    "domains/machine_mapping/test_vest_core_profiles_policy.py",
+    "domains/plot/test_impurity_plots.py",
     "test_zeff_projection.py",
     # Turbulence-zonal-flow predator-prey reduced model: analytic kernels
     # checked against a numerical orbit, and the process layer (intensity split,
@@ -445,10 +445,10 @@ CORE_MODULES: tuple[str, ...] = (
     # Plasma-formalism provenance: the seven audited cases as
     # records, the generic impossibilities, serialization and CGYRO's derived
     # record. Pure Python, ~3 s.
-    "test_plasma_formalism.py",
+    "domains/code/test_plasma_formalism.py",
     # GACODE-suite formalism: NEO/TGLF/TGLF-NN/CGYRO records derived from the
     # written input, and the distinctions that must not collapse. Pure Python, <1 s.
-    "test_gacode_plasma_formalism.py",
+    "domains/code/gacode/test_gacode_plasma_formalism.py",
     # Cross-backend formalism consistency: schema/semantic/backend layers,
     # reference and future fixtures, pairwise non-conflation, queries, grouping keys. Under 10 s.
     "test_formalism_consistency.py",
@@ -478,13 +478,13 @@ CORE_MODULES: tuple[str, ...] = (
     "test_baseline_consolidation.py",
     # Architecture, scientific and data contracts that once marked themselves
     # core in-module; declared here so the gate stays one list.
+    "domains/database/test_source_retirement.py",
     "domains/formula/test_formula_undefined_names.py",
+    "domains/machine_mapping/test_mhd_linear_product_isolation.py",
     "test_filedb_grammar_relocation.py",
-    "test_mhd_linear_product_isolation.py",
     "test_ntms_delta_prime_plot.py",
     "test_plot_facade_generation.py",
     "test_provenance_chain.py",
-    "test_source_retirement.py",
     "test_two_branch_stability_regression.py",
     # The gate's own contract.
     "test_core_selection.py",

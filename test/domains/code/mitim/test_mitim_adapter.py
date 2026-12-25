@@ -22,7 +22,7 @@ from vaft.code.gacode._types import GACODEConfig
 
 from external_code_stubs import write_launchable_stub
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[4]
 NEO_RUN = ROOT / "test" / "data" / "gacode" / "neo_vest_48224_profile"
 TGLF_RUN = ROOT / "test" / "data" / "gacode" / "tglf_reg05"
 SAMPLE = ROOT / "vaft" / "data" / "kineticEfit" / "ods_48224_300ms.json"

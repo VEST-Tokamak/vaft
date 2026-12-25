@@ -341,7 +341,7 @@ def test_invalid_arguments_are_rejected(kwargs):
 
 
 def test_the_suite_clears_every_memory_variable():
-    conftest = (Path(__file__).parent / "conftest.py").read_text()
+    conftest = (Path(__file__).resolve().parents[2] / "conftest.py").read_text()
     for name in MEMORY_ENV_VARIABLES:
         assert f'"{name}"' in conftest, name
         assert name not in os.environ, name

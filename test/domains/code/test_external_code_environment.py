@@ -200,7 +200,7 @@ def test_unconfigured_message_names_home_and_expected_layout():
 
 def test_initialization_notebook_documents_supported_names():
     notebook_path = (
-        Path(__file__).parents[1]
+        Path(__file__).resolve().parents[3]
         / "notebooks/initialize_external_fusion_codes.ipynb"
     )
     notebook = json.loads(notebook_path.read_text(encoding="utf-8"))

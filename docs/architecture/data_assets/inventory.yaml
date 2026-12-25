@@ -135,48 +135,78 @@ groups:
     - notebooks/vest_experimental_data_list.ipynb
     - test/_sample_fixtures.py
     - test/data/consolidation/case_manifest.yaml
+    - test/domains/code/efit/test_efit_constraints_decisions.py
+    - test/domains/code/efit/test_efit_recovery.py
+    - test/domains/code/tes/test_tes_inputs.py
     - test/domains/diagram/test_diagram_density_semantics.py
+    - test/domains/omas/test_beta_volume.py
+    - test/domains/omas/test_core_profile_field.py
+    - test/domains/omas/test_diamagnetism_volume_normaliser.py
+    - test/domains/omas/test_eddy_impedance.py
+    - test/domains/omas/test_equilibrium_2d_current.py
+    - test/domains/omas/test_equilibrium_global_scalars.py
+    - test/domains/omas/test_formula_scaling_default.py
+    - test/domains/omas/test_kinetic_state_inference.py
+    - test/domains/omas/test_magnetic_decomposition.py
+    - test/domains/omas/test_magnetic_energy_contract.py
+    - test/domains/omas/test_omas_confinement.py
+    - test/domains/omas/test_omas_general_finders.py
+    - test/domains/omas/test_omas_signal_time.py
+    - test/domains/omas/test_plasma_cell_weights.py
+    - test/domains/omas/test_plasma_features.py
+    - test/domains/omas/test_power_balance_cache.py
+    - test/domains/omas/test_power_balance_stored_energy.py
+    - test/domains/omas/test_resistive_zeff_ods.py
+    - test/domains/omas/test_resistive_zeff_stage.py
+    - test/domains/omas/test_romero_flux_balance_ods.py
+    - test/domains/omas/test_startup_proxies.py
+    - test/domains/omas/test_tau_e_engineering_parameters_reads.py
+    - test/domains/omas/test_vacuum_field_wrappers.py
+    - test/domains/omas/test_wall_mode_basis_ods.py
     - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_beta_display.py
+    - test/domains/plot/test_channel_selection.py
+    - test/domains/plot/test_current_overview_reconstruction.py
+    - test/domains/plot/test_diagnostics_interactive.py
+    - test/domains/plot/test_display_policy.py
     - test/domains/plot/test_figure_options.py
     - test/domains/plot/test_figure_presentation_extras.py
+    - test/domains/plot/test_impurity_plots.py
     - test/domains/plot/test_magnetics_spatial.py
+    - test/domains/plot/test_neoclassical_bootstrap_plot.py
     - test/domains/plot/test_plot_controls.py
     - test/domains/plot/test_plot_default_legibility.py
     - test/domains/plot/test_plot_line_smoothing.py
     - test/domains/plot/test_plot_line_time_range.py
+    - test/domains/plot/test_plot_time_option.py
+    - test/domains/plot/test_render_controls.py
+    - test/domains/plot/test_romero_balance_plot.py
+    - test/domains/plot/test_selection_validity.py
+    - test/domains/plot/test_sequence_navigation.py
+    - test/domains/plot/test_uncertainty_and_validity.py
+    - test/domains/plot/test_vacuum_field_plot.py
+    - test/domains/plot/test_wall_mode_plots.py
+    - test/domains/plot/test_wall_reduction_plots.py
     - test/domains/validation/magnetics/test_magnetics_array_review.py
-    - test/test_beta_display.py
-    - test/test_beta_volume.py
     - test/test_canonical_rho_tor.py
-    - test/test_channel_selection.py
     - test/test_cli_plot.py
-    - test/test_core_profile_field.py
-    - test/test_current_overview_reconstruction.py
     - test/test_database_plot_adapters.py
     - test/test_database_summary.py
     - test/test_database_summary_equilibrium_magnetics.py
     - test/test_database_summary_from_ods.py
-    - test/test_diagnostics_interactive.py
     - test/test_diamagnetic_flux_sign.py
-    - test/test_diamagnetism_volume_normaliser.py
-    - test/test_display_policy.py
     - test/test_docs_snippets.py
     - test/test_docs_snippets_run.py
-    - test/test_eddy_impedance.py
     - test/test_eddy_vacuum_validation.py
     - test/test_edge_q_estimate.py
     - test/test_efit_channel_policy.py
     - test/test_efit_config.py
-    - test/test_efit_constraints_decisions.py
     - test/test_efit_fit_quality.py
-    - test/test_efit_recovery.py
     - test/test_efit_temporal_harness.py
     - test/test_efit_validation_plots.py
-    - test/test_equilibrium_2d_current.py
     - test/test_equilibrium_camera_section.py
     - test/test_equilibrium_derived_profiles.py
     - test/test_equilibrium_field_2d.py
-    - test/test_equilibrium_global_scalars.py
     - test/test_equilibrium_psi_to_weber.py
     - test/test_equilibrium_quality.py
     - test/test_equilibrium_regime.py
@@ -188,7 +218,6 @@ groups:
     - test/test_flux_loop_assessment.py
     - test/test_flux_surface_convergence.py
     - test/test_formula_boundaries_vest_sample.py
-    - test/test_formula_scaling_default.py
     - test/test_genray_adapter.py
     - test/test_genray_integration.py
     - test/test_gui_app.py
@@ -202,35 +231,25 @@ groups:
     - test/test_gui_state.py
     - test/test_gui_video_export.py
     - test/test_imas_plot_adapters.py
-    - test/test_impurity_plots.py
     - test/test_inboard_limited_integration.py
     - test/test_kinetic_overview_state.py
     - test/test_kinetic_profiles_sample.py
     - test/test_kinetic_stage_alignment.py
-    - test/test_kinetic_state_inference.py
     - test/test_line_abscissa.py
     - test/test_load_sample.py
-    - test/test_magnetic_decomposition.py
-    - test/test_magnetic_energy_contract.py
     - test/test_magnetics_signal_quality.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_mirnov_distinct_acquisitions.py
     - test/test_mirnov_spatial_phase.py
     - test/test_mode_frequency_overlay.py
-    - test/test_neoclassical_bootstrap_plot.py
     - test/test_no_manual_blacklist.py
     - test/test_notebook_reliability.py
-    - test/test_omas_confinement.py
-    - test/test_omas_general_finders.py
     - test/test_omas_plot_adapters.py
-    - test/test_omas_signal_time.py
     - test/test_operational_space_atlas_base.py
     - test/test_ordering_state.py
     - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
-    - test/test_plasma_cell_weights.py
-    - test/test_plasma_features.py
     - test/test_plot_animation_contract.py
     - test/test_plot_composition.py
     - test/test_plot_declared_bridge.py
@@ -242,10 +261,7 @@ groups:
     - test/test_plot_science_consolidation.py
     - test/test_plot_science_consolidation_p2.py
     - test/test_plot_submodule.py
-    - test/test_plot_time_option.py
     - test/test_plot_video_pyav.py
-    - test/test_power_balance_cache.py
-    - test/test_power_balance_stored_energy.py
     - test/test_process_kinetic_closure.py
     - test/test_profile_coordinates.py
     - test/test_profile_gradient_views.py
@@ -255,22 +271,12 @@ groups:
     - test/test_q_profile_context.py
     - test/test_rational_surfaces.py
     - test/test_readme_consistency.py
-    - test/test_render_controls.py
     - test/test_resistive_zeff.py
-    - test/test_resistive_zeff_ods.py
-    - test/test_resistive_zeff_stage.py
-    - test/test_romero_balance_plot.py
-    - test/test_romero_flux_balance_ods.py
-    - test/test_selection_validity.py
-    - test/test_sequence_navigation.py
     - test/test_signal_activity.py
     - test/test_spectrogram_methods.py
     - test/test_startup_plots.py
-    - test/test_startup_proxies.py
     - test/test_summary_preset_contract.py
     - test/test_summary_run_record.py
-    - test/test_tau_e_engineering_parameters_reads.py
-    - test/test_tes_inputs.py
     - test/test_tokamaker_negative_f0_integration.py
     - test/test_transients.py
     - test/test_tutorial_session_01.py
@@ -278,14 +284,11 @@ groups:
     - test/test_tutorial_session_03.py
     - test/test_tutorial_session_04.py
     - test/test_tutorial_session_05.py
-    - test/test_uncertainty_and_validity.py
     - test/test_unified_diagnostics_fixture.py
     - test/test_vacuum_benchmark.py
     - test/test_vacuum_benchmark_negative_controls.py
     - test/test_vacuum_benchmark_plots.py
     - test/test_vacuum_field_map.py
-    - test/test_vacuum_field_plot.py
-    - test/test_vacuum_field_wrappers.py
     - test/test_vacuum_mapping_check.py
     - test/test_validation_credibility.py
     - test/test_validation_plots.py
@@ -293,10 +296,7 @@ groups:
     - test/test_verify_dist.py
     - test/test_virial_efit_port.py
     - test/test_virial_mu_i_convention.py
-    - test/test_wall_mode_basis_ods.py
-    - test/test_wall_mode_plots.py
     - test/test_wall_reduction_packaged.py
-    - test/test_wall_reduction_plots.py
     - test/test_wall_segments.py
     - tutorial/01_getting_started_with_vaft.ipynb
     - tutorial/02_startup_scenario_and_vacuum_fields.ipynb
@@ -368,6 +368,7 @@ groups:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/code/nice/test_nice_adapter.py
     - test/domains/machine_mapping/magnetics/test_magnetics_registry.py
     - test/test_diagnostics_time_policies.py
     - test/test_diamagnetic_flux_saturation.py
@@ -385,7 +386,6 @@ groups:
     - test/test_load_sample.py
     - test/test_nbi_machine_mapping.py
     - test/test_nbi_registered_plots.py
-    - test/test_nice_adapter.py
     - test/test_pipeline1_paths.py
     - test/test_quality_gate.py
     - test/test_raw_dump_preflight.py
@@ -654,26 +654,26 @@ groups:
     - test/_synthetic_inputs.py
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/code/chease/test_chease_cocos_parity.py
+    - test/domains/code/gacode/test_cgyro_oracle.py
+    - test/domains/code/gacode/test_gacode_input.py
+    - test/domains/code/mitim/test_mitim_adapter.py
     - test/domains/diagram/test_diagram_density_semantics.py
+    - test/domains/omas/test_equilibrium_global_scalars.py
     - test/test_adapter_ordering_provenance.py
     - test/test_canonical_rho_tor.py
-    - test/test_cgyro_oracle.py
-    - test/test_chease_cocos_parity.py
     - test/test_chease_scan.py
     - test/test_classical_transport_summary.py
     - test/test_cocos_conventions.py
     - test/test_eqdsk_boundary_x_point.py
     - test/test_eqdsk_derived_quantities.py
     - test/test_equilibrium_derived_profiles.py
-    - test/test_equilibrium_global_scalars.py
     - test/test_flux_surface_convergence.py
-    - test/test_gacode_input.py
     - test/test_grad_shafranov_residual.py
     - test/test_kinetic_chain_data.py
     - test/test_kinetic_profile_coordinates.py
     - test/test_kinetic_profiles_sample.py
     - test/test_load_sample.py
-    - test/test_mitim_adapter.py
     - test/test_neo_conductivity.py
     - test/test_neo_imas_mapping.py
     - test/test_neoclassical_comparison.py
@@ -747,10 +747,10 @@ groups:
     - docs/architecture/consolidation/migration_plan.md
     - test/data/efit_profile_model_study.json
     - test/data/efit_table_geometry_ab.json
+    - test/domains/code/efit/test_efit_era_tables.py
+    - test/domains/code/efit/test_efit_packaged_table.py
     - test/lfs_assets.py
     - test/test_efit_domain_grid.py
-    - test/test_efit_era_tables.py
-    - test/test_efit_packaged_table.py
     - test/test_efit_tables.py
     - test/test_efit_tables_workflow.py
     - test/test_efund_adapter.py
@@ -806,7 +806,7 @@ groups:
       workflow: 5
     files:
     - test/data/efit_table_geometry_ab.json
-    - test/test_efit_packaged_table.py
+    - test/domains/code/efit/test_efit_packaged_table.py
     - test/test_efit_tables.py
     - test/test_efund_adapter.py
     - vaft/code/efit/efund.py
@@ -888,36 +888,48 @@ groups:
     - test/data/efit_reference_set.json
     - test/data/gpec/mercier_reference_1902/dcon_di_dr.json
     - test/data/gpec_text/rdcon_42893_00337_n1/dcon.out
+    - test/domains/code/chease/test_chease_cocos_parity.py
+    - test/domains/code/chease/test_chease_parity.py
+    - test/domains/code/efit/test_efit_iteration_history.py
+    - test/domains/code/efit/test_efit_rampup_ladder.py
+    - test/domains/code/efit/test_efit_status.py
+    - test/domains/code/efit/test_kinetic_basis_rule.py
+    - test/domains/code/gpec/test_gpec_adapter.py
+    - test/domains/code/gpec/test_gpec_coil_input.py
+    - test/domains/code/gpec/test_gpec_dcon_staging.py
+    - test/domains/code/gpec/test_gpec_dcon_zero_crossing.py
+    - test/domains/code/gpec/test_gpec_ordering_passthrough.py
+    - test/domains/code/gpec/test_gpec_output.py
+    - test/domains/code/gpec/test_gpec_penetration_thresholds.py
+    - test/domains/code/gpec/test_gpec_plasma_formalism.py
+    - test/domains/code/gpec/test_gpec_suite_prepare_flag.py
+    - test/domains/code/tes/test_tes_outputs.py
+    - test/domains/code/tes/test_tes_scan.py
+    - test/domains/code/test_code_execution.py
+    - test/domains/database/test_database_export.py
+    - test/domains/database/test_derived_omas_cache.py
     - test/test_adapter_ordering_provenance.py
     - test/test_aeqdsk.py
     - test/test_canonical_rho_tor.py
     - test/test_chease_adapter.py
     - test/test_chease_box.py
-    - test/test_chease_cocos_parity.py
-    - test/test_chease_parity.py
     - test/test_chease_scan.py
     - test/test_chease_synthesis_targets.py
     - test/test_chease_validation_plots.py
     - test/test_cocos_contour_q.py
     - test/test_cocos_conventions.py
-    - test/test_code_execution.py
     - test/test_code_parameters_contract.py
     - test/test_compact_representations.py
     - test/test_convert_cocos_identified.py
     - test/test_current_moments.py
     - test/test_data_code_namespace.py
-    - test/test_database_export.py
     - test/test_database_summary.py
-    - test/test_derived_omas_cache.py
     - test/test_discharge_sign_contract.py
     - test/test_efit_code_parameters.py
     - test/test_efit_convergence_study.py
     - test/test_efit_diamagnetic_weight.py
-    - test/test_efit_iteration_history.py
     - test/test_efit_km_mapping.py
     - test/test_efit_presets.py
-    - test/test_efit_rampup_ladder.py
-    - test/test_efit_status.py
     - test/test_efit_temporal_harness.py
     - test/test_efit_verification_plot.py
     - test/test_efit_workflow_manifest.py
@@ -930,19 +942,9 @@ groups:
     - test/test_filedb.py
     - test/test_flare_runner.py
     - test/test_generate_chease_ods.py
-    - test/test_gpec_adapter.py
-    - test/test_gpec_coil_input.py
-    - test/test_gpec_dcon_staging.py
-    - test/test_gpec_dcon_zero_crossing.py
-    - test/test_gpec_ordering_passthrough.py
-    - test/test_gpec_output.py
-    - test/test_gpec_penetration_thresholds.py
-    - test/test_gpec_plasma_formalism.py
-    - test/test_gpec_suite_prepare_flag.py
     - test/test_grad_shafranov_residual.py
     - test/test_gs_residual_modes.py
     - test/test_gui_app.py
-    - test/test_kinetic_basis_rule.py
     - test/test_kinetic_chain_data.py
     - test/test_kinetic_profile_coordinates.py
     - test/test_local_importers.py
@@ -970,8 +972,6 @@ groups:
     - test/test_solovev_lab.py
     - test/test_stability_atlas_controls.py
     - test/test_synthetic_kinetic_profiles.py
-    - test/test_tes_outputs.py
-    - test/test_tes_scan.py
     - test/test_tokamaker_closure.py
     - test/test_tokamaker_evolve.py
     - test/test_tokamaker_outputs.py
@@ -1517,19 +1517,34 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/code/tes/test_tes_inputs.py
+    - test/domains/omas/test_diamagnetism_volume_normaliser.py
+    - test/domains/omas/test_formula_scaling_default.py
+    - test/domains/omas/test_magnetic_decomposition.py
+    - test/domains/omas/test_omas_confinement.py
+    - test/domains/omas/test_power_balance_cache.py
+    - test/domains/omas/test_power_balance_stored_energy.py
+    - test/domains/omas/test_resistive_zeff_ods.py
+    - test/domains/omas/test_romero_flux_balance_ods.py
+    - test/domains/omas/test_tau_e_engineering_parameters_reads.py
     - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_channel_selection.py
+    - test/domains/plot/test_current_overview_reconstruction.py
+    - test/domains/plot/test_diagnostics_interactive.py
+    - test/domains/plot/test_display_policy.py
     - test/domains/plot/test_figure_options.py
     - test/domains/plot/test_figure_presentation_extras.py
+    - test/domains/plot/test_impurity_plots.py
     - test/domains/plot/test_magnetics_spatial.py
     - test/domains/plot/test_plot_controls.py
     - test/domains/plot/test_plot_line_time_range.py
-    - test/test_channel_selection.py
+    - test/domains/plot/test_render_controls.py
+    - test/domains/plot/test_romero_balance_plot.py
+    - test/domains/plot/test_selection_validity.py
+    - test/domains/plot/test_sequence_navigation.py
+    - test/domains/plot/test_uncertainty_and_validity.py
     - test/test_consolidation_baseline_capture.py
-    - test/test_current_overview_reconstruction.py
     - test/test_database_summary_equilibrium_magnetics.py
-    - test/test_diagnostics_interactive.py
-    - test/test_diamagnetism_volume_normaliser.py
-    - test/test_display_policy.py
     - test/test_eddy_vacuum_validation.py
     - test/test_edge_q_estimate.py
     - test/test_equilibrium_camera_section.py
@@ -1538,7 +1553,6 @@ samples:
     - test/test_equilibrium_state.py
     - test/test_equilibrium_teaching_views.py
     - test/test_fluctuation_diagnostics_plots.py
-    - test/test_formula_scaling_default.py
     - test/test_gui_app.py
     - test/test_gui_diagnostics.py
     - test/test_gui_equilibrium.py
@@ -1550,18 +1564,15 @@ samples:
     - test/test_gui_state.py
     - test/test_gui_video_export.py
     - test/test_imas_plot_adapters.py
-    - test/test_impurity_plots.py
     - test/test_kinetic_overview_state.py
     - test/test_layout_contract.py
     - test/test_line_abscissa.py
     - test/test_load_sample.py
-    - test/test_magnetic_decomposition.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_mirnov_spatial_phase.py
     - test/test_mode_frequency_overlay.py
     - test/test_notebook_reliability.py
-    - test/test_omas_confinement.py
     - test/test_omas_plot_adapters.py
     - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
@@ -1576,28 +1587,17 @@ samples:
     - test/test_plot_science_consolidation_p2.py
     - test/test_plot_submodule.py
     - test/test_plot_video_pyav.py
-    - test/test_power_balance_cache.py
-    - test/test_power_balance_stored_energy.py
     - test/test_profile_coordinates.py
     - test/test_psi_display_convention.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
     - test/test_reference_resolver.py
-    - test/test_render_controls.py
-    - test/test_resistive_zeff_ods.py
-    - test/test_romero_balance_plot.py
-    - test/test_romero_flux_balance_ods.py
     - test/test_sample_release.py
-    - test/test_selection_validity.py
-    - test/test_sequence_navigation.py
     - test/test_spectrogram_methods.py
     - test/test_summary_run_record.py
-    - test/test_tau_e_engineering_parameters_reads.py
-    - test/test_tes_inputs.py
     - test/test_transients.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_tutorial_session_05.py
-    - test/test_uncertainty_and_validity.py
     - test/test_vacuum_benchmark_negative_controls.py
     - test/test_vacuum_benchmark_plots.py
     - test/test_vacuum_mapping_check.py
@@ -1860,11 +1860,11 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/omas/test_wall_mode_basis_ods.py
     - test/test_eddy_vacuum_validation.py
     - test/test_flux_exponent_ladder.py
     - test/test_layout_contract.py
     - test/test_packaging_issue45.py
-    - test/test_wall_mode_basis_ods.py
     - test/test_wall_reduction_packaged.py
     - test/verify_dist.py
     - vaft/validation/studies/nice_issue_666/synthetic_equilibria/plot_overviews.py
@@ -2129,9 +2129,11 @@ samples:
     - docs/architecture/consolidation/qualification_report.md
     - test/data/consolidation/case_manifest.yaml
     - test/domains/diagram/test_diagram_density_semantics.py
-    - test/test_core_profile_field.py
+    - test/domains/omas/test_core_profile_field.py
+    - test/domains/omas/test_diamagnetism_volume_normaliser.py
+    - test/domains/omas/test_resistive_zeff_ods.py
+    - test/domains/plot/test_selection_validity.py
     - test/test_database_summary_from_ods.py
-    - test/test_diamagnetism_volume_normaliser.py
     - test/test_genray_adapter.py
     - test/test_genray_integration.py
     - test/test_kinetic_stage_alignment.py
@@ -2142,8 +2144,6 @@ samples:
     - test/test_profile_coordinates.py
     - test/test_profile_gradient_views.py
     - test/test_resistive_zeff.py
-    - test/test_resistive_zeff_ods.py
-    - test/test_selection_validity.py
     - test/test_summary_run_record.py
     - test/verify_dist.py
     - vaft/diagram/_density_semantics.py
@@ -2258,19 +2258,34 @@ samples:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
+    - test/domains/code/tes/test_tes_inputs.py
+    - test/domains/omas/test_diamagnetism_volume_normaliser.py
+    - test/domains/omas/test_formula_scaling_default.py
+    - test/domains/omas/test_magnetic_decomposition.py
+    - test/domains/omas/test_omas_confinement.py
+    - test/domains/omas/test_power_balance_cache.py
+    - test/domains/omas/test_power_balance_stored_energy.py
+    - test/domains/omas/test_resistive_zeff_ods.py
+    - test/domains/omas/test_romero_flux_balance_ods.py
+    - test/domains/omas/test_tau_e_engineering_parameters_reads.py
     - test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
+    - test/domains/plot/test_channel_selection.py
+    - test/domains/plot/test_current_overview_reconstruction.py
+    - test/domains/plot/test_diagnostics_interactive.py
+    - test/domains/plot/test_display_policy.py
     - test/domains/plot/test_figure_options.py
     - test/domains/plot/test_figure_presentation_extras.py
+    - test/domains/plot/test_impurity_plots.py
     - test/domains/plot/test_magnetics_spatial.py
     - test/domains/plot/test_plot_controls.py
     - test/domains/plot/test_plot_line_time_range.py
-    - test/test_channel_selection.py
+    - test/domains/plot/test_render_controls.py
+    - test/domains/plot/test_romero_balance_plot.py
+    - test/domains/plot/test_selection_validity.py
+    - test/domains/plot/test_sequence_navigation.py
+    - test/domains/plot/test_uncertainty_and_validity.py
     - test/test_consolidation_baseline_capture.py
-    - test/test_current_overview_reconstruction.py
     - test/test_database_summary_equilibrium_magnetics.py
-    - test/test_diagnostics_interactive.py
-    - test/test_diamagnetism_volume_normaliser.py
-    - test/test_display_policy.py
     - test/test_eddy_vacuum_validation.py
     - test/test_edge_q_estimate.py
     - test/test_equilibrium_camera_section.py
@@ -2279,7 +2294,6 @@ samples:
     - test/test_equilibrium_state.py
     - test/test_equilibrium_teaching_views.py
     - test/test_fluctuation_diagnostics_plots.py
-    - test/test_formula_scaling_default.py
     - test/test_gui_app.py
     - test/test_gui_diagnostics.py
     - test/test_gui_equilibrium.py
@@ -2291,18 +2305,15 @@ samples:
     - test/test_gui_state.py
     - test/test_gui_video_export.py
     - test/test_imas_plot_adapters.py
-    - test/test_impurity_plots.py
     - test/test_kinetic_overview_state.py
     - test/test_layout_contract.py
     - test/test_line_abscissa.py
     - test/test_load_sample.py
-    - test/test_magnetic_decomposition.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_mirnov_spatial_phase.py
     - test/test_mode_frequency_overlay.py
     - test/test_notebook_reliability.py
-    - test/test_omas_confinement.py
     - test/test_omas_plot_adapters.py
     - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
@@ -2317,28 +2328,17 @@ samples:
     - test/test_plot_science_consolidation_p2.py
     - test/test_plot_submodule.py
     - test/test_plot_video_pyav.py
-    - test/test_power_balance_cache.py
-    - test/test_power_balance_stored_energy.py
     - test/test_profile_coordinates.py
     - test/test_psi_display_convention.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
     - test/test_reference_resolver.py
-    - test/test_render_controls.py
-    - test/test_resistive_zeff_ods.py
-    - test/test_romero_balance_plot.py
-    - test/test_romero_flux_balance_ods.py
     - test/test_sample_release.py
-    - test/test_selection_validity.py
-    - test/test_sequence_navigation.py
     - test/test_spectrogram_methods.py
     - test/test_summary_run_record.py
-    - test/test_tau_e_engineering_parameters_reads.py
-    - test/test_tes_inputs.py
     - test/test_transients.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_tutorial_session_05.py
-    - test/test_uncertainty_and_validity.py
     - test/test_vacuum_benchmark_negative_controls.py
     - test/test_vacuum_benchmark_plots.py
     - test/test_vacuum_mapping_check.py
@@ -2430,6 +2430,8 @@ data_dependent_skips:
   method: git grep -E '(pytest\.skip|skipif)\(.*(sample|repository-only|not available|unavailable|not
     archived|lfs|LFS|pointer)' over test/ (one-line reasons only), plus users of test/lfs_assets.py
   files:
+  - path: test/domains/code/mitim/test_mitim_adapter.py
+    skip_sites: 1
   - path: test/domains/diagram/test_diagram_density_semantics.py
     skip_sites: 1
   - path: test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
@@ -2445,8 +2447,6 @@ data_dependent_skips:
   - path: test/test_genray_integration.py
     skip_sites: 1
   - path: test/test_mcp_phase2.py
-    skip_sites: 1
-  - path: test/test_mitim_adapter.py
     skip_sites: 1
   - path: test/test_notebook_reliability.py
     skip_sites: 4
@@ -2467,7 +2467,7 @@ data_dependent_skips:
   - path: test/test_validation_credibility.py
     skip_sites: 1
   lfs_pointer_skip_users:
-  - test/test_efit_packaged_table.py
+  - test/domains/code/efit/test_efit_packaged_table.py
   - test/test_efit_tables.py
   - test/test_efit_tables_workflow.py
   - test/test_efund_adapter.py

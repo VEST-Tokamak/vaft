@@ -24,7 +24,7 @@ from vaft.code.gacode.tglf.spectral import (
     sat3_qla_factors,
 )
 
-DATA = Path(__file__).parent / "data" / "gacode"
+DATA = Path(__file__).resolve().parents[3] / "data" / "gacode"
 CONFIGS = ("sat0-es", "sat1-es", "sat2-em-bper", "sat3-em-bper")
 
 
@@ -125,7 +125,7 @@ def _sensitivity_module():
     import importlib.util
     import sys
 
-    path = Path(__file__).parents[1] / "workflow" / "transport_atlas" / "build_sensitivity.py"
+    path = Path(__file__).resolve().parents[4] / "workflow" / "transport_atlas" / "build_sensitivity.py"
     spec = importlib.util.spec_from_file_location("transport_atlas_sensitivity_1900", path)
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module

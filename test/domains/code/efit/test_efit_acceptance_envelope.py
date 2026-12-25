@@ -23,8 +23,8 @@ from vaft.code.efit.config import EFITAcceptanceEnvelope
 from vaft.data.resources import data_path
 from vaft.machine_mapping.efund_geometry import vest_acceptance_envelope
 
-TABLE = Path(__file__).resolve().parent / "data" / "efit_acceptance_envelope.json"
-SCRIPT = Path(__file__).resolve().parents[1] / "workflow" / "efit_numerics" / "acceptance_envelope.py"
+TABLE = Path(__file__).resolve().parents[3] / "data" / "efit_acceptance_envelope.json"
+SCRIPT = Path(__file__).resolve().parents[4] / "workflow" / "efit_numerics" / "acceptance_envelope.py"
 
 
 @pytest.fixture(scope="module")

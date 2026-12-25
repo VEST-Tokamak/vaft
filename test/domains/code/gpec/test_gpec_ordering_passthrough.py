@@ -19,7 +19,7 @@ import pytest
 
 from vaft.code import gpec
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[4]
 VEST = REPO / "vaft" / "data" / "efit" / "g039915.00319"
 
 

@@ -18,7 +18,7 @@ import pytest
 from vaft.code.gacode import cgyro
 from vaft.code.gacode.cgyro.outputs import collect_cgyro_outputs, parse_equilibrium
 
-ORACLE = Path(__file__).parent / "data" / "gacode" / "cgyro_oracle_48224"
+ORACLE = Path(__file__).resolve().parents[3] / "data" / "gacode" / "cgyro_oracle_48224"
 RADII = (0.6, 0.7, 0.8)
 
 SAMPLE = None
@@ -95,7 +95,7 @@ def test_b_gs2_is_the_field_ratio_the_imas_mapping_needs():
 # adaptive step, 8 MPI tasks on tdst (2026-10-01). Restart file not kept.
 # --------------------------------------------------------------------------
 
-LINEAR = Path(__file__).parent / "data" / "gacode" / "cgyro_linear_48224_r0.7_em"
+LINEAR = Path(__file__).resolve().parents[3] / "data" / "gacode" / "cgyro_linear_48224_r0.7_em"
 
 
 def test_a_real_linear_run_parses_in_cgyros_own_layouts():

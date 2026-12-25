@@ -29,7 +29,7 @@ from vaft.code.gacode.inputs import (
     prepare_gacode_profile,
 )
 
-REG18 = Path(__file__).parent / "data" / "gacode" / "neo_reg18" / "input.gacode"
+REG18 = Path(__file__).resolve().parents[3] / "data" / "gacode" / "neo_reg18" / "input.gacode"
 
 #: `expro` relabelled these two between the release that wrote reg18's file and
 #: the current source. The reader keys on the tag and ignores the unit; the

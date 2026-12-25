@@ -204,7 +204,7 @@ def test_the_record_travels_with_mhd_linear(tmp_path):
 
     from vaft.machine_mapping.mhd_linear import extract_dcon_stability, extract_rdcon_stability, mhd_linear
 
-    data = Path(__file__).resolve().parent / "data" / "gpec"
+    data = Path(__file__).resolve().parents[3] / "data" / "gpec"
     dcon = tmp_path / "dcon"
     shutil.copytree(data / "dcon_edge_792" / "full_edge", dcon)
     rdcon = tmp_path / "rdcon"

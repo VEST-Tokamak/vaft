@@ -18,7 +18,7 @@ from omas import ODS
 from vaft.code.gpec import read_dcon_output
 from vaft.machine_mapping.mhd_linear import DCON_FRAGMENT_VERSION, extract_dcon_stability, mhd_linear
 
-REFERENCE = Path(__file__).resolve().parent / "data" / "gpec" / "dcon_edge_792"
+REFERENCE = Path(__file__).resolve().parents[2] / "data" / "gpec" / "dcon_edge_792"
 
 
 def _mapped(tmp_path: Path, treatment: str) -> tuple[ODS, Path]:

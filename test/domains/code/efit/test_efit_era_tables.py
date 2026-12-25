@@ -17,7 +17,7 @@ import pytest
 from vaft.code.efit import efund as E
 from vaft.data.resources import data_path
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[4]
 WORKFLOW = REPO / "workflow" / "automatic_pipeline_1_routine_data_processing"
 LEGACY_ERA = "vest-pre-43017-pf1906"
 PF2507_ERA = "vest-45968-plus-pf2507"
