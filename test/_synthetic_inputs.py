@@ -95,7 +95,7 @@ def make_interferometer(_sample: ODS) -> ODS:
 # ---------------------------------------------------------------------------
 # passive_structure_time_current / magnetics_overview_* -- adapted from
 # test/domains/omas/test_vacuum_field_map.py (`solved` fixture) and the tutorial session 02
-# spine (test/test_tutorial_session_02.py): the sample with its eddy currents solved.
+# spine (test/integration/tutorial/test_tutorial_session_02.py): the sample with its eddy currents solved.
 # ---------------------------------------------------------------------------
 _SOLVED: ODS | None = None
 

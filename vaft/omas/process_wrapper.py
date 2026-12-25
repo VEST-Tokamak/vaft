@@ -3464,7 +3464,7 @@ def compute_virial_equilibrium_quantities_ods(
             # which no single flux measurement can improve on -- not a sign
             # ambiguity. The sign is settled: the measurement carries it,
             # positive for a paramagnetic plasma, in the convention
-            # test/test_diamagnetic_flux_sign.py pins.
+            # test/integration/test_diamagnetic_flux_sign.py pins.
             mui_measured = -float(
                 virial_muihat_from_Bt_R0_dphi(
                     _b_t_for_flux, R_0, delta_phi_measured, B_pa, V_p

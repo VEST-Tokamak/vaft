@@ -134,6 +134,9 @@ groups:
     - notebooks/time_dependent_equilibrium_using_TokaMaker.ipynb
     - notebooks/vest_experimental_data_list.ipynb
     - test/_sample_fixtures.py
+    - test/architecture/docs/test_docs_snippets.py
+    - test/architecture/docs/test_readme_consistency.py
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/data/consolidation/case_manifest.yaml
     - test/domains/cli/test_cli_plot.py
     - test/domains/code/efit/test_efit_config.py
@@ -265,39 +268,36 @@ groups:
     - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_no_manual_blacklist.py
     - test/domains/workflow/efit_temporal/test_efit_temporal_harness.py
     - test/domains/workflow/operational_space_atlas/test_operational_space_atlas_base.py
-    - test/test_canonical_rho_tor.py
+    - test/integration/docs/test_docs_snippets_run.py
+    - test/integration/test_canonical_rho_tor.py
+    - test/integration/test_diamagnetic_flux_sign.py
+    - test/integration/test_edge_q_estimate.py
+    - test/integration/test_flux_exponent_ladder.py
+    - test/integration/test_psi_weber_convention.py
+    - test/integration/test_unified_diagnostics_fixture.py
+    - test/integration/test_virial_mu_i_convention.py
+    - test/integration/tutorial/test_tutorial_session_01.py
+    - test/integration/tutorial/test_tutorial_session_02.py
+    - test/integration/tutorial/test_tutorial_session_03.py
+    - test/integration/tutorial/test_tutorial_session_04.py
+    - test/integration/tutorial/test_tutorial_session_05.py
     - test/test_database_summary_from_ods.py
-    - test/test_diamagnetic_flux_sign.py
-    - test/test_docs_snippets.py
-    - test/test_docs_snippets_run.py
-    - test/test_edge_q_estimate.py
     - test/test_efit_fit_quality.py
     - test/test_equilibrium_derived_profiles.py
     - test/test_equilibrium_field_2d.py
-    - test/test_flux_exponent_ladder.py
     - test/test_genray_adapter.py
     - test/test_inboard_limited_integration.py
     - test/test_load_sample.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_notebook_reliability.py
-    - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
     - test/test_plot_recipe_reads.py
-    - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
-    - test/test_readme_consistency.py
     - test/test_tokamaker_negative_f0_integration.py
-    - test/test_tutorial_session_01.py
-    - test/test_tutorial_session_02.py
-    - test/test_tutorial_session_03.py
-    - test/test_tutorial_session_04.py
-    - test/test_tutorial_session_05.py
-    - test/test_unified_diagnostics_fixture.py
     - test/test_vacuum_benchmark.py
     - test/test_validation_plots.py
     - test/test_verify_dist.py
-    - test/test_virial_mu_i_convention.py
     - tutorial/01_getting_started_with_vaft.ipynb
     - tutorial/02_startup_scenario_and_vacuum_fields.ipynb
     - tutorial/03_equilibrium_and_kinetic_profiles.ipynb
@@ -389,8 +389,8 @@ groups:
     - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_impa_selection.py
     - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_pipeline1_paths.py
     - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_raw_dump_preflight.py
-    - test/test_diamagnetic_flux_sign.py
-    - test/test_fast_objective.py
+    - test/integration/test_diamagnetic_flux_sign.py
+    - test/integration/test_fast_objective.py
     - test/test_filedb.py
     - test/test_load_sample.py
     - test/test_nbi_machine_mapping.py
@@ -555,11 +555,11 @@ groups:
     - test/domains/data/test_sample_collections.py
     - test/domains/validation/test_validation_kinetic_population.py
     - test/domains/workflow/kinetic_state/test_verification_snapshot_capture.py
+    - test/integration/tutorial/test_tutorial_session_06.py
     - test/test_confinement_power_balance.py
     - test/test_notebook_reliability.py
     - test/test_public_confinement.py
     - test/test_transport_state.py
-    - test/test_tutorial_session_06.py
     - tutorial/06_operational_space_and_data_driven_analysis.ipynb
     - tutorial/presentations/06_operational_space_and_data_driven_analysis.qmd
     - workflow/kinetic_state/staged_inference_filedb.py
@@ -596,8 +596,8 @@ groups:
     by_area:
       test: 4
     files:
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/domains/data/test_sample_release.py
-    - test/test_packaging_issue45.py
     - test/test_verify_dist.py
     - test/verify_dist.py
   notes: setup.py copies wheel_samples/39915/{manifest.yaml,omas.json.gz} over samples/39915 at build
@@ -652,6 +652,7 @@ groups:
     - notebooks/transport_hierarchy_classical_neoclassical_turbulent.ipynb
     - notebooks/turbulent_transport_with_tglf.ipynb
     - test/_synthetic_inputs.py
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
     - test/domains/code/chease/test_chease_cocos_parity.py
@@ -684,13 +685,12 @@ groups:
     - test/domains/process/test_transport_projection.py
     - test/domains/validation/test_adapter_ordering_provenance.py
     - test/domains/validation/test_neoclassical_comparison.py
-    - test/test_canonical_rho_tor.py
+    - test/integration/test_canonical_rho_tor.py
+    - test/integration/test_kinetic_chain_data.py
+    - test/integration/test_psi_weber_convention.py
     - test/test_equilibrium_derived_profiles.py
-    - test/test_kinetic_chain_data.py
     - test/test_load_sample.py
     - test/test_notebook_reliability.py
-    - test/test_packaging_issue45.py
-    - test/test_psi_weber_convention.py
     - test/test_public_confinement.py
     - test/test_tglf_input.py
     - test/test_tglf_surrogate.py
@@ -884,6 +884,7 @@ groups:
     - notebooks/time_dependent_equilibrium_using_TokaMaker.ipynb
     - notebooks/vest_nbi_analysis_with_nubeam.ipynb
     - test/_synthetic_inputs.py
+    - test/architecture/test_data_code_namespace.py
     - test/data/efit_profile_model_study.json
     - test/data/efit_reference_set.json
     - test/data/gpec/mercier_reference_1902/dcon_di_dr.json
@@ -962,24 +963,23 @@ groups:
     - test/domains/workflow/efit_numerics/test_efit_convergence_study.py
     - test/domains/workflow/efit_temporal/test_efit_temporal_harness.py
     - test/domains/workflow/stability_atlas/test_stability_atlas_controls.py
-    - test/test_canonical_rho_tor.py
-    - test/test_code_parameters_contract.py
-    - test/test_data_code_namespace.py
-    - test/test_discharge_sign_contract.py
+    - test/integration/test_canonical_rho_tor.py
+    - test/integration/test_code_parameters_contract.py
+    - test/integration/test_discharge_sign_contract.py
+    - test/integration/test_kinetic_chain_data.py
+    - test/integration/test_psi_weber_convention.py
+    - test/integration/test_scientific_compatibility.py
+    - test/integration/test_scientific_provenance.py
+    - test/integration/test_separatrix_balance_imas.py
+    - test/integration/test_two_branch_stability_regression.py
+    - test/integration/tutorial/test_tutorial05_mhd_sample.py
     - test/test_filedb.py
-    - test/test_kinetic_chain_data.py
     - test/test_mcp_phase2.py
     - test/test_parametric_equilibrium.py
-    - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
-    - test/test_scientific_compatibility.py
-    - test/test_scientific_provenance.py
-    - test/test_separatrix_balance_imas.py
     - test/test_shafranov_integral.py
     - test/test_tokamaker_closure.py
     - test/test_tokamaker_runner.py
-    - test/test_tutorial05_mhd_sample.py
-    - test/test_two_branch_stability_regression.py
     - test/test_validation_plots.py
     - vaft/code/chease.py
     - vaft/code/efit/slice_name.py
@@ -1117,6 +1117,7 @@ groups:
     - notebooks/soft_x_ray_signal_analysis.ipynb
     - notebooks/verify_exist_shot_and_load.ipynb
     - notebooks/vest_raw_signal_sql_database.ipynb
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/contracts/test_models_uncertainty.py
     - test/data/consolidation/case_manifest.yaml
     - test/domains/data/test_legacy_release.py
@@ -1126,7 +1127,6 @@ groups:
     - test/test_digitizer_hdf5.py
     - test/test_interferometer_mapping.py
     - test/test_mirnov_pipeline.py
-    - test/test_packaging_issue45.py
     - test/test_soft_x_rays_mapping.py
     - test/test_soft_x_rays_plot.py
     - test/verify_dist.py
@@ -1514,6 +1514,7 @@ samples:
     - notebooks/read_and_convert_data_structure.ipynb
     - notebooks/vest_experimental_data_list.ipynb
     - test/_sample_fixtures.py
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
@@ -1588,19 +1589,18 @@ samples:
     - test/domains/validation/test_vacuum_benchmark_negative_controls.py
     - test/domains/validation/test_vacuum_mapping_check.py
     - test/domains/workflow/architecture_audit/test_consolidation_baseline_capture.py
-    - test/test_edge_q_estimate.py
+    - test/integration/test_edge_q_estimate.py
+    - test/integration/test_psi_weber_convention.py
+    - test/integration/tutorial/test_tutorial05_mhd_sample.py
+    - test/integration/tutorial/test_tutorial_session_05.py
     - test/test_equilibrium_field_2d.py
     - test/test_load_sample.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_notebook_reliability.py
-    - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
     - test/test_plot_recipe_reads.py
-    - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
-    - test/test_tutorial05_mhd_sample.py
-    - test/test_tutorial_session_05.py
     - test/test_verify_dist.py
     - test/verify_dist.py
     - tutorial/05_mhd_stability_and_perturbed_equilibria.ipynb
@@ -1666,12 +1666,12 @@ samples:
     files:
     - docs/_guide/Plot_reference.md
     - notebooks/plotting_sample_using_vaft_plot_module.ipynb
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/domains/gui/test_gui_app.py
     - test/domains/plot/test_plot_animation_contract.py
     - test/domains/plot/test_plot_composition.py
     - test/domains/plot/test_plot_video_pyav.py
     - test/test_load_sample.py
-    - test/test_packaging_issue45.py
     - test/verify_dist.py
 - shot: 41524
   kind: registered
@@ -1760,6 +1760,7 @@ samples:
     - docs/_guide/API_reference.md
     - notebooks/plotting_sample_using_vaft_plot_module.ipynb
     - test/_sample_fixtures.py
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
@@ -1770,7 +1771,6 @@ samples:
     - test/domains/plot/test_psi_display_convention.py
     - test/domains/workflow/operational_space_atlas/test_operational_space_atlas_base.py
     - test/test_load_sample.py
-    - test/test_packaging_issue45.py
     - test/test_vacuum_benchmark.py
     - test/verify_dist.py
     - workflow/efit_reference_set/build_reference_set.py
@@ -1857,6 +1857,7 @@ samples:
       vaft: 1
       workflow: 1
     files:
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
@@ -1864,8 +1865,7 @@ samples:
     - test/domains/omas/test_wall_mode_basis_ods.py
     - test/domains/plot/test_layout_contract.py
     - test/domains/validation/test_wall_reduction_packaged.py
-    - test/test_flux_exponent_ladder.py
-    - test/test_packaging_issue45.py
+    - test/integration/test_flux_exponent_ladder.py
     - test/verify_dist.py
     - vaft/validation/studies/nice_issue_666/synthetic_equilibria/plot_overviews.py
     - workflow/efit_reference_set/build_reference_set.py
@@ -2020,9 +2020,9 @@ samples:
     files:
     - docs/_guide/Magnetics.md
     - docs/_guide/Processing.md
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/domains/data/test_legacy_release.py
     - test/test_load_sample.py
-    - test/test_packaging_issue45.py
     - test/verify_dist.py
     - workflow/reference_validation/build_unified_diagnostics.py
 - shot: 48224
@@ -2127,6 +2127,7 @@ samples:
     files:
     - docs/_guide/Profiles.md
     - docs/architecture/consolidation/qualification_report.md
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/data/consolidation/case_manifest.yaml
     - test/domains/code/genray/test_genray_integration.py
     - test/domains/database/test_summary_run_record.py
@@ -2144,7 +2145,6 @@ samples:
     - test/test_database_summary_from_ods.py
     - test/test_genray_adapter.py
     - test/test_load_sample.py
-    - test/test_packaging_issue45.py
     - test/verify_dist.py
     - vaft/diagram/_density_semantics.py
     - workflow/reference_validation/build_unified_diagnostics.py
@@ -2255,6 +2255,7 @@ samples:
     - notebooks/read_and_convert_data_structure.ipynb
     - notebooks/vest_experimental_data_list.ipynb
     - test/_sample_fixtures.py
+    - test/architecture/packaging/test_packaging_issue45.py
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
@@ -2329,19 +2330,18 @@ samples:
     - test/domains/validation/test_vacuum_benchmark_negative_controls.py
     - test/domains/validation/test_vacuum_mapping_check.py
     - test/domains/workflow/architecture_audit/test_consolidation_baseline_capture.py
-    - test/test_edge_q_estimate.py
+    - test/integration/test_edge_q_estimate.py
+    - test/integration/test_psi_weber_convention.py
+    - test/integration/tutorial/test_tutorial05_mhd_sample.py
+    - test/integration/tutorial/test_tutorial_session_05.py
     - test/test_equilibrium_field_2d.py
     - test/test_load_sample.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_notebook_reliability.py
-    - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
     - test/test_plot_recipe_reads.py
-    - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
-    - test/test_tutorial05_mhd_sample.py
-    - test/test_tutorial_session_05.py
     - test/test_verify_dist.py
     - test/verify_dist.py
     - tutorial/05_mhd_stability_and_perturbed_equilibria.ipynb
@@ -2450,6 +2450,8 @@ data_dependent_skips:
     skip_sites: 1
   - path: test/domains/workflow/kinetic_state/test_ti_inferred_archive.py
     skip_sites: 1
+  - path: test/integration/tutorial/test_tutorial05_mhd_sample.py
+    skip_sites: 1
   - path: test/test_camera_fluctuation_real.py
     skip_sites: 1
   - path: test/test_digitizer_hdf5.py
@@ -2463,8 +2465,6 @@ data_dependent_skips:
   - path: test/test_shafranov_integral.py
     skip_sites: 2
   - path: test/test_tglf_surrogate.py
-    skip_sites: 1
-  - path: test/test_tutorial05_mhd_sample.py
     skip_sites: 1
   lfs_pointer_skip_users:
   - test/domains/code/efit/test_efit_packaged_table.py

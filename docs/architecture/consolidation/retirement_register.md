@@ -112,7 +112,7 @@ deferred P13 decision (#2206). Neither function is deprecated.
 `CORE_MODULES`, in the "Layer boundaries" group. Both routes to `merge-gate`
 therefore run it. Package CI `core-test` and `.github/scripts/tdst_gate.sh`
 both run `pytest -m "core and not perf"` after `pip install -e ".[dev]"`, and
-`test/test_core_selection.py` checks that the two stay identical. grimp is in
+`test/architecture/ci/test_core_selection.py` checks that the two stay identical. grimp is in
 the `dev` extra, so the layer guard runs on both gates.
 
 Each active guard has an allowlist of today's state. Any entry that stops

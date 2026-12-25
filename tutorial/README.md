@@ -205,7 +205,7 @@ is designed for the analysis sessions. Its headings are pinned separately in
   directories, no repository discovery. Exercises are ordinary comment blocks a
   student edits, and nothing the notebook does depends on hidden validation.
 
-`test/test_tutorial_session_01.py` enforces all of this, including that no cell
+`test/integration/tutorial/test_tutorial_session_01.py` enforces all of this, including that no cell
 echoes a data object: one `repr(ods)` is about half a megabyte of array text.
 
 If Session 01 needs a view that VAFT does not provide, add the view to VAFT as a

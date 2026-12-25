@@ -440,7 +440,7 @@ of a stage product; that decides what a local reader sees, not whether the block
 | a nested block | a note naming what stayed local | that note |
 | a nested block **and a flat leaf beside it** | the leaf, plus that note | both |
 
-`test/test_code_parameters_contract.py` measures every row through the real Access Layer, so the
+`test/integration/test_code_parameters_contract.py` measures every row through the real Access Layer, so the
 table stays true rather than being a claim about a version of OMAS somebody once used.
 
 Two consequences are worth stating on their own.

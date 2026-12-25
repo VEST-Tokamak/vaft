@@ -28,7 +28,7 @@ What may not be written is measured rather than assumed.  A nested block does
 not survive as itself: the XML encoder has no array representation, so every
 array in it returns as a whitespace-joined string of `np.float64(...)` reprs
 -- present, named, and useless.  Dropping it and saying so is the honest
-outcome; ``test/test_code_parameters_contract.py`` holds this module to that
+outcome; ``test/integration/test_code_parameters_contract.py`` holds this module to that
 measurement.
 """
 

@@ -417,7 +417,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "VEST shot-log table (#152).",
         "consumers": [
             "vaft/machine_mapping/langmuir_probes.py:453 DEFAULT_POSITION_CSV (every langmuir_probes() call)",
-            "test/test_langmuir_probes_issue152.py:645, test/test_packaging_issue45.py, test/verify_dist.py",
+            "test/test_langmuir_probes_issue152.py:645, test/architecture/packaging/test_packaging_issue45.py, test/verify_dist.py",
         ],
         "access": ["runtime_offline", "test"],
         "packaged": "wheel_and_sdist (package-data; allow-listed in verify_dist.py, asserted by test_packaging_issue45.py)",
@@ -437,7 +437,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "VEST SXR Viewer ratio.csv (2024-11-22), packaged in c0b9091b3.",
         "consumers": [
             "vaft/process/soft_x_rays.py:55 TE_RATIO_TABLE (load_te_ratio_calibration)",
-            "test/domains/process/test_sxr_processing.py:249, test/test_packaging_issue45.py, test/verify_dist.py",
+            "test/domains/process/test_sxr_processing.py:249, test/architecture/packaging/test_packaging_issue45.py, test/verify_dist.py",
             "notebooks/soft_x_ray_signal_analysis.ipynb cells 15, 21; tutorial/04 cell 46",
         ],
         "access": ["runtime_offline", "test", "notebook"],

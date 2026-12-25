@@ -405,12 +405,12 @@ architecture document at once.
 Three rules:
 
 1. **Keep the two READMEs semantically synchronized.** `README.ko.md` is not
-   optional and not a lagging translation. `test/test_readme_consistency.py`
+   optional and not a lagging translation. `test/architecture/docs/test_readme_consistency.py`
    pins the core message, the identity narrative, the four framework concepts
-   and their order, and every relative link. `test/test_docs_snippets.py` holds
+   and their order, and every relative link. `test/architecture/docs/test_docs_snippets.py` holds
    the site to the same standard for code: every `vaft.*` name a python fence
    mentions must resolve, every call must bind to the current signature, and
-   none may be a superseded plot name. `test/test_docs_snippets_run.py` then
+   none may be a superseded plot name. `test/integration/docs/test_docs_snippets_run.py` then
    **executes** every python fence of the rendered pages and both READMEs,
    offline, against the packaged sample (`vaft`, `np`, `plt`,
    `ods = vaft.omas.sample_ods()` and `shot` are predefined; the fences of one
@@ -591,7 +591,7 @@ a wall-clock ratio is the last thing to trust in a job built to be quick.
 `core` is not written into test modules by hand. It is one declared list in
 [`test/core_selection.py`](test/core_selection.py), applied during collection by
 `test/conftest.py`, so the whole develop gate is reviewable in a single diff.
-`test/test_core_selection.py` holds the list to what it declares — every entry
+`test/architecture/ci/test_core_selection.py` holds the list to what it declares — every entry
 must exist, no `slow` module may be in it, the workflow must still run the
 expression above, and the marker must be applied early enough that `-m core`
 selects anything at all.

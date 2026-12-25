@@ -173,7 +173,7 @@ Every time-domain rate change in `vaft.machine_mapping` and `vaft.process`, clas
 | `process/particle.py` | solver trajectory → turning/crossing instants, comparison grid | — | Evaluates a deterministic ODE solution, not acquired data; no action |
 | `process/profile.py`, `process/equilibrium.py`, `omas/update.py`, `omas/process_wrapper.py`, `code/*`, `formula/*` | ψ, ρ, R–Z grids; scalar sampling at one instant | — | Not time-domain rate changes; no action |
 
-This table will rot. `test/test_no_bare_downsample.py` will not: it walks the AST of
+This table will rot. `test/architecture/test_no_bare_downsample.py` will not: it walks the AST of
 `vaft/machine_mapping` and `vaft/process` and fails on any interpolation that neither goes through
 `resample_to_time` nor carries an `# anti-alias:` comment recording which row above it belongs to.
 

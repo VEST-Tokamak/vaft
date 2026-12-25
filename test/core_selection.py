@@ -35,7 +35,7 @@ tests and one timing budget, and the twenty are exactly what develop wants.
 not listed here.
 
 Adding an entry costs every future PR its runtime, so it needs a reason that
-fits on one line. `test/test_core_selection.py` enforces the rest: every entry
+fits on one line. `test/architecture/ci/test_core_selection.py` enforces the rest: every entry
 must exist, no `slow` module may be listed, the gate expression must still be
 what CI runs, and the marker must be applied early enough that ``-m core``
 actually selects something.
@@ -52,6 +52,10 @@ TEST_ROOT = Path(__file__).resolve().parent
 CORE_MODULES: tuple[str, ...] = (
     # Import and namespace shape. If these break, nothing downstream is
     # trustworthy -- and they are the cheapest tests in the repository.
+    "architecture/packaging/test_compat_libnsl.py",
+    "architecture/packaging/test_compat_runtime.py",
+    "architecture/test_data_code_namespace.py",
+    "architecture/test_import.py",
     "domains/data/test_data_atomic.py",
     "domains/database/test_database_export.py",
     "domains/database/test_database_namespace.py",
@@ -59,10 +63,6 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/formula/test_formula_lazy_namespace.py",
     "domains/machine_mapping/test_coil_geometry_3d_shim.py",
     "domains/process/test_process_lazy_namespace.py",
-    "test_compat_libnsl.py",
-    "test_compat_runtime.py",
-    "test_data_code_namespace.py",
-    "test_import.py",
     # Public API surface: catalogs, registries and the CLI must keep agreeing
     # with what the packages actually export.
     "domains/cli/test_cli.py",
@@ -85,11 +85,11 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_machine_mapping_boundaries.py",
     # Phase A audit inventories regenerate from the tree and must match (~11 s).
     "architecture/test_architecture_audit_inventory.py",
+    "architecture/test_no_bare_downsample.py",
+    "architecture/test_no_pyplot_outside_plot.py",
     "domains/plot/test_plot_backend_boundaries.py",
     "domains/validation/test_validation_architecture.py",
     "test_code_parameters_writers.py",
-    "test_no_bare_downsample.py",
-    "test_no_pyplot_outside_plot.py",
     # IMPA grading lives in vaft.validation: vocabulary, DD codes, old names; 3 s.
     "domains/validation/test_validation_impa.py",
     # Flux-coordinate conventions, and where a renderer puts a feature because
@@ -199,7 +199,7 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/database/test_turbulent_transport_summary.py",
     "domains/imas/test_code_parameters_entry_payload.py",
     "domains/machine_mapping/test_path_exists.py",
-    "test_code_parameters_contract.py",
+    "integration/test_code_parameters_contract.py",
     "test_dataset_description.py",
     "test_public_confinement.py",
     "test_public_equilibria.py",
@@ -211,25 +211,25 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_dependency_policy_matrix.py",
     # The issue/PR reference audit's detector and baseline shape. String
     # matching on literals; the tree-wide scan itself is the advisory CI job.
+    "architecture/ci/test_audit_issue_refs.py",
+    "architecture/docs/test_docstring_engine.py",
     "domains/data/test_data_resources.py",
-    "test_audit_issue_refs.py",
-    "test_docstring_engine.py",
     # Repository-footprint guard (#207): every rule on synthetic git repositories.
     "domains/workflow/data_asset_audit/test_footprint_guard.py",
     # #207 purge candidate generator: archive status per blob, on a throw-away git repository.
     "test_purge_candidates.py",
     # The plasma-model guide's generated tables and glossary against the
     # formalism record: file read plus two registry imports.
+    "architecture/docs/test_docs_plasma_model_guide.py",
     "domains/formula/test_formula_docstrings.py",
-    "test_docs_plasma_model_guide.py",
     # vaft/data/legacy registry (#2598): every file classified, pinned bytes unchanged.
+    "architecture/notebooks/test_notebook_outputs.py",
     "domains/workflow/data_asset_audit/test_legacy_registry.py",
-    "test_notebook_outputs.py",
     # Notebook output cleaner, inventory and budget (#2597): JSON reads, small
     # synthetic PNGs and a throw-away git repository; no kernel.
-    "test_notebook_output_budget.py",
-    "test_notebook_output_cleaner.py",
-    "test_packaging_issue45.py",
+    "architecture/notebooks/test_notebook_output_budget.py",
+    "architecture/notebooks/test_notebook_output_cleaner.py",
+    "architecture/packaging/test_packaging_issue45.py",
     "test_process_docstrings.py",
     # Reference-sample release lock: a reference_id never names new bytes (#2328).
     "domains/data/test_sample_release.py",
@@ -258,16 +258,16 @@ CORE_MODULES: tuple[str, ...] = (
     # The generated import graph is checked against Grimp, which stays optional,
     # the dependency/external-code registry against pyproject and install/,
     # and the generated ontology's identity contract.
+    "architecture/docs/test_docs_api.py",
+    "architecture/docs/test_docs_catalogs.py",
+    "architecture/docs/test_docs_snippets.py",
+    "architecture/docs/test_docs_sources.py",
+    "architecture/docs/test_ecosystem_catalog.py",
+    "architecture/docs/test_ontology_graph.py",
+    "architecture/docs/test_readme_consistency.py",
     "architecture/test_dependency_graph.py",
     "domains/plot/test_docs_thumbnails.py",
-    "test_docs_api.py",
-    "test_docs_catalogs.py",
     "test_docs_content.py",
-    "test_docs_snippets.py",
-    "test_docs_sources.py",
-    "test_ecosystem_catalog.py",
-    "test_ontology_graph.py",
-    "test_readme_consistency.py",
     # Pipeline-3 summary sheets: the checked-in xlsx carry every
     # column of their summary preset, so a preset change regenerates its sheet
     # in the same PR instead of failing the main gate weeks later.
@@ -278,7 +278,7 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/formula/test_formula_boundaries.py",
     # Edge-q estimates: the START/ITER q95 scaling, the q* proxies, the
     # machine policy and their extraction from the packaged sample. Pure NumPy.
-    "test_edge_q_estimate.py",
+    "integration/test_edge_q_estimate.py",
     # Operational-space projections: a boundary is drawn only on its
     # own quantities; the population renderer reads tables, never ODS.
     # Dimensionless-similarity spaces: conventions never mix, missing
@@ -341,7 +341,7 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/database/test_neoclassical_summary.py",
     "domains/plot/test_plot_transport_atlas.py",
     "domains/process/test_transport_projection.py",
-    "test_transport_hierarchy.py",
+    "integration/test_transport_hierarchy.py",
     "test_transport_state.py",
     # Class-shot diagnostics (lane U): the checklist on synthetic ODS,
     # the recorded flux-loop and diagnostic fault boundaries (vest.yaml reads
@@ -417,16 +417,16 @@ CORE_MODULES: tuple[str, ...] = (
     # assessment on its reference cases. Metadata and NumPy; under 5 s.
     "domains/data/test_data_fourier_convention.py",
     "domains/formula/test_formula_units.py",
-    "test_scientific_compatibility.py",
+    "integration/test_scientific_compatibility.py",
     # Scientific evidence and transformation provenance (#2165): transformation
     # records, the transformation (T) axis and the result context over a
     # synthetic EFIT -> COCOS -> CHEASE -> GPEC chain. One g-file; under 5 s.
-    "test_scientific_provenance.py",
+    "integration/test_scientific_provenance.py",
     # Sensitivity contract (lane AP): finite differences against the
     # analytic Green field, J Sigma J^T against Monte Carlo on a closed-form map; per-formula
     # propagation and analytic Jacobians of the pilot formulas. ~3 s.
     "domains/formula/test_formula_uncertainty.py",
-    "test_sensitivity_contract.py",
+    "integration/test_sensitivity_contract.py",
     # Asymptotic ordering parameters: Lundquist, inertial lengths,
     # Braginskii times, Knudsen, magnetization against the NRL formulary.
     "domains/formula/test_formula_ordering.py",
@@ -485,9 +485,9 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/machine_mapping/test_mhd_linear_product_isolation.py",
     "domains/plot/test_ntms_delta_prime_plot.py",
     "domains/plot/test_plot_facade_generation.py",
-    "test_two_branch_stability_regression.py",
+    "integration/test_two_branch_stability_regression.py",
     # The gate's own contract.
-    "test_core_selection.py",
+    "architecture/ci/test_core_selection.py",
 )
 
 

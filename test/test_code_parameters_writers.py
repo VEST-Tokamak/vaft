@@ -97,7 +97,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
     "test/domains/data/test_aeqdsk.py": (
         ("equilibrium.code.parameters.time_slice.", "read", "a-file cache fixture"),
     ),
-    "test/test_diamagnetic_flux_sign.py": (
+    "test/integration/test_diamagnetic_flux_sign.py": (
         ("equilibrium.code.parameters.time_slice.", "write", "k-file namelist fixture"),
     ),
     "test/domains/code/efit/test_efit_config.py": (
@@ -135,7 +135,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
          "a-file cache fixture: the cohort cut on topology needs a `limloc`, so the "
          "join's fixtures write one the same way the regime tests do (#76)"),
     ),
-    "test/test_ods_access.py": (
+    "test/integration/test_ods_access.py": (
         ("equilibrium.code.parameters.time_slice.", "read",
          "the accessor's own tests for descending into the cache"),
     ),

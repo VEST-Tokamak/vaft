@@ -243,7 +243,7 @@ assessment for the caller or `vaft.validation`, and crossing a soft boundary is 
 - A comparison over Monte Carlo draws that rejected any sample is never better than `warn`: the
   sampled covariance is then conditioned on the model succeeding.
 
-`test/test_sensitivity_contract.py` demonstrates the contract's three acceptance points at unit-test cost:
+`test/integration/test_sensitivity_contract.py` demonstrates the contract's three acceptance points at unit-test cost:
 
 1. **A derivative checked by another method.** The exact Green's-function field (an analytic
    derivative already in VAFT, $B = \nabla\times\psi$) matches the finite-difference derivative of
