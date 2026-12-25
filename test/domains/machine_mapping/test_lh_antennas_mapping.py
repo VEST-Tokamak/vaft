@@ -108,7 +108,7 @@ def test_schema_checked_round_trip_preserves_power_and_provenance(power_input, t
 
 @pytest.fixture
 def corrective_ingest():
-    script = Path(__file__).resolve().parents[1] / (
+    script = Path(__file__).resolve().parents[3] / (
         "workflow/automatic_pipeline_2_corrective_data_update/ingest_external_diagnostics.py"
     )
     spec = spec_from_file_location("test_lhfw_ingest", script)

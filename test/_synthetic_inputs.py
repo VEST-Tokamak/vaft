@@ -156,7 +156,7 @@ def make_identity(sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# coil_3d_* -- adapted from test/test_machine_mapping_coils_non_axisymmetric.py
+# coil_3d_* -- adapted from test/domains/machine_mapping/test_machine_mapping_coils_non_axisymmetric.py
 # (`geometry_ods` fixture)
 # ---------------------------------------------------------------------------
 def make_coils_3d(_sample: ODS) -> ODS:

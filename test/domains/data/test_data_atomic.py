@@ -89,7 +89,7 @@ def test_nothing_in_vaft_or_its_tests_imports_the_old_module():
     import vaft
 
     package = Path(vaft.__file__).parent
-    tests = Path(__file__).resolve().parent
+    tests = Path(__file__).resolve().parents[2]
     offenders = []
     leaf = LEGACY.rsplit(".", 1)[-1]
     for root in (package, tests):

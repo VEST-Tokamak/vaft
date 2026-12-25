@@ -15,7 +15,7 @@ import yaml
 from vaft.data import sample_catalog, sample_release
 from vaft.data.sample_release import ReferenceLockError
 
-_ROOT = Path(__file__).resolve().parents[1]
+_ROOT = Path(__file__).resolve().parents[3]
 
 
 def _load_publisher():

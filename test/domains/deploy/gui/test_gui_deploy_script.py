@@ -9,7 +9,7 @@ from pathlib import Path
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parents[1] / "vaft" / "deploy" / "gui" / "test-instance.sh"
+SCRIPT = Path(__file__).resolve().parents[4] / "vaft" / "deploy" / "gui" / "test-instance.sh"
 pytestmark = [
     pytest.mark.skipif(shutil.which("bash") is None, reason="needs bash"),
     # The script installs a systemd unit and an nginx site on the Linux GUI host. On a

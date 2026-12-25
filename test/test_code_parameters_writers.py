@@ -94,7 +94,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
          "`limloc_absent` rather than silently as limited (#76)"),
     ),
     # -- Tests that build or read that cache as a fixture.
-    "test/test_aeqdsk.py": (
+    "test/domains/data/test_aeqdsk.py": (
         ("equilibrium.code.parameters.time_slice.", "read", "a-file cache fixture"),
     ),
     "test/test_diamagnetic_flux_sign.py": (
@@ -123,7 +123,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
          "k-file namelist fixture: the study's run identity reads TABLE_DIR from "
          "the local constraints product"),
     ),
-    "test/test_eqdsk_derived_quantities.py": (
+    "test/domains/data/test_eqdsk_derived_quantities.py": (
         ("equilibrium.code.parameters.time_slice.", "read", "a-file cache fixture"),
     ),
     "test/test_equilibrium_regime.py": (

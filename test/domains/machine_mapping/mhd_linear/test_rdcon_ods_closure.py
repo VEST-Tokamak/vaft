@@ -19,7 +19,7 @@ from vaft.code.gpec import read_pest3_matching_output
 from vaft.formula.stability import ggj_resistive_interchange_index, ggj_resistive_interchange_index_from_ideal
 from vaft.machine_mapping.mhd_linear import extract_rdcon_stability, mhd_linear
 
-FIXTURE = Path(__file__).resolve().parent / "data" / "gpec" / "rdcon_39915_319_n1"
+FIXTURE = Path(__file__).resolve().parents[3] / "data" / "gpec" / "rdcon_39915_319_n1"
 
 
 def _source(tmp_path: Path, solver: str) -> Path:
@@ -138,7 +138,7 @@ def test_rdcon_blocks_do_not_take_over_the_dcon_cell_attribution(tmp_path):
     from vaft.plot.backend.recipes import _mhd_linear_solver_names
 
     dcon = tmp_path / "dcon"
-    shutil.copytree(Path(__file__).resolve().parent / "data" / "gpec" / "dcon_edge_792" / "full_edge", dcon)
+    shutil.copytree(Path(__file__).resolve().parents[3] / "data" / "gpec" / "dcon_edge_792" / "full_edge", dcon)
     ods = ODS(consistency_check=False)
     mhd_linear(ods, str(dcon), {"module": "dcon", "modes": [1]})
     mhd_linear(ods, str(_source(tmp_path, "rdcon")), {"module": "rdcon", "modes": [1]})

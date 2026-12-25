@@ -22,7 +22,7 @@ from vaft.machine_mapping.pulse_schedule import (
     write_extraction,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 @pytest.fixture

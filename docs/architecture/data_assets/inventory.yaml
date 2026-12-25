@@ -139,6 +139,12 @@ groups:
     - test/domains/code/efit/test_efit_constraints_decisions.py
     - test/domains/code/efit/test_efit_recovery.py
     - test/domains/code/tes/test_tes_inputs.py
+    - test/domains/data/test_kinetic_profiles_sample.py
+    - test/domains/database/test_database_plot_adapters.py
+    - test/domains/database/test_database_summary.py
+    - test/domains/database/test_database_summary_equilibrium_magnetics.py
+    - test/domains/database/test_summary_preset_contract.py
+    - test/domains/database/test_summary_run_record.py
     - test/domains/diagram/test_diagram_density_semantics.py
     - test/domains/formula/test_formula_boundaries_vest_sample.py
     - test/domains/gui/test_gui_app.py
@@ -152,6 +158,8 @@ groups:
     - test/domains/gui/test_gui_state.py
     - test/domains/gui/test_gui_video_export.py
     - test/domains/imas/test_imas_plot_adapters.py
+    - test/domains/machine_mapping/magnetics/test_mirnov_distinct_acquisitions.py
+    - test/domains/machine_mapping/test_wall_segments.py
     - test/domains/omas/test_beta_volume.py
     - test/domains/omas/test_core_profile_field.py
     - test/domains/omas/test_diamagnetism_volume_normaliser.py
@@ -243,9 +251,6 @@ groups:
     - test/domains/process/test_virial_efit_port.py
     - test/domains/validation/magnetics/test_magnetics_array_review.py
     - test/test_canonical_rho_tor.py
-    - test/test_database_plot_adapters.py
-    - test/test_database_summary.py
-    - test/test_database_summary_equilibrium_magnetics.py
     - test/test_database_summary_from_ods.py
     - test/test_diamagnetic_flux_sign.py
     - test/test_docs_snippets.py
@@ -265,12 +270,10 @@ groups:
     - test/test_genray_adapter.py
     - test/test_genray_integration.py
     - test/test_inboard_limited_integration.py
-    - test/test_kinetic_profiles_sample.py
     - test/test_load_sample.py
     - test/test_magnetics_signal_quality.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
-    - test/test_mirnov_distinct_acquisitions.py
     - test/test_no_manual_blacklist.py
     - test/test_notebook_reliability.py
     - test/test_operational_space_atlas_base.py
@@ -280,8 +283,6 @@ groups:
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
     - test/test_readme_consistency.py
-    - test/test_summary_preset_contract.py
-    - test/test_summary_run_record.py
     - test/test_tokamaker_negative_f0_integration.py
     - test/test_tutorial_session_01.py
     - test/test_tutorial_session_02.py
@@ -297,7 +298,6 @@ groups:
     - test/test_verify_dist.py
     - test/test_virial_mu_i_convention.py
     - test/test_wall_reduction_packaged.py
-    - test/test_wall_segments.py
     - tutorial/01_getting_started_with_vaft.ipynb
     - tutorial/02_startup_scenario_and_vacuum_fields.ipynb
     - tutorial/03_equilibrium_and_kinetic_profiles.ipynb
@@ -372,30 +372,30 @@ groups:
     - test/domains/cli/test_raw_redump_cli.py
     - test/domains/cli/test_raw_upgrade_cli.py
     - test/domains/code/nice/test_nice_adapter.py
+    - test/domains/data/test_sample_release.py
+    - test/domains/database/test_filedb_grammar_relocation.py
+    - test/domains/machine_mapping/magnetics/test_diamagnetic_flux_saturation.py
+    - test/domains/machine_mapping/magnetics/test_equilibrium_magnetics_processing.py
+    - test/domains/machine_mapping/magnetics/test_fl10_compensation_semantics.py
     - test/domains/machine_mapping/magnetics/test_magnetics_registry.py
+    - test/domains/machine_mapping/magnetics/test_rogowski_coil_mapping.py
+    - test/domains/machine_mapping/test_diagnostics_time_policies.py
+    - test/domains/machine_mapping/test_ec_launchers_mapping.py
+    - test/domains/machine_mapping/test_wall_resistance.py
     - test/domains/omas/test_eddy_vacuum_validation.py
     - test/domains/omas/test_quality_gate.py
     - test/domains/omas/vest_upstream/test_impa_stage.py
-    - test/test_diagnostics_time_policies.py
-    - test/test_diamagnetic_flux_saturation.py
     - test/test_diamagnetic_flux_sign.py
     - test/test_dump_all_shots.py
-    - test/test_ec_launchers_mapping.py
-    - test/test_equilibrium_magnetics_processing.py
     - test/test_fast_objective.py
     - test/test_filedb.py
-    - test/test_filedb_grammar_relocation.py
-    - test/test_fl10_compensation_semantics.py
     - test/test_impa_selection.py
     - test/test_load_sample.py
     - test/test_nbi_machine_mapping.py
     - test/test_nbi_registered_plots.py
     - test/test_pipeline1_paths.py
     - test/test_raw_dump_preflight.py
-    - test/test_rogowski_coil_mapping.py
-    - test/test_sample_release.py
     - test/test_vest_upstream.py
-    - test/test_wall_resistance.py
     - vaft/cli/raw_legacy_import.py
     - vaft/cli/raw_redump.py
     - vaft/cli/raw_upgrade.py
@@ -552,10 +552,10 @@ groups:
     - notebooks/tokamak_power_balance.ipynb
     - notebooks/verification_and_validation.ipynb
     - notebooks/vest_ordering_and_model_applicability.ipynb
+    - test/domains/data/test_sample_collections.py
     - test/test_confinement_power_balance.py
     - test/test_notebook_reliability.py
     - test/test_public_confinement.py
-    - test/test_sample_collections.py
     - test/test_transport_state.py
     - test/test_tutorial_session_06.py
     - test/test_validation_kinetic_population.py
@@ -596,8 +596,8 @@ groups:
     by_area:
       test: 4
     files:
+    - test/domains/data/test_sample_release.py
     - test/test_packaging_issue45.py
-    - test/test_sample_release.py
     - test/test_verify_dist.py
     - test/verify_dist.py
   notes: setup.py copies wheel_samples/39915/{manifest.yaml,omas.json.gz} over samples/39915 at build
@@ -658,7 +658,16 @@ groups:
     - test/domains/code/gacode/test_cgyro_oracle.py
     - test/domains/code/gacode/test_gacode_input.py
     - test/domains/code/mitim/test_mitim_adapter.py
+    - test/domains/data/test_cocos_conventions.py
+    - test/domains/data/test_eqdsk_boundary_x_point.py
+    - test/domains/data/test_eqdsk_derived_quantities.py
+    - test/domains/data/test_kinetic_profiles_sample.py
+    - test/domains/database/test_classical_transport_summary.py
+    - test/domains/database/test_neoclassical_promotion.py
+    - test/domains/database/test_neoclassical_summary.py
     - test/domains/diagram/test_diagram_density_semantics.py
+    - test/domains/machine_mapping/test_neo_imas_mapping.py
+    - test/domains/machine_mapping/turbulence/test_tglf_imas_mapping.py
     - test/domains/omas/test_equilibrium_global_scalars.py
     - test/domains/plot/test_plot_machine_overview.py
     - test/domains/plot/test_profile_fit_plots.py
@@ -673,25 +682,16 @@ groups:
     - test/test_adapter_ordering_provenance.py
     - test/test_canonical_rho_tor.py
     - test/test_chease_scan.py
-    - test/test_classical_transport_summary.py
-    - test/test_cocos_conventions.py
-    - test/test_eqdsk_boundary_x_point.py
-    - test/test_eqdsk_derived_quantities.py
     - test/test_equilibrium_derived_profiles.py
     - test/test_kinetic_chain_data.py
-    - test/test_kinetic_profiles_sample.py
     - test/test_load_sample.py
     - test/test_neo_conductivity.py
-    - test/test_neo_imas_mapping.py
     - test/test_neoclassical_comparison.py
     - test/test_neoclassical_impurity.py
-    - test/test_neoclassical_promotion.py
-    - test/test_neoclassical_summary.py
     - test/test_notebook_reliability.py
     - test/test_packaging_issue45.py
     - test/test_psi_weber_convention.py
     - test/test_public_confinement.py
-    - test/test_tglf_imas_mapping.py
     - test/test_tglf_input.py
     - test/test_tglf_surrogate.py
     - test/test_transport_state.py
@@ -906,10 +906,20 @@ groups:
     - test/domains/code/tes/test_tes_outputs.py
     - test/domains/code/tes/test_tes_scan.py
     - test/domains/code/test_code_execution.py
+    - test/domains/data/test_aeqdsk.py
+    - test/domains/data/test_cocos_conventions.py
+    - test/domains/data/test_eqdsk_boundary_x_point.py
+    - test/domains/data/test_eqdsk_derived_quantities.py
+    - test/domains/data/test_eqdsk_omas_roundtrip.py
+    - test/domains/data/test_vacuum_field_from_fpol.py
     - test/domains/database/test_database_export.py
+    - test/domains/database/test_database_summary.py
     - test/domains/database/test_derived_omas_cache.py
+    - test/domains/database/test_local_importers.py
+    - test/domains/database/test_provenance_chain.py
     - test/domains/formula/test_psi_per_radian_helpers.py
     - test/domains/gui/test_gui_app.py
+    - test/domains/machine_mapping/test_machine_mapping_issue42.py
     - test/domains/omas/test_equilibrium_psi_to_weber.py
     - test/domains/plot/test_chease_validation_plots.py
     - test/domains/plot/test_efit_verification_plot.py
@@ -930,16 +940,13 @@ groups:
     - test/domains/process/test_solovev_lab.py
     - test/domains/process/test_synthetic_kinetic_profiles.py
     - test/test_adapter_ordering_provenance.py
-    - test/test_aeqdsk.py
     - test/test_canonical_rho_tor.py
     - test/test_chease_adapter.py
     - test/test_chease_box.py
     - test/test_chease_scan.py
     - test/test_chease_synthesis_targets.py
-    - test/test_cocos_conventions.py
     - test/test_code_parameters_contract.py
     - test/test_data_code_namespace.py
-    - test/test_database_summary.py
     - test/test_discharge_sign_contract.py
     - test/test_efit_code_parameters.py
     - test/test_efit_convergence_study.py
@@ -948,22 +955,16 @@ groups:
     - test/test_efit_presets.py
     - test/test_efit_temporal_harness.py
     - test/test_efit_workflow_manifest.py
-    - test/test_eqdsk_boundary_x_point.py
-    - test/test_eqdsk_derived_quantities.py
-    - test/test_eqdsk_omas_roundtrip.py
     - test/test_equilibrium_kinetic_iteration.py
     - test/test_filedb.py
     - test/test_flare_runner.py
     - test/test_generate_chease_ods.py
     - test/test_kinetic_chain_data.py
-    - test/test_local_importers.py
-    - test/test_machine_mapping_issue42.py
     - test/test_mcp_phase2.py
     - test/test_nubeam_adapter.py
     - test/test_nubeam_plasma_state.py
     - test/test_parametric_equilibrium.py
     - test/test_pipeline1_workflow.py
-    - test/test_provenance_chain.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
     - test/test_scientific_compatibility.py
@@ -979,7 +980,6 @@ groups:
     - test/test_tokamaker_stability.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_two_branch_stability_regression.py
-    - test/test_vacuum_field_from_fpol.py
     - test/test_validation_plots.py
     - vaft/code/chease.py
     - vaft/code/efit/slice_name.py
@@ -1119,12 +1119,12 @@ groups:
     - notebooks/vest_raw_signal_sql_database.ipynb
     - test/contracts/test_models_uncertainty.py
     - test/data/consolidation/case_manifest.yaml
+    - test/domains/data/test_legacy_release.py
     - test/domains/plot/test_plot_machine_overview.py
     - test/test_digitizer_hdf5.py
     - test/test_external_diagnostic_inventory.py
     - test/test_footprint_guard.py
     - test/test_interferometer_mapping.py
-    - test/test_legacy_release.py
     - test/test_mirnov_pipeline.py
     - test/test_packaging_issue45.py
     - test/test_soft_x_rays_mapping.py
@@ -1518,6 +1518,10 @@ samples:
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
     - test/domains/code/tes/test_tes_inputs.py
+    - test/domains/data/test_reference_resolver.py
+    - test/domains/data/test_sample_release.py
+    - test/domains/database/test_database_summary_equilibrium_magnetics.py
+    - test/domains/database/test_summary_run_record.py
     - test/domains/gui/test_gui_app.py
     - test/domains/gui/test_gui_diagnostics.py
     - test/domains/gui/test_gui_equilibrium.py
@@ -1582,7 +1586,6 @@ samples:
     - test/domains/plot/test_vacuum_benchmark_plots.py
     - test/domains/process/test_transients.py
     - test/test_consolidation_baseline_capture.py
-    - test/test_database_summary_equilibrium_magnetics.py
     - test/test_edge_q_estimate.py
     - test/test_equilibrium_field_2d.py
     - test/test_load_sample.py
@@ -1594,9 +1597,6 @@ samples:
     - test/test_plot_recipe_reads.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
-    - test/test_reference_resolver.py
-    - test/test_sample_release.py
-    - test/test_summary_run_record.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_tutorial_session_05.py
     - test/test_vacuum_benchmark_negative_controls.py
@@ -1950,8 +1950,8 @@ samples:
     files:
     - test/data/consolidation/baseline_75b154e31.json
     - test/data/consolidation/case_manifest.yaml
+    - test/domains/database/test_summary_preset_contract.py
     - test/test_load_sample.py
-    - test/test_summary_preset_contract.py
     - test/verify_dist.py
 - shot: 45531
   kind: registered
@@ -2020,7 +2020,7 @@ samples:
     files:
     - docs/_guide/Magnetics.md
     - docs/_guide/Processing.md
-    - test/test_legacy_release.py
+    - test/domains/data/test_legacy_release.py
     - test/test_load_sample.py
     - test/test_packaging_issue45.py
     - test/verify_dist.py
@@ -2128,6 +2128,7 @@ samples:
     - docs/_guide/Profiles.md
     - docs/architecture/consolidation/qualification_report.md
     - test/data/consolidation/case_manifest.yaml
+    - test/domains/database/test_summary_run_record.py
     - test/domains/diagram/test_diagram_density_semantics.py
     - test/domains/omas/test_core_profile_field.py
     - test/domains/omas/test_diamagnetism_volume_normaliser.py
@@ -2144,7 +2145,6 @@ samples:
     - test/test_genray_integration.py
     - test/test_load_sample.py
     - test/test_packaging_issue45.py
-    - test/test_summary_run_record.py
     - test/verify_dist.py
     - vaft/diagram/_density_semantics.py
     - workflow/reference_validation/build_unified_diagnostics.py
@@ -2259,6 +2259,10 @@ samples:
     - test/data/consolidation/case_manifest.yaml
     - test/data/efit_reference_set.json
     - test/domains/code/tes/test_tes_inputs.py
+    - test/domains/data/test_reference_resolver.py
+    - test/domains/data/test_sample_release.py
+    - test/domains/database/test_database_summary_equilibrium_magnetics.py
+    - test/domains/database/test_summary_run_record.py
     - test/domains/gui/test_gui_app.py
     - test/domains/gui/test_gui_diagnostics.py
     - test/domains/gui/test_gui_equilibrium.py
@@ -2323,7 +2327,6 @@ samples:
     - test/domains/plot/test_vacuum_benchmark_plots.py
     - test/domains/process/test_transients.py
     - test/test_consolidation_baseline_capture.py
-    - test/test_database_summary_equilibrium_magnetics.py
     - test/test_edge_q_estimate.py
     - test/test_equilibrium_field_2d.py
     - test/test_load_sample.py
@@ -2335,9 +2338,6 @@ samples:
     - test/test_plot_recipe_reads.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
-    - test/test_reference_resolver.py
-    - test/test_sample_release.py
-    - test/test_summary_run_record.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_tutorial_session_05.py
     - test/test_vacuum_benchmark_negative_controls.py
@@ -2434,6 +2434,8 @@ data_dependent_skips:
     skip_sites: 1
   - path: test/domains/diagram/test_diagram_density_semantics.py
     skip_sites: 1
+  - path: test/domains/machine_mapping/magnetics/test_toroidal_array_eras.py
+    skip_sites: 1
   - path: test/domains/plot/machine_geometry/test_magnetics_geometry_registry.py
     skip_sites: 1
   - path: test/domains/plot/test_plot_declared_bridge.py
@@ -2459,8 +2461,6 @@ data_dependent_skips:
   - path: test/test_tglf_surrogate.py
     skip_sites: 1
   - path: test/test_ti_inferred_archive.py
-    skip_sites: 1
-  - path: test/test_toroidal_array_eras.py
     skip_sites: 1
   - path: test/test_tutorial05_mhd_sample.py
     skip_sites: 1

@@ -27,7 +27,7 @@ from vaft.machine_mapping.magnetics import (
     toroidal_mirnov_reference_channels,
 )
 
-LEGACY = Path(__file__).resolve().parents[1] / "vaft" / "data" / "legacy"
+LEGACY = Path(__file__).resolve().parents[4] / "vaft" / "data" / "legacy"
 REFERENCE_FIELDS = (207, 209, 241)
 
 #: The bound the three evidenced channels share. Field 171 has none: it is

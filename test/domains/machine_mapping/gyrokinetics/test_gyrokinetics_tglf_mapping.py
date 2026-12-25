@@ -17,7 +17,7 @@ from vaft.code.gacode.tglf.inputs import TGLFInput
 from vaft.code.gacode.tglf.outputs import collect_tglf_outputs
 from vaft.machine_mapping import gyrokinetics as gk
 
-DATA = Path(__file__).parent / "data" / "gacode"
+DATA = Path(__file__).parents[3] / "data" / "gacode"
 SAT0 = DATA / "tglf_vest_39915_r0.70_sat0-es"
 SAT2 = DATA / "tglf_vest_39915_r0.70_sat2-em-bper"
 

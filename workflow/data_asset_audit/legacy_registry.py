@@ -145,7 +145,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "consumers": [
             "notebooks/fluctuation_diagnostics_analysis.ipynb cells 4, 6 (raw_source template fixture.parent/shot_{shot}.json.gz)",
             "notebooks/publication_figures.ipynb cell 24",
-            "test/test_toroidal_array_eras.py:158 (skips)",
+            "test/domains/machine_mapping/magnetics/test_toroidal_array_eras.py:158 (skips)",
             "vaft/data/samples/45531/manifest.yaml:16 raw_note (records its sha256)",
         ],
         "access": ["test", "notebook"],
@@ -168,7 +168,7 @@ CURATED: dict[str, dict[str, Any]] = {
             "test/contracts/test_models_uncertainty.py:9 cwd-relative vaft/data/legacy/shot_{shot}.json.gz (fails; CORE gate)",
             "test/test_mirnov_pipeline.py:37 cwd-relative template (fails)",
             "test/test_impa_mapping.py:293 (skips)",
-            "test/test_toroidal_array_eras.py:158 (skips)",
+            "test/domains/machine_mapping/magnetics/test_toroidal_array_eras.py:158 (skips)",
             "notebooks/vest_raw_signal_sql_database.ipynb cells 2, 8, 11",
             "${VAFT_DATA_DIR}/legacy/shot_{shot}.json.gz template in workflow/automatic_pipeline_1_routine_data_processing/config.yaml:29 and samples/{39915,41524,41672}/source/pipeline-config.yaml:12 (raw.mode archive only; every config uses sql)",
         ],
@@ -226,7 +226,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "Thomson fit product of the VEST TS analysis; input of the EFIT reference set and the consolidation case manifest (sha-pinned).",
         "consumers": [
             THOMSON_LOOKUP,
-            "test/test_thomson_mat_resolve.py:20 (fails)",
+            "test/domains/machine_mapping/test_thomson_mat_resolve.py:20 (fails)",
             "test/data/consolidation/case_manifest.yaml:375 + test/test_consolidation_case_manifest.py:73 (exists + sha256)",
             "workflow/efit_reference_set/build_reference_set.py:114; test/data/efit_reference_set.json:309,338,344 + test/test_efit_reference_set.py",
             "docs/_guide/Profiles.md:55",

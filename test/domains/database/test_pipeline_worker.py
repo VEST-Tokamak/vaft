@@ -37,7 +37,7 @@ from vaft.database.worker.service import PipelineWorker
 from vaft.database.worker.status import PipelineHarvester
 
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[3]
 WORKFLOW = REPO / "workflow" / "automatic_pipeline_1_routine_data_processing"
 REQUIRED = (1, 12, 25, 59, 109)
 FULL_FIELDS = frozenset({*REQUIRED, 2, 3})

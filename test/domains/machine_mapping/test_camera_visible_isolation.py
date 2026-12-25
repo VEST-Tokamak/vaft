@@ -33,7 +33,7 @@ ODS = pytest.importorskip("omas").ODS
 
 def _load_ingest():
     script = (
-        Path(__file__).resolve().parents[1]
+        Path(__file__).resolve().parents[3]
         / "workflow"
         / "automatic_pipeline_2_corrective_data_update"
         / "ingest_external_diagnostics.py"

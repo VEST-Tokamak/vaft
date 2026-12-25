@@ -17,7 +17,7 @@ import pytest
 
 from vaft.data import data_path
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def _sha256(path: Path) -> str:

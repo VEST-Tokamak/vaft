@@ -17,7 +17,7 @@ from vaft.data.eqdsk import infer_source_shot_time
 from vaft.process.magnetics import VestEquilibriumMagneticsResult
 
 
-DATA = Path(__file__).resolve().parents[1] / "vaft" / "data" / "efit"
+DATA = Path(__file__).resolve().parents[3] / "vaft" / "data" / "efit"
 
 
 def test_equilibrium_merges_and_sorts_gfiles():

@@ -18,7 +18,7 @@ from omas import ODS
 from vaft import database
 from vaft.database import _summary
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 PROFILE_RUN = ROOT / "test" / "data" / "gacode" / "neo_vest_48224_profile"
 SAMPLE = ROOT / "vaft" / "data" / "kineticEfit" / "ods_48224_300ms.json"
 

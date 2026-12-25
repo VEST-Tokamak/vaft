@@ -29,7 +29,7 @@ from vaft.machine_mapping.turbulence import (
 )
 from vaft.ods_access import path_count
 
-FIXTURE = Path(__file__).parent / "data" / "gacode" / "tglf_vest_48224_profile"
+FIXTURE = Path(__file__).parents[3] / "data" / "gacode" / "tglf_vest_48224_profile"
 RADII = (0.2, 0.35, 0.5, 0.65, 0.8)
 
 SAMPLE = None

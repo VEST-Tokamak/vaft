@@ -6,7 +6,7 @@ import vaft
 import vaft.database._local as _local_io
 
 
-DATA = Path(__file__).resolve().parents[1] / "vaft" / "data"
+DATA = Path(__file__).resolve().parents[3] / "vaft" / "data"
 GFILE = DATA / "efit" / "g039915.00317"
 GFILES = [DATA / "efit" / "g039915.00317", DATA / "efit" / "g039915.00319"]
 

@@ -52,28 +52,28 @@ TEST_ROOT = Path(__file__).resolve().parent
 CORE_MODULES: tuple[str, ...] = (
     # Import and namespace shape. If these break, nothing downstream is
     # trustworthy -- and they are the cheapest tests in the repository.
+    "domains/data/test_data_atomic.py",
     "domains/database/test_database_export.py",
     "domains/database/test_database_namespace.py",
+    "domains/database/test_local_importers.py",
     "domains/formula/test_formula_lazy_namespace.py",
     "domains/machine_mapping/test_coil_geometry_3d_shim.py",
     "domains/process/test_process_lazy_namespace.py",
     "test_compat_libnsl.py",
     "test_compat_runtime.py",
-    "test_data_atomic.py",
     "test_data_code_namespace.py",
     "test_import.py",
-    "test_local_importers.py",
     # Public API surface: catalogs, registries and the CLI must keep agreeing
     # with what the packages actually export.
     "domains/cli/test_cli.py",
     "domains/cli/test_help.py",
     "domains/cli/test_hsds_configure.py",
+    "domains/database/test_external_archive.py",
     "domains/formula/test_formula_catalog.py",
     "domains/plot/test_plot_discovery.py",
     "domains/plot/test_plot_registry.py",
     "domains/plot/test_plot_submodule.py",
     "domains/process/test_process_catalog.py",
-    "test_external_archive.py",
     "test_mcp_execution.py",
     "test_mcp_phase2.py",
     "test_mcp_server.py",
@@ -111,7 +111,7 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/plot/test_display_policy.py",
     "test_equilibrium_field_2d.py",
     # Read-only monitoring tables: stub backends and tmp FileDB, ~5 s.
-    "test_equilibrium_monitoring.py",
+    "domains/database/test_equilibrium_monitoring.py",
     # Regime bins, export and cohort cases: hand-built ODS, no solver.
     "domains/plot/test_layout_contract.py",
     "domains/plot/test_line_abscissa.py",
@@ -193,16 +193,16 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_models_magnetics.py",
     "contracts/test_models_plasma.py",
     "contracts/test_models_uncertainty.py",
+    "domains/data/public/test_public_pr08_mhd_state.py",
+    "domains/data/test_eqdsk_omas_roundtrip.py",
+    "domains/database/test_database_summary.py",
     "domains/database/test_turbulent_transport_summary.py",
     "domains/imas/test_code_parameters_entry_payload.py",
     "domains/machine_mapping/test_path_exists.py",
     "test_code_parameters_contract.py",
-    "test_database_summary.py",
     "test_dataset_description.py",
-    "test_eqdsk_omas_roundtrip.py",
     "test_public_confinement.py",
     "test_public_equilibria.py",
-    "test_public_pr08_mhd_state.py",
     "test_public_profile.py",
     "test_public_transition.py",
     "test_shotlog.py",
@@ -211,8 +211,8 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_dependency_policy_matrix.py",
     # The issue/PR reference audit's detector and baseline shape. String
     # matching on literals; the tree-wide scan itself is the advisory CI job.
+    "domains/data/test_data_resources.py",
     "test_audit_issue_refs.py",
-    "test_data_resources.py",
     "test_docstring_engine.py",
     # Repository-footprint guard (#207): every rule on synthetic git repositories.
     "test_footprint_guard.py",
@@ -232,9 +232,9 @@ CORE_MODULES: tuple[str, ...] = (
     "test_packaging_issue45.py",
     "test_process_docstrings.py",
     # Reference-sample release lock: a reference_id never names new bytes (#2328).
-    "test_sample_release.py",
+    "domains/data/test_sample_release.py",
     # The vaft/data/legacy release lock and its resolver (#2598).
-    "test_legacy_release.py",
+    "domains/data/test_legacy_release.py",
     # EFIT Green-table baseline lock, calculation identity and resolution order,
     # with EFUND and the Release mocked (#2330).
     "test_efit_tables.py",
@@ -292,7 +292,7 @@ CORE_MODULES: tuple[str, ...] = (
     # The new-shot worker: SQLite state, fake SQL and a fake runner only.
     # The per-shot master lock: an in-memory HSDS, ~4 s of threads.
     "domains/database/test_hsds_master_lock.py",
-    "test_pipeline_worker.py",
+    "domains/database/test_pipeline_worker.py",
     # Stability atlas (lane N): real DCON/RDCON output (trimmed netCDF files)
     # read back through the readers, the edge classifier and the ntms mapping,
     # and the edge-scan driver's template patching. No solver runs.
@@ -300,10 +300,10 @@ CORE_MODULES: tuple[str, ...] = (
     # The advisory ordering state passed through every suite driver.
     "domains/code/gpec/test_gpec_ordering_passthrough.py",
     "domains/code/gpec/test_gpec_plasma_formalism.py",
+    "domains/machine_mapping/mhd_linear/test_rdcon_ods_closure.py",
     "domains/machine_mapping/test_mhd_linear_dcon_payload.py",
     "domains/plot/test_stability_atlas_population.py",
     "test_gpec_rdcon_criteria.py",
-    "test_rdcon_ods_closure.py",
     "test_stability_atlas_build.py",
     "test_stability_atlas_controls.py",
     # Legacy archive vs current pipeline: the DCON/RDCON text readers against one
@@ -337,10 +337,10 @@ CORE_MODULES: tuple[str, ...] = (
     # records; the neoclassical summary's bootstrap <-> NEO flux correspondence
     # uses synthetic products plus the recorded 48224 NEO fixture run. The
     # transport-hierarchy writer, its NEO/summary guards and recipes are synthetic.
+    "domains/database/test_classical_transport_summary.py",
+    "domains/database/test_neoclassical_summary.py",
     "domains/plot/test_plot_transport_atlas.py",
     "domains/process/test_transport_projection.py",
-    "test_classical_transport_summary.py",
-    "test_neoclassical_summary.py",
     "test_transport_hierarchy.py",
     "test_transport_state.py",
     # Class-shot diagnostics (lane U): the checklist on synthetic ODS,
@@ -415,8 +415,8 @@ CORE_MODULES: tuple[str, ...] = (
     # Scientific contract interoperability: unit scale factors, declared
     # Fourier conventions and the identity/unit/COCOS/Fourier compatibility
     # assessment on its reference cases. Metadata and NumPy; under 5 s.
+    "domains/data/test_data_fourier_convention.py",
     "domains/formula/test_formula_units.py",
-    "test_data_fourier_convention.py",
     "test_scientific_compatibility.py",
     # Scientific evidence and transformation provenance (#2165): transformation
     # records, the transformation (T) axis and the result context over a
@@ -478,13 +478,13 @@ CORE_MODULES: tuple[str, ...] = (
     "test_baseline_consolidation.py",
     # Architecture, scientific and data contracts that once marked themselves
     # core in-module; declared here so the gate stays one list.
+    "domains/database/test_filedb_grammar_relocation.py",
+    "domains/database/test_provenance_chain.py",
     "domains/database/test_source_retirement.py",
     "domains/formula/test_formula_undefined_names.py",
     "domains/machine_mapping/test_mhd_linear_product_isolation.py",
     "domains/plot/test_ntms_delta_prime_plot.py",
     "domains/plot/test_plot_facade_generation.py",
-    "test_filedb_grammar_relocation.py",
-    "test_provenance_chain.py",
     "test_two_branch_stability_regression.py",
     # The gate's own contract.
     "test_core_selection.py",

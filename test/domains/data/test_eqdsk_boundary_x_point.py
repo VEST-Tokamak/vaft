@@ -18,7 +18,7 @@ import pytest
 from vaft.data.eqdsk import from_equilibrium, read_geqdsk, to_omas
 from vaft.process.equilibrium import calculate_q_profile_from_psi, solovev_example
 
-PACKAGED_48224 = Path(__file__).resolve().parents[1] / "vaft" / "data" / "kineticEfit" / "g048224.00300"
+PACKAGED_48224 = Path(__file__).resolve().parents[3] / "vaft" / "data" / "kineticEfit" / "g048224.00300"
 
 
 def _geqdsk(topology: str):

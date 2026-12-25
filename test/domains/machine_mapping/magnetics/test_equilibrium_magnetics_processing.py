@@ -601,7 +601,7 @@ def test_a_probe_is_named_after_the_channel_it_reads_on_that_shot(shot, plus_006
 
 
 ROUTINE_CONFIG = (
-    Path(__file__).resolve().parents[1]
+    Path(__file__).resolve().parents[4]
     / "workflow" / "automatic_pipeline_1_routine_data_processing" / "config.yaml"
 )
 

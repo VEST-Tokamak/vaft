@@ -28,7 +28,7 @@ from vaft.machine_mapping.neoclassical import (
 )
 from vaft.ods_access import path_count
 
-FIXTURES = Path(__file__).parent / "data" / "gacode"
+FIXTURES = Path(__file__).parents[2] / "data" / "gacode"
 PROFILE_RUN = FIXTURES / "neo_vest_48224_profile"
 SINGLE_RUN = FIXTURES / "neo_vest_48224"
 

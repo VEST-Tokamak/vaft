@@ -22,7 +22,7 @@ import pytest
 from vaft.database import sources
 from vaft.database.filedb import FileDB, FileDBPathError, OMASStage, stage_lineage
 
-DATA = Path(__file__).parent / "data" / "gacode"
+DATA = Path(__file__).parents[2] / "data" / "gacode"
 SHOT = 39915
 
 #: A gyro-Bohm normalisation that is internally consistent:
@@ -202,7 +202,7 @@ def test_the_migration_mapping_names_the_future_occurrence_without_an_integer():
 
 
 def test_the_migration_table_is_documented():
-    doc = (Path(__file__).parents[1] / "docs" / "_guide" / "Database.md")
+    doc = (Path(__file__).parents[3] / "docs" / "_guide" / "Database.md")
     if not doc.exists():
         pytest.skip("docs are not part of the distribution")
     text = doc.read_text(encoding="utf-8")
@@ -360,7 +360,7 @@ def test_a_rebuild_that_disagrees_with_the_projection_or_checks_nothing_is_refus
 def test_pipeline_paths_resolve_a_turbulent_transport_replication_record(tmp_path):
     import sys
 
-    workflow = (Path(__file__).parents[1] / "workflow"
+    workflow = (Path(__file__).parents[3] / "workflow"
                 / "automatic_pipeline_1_routine_data_processing")
     if not workflow.exists():
         pytest.skip("workflow scripts are not part of the distribution")

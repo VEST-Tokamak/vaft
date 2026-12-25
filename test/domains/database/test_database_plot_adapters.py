@@ -126,7 +126,7 @@ def test_a_shot_list_opens_each_and_labels_by_shot(sample_ods):
 def _fake_store_module():
     import importlib.util
     from pathlib import Path
-    spec = importlib.util.spec_from_file_location("_lazy_ods_fixtures", Path(__file__).with_name("test_lazy_ods.py"))
+    spec = importlib.util.spec_from_file_location("_lazy_ods_fixtures", Path(__file__).parents[2] / "test_lazy_ods.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module

@@ -23,7 +23,7 @@ import pytest
 from vaft.code.gacode.neo.outputs import collect_neo_outputs
 from vaft.validation.neoclassical import REQUIREMENTS, input_readiness
 
-FIXTURES = Path(__file__).parent / "data" / "gacode"
+FIXTURES = Path(__file__).parents[2] / "data" / "gacode"
 PROFILE_RUN = FIXTURES / "neo_vest_48224_profile"
 
 SAMPLE = None

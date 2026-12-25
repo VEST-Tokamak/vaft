@@ -320,7 +320,7 @@ def test_no_network_at_import():
         "socket.create_connection = refuse\n"
         "import vaft.data.reference_resolver, vaft.data.resources, vaft.cli.data\n"
     )
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[3]
     subprocess.run([sys.executable, "-c", code], check=True, cwd=root)
 
 

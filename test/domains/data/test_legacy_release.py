@@ -21,7 +21,7 @@ import yaml
 from vaft.data import legacy_release, reference_resolver, resources, sample_release
 from vaft.data.sample_release import ReferenceLockError
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def _sha(data: bytes) -> str:
