@@ -22,7 +22,7 @@ from vaft.code.gpec import Pest3MatchingOutput, read_pest3_matching_output
 from vaft.code.gpec._matching_output import SURFACE_COLUMNS
 from vaft.machine_mapping.mhd_linear import mhd_linear, ntms_solver_surfaces
 
-FIXTURE = Path(__file__).resolve().parent / "data" / "gpec" / "rdcon_39915_319_n1"
+FIXTURE = Path(__file__).resolve().parents[3] / "data" / "gpec" / "rdcon_39915_319_n1"
 
 
 @pytest.fixture(scope="module")

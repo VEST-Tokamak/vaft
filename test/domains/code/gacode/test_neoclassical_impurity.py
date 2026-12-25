@@ -27,7 +27,7 @@ import pytest
 from vaft.code.gacode.inputs import IMPURITIES, ProfileConversionError, impurity_fractions
 from vaft.code.gacode.neo.outputs import collect_neo_outputs
 
-FIXTURES = Path(__file__).parent / "data" / "gacode"
+FIXTURES = Path(__file__).parents[3] / "data" / "gacode"
 HYDROGEN_RUN = FIXTURES / "neo_vest_48224_profile"
 CARBON_RUN = FIXTURES / "neo_vest_48224_carbon"
 CARBON_SIGMA_RUN = FIXTURES / "neo_vest_48224_carbon_conductivity"

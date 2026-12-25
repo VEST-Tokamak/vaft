@@ -26,7 +26,7 @@ pytestmark = pytest.mark.skipif(
     reason="GENRAY is not installed ($GENRAYHOME/bin/xgenray); see install/install_genray.sh",
 )
 
-REPOSITORY = Path(__file__).resolve().parents[1]
+REPOSITORY = Path(__file__).resolve().parents[4]
 
 
 def _checker():

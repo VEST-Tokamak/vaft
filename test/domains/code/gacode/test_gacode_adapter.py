@@ -45,7 +45,7 @@ from vaft.code.gacode.neo import (
     write_input_neo,
 )
 
-FIXTURES = Path(__file__).parent / "data" / "gacode"
+FIXTURES = Path(__file__).parents[3] / "data" / "gacode"
 REG18 = FIXTURES / "neo_reg18"
 VEST = FIXTURES / "neo_vest_48224"
 

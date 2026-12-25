@@ -21,9 +21,9 @@ from vaft.code.efit.presets import DEFAULT_PRESET, PRESET_RECORD, PSI_ONLY_SAICO
 #: k-files written on develop before the 2026-10-01 default change, from the
 #: `_constraints_ods` fixture with INPUT_DIR=/GOLDEN_INPUT_DIR: the routine
 #: default and the vest_standard preset.
-GOLDEN = Path(__file__).resolve().parent / "data" / "efit_kfile_golden"
+GOLDEN = Path(__file__).resolve().parents[3] / "data" / "efit_kfile_golden"
 
-REPOSITORY = Path(__file__).resolve().parents[1]
+REPOSITORY = Path(__file__).resolve().parents[4]
 PIPELINE1 = REPOSITORY / "workflow" / "automatic_pipeline_1_routine_data_processing"
 
 

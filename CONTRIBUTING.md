@@ -636,7 +636,7 @@ Section labels are optional.
   to filter once fell back to interpolation and let the alias through.
   Check that the default warns and returns NaNs. The explicit
   `unfiltered="keep"` option warns and preserves interpolation on that input.
-- In `test/test_efit_config.py`,
+- In `test/domains/code/efit/test_efit_config.py`,
   `test_invalid_scientific_configuration_fails_before_execution` checks
   `ValueError` and the matching diagnostic together. A later solver failure
   would leave configuration validation untested.

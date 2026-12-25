@@ -1,6 +1,6 @@
 """Synthetic fixed-boundary OFT LCFS export controls for #2685.
 
-VAFT_RUN_OFT_LCFS=1 python -B -m pytest -qs test/test_tokamaker_native_lcfs_controls.py
+VAFT_RUN_OFT_LCFS=1 python -B -m pytest -qs test/domains/code/tokamaker/test_tokamaker_native_lcfs_controls.py
 Each solve requires OFT installed in the interpreter used with python -I.
 Add --runxfail to see the original endpoint assertion in the isolated solve.
 
@@ -86,7 +86,7 @@ def _check_export(case, *, runxfail=False):
     import numpy as np
 
     # Select this checkout explicitly after importing OFT in isolated mode.
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
     from vaft.code.tokamaker.profiles import TokaMakerProfiles
     from vaft.data.eqdsk import read_geqdsk
 

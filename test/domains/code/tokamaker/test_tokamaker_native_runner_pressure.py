@@ -1,7 +1,7 @@
 """Synthetic inverse and frozen pressure checks with native OFT 26.9.
 
 Run with VAFT_OFFLINE=1 VAFT_RUN_OFT_RUNNER_PRESSURE=1 python -B -m pytest
-test/test_tokamaker_native_runner_pressure.py. The tolerances are empirical
+test/domains/code/tokamaker/test_tokamaker_native_runner_pressure.py. The tolerances are empirical
 for this fixture only and carry no device or physics validation claim.
 """
 
@@ -159,6 +159,6 @@ def test_native_runner_pressure(tmp_path, pax):
 
 
 if __name__ == "__main__" and os.environ.get(_OPT_IN) == "1":
-    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
     _run_case(Path.cwd(), float(sys.argv[1]))
     print(_DONE, flush=True)

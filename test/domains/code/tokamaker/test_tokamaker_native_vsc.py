@@ -1,6 +1,6 @@
 """Native OFT free-boundary Ip + hard Z0 requests and the forward V0 alias.
 
-VAFT_RUN_OFT_VSC=1 python -B -m pytest -qs test/test_tokamaker_native_vsc.py
+VAFT_RUN_OFT_VSC=1 python -B -m pytest -qs test/domains/code/tokamaker/test_tokamaker_native_vsc.py
 
 Install OpenFUSIONToolkit in the pytest interpreter. Each solve uses python -I
 and a fresh working directory. These regression checks, including the

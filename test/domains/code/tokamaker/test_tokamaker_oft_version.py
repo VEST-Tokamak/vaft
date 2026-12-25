@@ -60,5 +60,5 @@ def test_unversioned_oft_needs_the_explicit_override(monkeypatch):
 def test_extra_pins_the_first_fixed_release():
     from pathlib import Path
 
-    text = (Path(__file__).resolve().parents[1] / "pyproject.toml").read_text(encoding="utf-8")
+    text = (Path(__file__).resolve().parents[4] / "pyproject.toml").read_text(encoding="utf-8")
     assert 'tokamaker = ["openfusiontoolkit>=%d.%d"]' % _oft.MIN_OFT_VERSION in text

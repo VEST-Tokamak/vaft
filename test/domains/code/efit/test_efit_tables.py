@@ -31,7 +31,7 @@ from vaft.code.efit.efund import (
     table_calculation_identity,
 )
 
-REPO = Path(__file__).resolve().parents[1]
+REPO = Path(__file__).resolve().parents[4]
 PACKAGED = REPO / "vaft" / "data" / "efit"
 
 

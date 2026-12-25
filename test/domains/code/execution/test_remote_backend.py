@@ -827,7 +827,7 @@ def test_no_heavy_adapter_starts_its_own_process(module):
     Checked on the source rather than at runtime, because a bypass added to
     one branch of one adapter would otherwise only show up on a cluster.
     """
-    root = Path(__file__).resolve().parent.parent / module
+    root = Path(__file__).resolve().parents[4] / module
     sources = sorted(root.rglob("*.py")) if root.is_dir() else [root]
     assert sources, f"{module} has no Python sources to check"
     # Exempt by name, with the reason: this file IS the program the backend

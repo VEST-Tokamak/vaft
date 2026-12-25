@@ -29,7 +29,7 @@ from vaft.code.gacode.neo import NEOConfig, conductivity_parameters, neo_paramet
 from vaft.code.gacode.neo.outputs import collect_neo_outputs
 from vaft.machine_mapping.neoclassical import core_profiles_from_neo
 
-FIXTURES = Path(__file__).parent / "data" / "gacode"
+FIXTURES = Path(__file__).parents[4] / "data" / "gacode"
 TRANSPORT_RUN = FIXTURES / "neo_vest_48224_profile"
 CONDUCTIVITY_RUN = FIXTURES / "neo_vest_48224_conductivity"
 REG18_RUN = FIXTURES / "neo_reg18"

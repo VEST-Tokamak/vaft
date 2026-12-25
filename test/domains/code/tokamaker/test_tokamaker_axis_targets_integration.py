@@ -1,6 +1,6 @@
 """VAFT #2685 WP2: read back requested axis targets without solving.
 
-    VAFT_RUN_TOKAMAKER_AXIS_TARGETS=1 python -m pytest -rx test/test_tokamaker_axis_targets_integration.py
+    VAFT_RUN_TOKAMAKER_AXIS_TARGETS=1 python -m pytest -rx test/domains/code/tokamaker/test_tokamaker_axis_targets_integration.py
 
 OFT v26.9 and source 9951971d copy the scalar in set_targets but read
 its .value in the axis property. Only the 26.9 release was run here.

@@ -1,6 +1,6 @@
 """Native fixed-boundary, flat-source OFT solves with Ip and either pax or R0.
 
-VAFT_RUN_OFT_TARGET_PAIRS=1 python -B -m pytest -qs test/test_tokamaker_native_target_pairs.py
+VAFT_RUN_OFT_TARGET_PAIRS=1 python -B -m pytest -qs test/domains/code/tokamaker/test_tokamaker_native_target_pairs.py
 
 Install OpenFUSIONToolkit in the interpreter environment used for pytest.
 Each solve runs under python -I, which ignores PYTHONPATH and user site packages.

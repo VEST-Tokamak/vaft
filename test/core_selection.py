@@ -176,14 +176,14 @@ CORE_MODULES: tuple[str, ...] = (
     # The MITIM adapter runs a stub mitim_tools in this interpreter:
     # availability statuses, the per-run config, launch, timeout and discovery;
     # the r/a <-> rho_tor_norm bridge and the TGLF input comparison are pure.
+    "domains/code/execution/test_remote_backend.py",
+    "domains/code/execution/test_slurm_backend.py",
     "domains/code/mitim/test_mitim_adapter.py",
     "domains/code/mitim/test_mitim_compare.py",
     "domains/code/test_code_execution.py",
     "domains/code/test_code_resources.py",
     "domains/code/test_memory_gate.py",
     "domains/code/test_process_tree.py",
-    "test_remote_backend.py",
-    "test_slurm_backend.py",
     # Serialization and schema smoke. The ODS/IMAS shapes everything reads and
     # writes, plus the canonical-IDS contract fixtures and the canonical
     # public-database tables (synthetic rows, mocked network).
@@ -237,7 +237,7 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/data/test_legacy_release.py",
     # EFIT Green-table baseline lock, calculation identity and resolution order,
     # with EFUND and the Release mocked (#2330).
-    "test_efit_tables.py",
+    "domains/code/efit/test_efit_tables.py",
     # ML backbone. The framework-free lifecycle -- group split, fingerprint,
     # hash-pinned artifact, registry resolution -- on the NumPy backend, and the
     # scikit-learn (ONNX) and PyTorch backends, which skip where not installed;
@@ -300,10 +300,10 @@ CORE_MODULES: tuple[str, ...] = (
     # The advisory ordering state passed through every suite driver.
     "domains/code/gpec/test_gpec_ordering_passthrough.py",
     "domains/code/gpec/test_gpec_plasma_formalism.py",
+    "domains/code/gpec/test_gpec_rdcon_criteria.py",
     "domains/machine_mapping/mhd_linear/test_rdcon_ods_closure.py",
     "domains/machine_mapping/test_mhd_linear_dcon_payload.py",
     "domains/plot/test_stability_atlas_population.py",
-    "test_gpec_rdcon_criteria.py",
     "test_stability_atlas_build.py",
     "test_stability_atlas_controls.py",
     # Legacy archive vs current pipeline: the DCON/RDCON text readers against one
@@ -402,9 +402,9 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/formula/test_formula_transport.py",
     "domains/process/test_process_gyrokinetics.py",
     # Retained native fields, scientific identity, statistics, comparisons and IMAS round trips.
+    "domains/code/gacode/cgyro/test_cgyro_time.py",
     "domains/process/gyrokinetics/test_gyrokinetic_cold_review.py",
     "domains/process/gyrokinetics/test_gyrokinetic_result_contracts.py",
-    "test_cgyro_time.py",
     # Reduced MHD stability kernels: Suydam, circular Mercier, the GGJ
     # D_I/D_R identity, the magnetic well and Bussac against analytic limits.
     "domains/formula/test_formula_reduced_stability.py",

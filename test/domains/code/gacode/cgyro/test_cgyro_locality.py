@@ -125,7 +125,7 @@ def test_build_nonlinear_rebuilds_the_local_input_from_its_summary(tmp_path):
                           "electron_temperature": norm.electron_temperature}}))
     spec = importlib.util.spec_from_file_location(
         "build_nonlinear",
-        Path(__file__).parents[1] / "workflow" / "gyrokinetic" / "build_nonlinear.py")
+        Path(__file__).parents[5] / "workflow" / "gyrokinetic" / "build_nonlinear.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     report = module._locality(Path(run.directory), run, (2.0, 5.0))
@@ -140,7 +140,7 @@ def test_an_electrostatic_low_ky_nonlinear_run_is_refused_before_anything_runs(t
 
     spec = importlib.util.spec_from_file_location(
         "run_nonlinear",
-        Path(__file__).parents[1] / "workflow" / "gyrokinetic" / "run_nonlinear.py")
+        Path(__file__).parents[5] / "workflow" / "gyrokinetic" / "run_nonlinear.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     common = ["--filedb", str(tmp_path), "--labels", str(tmp_path / "l.json"),
@@ -156,7 +156,7 @@ def _build_nonlinear_module():
 
     spec = importlib.util.spec_from_file_location(
         "build_nonlinear",
-        Path(__file__).parents[1] / "workflow" / "gyrokinetic" / "build_nonlinear.py")
+        Path(__file__).parents[5] / "workflow" / "gyrokinetic" / "build_nonlinear.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -228,7 +228,7 @@ def test_a_clean_run_has_no_record_index():
     run = None
     from pathlib import Path
     # the committed linear fixture is a clean single-segment run
-    run = collect_cgyro_outputs(Path(__file__).parent / "data" / "gacode" / "cgyro_linear_48224_r0.7_em")
+    run = collect_cgyro_outputs(Path(__file__).parents[4] / "data" / "gacode" / "cgyro_linear_48224_r0.7_em")
     assert run.record_index is None
 
 

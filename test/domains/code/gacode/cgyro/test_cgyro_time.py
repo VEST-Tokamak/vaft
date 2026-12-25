@@ -29,7 +29,7 @@ from vaft.machine_mapping.gyrokinetics import _factors
 from vaft.plot import gyrokinetics as plots
 from vaft.process.gyrokinetics import time_window_average
 
-DATA = Path(__file__).parent / "data/gacode"
+DATA = Path(__file__).parents[4] / "data/gacode"
 RUN = DATA / "cgyro_nonlinear_39915_em"
 RETAINED = json.loads((DATA / "cgyro_39915_time_normalization.json").read_text())
 

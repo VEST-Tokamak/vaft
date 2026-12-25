@@ -724,7 +724,7 @@ only when `chease.nideal` is set in its config.
 
 ### Two suite tests start running once CHEASE is installed
 
-`test/test_chease_adapter.py` gates three tests on `$CHEASEHOME` so they skip on
+`test/domains/code/chease/test_chease_adapter.py` gates three tests on `$CHEASEHOME` so they skip on
 a machine without CHEASE. Installing it un-skips them, and two then fail against
 a CHEASE built from the public repository:
 
