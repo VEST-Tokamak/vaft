@@ -41,7 +41,7 @@ The one item still waiting is #2209 (#2195, no-plasma shots), which is open and 
 |---|---|---|
 | Phase D qualification, #2191 | BEFORE 75b154e31 (post-#2135) vs AFTER 52576480a (the #2189 head; `vaft/` and `workflow/` equal develop f7472664d). Vestserver raw data, 50 shots: every ODS leaf and all 364 k-files per state byte-identical; 266 records, 262 passed, 4 blocked (46403), 0 failed, 0 unexplained; every difference `metadata_only` | `qualification_report.md`, `qualification_results.json` |
 | Per-PR equivalence | each B/C PR's frozen-copy or capture comparison (bit-identical, exact or `metadata_only`) | the PR bodies and the tests they add |
-| #2182 (B3.12) | approved scientific correction: NaN where a short run could not be filtered, with analytic chirp and synthetic short-run tests. It is not in #2191's AFTER state (52576480a), so #2191 does not cover it (§10) | `test/test_resample_short_run_alias.py`, `test/domains/process/signal_processing/test_consolidation_numerics.py` |
+| #2182 (B3.12) | approved scientific correction: NaN where a short run could not be filtered, with analytic chirp and synthetic short-run tests. It is not in #2191's AFTER state (52576480a), so #2191 does not cover it (§10) | `test/domains/process/signal_processing/test_resample_short_run_alias.py`, `test/domains/process/signal_processing/test_consolidation_numerics.py` |
 | Guards | the architecture invariants, enforced on both develop gates | `test/architecture/test_architecture_guards.py` (#2170, #2181, #2196) |
 
 #2191 cases cited below:
@@ -117,7 +117,7 @@ Existing follow-ups used:
 | G11 | `vest_processing_provenance` has no stage caller | **implemented by an alternative, in part**: the diagnostics and IMPA manifests carry `vest_configuration_record`, and the static manifest carries the registry fingerprint. The eddy, constraints and pipeline-2 stages record no effective configuration yet (#2164, C4). `vest_processing_provenance` (extended by #2184) still has no stage caller → **deferred** (call it, keep it as a query, or deprecate it) | #2184; #2164; #2204 |
 | G12 | manifest records effective config only when overridden; no vest.yaml digest or vaft version | **implemented** + **validated** | #2184, #2185, #2187; #2191 §4.2: 12,576 + 4,294 keys, `metadata_only` on 49 shots |
 | G13 | dead `0.magnetics.flux_loop` placeholder | **implemented** (removed) | #2181 (register C4) |
-| G14 | `VEST_MACHINE_ERAS` is a Python table | **implemented** (reversed): moved to vest.yaml `machine_history.machine_eras`; names and boundaries pinned by `test/test_machine_history.py` | #2184 (register C7); #2267 |
+| G14 | `VEST_MACHINE_ERAS` is a Python table | **implemented** (reversed): moved to vest.yaml `machine_history.machine_eras`; names and boundaries pinned by `test/domains/machine_mapping/test_machine_history.py` | #2184 (register C7); #2267 |
 | G15 | shot-keyed PF gain blocks restate the live revisions | **deferred**: the only readers are three public getters, which need a deprecation first | #2205 (register C5, L7) |
 | G16 | field 171: +0.004529 vs −0.004528986 under the same divide convention | **retained** (both values kept, recorded as a vest.yaml comment) / **deferred** (the sign) | #2181; #2176 |
 | G17 | per-channel calibrations not validated | **implemented** for the registry records and `probe_overrides` (finite, non-zero; #2181) and the field classes (#2184); **deferred** for PF `coil_gains` (a missing coil defaults to 0.0) and the PyYAML numeric strings | #2181, #2184; #2204 |

@@ -71,7 +71,7 @@
     "vest.yaml pf_active.processing.baseline and .drift"
    ],
    "regression_tests": [
-    "test/test_baseline_consolidation.py"
+    "test/domains/process/signal_processing/test_baseline_consolidation.py"
    ],
    "migration_status": "migrated"
   },
@@ -109,7 +109,7 @@
     "vest.yaml plasma_current.processing.reference"
    ],
    "regression_tests": [
-    "test/test_preprocessing_duplicates.py"
+    "test/domains/process/signal_processing/test_preprocessing_duplicates.py"
    ],
    "migration_status": "retained",
    "retained_direct_callers": {
@@ -167,7 +167,7 @@
    ],
    "configuration_dependencies": [],
    "regression_tests": [
-    "test/test_preprocessing_duplicates.py"
+    "test/domains/process/signal_processing/test_preprocessing_duplicates.py"
    ],
    "migration_status": "migrated",
    "retained_direct_callers": {
@@ -215,7 +215,7 @@
     "vest.yaml probe / TF / plasma_current reference filter taps and cutoffs"
    ],
    "regression_tests": [
-    "test/test_preprocessing_duplicates.py",
+    "test/domains/process/signal_processing/test_preprocessing_duplicates.py",
     "test/domains/process/signal_processing/test_fir_filter.py"
    ],
    "migration_status": "migrated",
@@ -280,7 +280,7 @@
    ],
    "regression_tests": [
     "test/domains/process/signal_processing/test_fir_filter.py",
-    "test/test_pf_current_filter.py"
+    "test/domains/process/signal_processing/test_pf_current_filter.py"
    ],
    "migration_status": "migrated",
    "retained_direct_callers": {
@@ -321,7 +321,7 @@
     "vest.yaml 0.diagnostics.pf_active.processing.filter"
    ],
    "regression_tests": [
-    "test/test_pf_current_filter.py"
+    "test/domains/process/signal_processing/test_pf_current_filter.py"
    ],
    "migration_status": "migrated"
   },
@@ -362,7 +362,7 @@
    ],
    "configuration_dependencies": [],
    "regression_tests": [
-    "test/test_preprocessing_duplicates.py"
+    "test/domains/process/signal_processing/test_preprocessing_duplicates.py"
    ],
    "migration_status": "migrated",
    "retained_direct_callers": {
@@ -408,7 +408,7 @@
    "configuration_dependencies": [],
    "regression_tests": [
     "test/domains/process/signal_processing/test_resample_anti_alias.py",
-    "test/test_resample_short_run_alias.py"
+    "test/domains/process/signal_processing/test_resample_short_run_alias.py"
    ],
    "migration_status": "migrated",
    "retained_direct_callers": {
@@ -451,7 +451,7 @@
    "preserved_specializations": [],
    "configuration_dependencies": [],
    "regression_tests": [
-    "test/test_box_average_series.py"
+    "test/domains/code/efit/test_box_average_series.py"
    ],
    "migration_status": "migrated"
   },
@@ -498,10 +498,10 @@
    ],
    "configuration_dependencies": [],
    "regression_tests": [
-    "test/test_sxr_baseline_owner.py",
+    "test/domains/process/test_sxr_baseline_owner.py",
     "test/domains/process/test_sxr_processing.py",
-    "test/test_soft_x_rays_mapping.py",
-    "test/test_soft_x_rays_plot.py"
+    "test/domains/machine_mapping/test_soft_x_rays_mapping.py",
+    "test/domains/plot/test_soft_x_rays_plot.py"
    ],
    "migration_status": "migrated"
   },
@@ -534,7 +534,7 @@
    "regression_tests": [
     "test/domains/process/signal_processing/test_consolidation_numerics.py",
     "test/domains/machine_mapping/magnetics/test_diamagnetic_flux_saturation.py",
-    "test/test_pf_active_processing.py"
+    "test/domains/machine_mapping/magnetics/test_pf_active_processing.py"
    ],
    "migration_status": "canonical_unchanged"
   },
@@ -574,7 +574,7 @@
     "vest.yaml <diagnostic>.calibration"
    ],
    "regression_tests": [
-    "test/test_barometry_gauge_eras.py",
+    "test/domains/machine_mapping/test_barometry_gauge_eras.py",
     "test/domains/machine_mapping/test_barometry_pig.py",
     "test/domains/machine_mapping/magnetics/test_flux_loop_voltage.py"
    ],

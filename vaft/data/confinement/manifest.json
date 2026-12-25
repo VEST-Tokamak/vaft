@@ -74,7 +74,7 @@
     "status": "primary selection decided 2026-10-02 on #1490; accepted/selected apply it; the sensitivity set is fit.py SELECTIONS['sensitivity']; threshold_sweep.csv gives the count on a grid"
   },
   "reference_inputs": {
-    "description": "Frozen per-slice inputs of the #1905 reference regressions: the atlas series/<shot>.csv of the same 2026-10-02 build as vest_tier_a_confinement.csv (labelled magnetics EFIT slices only). test/test_confinement_power_balance.py re-derives V_ind, V_res, P_OH, dW/dt, P_net and tau_E from the ip_meas_A, dip_dt_A_s, v_loop_V, li_3 and w_mhd_J columns with vaft.process.confinement.ohmic_confinement_series.",
+    "description": "Frozen per-slice inputs of the #1905 reference regressions: the atlas series/<shot>.csv of the same 2026-10-02 build as vest_tier_a_confinement.csv (labelled magnetics EFIT slices only). test/domains/process/test_confinement_power_balance.py re-derives V_ind, V_res, P_OH, dW/dt, P_net and tau_E from the ip_meas_A, dip_dt_A_s, v_loop_V, li_3 and w_mhd_J columns with vaft.process.confinement.ohmic_confinement_series.",
     "settings": {
       "rate_window_s": 0.003,
       "rate_polyorder": 1,

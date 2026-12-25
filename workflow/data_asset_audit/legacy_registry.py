@@ -104,7 +104,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "consumers": [
             "vaft/machine_mapping/soft_x_rays.py:191 _digitizer_file_candidates: resolve_data_root()/legacy/digitizer_{daq}_{shot}.h5 then .csv (FileNotFoundError when neither)",
             "vaft/data/samples/45531/manifest.yaml:22 sxr_sources sha256 pin",
-            "test/test_digitizer_hdf5.py:134 byte-exact container round trip (skips)",
+            "test/domains/machine_mapping/test_digitizer_hdf5.py:134 byte-exact container round trip (skips)",
             "test/domains/plot/test_plot_machine_overview.py:33 (skips)",
             "notebooks/soft_x_ray_signal_analysis.ipynb cells 3, 23",
             "notebooks/fluctuation_diagnostics_analysis.ipynb cell 6",
@@ -166,8 +166,8 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "Re-dumped from the VEST SQL database in 0ba223c0c (2026-08-29) to repair 52 channels whose fast timebase the older two-rate schema stretched eightfold; values verified bit-identical to the DB waveforms at dump time (vaft/data/README.md). No registered sample covers 44740.",
         "consumers": [
             "test/contracts/test_models_uncertainty.py:9 cwd-relative vaft/data/legacy/shot_{shot}.json.gz (fails; CORE gate)",
-            "test/test_mirnov_pipeline.py:37 cwd-relative template (fails)",
-            "test/test_impa_mapping.py:293 (skips)",
+            "test/domains/machine_mapping/magnetics/test_mirnov_pipeline.py:37 cwd-relative template (fails)",
+            "test/domains/machine_mapping/magnetics/test_impa_mapping.py:293 (skips)",
             "test/domains/machine_mapping/magnetics/test_toroidal_array_eras.py:158 (skips)",
             "notebooks/vest_raw_signal_sql_database.ipynb cells 2, 8, 11",
             "${VAFT_DATA_DIR}/legacy/shot_{shot}.json.gz template in workflow/automatic_pipeline_1_routine_data_processing/config.yaml:29 and samples/{39915,41524,41672}/source/pipeline-config.yaml:12 (raw.mode archive only; every config uses sql)",
@@ -227,8 +227,8 @@ CURATED: dict[str, dict[str, Any]] = {
         "consumers": [
             THOMSON_LOOKUP,
             "test/domains/machine_mapping/test_thomson_mat_resolve.py:20 (fails)",
-            "test/data/consolidation/case_manifest.yaml:375 + test/test_consolidation_case_manifest.py:73 (exists + sha256)",
-            "workflow/efit_reference_set/build_reference_set.py:114; test/data/efit_reference_set.json:309,338,344 + test/test_efit_reference_set.py",
+            "test/data/consolidation/case_manifest.yaml:375 + test/domains/workflow/architecture_audit/test_consolidation_case_manifest.py:73 (exists + sha256)",
+            "workflow/efit_reference_set/build_reference_set.py:114; test/data/efit_reference_set.json:309,338,344 + test/domains/workflow/efit_reference_set/test_efit_reference_set.py",
             "docs/_guide/Profiles.md:55",
         ],
         "access": ["runtime_offline", "test", "workflow"],
@@ -311,7 +311,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "format": "MATLAB 5.0 MAT (posix, 2026-08-25), 100000 x 5, downsampled 1/100",
         "lineage": "Post-processed line-integrated density, downsampled 1/100; recorded as source_artifact (with sha256) in vaft/data/unified/vest_diagnostics/manifest.yaml.",
         "consumers": [
-            "test/test_interferometer_mapping.py:299 require_repository_sample (fails)",
+            "test/domains/machine_mapping/test_interferometer_mapping.py:299 require_repository_sample (fails)",
             "workflow/reference_validation/build_unified_diagnostics.py:217",
             "vaft/data/unified/vest_diagnostics/manifest.yaml:86 (source sha256, not re-hashed by a test)",
             "vaft/machine_mapping/interferometer.py:42 default lookup expects {shot}_056789_LID.mat, so this file is read only via an explicit mat_file",
@@ -332,7 +332,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "format": "MATLAB 5.0 MAT (posix, 2026-08-25), 205000 x 1, downsampled 1/100",
         "lineage": "As 47230_056789_LID_1_100.mat.",
         "consumers": [
-            "test/test_interferometer_mapping.py:307 require_repository_sample (fails)",
+            "test/domains/machine_mapping/test_interferometer_mapping.py:307 require_repository_sample (fails)",
             "workflow/reference_validation/build_unified_diagnostics.py:218",
             "vaft/data/unified/vest_diagnostics/manifest.yaml:102 (source sha256)",
         ],
@@ -396,7 +396,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "consumers": [
             "vaft/machine_mapping/soft_x_rays.py:68 PACKAGED_TRIGGER_SETTINGS (missing -> warning, trigger-relative time)",
             "vaft/machine_mapping/hard_x_rays.py:54",
-            "test/test_soft_x_rays_mapping.py, test/test_hard_x_rays_mapping.py",
+            "test/domains/machine_mapping/test_soft_x_rays_mapping.py, test/domains/machine_mapping/test_hard_x_rays_mapping.py",
             "test/verify_dist.py REQUIRED_FILES",
         ],
         "access": ["runtime_offline", "test"],
@@ -417,7 +417,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "VEST shot-log table (#152).",
         "consumers": [
             "vaft/machine_mapping/langmuir_probes.py:453 DEFAULT_POSITION_CSV (every langmuir_probes() call)",
-            "test/test_langmuir_probes_issue152.py:645, test/architecture/packaging/test_packaging_issue45.py, test/verify_dist.py",
+            "test/domains/machine_mapping/test_langmuir_probes_issue152.py:645, test/architecture/packaging/test_packaging_issue45.py, test/verify_dist.py",
         ],
         "access": ["runtime_offline", "test"],
         "packaged": "wheel_and_sdist (package-data; allow-listed in verify_dist.py, asserted by test_packaging_issue45.py)",

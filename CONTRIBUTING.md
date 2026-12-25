@@ -304,7 +304,7 @@ quantities described under formula docstrings above.
 validated-workflow default, numerical convenience, ...); `Provenance` takes
 the same `.. [1] text` form as `References` but cites a MATLAB file, a
 `vest.yaml` key or an issue as readily as a paper.
-`test/test_process_docstrings.py` enforces it for every category in
+`test/domains/process/test_process_docstrings.py` enforces it for every category in
 `vaft.process.catalog.CATEGORIES`: each must collect at least one function and
 every function in it must conform, so a new or edited module that breaks the
 contract fails the suite. The catalog's own `conforming` flag is what

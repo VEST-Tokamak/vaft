@@ -7,7 +7,7 @@
 # Nothing in this file may say `passed` on the strength of
 # availability alone (#2166 A2: "a requested shot is not a passing validation
 # case until its required inputs are available and its tests have been
-# executed").  `test/test_consolidation_case_manifest.py` enforces that.
+# executed").  `test/domains/workflow/architecture_audit/test_consolidation_case_manifest.py` enforces that.
 #
 # Field meanings
 #   purpose          the scientific question the case answers

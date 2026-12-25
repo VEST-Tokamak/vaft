@@ -8,7 +8,24 @@ import pytest
 # test/ is not a package, so the sibling module holding the develop gate's
 # selection is not importable by name until its directory is on the path. The
 # same shape as test/contracts/conftest.py.
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+_TEST_ROOT = Path(__file__).resolve().parent
+sys.path.insert(0, str(_TEST_ROOT))
+
+# Some modules share fixtures with modules of another domain by bare name
+# (``from test_cgyro_adapter import tglf_local``). pytest puts a module's own
+# directory on the path only once it collects that module, so the owners are
+# named here; appended, so they never shadow an installed package.
+_SHARED_FIXTURE_OWNERS = (
+    "domains/code/chease",  # test_chease_output_convention
+    "domains/code/gacode",  # test_tglf_input
+    "domains/code/gacode/cgyro",  # test_cgyro_adapter
+    "domains/database",  # test_lazy_imas, test_lazy_ods
+    "domains/omas",  # test_efit_fit_quality, test_equilibrium_derived_profiles
+    "domains/plot",  # test_imas_omas_plot_equivalence
+    "domains/process",  # test_parametric_equilibrium
+    "domains/validation",  # test_vacuum_benchmark
+)
+sys.path.extend(str(_TEST_ROOT / owner) for owner in _SHARED_FIXTURE_OWNERS)
 
 from core_selection import core_paths  # noqa: E402
 

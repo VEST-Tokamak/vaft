@@ -260,11 +260,9 @@ jobs:
         # The adapter suite (fakes) plus the two real-solver checks: the VEST
         # inboard-limited state and the reversed-field (F0 < 0) consistency.
         run: >-
-          python -m pytest -q test/test_tokamaker_*.py
-          test/domains/code/tokamaker/test_tokamaker_*.py
+          python -m pytest -q test/domains/code/tokamaker/test_tokamaker_*.py
           test/domains/validation/studies/fixed_free_1608/test_tokamaker_validation_matrix.py
-          test/test_inboard_limited_integration.py
-          test/test_tokamaker_negative_f0_integration.py
+          test/integration/test_inboard_limited_integration.py
 
   # Repository-footprint guard (#207, storage_policy.md §2): judges only what
   # this change adds -- blobs >= 5 MB outside the allow-list, new Git LFS
@@ -405,7 +403,7 @@ jobs:
       - name: Check documentation assets and isolated pipeline generation
         # Surface compressor / Windows profile failures before the long suite.
         # The complete platform suite below still runs with its usual selection.
-        run: python -m pytest -q test/test_diagram_replay.py test/domains/diagram/test_particle_motion_references.py test/integration/docs/test_pipeline_graph.py test/architecture/docs/test_docs_catalogs.py test/architecture/docs/test_docs_sources.py
+        run: python -m pytest -q test/domains/diagram/test_diagram_replay.py test/domains/diagram/test_particle_motion_references.py test/integration/docs/test_pipeline_graph.py test/architecture/docs/test_docs_catalogs.py test/architecture/docs/test_docs_sources.py
 
       - name: Run test suite
         # Deliberately serial. VAFT is a scientific validation suite, so the
