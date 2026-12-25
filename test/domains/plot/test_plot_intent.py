@@ -41,7 +41,7 @@ from vaft.plot.registry import canonical_names
 
 from _sample_fixtures import sample_ods
 
-SNAPSHOT = Path(__file__).parent / "data" / "plot_colour_snapshot.json"
+SNAPSHOT = Path(__file__).parents[2] / "data" / "plot_colour_snapshot.json"
 
 
 @pytest.fixture(scope="module")

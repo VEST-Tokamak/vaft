@@ -214,7 +214,7 @@ def test_the_plotting_guide_names_only_registered_recipes():
 
     from vaft.plot.backend.recipes import RECIPES
 
-    guide = Path(__file__).resolve().parents[1] / "docs" / "_guide" / "Gyrokinetic_plotting.md"
+    guide = Path(__file__).resolve().parents[3] / "docs" / "_guide" / "Gyrokinetic_plotting.md"
     names = set(re.findall(r"`((?:gyrokinetics|turbulent_transport)_(?:spectrum|profile|overview)[a-z_]*)`",
                            guide.read_text(encoding="utf-8")))
     assert names, "the guide no longer names any standardized recipe"

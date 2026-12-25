@@ -19,7 +19,7 @@ import vaft
 from vaft.plot import docs_thumbnails, registry
 from vaft.plot.models import LineSeries, ReferenceLine
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 ASSETS = ROOT / "docs" / "assets" / "plots"
 #: The packaged sample that loads fastest, and a plot it can draw.
 SMALL_SHOT = 48224

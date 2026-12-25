@@ -19,7 +19,7 @@ from vaft.cli import hsds as cli
 from vaft.cli._main import main as vaft_main
 from vaft.database import hscfg
 
-REPOSITORY_ROOT = Path(__file__).resolve().parents[1]
+REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
 POSIX = os.name != "nt"
 SECRET = "Sentinel-Pa55word-7f3a"
 API_KEY = "Sentinel-ApiKey-91c2"

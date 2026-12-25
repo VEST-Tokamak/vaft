@@ -25,7 +25,7 @@ from vaft.machine_mapping.conventions import (
 from vaft.plot.models import Geometry3DLayer, Geometry3DLayers
 from vaft.process.coils_non_axisymmetric import phased_sector_currents, toroidal_mode_decomposition
 
-ROOT = pathlib.Path(__file__).resolve().parents[1]
+ROOT = pathlib.Path(__file__).resolve().parents[3]
 
 
 def test_importing_vaft_and_the_3d_adapters_imports_no_3d_library():

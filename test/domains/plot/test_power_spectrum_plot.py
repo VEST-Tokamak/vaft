@@ -215,7 +215,7 @@ class TestNoBuiltInSlopes:
     )
 
     def test_no_slope_constants_in_the_spectral_sources(self):
-        root = Path(__file__).resolve().parents[1]
+        root = Path(__file__).resolve().parents[3]
         forbidden = re.compile(r"-\s*(5\s*/\s*3|8\s*/\s*3|1\.6{2,}7?|2\.6{2,}7?)\b")
 
         for relative in self.SOURCES:

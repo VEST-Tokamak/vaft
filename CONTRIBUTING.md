@@ -363,7 +363,7 @@ sections, and the `interpretation` / `options` / `limitations` shortcuts,
 `python -m vaft.plot.docs_catalog`) and GUI help surfaces read.  Do not add
 scientific prose to `PlotSpec` or keep a second description table anywhere;
 the registry answers structural questions (model, DD paths, options), the
-docstring scientific ones.  `test/test_plot_docstrings.py` enforces the
+docstring scientific ones.  `test/domains/plot/test_plot_docstrings.py` enforces the
 contract, and its `PENDING` set names the plots not yet migrated: a plot
 leaves it the moment it conforms, and a newly registered plot must conform
 from the start (`PENDING_CEILING` only goes down).

@@ -73,7 +73,7 @@ from pathlib import Path
 
 from vaft.code.gacode.tglf.outputs import collect_tglf_outputs
 
-_DATA = Path(__file__).parent / "data" / "gacode"
+_DATA = Path(__file__).parents[2] / "data" / "gacode"
 _SAT0 = _DATA / "tglf_vest_39915_r0.70_sat0-es"
 _SAT2 = _DATA / "tglf_vest_39915_r0.70_sat2-em-bper"
 

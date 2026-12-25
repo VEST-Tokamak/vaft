@@ -19,7 +19,7 @@ from vaft.plot.local_mhd_criteria import (  # noqa: E402
     local_mhd_criteria_s_alpha,
 )
 
-VEST = Path(__file__).resolve().parents[1] / "vaft" / "data" / "efit" / "g039915.00319"
+VEST = Path(__file__).resolve().parents[3] / "vaft" / "data" / "efit" / "g039915.00319"
 
 
 @pytest.fixture(scope="module")

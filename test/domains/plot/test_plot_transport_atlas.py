@@ -21,7 +21,7 @@ import pytest  # noqa: E402
 
 from vaft.plot import transport_atlas as ta  # noqa: E402
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def _table(n=6):

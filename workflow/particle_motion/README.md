@@ -7,7 +7,7 @@ They require no external orbit solver or video encoder.
 
 ```sh
 python -m workflow.particle_motion.run --output docs/assets/particle-motion
-python -m pytest -q test/test_process_particle.py test/test_particle_animation.py
+python -m pytest -q test/test_process_particle.py test/domains/diagram/test_particle_animation.py
 ```
 
 The generator writes a deterministic physical-time GIF, quantitative panel image

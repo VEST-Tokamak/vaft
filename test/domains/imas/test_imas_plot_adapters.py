@@ -173,7 +173,7 @@ def test_code_backed_plots_convert_only_the_ids_they_declare(entry):
 def test_a_lazy_hsds_handle_reads_natively():
     import importlib.util
     from pathlib import Path
-    spec = importlib.util.spec_from_file_location("_lazy_imas_fixtures", Path(__file__).with_name("test_lazy_imas.py"))
+    spec = importlib.util.spec_from_file_location("_lazy_imas_fixtures", Path(__file__).parents[2] / "test_lazy_imas.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     from vaft.database.lazy_imas import HSDSIMASHandle
@@ -206,7 +206,7 @@ def test_a_neutral_computed_view_runs_on_a_lazy_remote_handle():
     from vaft.plot.backend.recipes import NEUTRAL, RECIPES, build_model, converts_for_builder
     from vaft.plot.models import GeometryLayers
 
-    spec = importlib.util.spec_from_file_location("_lazy_imas_fixtures", Path(__file__).with_name("test_lazy_imas.py"))
+    spec = importlib.util.spec_from_file_location("_lazy_imas_fixtures", Path(__file__).parents[2] / "test_lazy_imas.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     from vaft.database.lazy_imas import HSDSIMASHandle

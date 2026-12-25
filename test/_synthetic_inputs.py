@@ -292,7 +292,7 @@ def make_zeff_profile(sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# camera_visible_* -- adapted from test/test_camera_visible_image_api.py (_with_frames):
+# camera_visible_* -- adapted from test/domains/plot/test_camera_visible_image_api.py (_with_frames):
 # 39915 has a packaged pose, so frames added at the equilibrium slice time project.
 # ---------------------------------------------------------------------------
 _ROWS, _COLS = 1024, 1280
@@ -311,7 +311,7 @@ def make_camera(sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# ntms_time_delta_prime -- adapted from test/test_ntms_delta_prime_plot.py (_ods)
+# ntms_time_delta_prime -- adapted from test/domains/plot/test_ntms_delta_prime_plot.py (_ods)
 # ---------------------------------------------------------------------------
 def make_ntms(_sample: ODS) -> ODS:
     surfaces_by_time = [[(1, 2, 0.5), (1, 3, -1.5)], [(1, 2, 0.8), (1, 3, -1.2)]]
@@ -351,7 +351,7 @@ def make_rdcon_mapped(_sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# mhd_linear_* -- adapted from test/test_mhd_linear_validation_plots.py
+# mhd_linear_* -- adapted from test/domains/plot/test_mhd_linear_validation_plots.py
 # (_mhd_linear_ods + _add_eigenfunction)
 # ---------------------------------------------------------------------------
 def _add_eigenfunction(ods, base, *, n_tor, harmonics=(-3.0, -2.0, -1.0), n_psi=16):
@@ -390,7 +390,7 @@ def make_mhd_linear(_sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# chease_overview_refinement_summary -- adapted from test/test_chease_validation_plots.py
+# chease_overview_refinement_summary -- adapted from test/domains/plot/test_chease_validation_plots.py
 # (_chease_ods)
 # ---------------------------------------------------------------------------
 _COMPARISON_METRICS = {
@@ -537,7 +537,7 @@ UNSUPPORTED: dict[str, str] = {}
 
 # ---------------------------------------------------------------------------
 # camera_visible_image_fluctuation / _mhd_power / camera_visible_spectrogram --
-# adapted from test/test_camera_fluctuation_plots.py (fixture `camera_ods`):
+# adapted from test/domains/plot/test_camera_fluctuation_plots.py (fixture `camera_ods`):
 # 200 frames at 50 kfps with a 6 kHz oscillation on the right half.
 # ---------------------------------------------------------------------------
 
@@ -566,7 +566,7 @@ for _name in ("camera_visible_image_fluctuation", "camera_visible_image_mhd_powe
 
 # ---------------------------------------------------------------------------
 # mhd_linear_profile_resonant_flux / _island_width -- adapted from
-# test/test_gpec_resonant_plots.py (fixture `mapped`): an ODS built the way a
+# test/domains/plot/test_gpec_resonant_plots.py (fixture `mapped`): an ODS built the way a
 # real ideal-GPEC run reaches one, from the packaged netCDF fixtures.
 # ---------------------------------------------------------------------------
 
@@ -665,7 +665,7 @@ for _name in ("coil_3d_profile_current", "coil_3d_spectrum_current"):
 
 # ---------------------------------------------------------------------------
 # field_line_topology_field_connection_length -- one traced plane written
-# through the FLARE mapper, adapted from test/test_field_line_connection_plot.py
+# through the FLARE mapper, adapted from test/domains/plot/test_field_line_connection_plot.py
 # (`traced`). The grid is deliberately not square, so a transposed read fails.
 # ---------------------------------------------------------------------------
 

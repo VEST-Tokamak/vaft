@@ -74,7 +74,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
     "vaft/plot/backend/recipes.py": (
         ("equilibrium.code.parameters.time_slice.", "read", "convergence plot reads the cache"),
     ),
-    "test/test_imas_plot_adapters.py": (
+    "test/domains/imas/test_imas_plot_adapters.py": (
         ("equilibrium.code.parameters.time_slice.", "read",
          "proves the native walk decodes the per-slice cache like an ODS, on an "
          "in-memory toplevel that is never written to a product"),
@@ -139,7 +139,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("equilibrium.code.parameters.time_slice.", "read",
          "the accessor's own tests for descending into the cache"),
     ),
-    "test/test_code_parameters_entry_payload.py": (
+    "test/domains/imas/test_code_parameters_entry_payload.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "fixtures for the save-side split: the shape is written in order to show "
          "that it stays local and is named rather than carried (#642)"),

@@ -83,8 +83,8 @@ RELEASE_TAG = "samples-v1"
 
 PNG_CONSUMERS = [
     "vaft/data/resources.py:335 sample_camera_visible_frame_paths() globs {shot}_*_ms.png (public API; FileNotFoundError when none)",
-    "test/test_equilibrium_camera_section.py:30 (fails)",
-    "test/test_startup_plots.py:368 camera_sample fixture (fails)",
+    "test/domains/plot/test_equilibrium_camera_section.py:30 (fails)",
+    "test/domains/plot/test_startup_plots.py:368 camera_sample fixture (fails)",
     "notebooks/fast_camera_video_analysis.ipynb cell 3",
     "notebooks/equilibrium_representation_reference.ipynb cell 27",
     "tutorial/02_startup_scenario_and_vacuum_fields.ipynb cell 16 (try/except FileNotFoundError)",
@@ -105,7 +105,7 @@ CURATED: dict[str, dict[str, Any]] = {
             "vaft/machine_mapping/soft_x_rays.py:191 _digitizer_file_candidates: resolve_data_root()/legacy/digitizer_{daq}_{shot}.h5 then .csv (FileNotFoundError when neither)",
             "vaft/data/samples/45531/manifest.yaml:22 sxr_sources sha256 pin",
             "test/test_digitizer_hdf5.py:134 byte-exact container round trip (skips)",
-            "test/test_plot_machine_overview.py:33 (skips)",
+            "test/domains/plot/test_plot_machine_overview.py:33 (skips)",
             "notebooks/soft_x_ray_signal_analysis.ipynb cells 3, 23",
             "notebooks/fluctuation_diagnostics_analysis.ipynb cell 6",
         ],

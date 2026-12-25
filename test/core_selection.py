@@ -65,18 +65,18 @@ CORE_MODULES: tuple[str, ...] = (
     "test_process_lazy_namespace.py",
     # Public API surface: catalogs, registries and the CLI must keep agreeing
     # with what the packages actually export.
+    "domains/cli/test_cli.py",
+    "domains/cli/test_help.py",
+    "domains/cli/test_hsds_configure.py",
     "domains/formula/test_formula_catalog.py",
-    "test_cli.py",
+    "domains/plot/test_plot_discovery.py",
+    "domains/plot/test_plot_registry.py",
+    "domains/plot/test_plot_submodule.py",
     "test_external_archive.py",
-    "test_help.py",
-    "test_hsds_configure.py",
     "test_mcp_execution.py",
     "test_mcp_phase2.py",
     "test_mcp_server.py",
     "test_mcp_tools.py",
-    "test_plot_discovery.py",
-    "test_plot_registry.py",
-    "test_plot_submodule.py",
     "test_process_catalog.py",
     "test_setup.py",
     # Layer boundaries. Source-level architecture checks -- no solves, no I/O.
@@ -85,10 +85,10 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_machine_mapping_boundaries.py",
     # Phase A audit inventories regenerate from the tree and must match (~11 s).
     "architecture/test_architecture_audit_inventory.py",
+    "domains/plot/test_plot_backend_boundaries.py",
     "test_code_parameters_writers.py",
     "test_no_bare_downsample.py",
     "test_no_pyplot_outside_plot.py",
-    "test_plot_backend_boundaries.py",
     "test_validation_architecture.py",
     # IMPA grading lives in vaft.validation: vocabulary, DD codes, old names; 3 s.
     "test_validation_impa.py",
@@ -113,30 +113,30 @@ CORE_MODULES: tuple[str, ...] = (
     # Read-only monitoring tables: stub backends and tmp FileDB, ~5 s.
     "test_equilibrium_monitoring.py",
     # Regime bins, export and cohort cases: hand-built ODS, no solver.
+    "domains/plot/test_layout_contract.py",
+    "domains/plot/test_line_abscissa.py",
     "test_equilibrium_regime_descriptors.py",
-    "test_layout_contract.py",
-    "test_line_abscissa.py",
     "test_machine_geometry_registry.py",
     # Magnetics missing-channel reasons: two synthetic-dump diagnostics
     # builds, no solver, ~15 s.
     "domains/omas/vest_upstream/test_magnetics_missing_channel_reasons.py",
     "domains/plot/test_magnetics_spatial.py",
-    "test_mirnov_spatial_phase.py",
-    "test_panels_suptitle_placement.py",
+    "domains/plot/test_mirnov_spatial_phase.py",
+    "domains/plot/test_panels_suptitle_placement.py",
+    "domains/plot/test_plot_3d_contract.py",
+    "domains/plot/test_plot_intent.py",
+    "domains/plot/test_plot_presentation.py",
     "test_parameter_history.py",
-    "test_plot_3d_contract.py",
     "test_plot_contract.py",
-    "test_plot_intent.py",
-    "test_plot_presentation.py",
     # Sensor geometry, plot reference lines and taxonomy, and profile coordinates.
+    "domains/plot/test_plot_reference_lines.py",
+    "domains/plot/test_plot_taxonomy.py",
+    "domains/plot/test_profile_coordinates.py",
     "domains/process/test_process_magnetics_geometry.py",
-    "test_plot_reference_lines.py",
-    "test_plot_taxonomy.py",
-    "test_profile_coordinates.py",
     # Raw DAQ sources per registry id: resolver contract, no mapper run.
     "domains/plot/test_selection_validity.py",
+    "domains/plot/test_spectrogram_methods.py",
     "test_raw_sources.py",
-    "test_spectrogram_methods.py",
     # VEST configuration loading, merge and revision rules, the effective
     # configuration with its overrides and fingerprint, and declared-versus-
     # observed sample-rate checks: tmp YAML, the packaged vest.yaml
@@ -149,7 +149,7 @@ CORE_MODULES: tuple[str, ...] = (
     "test_acquisition_checks.py",
     # Predicted mode-frequency tracks and the Mirnov mode_overlay:
     # analytic fixtures only, a few seconds.
-    "test_mode_frequency_overlay.py",
+    "domains/plot/test_mode_frequency_overlay.py",
     # Quadratic coil-response algebra of a signed NTV torque: synthetic
     # Hermitian matrices, no solver, about a second.
     "domains/process/test_ntv_coil_response.py",
@@ -164,8 +164,8 @@ CORE_MODULES: tuple[str, ...] = (
     "test_coil_operating_space.py",
     # Equilibrium-native Mercier / GGJ indices against DCON tables:
     # packaged VEST g-file, no solver, a few seconds.
+    "domains/plot/test_local_mhd_criteria_plots.py",
     "test_local_mhd_criteria.py",
-    "test_local_mhd_criteria_plots.py",
     # The launch contract every external-code adapter goes through. Stub
     # programs only (`external_code_stubs`); no physics code is ever run.
     # The in-process memory guard beside it: fake cgroup trees and env only.
@@ -194,9 +194,9 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_models_plasma.py",
     "contracts/test_models_uncertainty.py",
     "domains/database/test_turbulent_transport_summary.py",
+    "domains/imas/test_code_parameters_entry_payload.py",
     "domains/machine_mapping/test_path_exists.py",
     "test_code_parameters_contract.py",
-    "test_code_parameters_entry_payload.py",
     "test_database_summary.py",
     "test_dataset_description.py",
     "test_eqdsk_omas_roundtrip.py",
@@ -259,12 +259,12 @@ CORE_MODULES: tuple[str, ...] = (
     # the dependency/external-code registry against pyproject and install/,
     # and the generated ontology's identity contract.
     "architecture/test_dependency_graph.py",
+    "domains/plot/test_docs_thumbnails.py",
     "test_docs_api.py",
     "test_docs_catalogs.py",
     "test_docs_content.py",
     "test_docs_snippets.py",
     "test_docs_sources.py",
-    "test_docs_thumbnails.py",
     "test_ecosystem_catalog.py",
     "test_ontology_graph.py",
     "test_readme_consistency.py",
@@ -283,12 +283,12 @@ CORE_MODULES: tuple[str, ...] = (
     # own quantities; the population renderer reads tables, never ODS.
     # Dimensionless-similarity spaces: conventions never mix, missing
     # inputs are counted not imputed. Pure NumPy and Agg.
-    "test_dimensionless_similarity.py",
+    "domains/diagram/test_dimensionless_similarity.py",
     # The equilibrium-state adapter builds those tables from the packaged
     # VEST sample and must give the atlas base table's numbers, ~10 s.
+    "domains/diagram/test_li_qa.py",
+    "domains/diagram/test_operational_space.py",
     "test_equilibrium_state.py",
-    "test_li_qa.py",
-    "test_operational_space.py",
     # The new-shot worker: SQLite state, fake SQL and a fake runner only.
     # The per-shot master lock: an in-memory HSDS, ~4 s of threads.
     "domains/database/test_hsds_master_lock.py",
@@ -301,11 +301,11 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/code/gpec/test_gpec_ordering_passthrough.py",
     "domains/code/gpec/test_gpec_plasma_formalism.py",
     "domains/machine_mapping/test_mhd_linear_dcon_payload.py",
+    "domains/plot/test_stability_atlas_population.py",
     "test_gpec_rdcon_criteria.py",
     "test_rdcon_ods_closure.py",
     "test_stability_atlas_build.py",
     "test_stability_atlas_controls.py",
-    "test_stability_atlas_population.py",
     # Legacy archive vs current pipeline: the DCON/RDCON text readers against one
     # real run's netCDF, slice pairing by time, paired statistics, renderers.
     "domains/code/gpec/test_gpec_text_output.py",
@@ -337,9 +337,9 @@ CORE_MODULES: tuple[str, ...] = (
     # records; the neoclassical summary's bootstrap <-> NEO flux correspondence
     # uses synthetic products plus the recorded 48224 NEO fixture run. The
     # transport-hierarchy writer, its NEO/summary guards and recipes are synthetic.
+    "domains/plot/test_plot_transport_atlas.py",
     "test_classical_transport_summary.py",
     "test_neoclassical_summary.py",
-    "test_plot_transport_atlas.py",
     "test_transport_hierarchy.py",
     "test_transport_projection.py",
     "test_transport_state.py",
@@ -457,7 +457,7 @@ CORE_MODULES: tuple[str, ...] = (
     "test_validation_orderings.py",
     # Ordering spaces and margins: the space registry, the margin bands and both plots
     # on a synthetic population. Under 5 s.
-    "test_plot_ordering_space.py",
+    "domains/plot/test_plot_ordering_space.py",
     # Small preprocessing duplicates: each canonical owner held
     # to a frozen copy of the code it replaced, and the two kept with a reason.
     # Synthetic records, ~5 s.
@@ -481,9 +481,9 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/database/test_source_retirement.py",
     "domains/formula/test_formula_undefined_names.py",
     "domains/machine_mapping/test_mhd_linear_product_isolation.py",
+    "domains/plot/test_ntms_delta_prime_plot.py",
+    "domains/plot/test_plot_facade_generation.py",
     "test_filedb_grammar_relocation.py",
-    "test_ntms_delta_prime_plot.py",
-    "test_plot_facade_generation.py",
     "test_provenance_chain.py",
     "test_two_branch_stability_regression.py",
     # The gate's own contract.

@@ -11,7 +11,7 @@ import pytest
 from vaft.cli import gui as gui_cli
 from vaft.cli._main import main as cli_main
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_help_parses_without_importing_panel():

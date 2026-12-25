@@ -164,7 +164,7 @@ def test_an_omas_bound_view_builds_from_its_declared_reads_on_a_lazy_entry(name,
 
 
 def _lazy_ods_fixtures():
-    spec = importlib.util.spec_from_file_location("_lazy_ods_fixtures", Path(__file__).with_name("test_lazy_ods.py"))
+    spec = importlib.util.spec_from_file_location("_lazy_ods_fixtures", Path(__file__).parents[2] / "test_lazy_ods.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -217,7 +217,7 @@ def test_a_lazy_imas_handle_is_announced_as_bridged_not_converted():
     from vaft.plot.backend.discovery import describe_one
     from vaft.plot.backend.recipes import converts_for_builder
 
-    spec = importlib.util.spec_from_file_location("_lazy_imas_fixtures", Path(__file__).with_name("test_lazy_imas.py"))
+    spec = importlib.util.spec_from_file_location("_lazy_imas_fixtures", Path(__file__).parents[2] / "test_lazy_imas.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     handle = HSDSIMASHandle(1, ids=["equilibrium", "magnetics"], imas_version="3.41.0", h5pyd_module=module._fake_hsds())

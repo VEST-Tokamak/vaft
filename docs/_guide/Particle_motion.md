@@ -165,7 +165,7 @@ six reference families, their GIFs, diagnostic panels, static SVGs (all but
 the tokamak and symmetry-breaking families) and artifact manifest under
 `docs/assets/particle-motion/`. Physical tests are in
 `test/test_process_particle.py`; replay tests are in
-`test/test_particle_animation.py`.
+`test/domains/diagram/test_particle_animation.py`.
 
 The animations cover static fields only. The slowly changing mirror
 experiment, which would show the adiabatic invariant surviving a slow field
