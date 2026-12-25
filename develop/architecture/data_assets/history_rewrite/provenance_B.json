@@ -1,0 +1,784 @@
+{
+ "ref": "refs/heads/develop",
+ "ref_commit": "180999ce959c77483f68b0324ba85e295995013a",
+ "commit_map": "/Users/yun/scratch/vaft207/maps/commit-map-B.txt",
+ "summary": {
+  "distinct_commits_cited": 49,
+  "rewritten": 49,
+  "unchanged": 0,
+  "not_in_commit_map": 0,
+  "pruned": 0,
+  "unresolved_tokens": 119
+ },
+ "by_area": {
+  "README.ko.md": {
+   "cited": 1,
+   "rewritten": 1,
+   "unmapped": 0
+  },
+  "README.md": {
+   "cited": 1,
+   "rewritten": 1,
+   "unmapped": 0
+  },
+  "docs": {
+   "cited": 33,
+   "rewritten": 33,
+   "unmapped": 0
+  },
+  "notebooks": {
+   "cited": 1,
+   "rewritten": 1,
+   "unmapped": 0
+  },
+  "sample manifests": {
+   "cited": 8,
+   "rewritten": 8,
+   "unmapped": 0
+  },
+  "test": {
+   "cited": 7,
+   "rewritten": 7,
+   "unmapped": 0
+  },
+  "vaft": {
+   "cited": 2,
+   "rewritten": 2,
+   "unmapped": 0
+  },
+  "workflow": {
+   "cited": 2,
+   "rewritten": 2,
+   "unmapped": 0
+  }
+ },
+ "tags": [
+  {
+   "tag": "archive/gh-pages-develop",
+   "commit": "9fc6180adf1f75cb63e87b9534fde3a3bd2a6414",
+   "rewritten_to": "e9581398c89135bee40e6e5335425c5985347ce9"
+  },
+  {
+   "tag": "docs-media",
+   "commit": "f216a8df69b41d40b619bb5d2396514c9246d346",
+   "rewritten_to": "cbd709ed4a447143bf6b830d6e9169a3678be976"
+  },
+  {
+   "tag": "efit-baseline-v1",
+   "commit": "1c1fdc006537b15c7f1f8568af1ca6e62cee7f5c",
+   "rewritten_to": "60ae445a718143c56e93d5f8f19afb2a0fad54f5"
+  },
+  {
+   "tag": "samples-v1",
+   "commit": "06548b476adcb45f2c8d2ff726815fe6dff8c4b6",
+   "rewritten_to": "a372e5bbc3371fb81cfb956114b31a4976b57815"
+  },
+  {
+   "tag": "v0.5.0",
+   "commit": "bce508063f38ce54d9a08382919f63bc34ea86cb",
+   "rewritten_to": "edf0a4ac71427de6f3d568cbfa37bbc11be82a5f"
+  },
+  {
+   "tag": "v0.6.0",
+   "commit": "fe9180c72a7389376b01e7f877e844bb27203851",
+   "rewritten_to": "0ce2da834ccfc586b6542cfb20d662f158458b53"
+  },
+  {
+   "tag": "v0.6.1",
+   "commit": "41b5c5440e23b603f3b4c3819a8ecd984c500a54",
+   "rewritten_to": "a0a0f30d60bb67b9d8a485388c3862af49a519cf"
+  },
+  {
+   "tag": "v0.6.2",
+   "commit": "138b549b410e0b6457e3d522b001898f037af6f4",
+   "rewritten_to": "7f0e19c5d77de85f02e32aad464c2796a229735b"
+  },
+  {
+   "tag": "v0.7.0",
+   "commit": "4c385b78adc82f8427de200f5ee4811c680582e4",
+   "rewritten_to": "65452475d4c3441a7bea997a3cdc3b9ed195a162"
+  },
+  {
+   "tag": "v0.7.1",
+   "commit": "e89c33bcd2d887cde074be2b52185149661bf08a",
+   "rewritten_to": "5788a9496ed2b579218b5174581051c5dca4f6f9"
+  },
+  {
+   "tag": "v0.8.0",
+   "commit": "296e34be12f962096973bde6ec32fe5395e43cc7",
+   "rewritten_to": "a77aba5c5ad9374d07aa424ca2a8e55a451d8290"
+  },
+  {
+   "tag": "v0.9.0",
+   "commit": "5ae3116aea9e8537e20f23a73be7f612f058ebba",
+   "rewritten_to": "d937d52913253d0698e8db4b2f117649032563de"
+  }
+ ],
+ "citations": [
+  {
+   "cited_as": "0b07b559140e2dd74833f4d35391a5981dd16775",
+   "commit": "0b07b559140e2dd74833f4d35391a5981dd16775",
+   "rewritten_to": "9da48c3645cace742e985edeb8dfd90f454ef2b8",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "0ba223c0c47baf57126ca15b8f90fcfebec342e7",
+   "commit": "0ba223c0c47baf57126ca15b8f90fcfebec342e7",
+   "rewritten_to": "99d27e4a45adfec4415887f301e7f53f0660439c",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "224c2d58c8715722dbc865a324b30db951b8bb57",
+   "commit": "224c2d58c8715722dbc865a324b30db951b8bb57",
+   "rewritten_to": "de037dc8e5ff3edf6bd933a7efe52e9b4d48608b",
+   "in_commit_map": true,
+   "areas": [
+    "test"
+   ],
+   "files": [
+    "test/data/consolidation/baseline_75b154e31.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "29e6bef1119c11467c5fd312692bcaa01038ebd3",
+   "commit": "29e6bef1119c11467c5fd312692bcaa01038ebd3",
+   "rewritten_to": "264f9559e1ca66b01fdae02dbf0201c34e8554b5",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "2d7d1bdb1d447e6a625511eceefdbb74a1369235",
+   "commit": "2d7d1bdb1d447e6a625511eceefdbb74a1369235",
+   "rewritten_to": "cdd0330e8d93ef68e1c22fc923ce1c2054fd2081",
+   "in_commit_map": true,
+   "areas": [
+    "sample manifests"
+   ],
+   "files": [
+    "vaft/data/samples/42962/manifest.yaml"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "3a17d1f6b7a8932a9fd04ce3ab98074d4c7c459e",
+   "commit": "3a17d1f6b7a8932a9fd04ce3ab98074d4c7c459e",
+   "rewritten_to": "26bf9682d5f68ed9eddd0ddcc557045f1b47f009",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "419ed924ae93cc07ebbcfe77563d73dd8b51c0ec",
+   "commit": "419ed924ae93cc07ebbcfe77563d73dd8b51c0ec",
+   "rewritten_to": "65351aef2c4f3f537aba89112256fffde5004f53",
+   "in_commit_map": true,
+   "areas": [
+    "sample manifests"
+   ],
+   "files": [
+    "vaft/data/samples/vest_tier_a/snapshot_manifest.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "4310cec8d14f585c870cc142b26f3d82650f1d68",
+   "commit": "4310cec8d14f585c870cc142b26f3d82650f1d68",
+   "rewritten_to": "28abc584f7dfca0356bef4c8ec78c1bb35776dcf",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "458a42285",
+   "commit": "458a42285772514fc89bd02a18fdb75fb263d949",
+   "rewritten_to": "42de310c73516c23dca38b3b277aea71e8611b2a",
+   "in_commit_map": true,
+   "areas": [
+    "sample manifests"
+   ],
+   "files": [
+    "vaft/data/samples/vest_operational_history/manifest.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "460d5186a5aa5ed62325fbc7371417b6cd0fd9a2",
+   "commit": "460d5186a5aa5ed62325fbc7371417b6cd0fd9a2",
+   "rewritten_to": "e77d4fc75e24219ec37e9402714c0abb9de1c37f",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "4d22d4484",
+   "commit": "4d22d448470c023ff69c8b6efb7ca7868e10fcee",
+   "rewritten_to": "22cffa0bce3d42c8e8b026c8f6c3ab387481884c",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/measurements/2026-11-25.json",
+    "docs/architecture/data_assets/measurements/2026-12-05.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "4f1fc037a466aea00c43474de0088d5041675a22",
+   "commit": "4f1fc037a466aea00c43474de0088d5041675a22",
+   "rewritten_to": "aab89f6f4132d362b7fd630eb1a0c58a0252c838",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "4f7c483",
+   "commit": "4f7c48341a222ca8055a681ccd3667d39a930b13",
+   "rewritten_to": "c19caf2c00cca837b7da76eb4f74bd976a61a483",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/_data/notebook_outputs.yml"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "4f7c48341a222ca8055a681ccd3667d39a930b13",
+   "commit": "4f7c48341a222ca8055a681ccd3667d39a930b13",
+   "rewritten_to": "c19caf2c00cca837b7da76eb4f74bd976a61a483",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/_data/notebook_outputs.yml"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "52576480adc1248d74991ee547a93b02986fc535",
+   "commit": "52576480adc1248d74991ee547a93b02986fc535",
+   "rewritten_to": "07eba00d3964e61b8a8f6f20e41bdde2153a9e0e",
+   "in_commit_map": true,
+   "areas": [
+    "docs",
+    "test"
+   ],
+   "files": [
+    "docs/architecture/consolidation/qualification_report.md",
+    "docs/architecture/consolidation/qualification_results.json",
+    "test/data/consolidation/case_manifest.yaml"
+   ],
+   "file_count": 3
+  },
+  {
+   "cited_as": "548d12d2ea15524c3eaf19b7b9348480f830bb31",
+   "commit": "548d12d2ea15524c3eaf19b7b9348480f830bb31",
+   "rewritten_to": "9bfe9fefec06ce0a6260f4e8c5228658e6c3f4e7",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/measurements/2026-11-25.json",
+    "docs/architecture/data_assets/measurements/2026-12-05.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "5c576f0126cfed74d7fdfc28d7888fad2e969ba3",
+   "commit": "5c576f0126cfed74d7fdfc28d7888fad2e969ba3",
+   "rewritten_to": "d19cabdb322b0bf0458ec4c09b329ced9acf6470",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/assets/animations/manifest.json",
+    "docs/assets/particle-motion/manifest.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "67f8731ef00f8c63e74052409d63fbdf4ae5ee0c",
+   "commit": "67f8731ef00f8c63e74052409d63fbdf4ae5ee0c",
+   "rewritten_to": "83d5818e9de31a95c70dcefa1a0590adffe55ff3",
+   "in_commit_map": true,
+   "areas": [
+    "sample manifests"
+   ],
+   "files": [
+    "vaft/data/samples/39915/mhd_stability/manifest.yaml"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "73a04b1a823b14959ef8a2427903f8fba1c73851",
+   "commit": "73a04b1a823b14959ef8a2427903f8fba1c73851",
+   "rewritten_to": "3c7d751e5aa3b8df014e84ede229f29127508067",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "75b154e31",
+   "commit": "75b154e318e81e831afe74c4d4e1084b52f16acc",
+   "rewritten_to": "aa88860abc106e9541a5590f56f715b05d72ded7",
+   "in_commit_map": true,
+   "areas": [
+    "test"
+   ],
+   "files": [
+    "test/data/consolidation/baseline_75b154e31.json",
+    "test/data/consolidation/case_manifest.yaml"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "75b154e318e81e831afe74c4d4e1084b52f16acc",
+   "commit": "75b154e318e81e831afe74c4d4e1084b52f16acc",
+   "rewritten_to": "aa88860abc106e9541a5590f56f715b05d72ded7",
+   "in_commit_map": true,
+   "areas": [
+    "docs",
+    "test"
+   ],
+   "files": [
+    "docs/architecture/consolidation/qualification_report.md",
+    "docs/architecture/consolidation/qualification_results.json",
+    "test/data/consolidation/case_manifest.yaml",
+    "test/data/legacy_magnetics/pre_2158_outputs.json"
+   ],
+   "file_count": 4
+  },
+  {
+   "cited_as": "7b1fcf1922ea4522d3336ec08f34fc7538b1bcbe",
+   "commit": "7b1fcf1922ea4522d3336ec08f34fc7538b1bcbe",
+   "rewritten_to": "18d28c4567470eee030b3895ef4cb3dc8edbc654",
+   "in_commit_map": true,
+   "areas": [
+    "test"
+   ],
+   "files": [
+    "test/data/consolidation/case_manifest.yaml"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "7d9ae0bd743580d75d94476f1fe0c837ae0588bb",
+   "commit": "7d9ae0bd743580d75d94476f1fe0c837ae0588bb",
+   "rewritten_to": "8d1b91f166c92126dcd4fe9aeca209edfd6198ca",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "80b4b6292a12386038430013fb06ee5bb7946359",
+   "commit": "80b4b6292a12386038430013fb06ee5bb7946359",
+   "rewritten_to": "651d254f8666d4217ef41a887a8e4620c4360487",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "819ad0686d40b93ba435dd785fc88da23cfa5b42",
+   "commit": "819ad0686d40b93ba435dd785fc88da23cfa5b42",
+   "rewritten_to": "eb2fce0aea225bc9a1724aeedd0b950b9cca38cb",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "8f0f404005ad0a50e9a88e3e85ade68b54624450",
+   "commit": "8f0f404005ad0a50e9a88e3e85ade68b54624450",
+   "rewritten_to": "ab2a8e3a8f791c56c2947d19e3038354a2a8e283",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "95c10bf6c4630560a2e0774624c40d10683664d2",
+   "commit": "95c10bf6c4630560a2e0774624c40d10683664d2",
+   "rewritten_to": "bb9336dc554a7b015f8162742a3c701fefe98d8b",
+   "in_commit_map": true,
+   "areas": [
+    "test"
+   ],
+   "files": [
+    "test/test_gui_deploy_script.py"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "9744dbd73eebc1ca3a03857f19e35360c4052488",
+   "commit": "9744dbd73eebc1ca3a03857f19e35360c4052488",
+   "rewritten_to": "e3cf0eb9f452d01f2d44c3f37ceb0b82a76a8007",
+   "in_commit_map": true,
+   "areas": [
+    "workflow"
+   ],
+   "files": [
+    "workflow/gyrokinetic/README.md",
+    "workflow/gyrokinetic/reference_validation.json",
+    "workflow/ml_research/gpu_qualification.json"
+   ],
+   "file_count": 3
+  },
+  {
+   "cited_as": "a1d63741bc686026093b51aaf433a965b53fe24d",
+   "commit": "a1d63741bc686026093b51aaf433a965b53fe24d",
+   "rewritten_to": "f86e12115e98d1bb2c266004eb14ed32cc0a1cd6",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "a3caa3c3712f97760661d76aafe72a6ae712b4f3",
+   "commit": "a3caa3c3712f97760661d76aafe72a6ae712b4f3",
+   "rewritten_to": "8cf40e5042e3d7bba666f16615a3bdd460fd7f5c",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "b1d1c3feac7382f50edc0fb4a564e0690fea7fbb",
+   "commit": "b1d1c3feac7382f50edc0fb4a564e0690fea7fbb",
+   "rewritten_to": "a6ba895970b7b4824837d189a392249eb204bbc9",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "b618ab9cfc449cbe2d8faa8bde55310d35decbbc",
+   "commit": "b618ab9cfc449cbe2d8faa8bde55310d35decbbc",
+   "rewritten_to": "caa26740a2aa4eb2ef9573918ca0c27474f2b240",
+   "in_commit_map": true,
+   "areas": [
+    "sample manifests"
+   ],
+   "files": [
+    "vaft/data/samples/41524/manifest.yaml",
+    "vaft/data/samples/41672/manifest.yaml",
+    "vaft/data/samples/42962/manifest.yaml"
+   ],
+   "file_count": 3
+  },
+  {
+   "cited_as": "bd7cc70735bc8dbccbb5934891a272ec0a55197a",
+   "commit": "bd7cc70735bc8dbccbb5934891a272ec0a55197a",
+   "rewritten_to": "26b1040df689fc31acf3d8935f42301d1957fa0a",
+   "in_commit_map": true,
+   "areas": [
+    "sample manifests",
+    "vaft"
+   ],
+   "files": [
+    "vaft/data/confinement/manifest.json",
+    "vaft/data/samples/vest_tier_a/confinement/MANIFEST.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "be3be688b",
+   "commit": "be3be688b092e42d76f221906c52601554a2d79c",
+   "rewritten_to": "f4f0aabab15fd704edc8f67fa3ad925f3a2113a9",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/measurements/2026-11-25.json",
+    "docs/architecture/data_assets/measurements/2026-12-05.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "be3be688b092e42d76f221906c52601554a2d79c",
+   "commit": "be3be688b092e42d76f221906c52601554a2d79c",
+   "rewritten_to": "f4f0aabab15fd704edc8f67fa3ad925f3a2113a9",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "c0b9091b3184b1d9d1fb55a690c4589e2685ddd8",
+   "commit": "c0b9091b3184b1d9d1fb55a690c4589e2685ddd8",
+   "rewritten_to": "4e9786f385e5537c50105561a08d873ff5ae670b",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "cf150d1b62276886c83ec933555d6f0685f36fd7",
+   "commit": "cf150d1b62276886c83ec933555d6f0685f36fd7",
+   "rewritten_to": "e312fe0d214f78ffd9d459dfa2688e1030b3e57a",
+   "in_commit_map": true,
+   "areas": [
+    "sample manifests"
+   ],
+   "files": [
+    "vaft/data/samples/vest_tier_a/snapshot_manifest.json",
+    "vaft/data/samples/vest_tier_a/v1/MANIFEST.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "e14e7058cf584f09e16e8977a3c29206d59395a5",
+   "commit": "e14e7058cf584f09e16e8977a3c29206d59395a5",
+   "rewritten_to": "28c09f004b70365b85271034dc0f052de400985a",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "e2f73cea8",
+   "commit": "e2f73cea8ac9a64d5a5ae6e010efea39df340cd0",
+   "rewritten_to": "208a925dac3192804776693a83bc9ed59b185773",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/measurements/2026-11-25.json",
+    "docs/architecture/data_assets/measurements/2026-12-05.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "e4b824aabbfbd717f9ae4a9a1dba611b05535b8e",
+   "commit": "e4b824aabbfbd717f9ae4a9a1dba611b05535b8e",
+   "rewritten_to": "fb319c502576555d05a877d324e274d92b865851",
+   "in_commit_map": true,
+   "areas": [
+    "vaft"
+   ],
+   "files": [
+    "vaft/data/efit/iteration_history/39915_nxiter1.json",
+    "vaft/data/efit/iteration_history/39915_nxiter3.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "ec60f73039eaf2312ce905c7acf8bb79ec11f4e4",
+   "commit": "ec60f73039eaf2312ce905c7acf8bb79ec11f4e4",
+   "rewritten_to": "4a2699f3d3625f8e81fb0d5faa7678da08cae8d5",
+   "in_commit_map": true,
+   "areas": [
+    "workflow"
+   ],
+   "files": [
+    "workflow/kinetic_state/archive_data/vest_39915_316ms.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "commit": "f3f5ccc83abd78066b57b328e1c73e6f1c3fef25",
+   "rewritten_to": "3ce98952bcb607e1e9933701fb4182781e39ff5e",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/legacy_registry.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "f6be2cf20d1c360c8bcfaefd635bdf627325f41b",
+   "commit": "f6be2cf20d1c360c8bcfaefd635bdf627325f41b",
+   "rewritten_to": "017f7b07b5a4bb92da14f494023c55a7f138e2b1",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/_data/notebook_outputs.yml"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "f6e685ca852bc856b4d10a554e2b70a3e70d44e1",
+   "commit": "f6e685ca852bc856b4d10a554e2b70a3e70d44e1",
+   "rewritten_to": "60cec597541b6f82e1f77e020d27a92cb7a2f571",
+   "in_commit_map": true,
+   "areas": [
+    "docs",
+    "sample manifests",
+    "test"
+   ],
+   "files": [
+    "docs/architecture/data_assets/inventory.yaml",
+    "test/data/consolidation/case_manifest.yaml",
+    "vaft/data/samples/42962/manifest.yaml"
+   ],
+   "file_count": 3
+  },
+  {
+   "cited_as": "f7472664d087316c1927a5a250735f48e4e3a89f",
+   "commit": "f7472664d087316c1927a5a250735f48e4e3a89f",
+   "rewritten_to": "9a6943b614b255f308dd5f76aa121b5ce4c5e18d",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/consolidation/qualification_report.md",
+    "docs/architecture/consolidation/qualification_results.json"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "f878d31aec11f60ec3be58e2a99ef81aade63b30",
+   "commit": "f878d31aec11f60ec3be58e2a99ef81aade63b30",
+   "rewritten_to": "daace7106623bb3734b389fa508ac04191b24a53",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/measurements/2026-11-25.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "fc294b61bdb9e0d722f7eb1ea7c962ddda532959",
+   "commit": "fc294b61bdb9e0d722f7eb1ea7c962ddda532959",
+   "rewritten_to": "a6aa4723d905292f43ce14cf98ee32ff55d183fb",
+   "in_commit_map": true,
+   "areas": [
+    "README.ko.md",
+    "README.md"
+   ],
+   "files": [
+    "README.ko.md",
+    "README.md"
+   ],
+   "file_count": 2
+  },
+  {
+   "cited_as": "fce00edee4fa27e31e6d1d9b57bc58a8e2fbc4b4",
+   "commit": "fce00edee4fa27e31e6d1d9b57bc58a8e2fbc4b4",
+   "rewritten_to": "5568279cd62726115563d5bbb0a67e43d717ad74",
+   "in_commit_map": true,
+   "areas": [
+    "docs"
+   ],
+   "files": [
+    "docs/architecture/data_assets/measurements/2026-12-05.json"
+   ],
+   "file_count": 1
+  },
+  {
+   "cited_as": "fe57d39e766774461a3e876afccb60e499b4a8d2",
+   "commit": "fe57d39e766774461a3e876afccb60e499b4a8d2",
+   "rewritten_to": "a012cbb5222883cc68c18850ea0f2eb8dedad265",
+   "in_commit_map": true,
+   "areas": [
+    "notebooks"
+   ],
+   "files": [
+    "notebooks/data/pipeline_improvement_public_vs_main/snapshot_manifest.json"
+   ],
+   "file_count": 1
+  }
+ ]
+}
