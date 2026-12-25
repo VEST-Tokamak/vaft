@@ -10,7 +10,7 @@ the second needs the CHEASE binary, so its output is kept as a fixture and the
 notebook runs offline. This script is the only way that fixture is made.
 
 What is stored beside the g-file is enough to check it later: the Solov'ev
-parameters (so the notebook and ``test/test_island_chease_fixture.py`` rebuild
+parameters (so the notebook and ``test/domains/workflow/island_sxr/test_island_chease_fixture.py`` rebuild
 the same input), the CHEASE configuration, the binary's hash and source
 revision, and the VAFT commit.
 

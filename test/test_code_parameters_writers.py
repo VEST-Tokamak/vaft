@@ -118,7 +118,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
          "a/k-file cache fixture: criterion #1 is restated beside EFIT's a-file "
          "verdict, and whether the vessel term applies is the k-file's IVESEL (#918)"),
     ),
-    "test/test_efit_profile_model_study.py": (
+    "test/domains/workflow/efit_profile_models/test_efit_profile_model_study.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "k-file namelist fixture: the study's run identity reads TABLE_DIR from "
          "the local constraints product"),
@@ -126,11 +126,11 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
     "test/domains/data/test_eqdsk_derived_quantities.py": (
         ("equilibrium.code.parameters.time_slice.", "read", "a-file cache fixture"),
     ),
-    "test/test_equilibrium_regime.py": (
+    "test/domains/validation/test_equilibrium_regime.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "a-file cache fixture: the topology cases need a `limloc` to classify"),
     ),
-    "test/test_equilibrium_cohorts.py": (
+    "test/domains/validation/test_equilibrium_cohorts.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "a-file cache fixture: the cohort cut on topology needs a `limloc`, so the "
          "join's fixtures write one the same way the regime tests do (#76)"),

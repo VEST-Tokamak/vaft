@@ -24,8 +24,8 @@ limitations:
 - in a partial clone, absent blobs are counted as missing, not measured (lazy fetch is disabled)
 excluded_audit_paths:
 - workflow/data_asset_audit/**
-- test/test_data_asset_audit.py
-- test/test_legacy_registry.py
+- test/domains/workflow/data_asset_audit/test_data_asset_audit.py
+- test/domains/workflow/data_asset_audit/test_legacy_registry.py
 - docs/architecture/data_assets/**
 totals:
   files: 3690
@@ -252,31 +252,35 @@ groups:
     - test/domains/process/test_transients.py
     - test/domains/process/test_virial_efit_port.py
     - test/domains/validation/magnetics/test_magnetics_array_review.py
+    - test/domains/validation/magnetics/test_magnetics_signal_quality.py
+    - test/domains/validation/test_efit_channel_policy.py
+    - test/domains/validation/test_equilibrium_quality.py
+    - test/domains/validation/test_equilibrium_regime.py
+    - test/domains/validation/test_equilibrium_validation.py
+    - test/domains/validation/test_flux_loop_assessment.py
+    - test/domains/validation/test_vacuum_benchmark_negative_controls.py
+    - test/domains/validation/test_vacuum_mapping_check.py
+    - test/domains/validation/test_validation_credibility.py
+    - test/domains/validation/test_wall_reduction_packaged.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_no_manual_blacklist.py
+    - test/domains/workflow/efit_temporal/test_efit_temporal_harness.py
+    - test/domains/workflow/operational_space_atlas/test_operational_space_atlas_base.py
     - test/test_canonical_rho_tor.py
     - test/test_database_summary_from_ods.py
     - test/test_diamagnetic_flux_sign.py
     - test/test_docs_snippets.py
     - test/test_docs_snippets_run.py
     - test/test_edge_q_estimate.py
-    - test/test_efit_channel_policy.py
     - test/test_efit_fit_quality.py
-    - test/test_efit_temporal_harness.py
     - test/test_equilibrium_derived_profiles.py
     - test/test_equilibrium_field_2d.py
-    - test/test_equilibrium_quality.py
-    - test/test_equilibrium_regime.py
-    - test/test_equilibrium_validation.py
     - test/test_flux_exponent_ladder.py
-    - test/test_flux_loop_assessment.py
     - test/test_genray_adapter.py
     - test/test_inboard_limited_integration.py
     - test/test_load_sample.py
-    - test/test_magnetics_signal_quality.py
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
-    - test/test_no_manual_blacklist.py
     - test/test_notebook_reliability.py
-    - test/test_operational_space_atlas_base.py
     - test/test_packaging_issue45.py
     - test/test_parametric_equilibrium.py
     - test/test_plot_recipe_reads.py
@@ -291,13 +295,9 @@ groups:
     - test/test_tutorial_session_05.py
     - test/test_unified_diagnostics_fixture.py
     - test/test_vacuum_benchmark.py
-    - test/test_vacuum_benchmark_negative_controls.py
-    - test/test_vacuum_mapping_check.py
-    - test/test_validation_credibility.py
     - test/test_validation_plots.py
     - test/test_verify_dist.py
     - test/test_virial_mu_i_convention.py
-    - test/test_wall_reduction_packaged.py
     - tutorial/01_getting_started_with_vaft.ipynb
     - tutorial/02_startup_scenario_and_vacuum_fields.ipynb
     - tutorial/03_equilibrium_and_kinetic_profiles.ipynb
@@ -385,16 +385,16 @@ groups:
     - test/domains/omas/test_eddy_vacuum_validation.py
     - test/domains/omas/test_quality_gate.py
     - test/domains/omas/vest_upstream/test_impa_stage.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_dump_all_shots.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_impa_selection.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_pipeline1_paths.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_raw_dump_preflight.py
     - test/test_diamagnetic_flux_sign.py
-    - test/test_dump_all_shots.py
     - test/test_fast_objective.py
     - test/test_filedb.py
-    - test/test_impa_selection.py
     - test/test_load_sample.py
     - test/test_nbi_machine_mapping.py
     - test/test_nbi_registered_plots.py
-    - test/test_pipeline1_paths.py
-    - test/test_raw_dump_preflight.py
     - test/test_vest_upstream.py
     - vaft/cli/raw_legacy_import.py
     - vaft/cli/raw_redump.py
@@ -553,13 +553,13 @@ groups:
     - notebooks/verification_and_validation.ipynb
     - notebooks/vest_ordering_and_model_applicability.ipynb
     - test/domains/data/test_sample_collections.py
+    - test/domains/validation/test_validation_kinetic_population.py
+    - test/domains/workflow/kinetic_state/test_verification_snapshot_capture.py
     - test/test_confinement_power_balance.py
     - test/test_notebook_reliability.py
     - test/test_public_confinement.py
     - test/test_transport_state.py
     - test/test_tutorial_session_06.py
-    - test/test_validation_kinetic_population.py
-    - test/test_verification_snapshot_capture.py
     - tutorial/06_operational_space_and_data_driven_analysis.ipynb
     - tutorial/presentations/06_operational_space_and_data_driven_analysis.qmd
     - workflow/kinetic_state/staged_inference_filedb.py
@@ -682,12 +682,12 @@ groups:
     - test/domains/process/test_process_species.py
     - test/domains/process/test_profile_fit_report.py
     - test/domains/process/test_transport_projection.py
-    - test/test_adapter_ordering_provenance.py
+    - test/domains/validation/test_adapter_ordering_provenance.py
+    - test/domains/validation/test_neoclassical_comparison.py
     - test/test_canonical_rho_tor.py
     - test/test_equilibrium_derived_profiles.py
     - test/test_kinetic_chain_data.py
     - test/test_load_sample.py
-    - test/test_neoclassical_comparison.py
     - test/test_notebook_reliability.py
     - test/test_packaging_issue45.py
     - test/test_psi_weber_convention.py
@@ -751,10 +751,10 @@ groups:
     - test/domains/code/efit/test_efit_packaged_table.py
     - test/domains/code/efit/test_efit_tables.py
     - test/domains/code/efit/test_efund_adapter.py
+    - test/domains/workflow/data_asset_audit/test_footprint_guard.py
+    - test/domains/workflow/efit_numerics/test_efit_domain_grid.py
+    - test/domains/workflow/efit_tables/test_efit_tables_workflow.py
     - test/lfs_assets.py
-    - test/test_efit_domain_grid.py
-    - test/test_efit_tables_workflow.py
-    - test/test_footprint_guard.py
     - test/verify_dist.py
     - vaft/code/efit/efund.py
     - vaft/code/efit/tables.py
@@ -953,29 +953,29 @@ groups:
     - test/domains/process/test_soft_x_rays_synthetic.py
     - test/domains/process/test_solovev_lab.py
     - test/domains/process/test_synthetic_kinetic_profiles.py
-    - test/test_adapter_ordering_provenance.py
+    - test/domains/validation/test_adapter_ordering_provenance.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_efit_code_parameters.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_efit_workflow_manifest.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_generate_chease_ods.py
+    - test/domains/workflow/automatic_pipeline_1_routine_data_processing/test_pipeline1_workflow.py
+    - test/domains/workflow/efit_diamagnetic_weight/test_efit_diamagnetic_weight.py
+    - test/domains/workflow/efit_numerics/test_efit_convergence_study.py
+    - test/domains/workflow/efit_temporal/test_efit_temporal_harness.py
+    - test/domains/workflow/stability_atlas/test_stability_atlas_controls.py
     - test/test_canonical_rho_tor.py
     - test/test_code_parameters_contract.py
     - test/test_data_code_namespace.py
     - test/test_discharge_sign_contract.py
-    - test/test_efit_code_parameters.py
-    - test/test_efit_convergence_study.py
-    - test/test_efit_diamagnetic_weight.py
-    - test/test_efit_temporal_harness.py
-    - test/test_efit_workflow_manifest.py
     - test/test_filedb.py
-    - test/test_generate_chease_ods.py
     - test/test_kinetic_chain_data.py
     - test/test_mcp_phase2.py
     - test/test_parametric_equilibrium.py
-    - test/test_pipeline1_workflow.py
     - test/test_psi_weber_convention.py
     - test/test_public_equilibria.py
     - test/test_scientific_compatibility.py
     - test/test_scientific_provenance.py
     - test/test_separatrix_balance_imas.py
     - test/test_shafranov_integral.py
-    - test/test_stability_atlas_controls.py
     - test/test_tokamaker_closure.py
     - test/test_tokamaker_runner.py
     - test/test_tutorial05_mhd_sample.py
@@ -1121,9 +1121,9 @@ groups:
     - test/data/consolidation/case_manifest.yaml
     - test/domains/data/test_legacy_release.py
     - test/domains/plot/test_plot_machine_overview.py
+    - test/domains/workflow/automatic_pipeline_2_corrective_data_update/test_external_diagnostic_inventory.py
+    - test/domains/workflow/data_asset_audit/test_footprint_guard.py
     - test/test_digitizer_hdf5.py
-    - test/test_external_diagnostic_inventory.py
-    - test/test_footprint_guard.py
     - test/test_interferometer_mapping.py
     - test/test_mirnov_pipeline.py
     - test/test_packaging_issue45.py
@@ -1585,7 +1585,9 @@ samples:
     - test/domains/plot/test_uncertainty_and_validity.py
     - test/domains/plot/test_vacuum_benchmark_plots.py
     - test/domains/process/test_transients.py
-    - test/test_consolidation_baseline_capture.py
+    - test/domains/validation/test_vacuum_benchmark_negative_controls.py
+    - test/domains/validation/test_vacuum_mapping_check.py
+    - test/domains/workflow/architecture_audit/test_consolidation_baseline_capture.py
     - test/test_edge_q_estimate.py
     - test/test_equilibrium_field_2d.py
     - test/test_load_sample.py
@@ -1599,8 +1601,6 @@ samples:
     - test/test_public_equilibria.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_tutorial_session_05.py
-    - test/test_vacuum_benchmark_negative_controls.py
-    - test/test_vacuum_mapping_check.py
     - test/test_verify_dist.py
     - test/verify_dist.py
     - tutorial/05_mhd_stability_and_perturbed_equilibria.ipynb
@@ -1768,8 +1768,8 @@ samples:
     - test/domains/plot/test_layout_contract.py
     - test/domains/plot/test_plot_discovery.py
     - test/domains/plot/test_psi_display_convention.py
+    - test/domains/workflow/operational_space_atlas/test_operational_space_atlas_base.py
     - test/test_load_sample.py
-    - test/test_operational_space_atlas_base.py
     - test/test_packaging_issue45.py
     - test/test_vacuum_benchmark.py
     - test/verify_dist.py
@@ -1863,9 +1863,9 @@ samples:
     - test/domains/omas/test_eddy_vacuum_validation.py
     - test/domains/omas/test_wall_mode_basis_ods.py
     - test/domains/plot/test_layout_contract.py
+    - test/domains/validation/test_wall_reduction_packaged.py
     - test/test_flux_exponent_ladder.py
     - test/test_packaging_issue45.py
-    - test/test_wall_reduction_packaged.py
     - test/verify_dist.py
     - vaft/validation/studies/nice_issue_666/synthetic_equilibria/plot_overviews.py
     - workflow/efit_reference_set/build_reference_set.py
@@ -2326,7 +2326,9 @@ samples:
     - test/domains/plot/test_uncertainty_and_validity.py
     - test/domains/plot/test_vacuum_benchmark_plots.py
     - test/domains/process/test_transients.py
-    - test/test_consolidation_baseline_capture.py
+    - test/domains/validation/test_vacuum_benchmark_negative_controls.py
+    - test/domains/validation/test_vacuum_mapping_check.py
+    - test/domains/workflow/architecture_audit/test_consolidation_baseline_capture.py
     - test/test_edge_q_estimate.py
     - test/test_equilibrium_field_2d.py
     - test/test_load_sample.py
@@ -2340,8 +2342,6 @@ samples:
     - test/test_public_equilibria.py
     - test/test_tutorial05_mhd_sample.py
     - test/test_tutorial_session_05.py
-    - test/test_vacuum_benchmark_negative_controls.py
-    - test/test_vacuum_mapping_check.py
     - test/test_verify_dist.py
     - test/verify_dist.py
     - tutorial/05_mhd_stability_and_perturbed_equilibria.ipynb
@@ -2444,7 +2444,11 @@ data_dependent_skips:
     skip_sites: 1
   - path: test/domains/plot/test_plot_declared_bridge.py
     skip_sites: 1
-  - path: test/test_adapter_ordering_provenance.py
+  - path: test/domains/validation/test_adapter_ordering_provenance.py
+    skip_sites: 1
+  - path: test/domains/validation/test_validation_credibility.py
+    skip_sites: 1
+  - path: test/domains/workflow/kinetic_state/test_ti_inferred_archive.py
     skip_sites: 1
   - path: test/test_camera_fluctuation_real.py
     skip_sites: 1
@@ -2460,17 +2464,13 @@ data_dependent_skips:
     skip_sites: 2
   - path: test/test_tglf_surrogate.py
     skip_sites: 1
-  - path: test/test_ti_inferred_archive.py
-    skip_sites: 1
   - path: test/test_tutorial05_mhd_sample.py
-    skip_sites: 1
-  - path: test/test_validation_credibility.py
     skip_sites: 1
   lfs_pointer_skip_users:
   - test/domains/code/efit/test_efit_packaged_table.py
   - test/domains/code/efit/test_efit_tables.py
   - test/domains/code/efit/test_efund_adapter.py
-  - test/test_efit_tables_workflow.py
+  - test/domains/workflow/efit_tables/test_efit_tables_workflow.py
 unassigned_large_files:
 - path: workflow/automatic_pipeline_3_data_summary/stability_limit.png
   bytes: 1136365

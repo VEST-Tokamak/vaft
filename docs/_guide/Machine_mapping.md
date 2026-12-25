@@ -295,7 +295,7 @@ spike yields no light window rather than one built from lesser bursts.
 The rules were tuned on a scan of the raw database, and that scan is reproducible:
 `workflow/plasma_onset/scan_corpus.py --shots 39900-41700` runs the raw-side detector over every shot in the
 range and writes `test/data/onset_corpus.json` (one row per shot: the verdict, both detectors' windows, why a
-shot could not be judged), which `test/test_onset_corpus.py` holds to the current policy and to the packaged
+shot could not be judged), which `test/domains/workflow/plasma_onset/test_onset_corpus.py` holds to the current policy and to the packaged
 products; `--npz-dir` also writes the per-shot records `review_onset.py` draws from. A retuned rule means a
 re-scan, not an edit of the quoted numbers.
 

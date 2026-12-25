@@ -92,8 +92,8 @@ SCHEMA_VERSION = 2
 #: The audit's own code, test and outputs: excluded from counts and consumers.
 AUDIT_PATHS = (
     "workflow/data_asset_audit/**",
-    "test/test_data_asset_audit.py",
-    "test/test_legacy_registry.py",
+    "test/domains/workflow/data_asset_audit/test_data_asset_audit.py",
+    "test/domains/workflow/data_asset_audit/test_legacy_registry.py",
     "docs/architecture/data_assets/**",
 )
 
@@ -104,8 +104,8 @@ CONSUMER_EXCLUDES = (
     "docs/assets",
     "docs/architecture/data_assets",
     "workflow/data_asset_audit",
-    "test/test_data_asset_audit.py",
-    "test/test_legacy_registry.py",
+    "test/domains/workflow/data_asset_audit/test_data_asset_audit.py",
+    "test/domains/workflow/data_asset_audit/test_legacy_registry.py",
 )
 
 #: A tree file at least this large that no group claims is listed as unassigned.

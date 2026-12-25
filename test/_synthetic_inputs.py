@@ -192,7 +192,7 @@ def make_pf_plasma(_sample: ODS) -> ODS:
 # ---------------------------------------------------------------------------
 # core_profiles on the sample equilibrium -- shape after the packaged 48224 kinetic
 # sample (vaft/data/kineticEfit/ods_48224_300ms.json, used by
-# test/test_neoclassical_comparison.py); leaves are synthetic parabolas on the
+# test/domains/validation/test_neoclassical_comparison.py); leaves are synthetic parabolas on the
 # equilibrium's own rho_tor_norm grid, at the equilibrium slice time.
 # ---------------------------------------------------------------------------
 def _with_core_profiles(sample: ODS, *, zeff: bool) -> ODS:
