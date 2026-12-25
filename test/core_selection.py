@@ -488,6 +488,7 @@ CORE_MODULES: tuple[str, ...] = (
     "packages/plot/test_plot_facade_generation.py",
     # The gate's own contract.
     "architecture/ci/test_core_selection.py",
+    "architecture/ci/test_test_layout.py",
 )
 
 

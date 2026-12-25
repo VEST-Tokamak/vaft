@@ -615,9 +615,27 @@ When adding a test, decide on scope, intent and cost separately:
   wall-clock budget is `perf`; a cheap regression check still stays out of
   `core`, because intent, not cost, decides that.
 
+### Where a test goes
+
+No test module sits directly under `test/`. Choose the folder by what the test
+checks:
+
+| It checks | Put it in |
+| --- | --- |
+| one package `vaft/<name>/` | `test/packages/<name>/` |
+| one workflow `workflow/<name>/` | `test/workflow/<name>/` |
+| files in `docs/`, `notebooks/`, `tutorials/` or `install/` | the folder of that name under `test/` |
+| a result that several packages produce together | `test/integration/` |
+| a rule for the whole repository: API boundaries, CI, packaging | `test/architecture/` |
+| the data-model contracts | `test/contracts/` |
+
+File names must be unique across all of `test/`. Data stays in `test/data/`, and
+helpers that several folders share stay directly under `test/`.
+`test/architecture/ci/test_test_layout.py` enforces the folders.
+
 ### Writing a focused test
 
-Choose a directory by the code or scientific domain it covers. Group related
+Choose the folder with the table above. Group related
 behaviours in a cohesive file. Decide intent, required resources and cost
 separately using the markers above.
 
