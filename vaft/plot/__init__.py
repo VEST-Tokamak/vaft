@@ -220,6 +220,7 @@ from .models import (
     TextSection,
     TextSummary,
     ViewModel,
+    WavePowerBudget,
 )
 from .composition import AxisLink, FigureCell, FigureComposition
 from .figure_options import FigureOptions
@@ -463,6 +464,14 @@ from .renderers.spectra import (
     mirnov_spectrum,
     soft_x_rays_spectrum,
 )
+from .renderers.waves import (
+    waves_geometry3d,
+    waves_geometry_poloidal,
+    waves_geometry_topview,
+    waves_overview_power_budget,
+    waves_profile_electron_absorption,
+    waves_profile_wavevector,
+)
 from .renderers.spectrograms import (
     camera_visible_spectrogram,
     interferometer_spectrogram,
@@ -540,6 +549,7 @@ _SUPPORT_EXPORTS = (
     "TextSection",
     "TextSummary",
     "ViewModel",
+    "WavePowerBudget",
     "available_plots",
     "canonical_names",
     "dd",
