@@ -255,13 +255,18 @@ def finalize(
     show: bool = False,
     tight_layout: bool = True,
     pad: float | None = None,
+    gap: float | None = None,
 ) -> tuple[Figure, Any]:
     """Apply the shared closing steps and honor the ``show`` contract.
 
     ``tight_layout`` is for a figure the renderer created; a caller-supplied
     ``ax=`` belongs to the caller's figure, whose layout is theirs, so renderers pass ``tight_layout=ax is None``.  ``pad`` is
-    the layout padding in font units when a presentation format sets one
-    (:mod:`vaft.plot.presentation`); ``None`` keeps Matplotlib's default.
+    the padding at the canvas edge in font units when a presentation format
+    sets one (:mod:`vaft.plot.presentation`); ``None`` keeps Matplotlib's
+    default.  ``gap`` is the space between neighbouring panels, in the same
+    units.  Without it Matplotlib uses ``pad`` there too, and a format's
+    small edge padding then leaves one panel's y label touching the panel
+    beside it (#2671).
     """
     if tight_layout:
         placed = _place_suptitle(figure, pad)
@@ -270,10 +275,11 @@ def finalize(
         with warnings.catch_warnings():
             warnings.filterwarnings("ignore", message=".*[Tt]ight layout.*")
             try:
+                spacing = {} if gap is None else {"w_pad": gap, "h_pad": gap}
                 if pad is None:
-                    figure.tight_layout()
+                    figure.tight_layout(**spacing)
                 else:
-                    figure.tight_layout(pad=pad)
+                    figure.tight_layout(pad=pad, **spacing)
             except Exception:  # pragma: no cover - layout engines can refuse
                 pass
         if placed:
