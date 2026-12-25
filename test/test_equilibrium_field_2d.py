@@ -116,16 +116,29 @@ def test_the_callers_ods_is_never_written(sample, entries):
 
 def test_pressure_is_mapped_on_the_slices_own_psi_grid(entries, sample):
     """The DD gives no 2-D pressure leaf, so it is mapped where it is drawn."""
-    drawn = _map(entries, field="pressure").values
+    from vaft.process.equilibrium import plasma_cell_weights
+
     ts = sample[f"equilibrium.time_slice.{SLICE}"]
-    psi_2d = np.asarray(ts["profiles_2d.0.psi"]).T
+    r = np.asarray(ts["profiles_2d.0.grid.dim1"])
+    z = np.asarray(ts["profiles_2d.0.grid.dim2"])
+    psi_2d = np.asarray(ts["profiles_2d.0.psi"])
     psi_1d = np.asarray(ts["profiles_1d.psi"])
     pressure = np.asarray(ts["profiles_1d.pressure"])
     axis = float(ts["global_quantities.psi_axis"])
     edge = float(ts["global_quantities.psi_boundary"])
     psi_norm = (psi_2d - axis) / (edge - axis)
-    expected = np.where(psi_norm <= 1.0, np.interp(psi_norm, (psi_1d - axis) / (edge - axis), pressure), np.nan)
-    np.testing.assert_allclose(drawn, expected, equal_nan=True)
+    plasma = plasma_cell_weights(
+        r, z, psi_norm, ts["boundary.outline.r"], ts["boundary.outline.z"]
+    ) >= 0.5
+    assert np.any((psi_norm <= 1.0) & ~plasma)  # Flux alone admits exterior cells near the coils.
+    mapped = np.interp(psi_norm, (psi_1d - axis) / (edge - axis), pressure)
+    expected = np.where(plasma, mapped, np.nan)
+
+    # The slice stores (R, Z), while the map displays (Z, R).
+    drawn = _map(entries, field="pressure").values
+    assert np.isfinite(drawn[plasma.T]).any()
+    np.testing.assert_array_equal(np.isfinite(drawn), plasma.T)
+    np.testing.assert_allclose(drawn, expected.T, equal_nan=True)
     assert "pressure" not in sample[f"equilibrium.time_slice.{SLICE}.profiles_2d.0"]
     with pytest.raises(ValueError, match="needs profiles_1d.pressure"):
         bare = copy.deepcopy(sample)
