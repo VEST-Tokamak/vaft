@@ -19,7 +19,7 @@ from vaft.diagram._op_space import get_projection, list_projections
 from vaft.omas import (EQUILIBRIUM_STATE_UNITS, POLOIDAL_FIELD_COLUMNS, equilibrium_state_rows, equilibrium_state_table,
                        usable_rows)
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 NOTEBOOKS = ROOT / "notebooks"
 NEW_NOTEBOOK = NOTEBOOKS / "multi_machine_operation_space_database.ipynb"
 

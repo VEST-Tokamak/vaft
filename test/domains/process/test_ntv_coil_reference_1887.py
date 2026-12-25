@@ -28,7 +28,7 @@ from vaft.process.ntv_coil_response import (
     two_group_phase_extrema,
 )
 
-DATA = json.loads((Path(__file__).parent / "data" / "gpec" / "ntv_diiid_like_1887" / "scan.json").read_text())
+DATA = json.loads((Path(__file__).parents[2] / "data" / "gpec" / "ntv_diiid_like_1887" / "scan.json").read_text())
 SAMPLES = {row["sample_id"]: row for row in DATA["samples"]}
 VALIDATION = ("held0", "held1", "held2", "held3", "ref", "ref_x2", "ref_rot1.2")
 ATOL, RTOL = 1e-3, 0.02  # N m, and 2 %
@@ -118,7 +118,7 @@ def test_a_failed_direct_run_is_a_failed_row_not_a_zero():
 def _driver():
     import importlib.util
 
-    path = Path(__file__).resolve().parents[1] / "workflow" / "gpec_ntv_coil_scan" / "scan_ntv_coil_torque.py"
+    path = Path(__file__).resolve().parents[3] / "workflow" / "gpec_ntv_coil_scan" / "scan_ntv_coil_torque.py"
     spec = importlib.util.spec_from_file_location("scan_ntv_coil_torque", path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -127,7 +127,7 @@ def _driver():
 
 def test_the_driver_confirms_only_a_qualified_q(tmp_path):
     driver = _driver()
-    source = Path(__file__).parent / "data" / "gpec" / "ntv_diiid_like_1887" / "scan.json"
+    source = Path(__file__).parents[2] / "data" / "gpec" / "ntv_diiid_like_1887" / "scan.json"
     q = driver.qualified_q(source, 3, ATOL, RTOL)
     np.testing.assert_allclose(q, _qualify("torque_n_m").Q)
     stale = json.loads(source.read_text())

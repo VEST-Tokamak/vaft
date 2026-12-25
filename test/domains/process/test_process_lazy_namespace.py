@@ -34,7 +34,7 @@ import pytest
 import vaft.process
 
 
-INVENTORY = pathlib.Path(__file__).parent / "data" / "process_export_inventory.json"
+INVENTORY = pathlib.Path(__file__).parents[2] / "data" / "process_export_inventory.json"
 
 #: The submodules this package star-imported, in the order it did.
 _IMPORT_ORDER = (

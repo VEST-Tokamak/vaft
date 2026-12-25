@@ -282,7 +282,7 @@ def test_a_stored_slice_without_a_hydrogenic_main_ion_is_skipped_with_its_reason
 
 # --- Stage C: writing core_profiles -------------------------------------------------------
 
-SAMPLE_48224 = __import__("pathlib").Path(__file__).resolve().parent.parent / "vaft/data/kineticEfit/ods_48224_300ms.json"
+SAMPLE_48224 = __import__("pathlib").Path(__file__).resolve().parents[3] / "vaft/data/kineticEfit/ods_48224_300ms.json"
 
 
 @pytest.fixture(scope="module")
@@ -484,7 +484,7 @@ def test_gacode_compares_but_does_not_refuse_an_independent_measured_zeff(sample
 def transport_profile():
     import sys
 
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
     import test_transport_state as T
     from omas import load_omas_json
 
@@ -558,7 +558,7 @@ def test_surface_profiles_refuse_a_foreign_grid_or_surface(transport_profile):
 def _synthetic_tables():
     import sys
 
-    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parent))
+    sys.path.insert(0, str(__import__("pathlib").Path(__file__).resolve().parents[2]))
     from _adf11_synthetic import synthetic_adf11_tables
 
     return synthetic_adf11_tables()
@@ -776,7 +776,7 @@ def test_the_impurity_zeff_workflow_never_uses_the_locale_encoding():
     import pathlib
     import re
 
-    root = pathlib.Path(__file__).resolve().parents[1]
+    root = pathlib.Path(__file__).resolve().parents[3]
     text_io = re.compile(r"(?<![\w.])open\(|\.read_text\(|\.write_text\(")
     offenders = []
     for path in sorted((root / "workflow/impurity_zeff").glob("*.py")):

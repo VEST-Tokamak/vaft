@@ -113,7 +113,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
     "test/test_efit_km_mapping.py": (
         ("equilibrium.code.parameters.time_slice.", "write", "k/m-file cache fixture"),
     ),
-    "test/test_efit_ip_vessel_chi_squared.py": (
+    "test/domains/omas/test_efit_ip_vessel_chi_squared.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "a/k-file cache fixture: criterion #1 is restated beside EFIT's a-file "
          "verdict, and whether the vessel term applies is the k-file's IVESEL (#918)"),
@@ -146,7 +146,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("core_profiles.code.parameters.fits.", "write",
          "second-IDS fixture for the same"),
     ),
-    "test/test_equilibrium_psi_to_weber.py": (
+    "test/domains/omas/test_equilibrium_psi_to_weber.py": (
         ("equilibrium.code.parameters.efit_collection.", "write",
          "pins that promotion declines a nested cache, and that the COCOS index is "
          "unreadable beside one -- the reading half of the loss #561 measures"),

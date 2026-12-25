@@ -94,7 +94,7 @@ def make_interferometer(_sample: ODS) -> ODS:
 
 # ---------------------------------------------------------------------------
 # passive_structure_time_current / magnetics_overview_* -- adapted from
-# test/test_vacuum_field_map.py (`solved` fixture) and the tutorial session 02
+# test/domains/omas/test_vacuum_field_map.py (`solved` fixture) and the tutorial session 02
 # spine (test/test_tutorial_session_02.py): the sample with its eddy currents solved.
 # ---------------------------------------------------------------------------
 _SOLVED: ODS | None = None
@@ -168,7 +168,7 @@ def make_coils_3d(_sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# pf_plasma_geometry_poloidal -- adapted from test/test_pf_plasma.py (_four_filaments)
+# pf_plasma_geometry_poloidal -- adapted from test/domains/omas/test_pf_plasma.py (_four_filaments)
 # ---------------------------------------------------------------------------
 def make_pf_plasma(_sample: ODS) -> ODS:
     from vaft.omas.pf_plasma import set_plasma_elements
@@ -231,7 +231,7 @@ def make_core_profiles(sample: ODS) -> ODS:
 
 def make_power_balance(sample: ODS) -> ODS:
     """summary_time_power_balance -- shape after the packaged 48224 kinetic sample
-    (test/test_omas_plot_adapters.py only asserts 39915 does NOT offer it).
+    (test/domains/omas/test_omas_plot_adapters.py only asserts 39915 does NOT offer it).
 
     compute_power_balance integrates magnetic energy over every equilibrium slice,
     so the sample's trailing Ip=0 vacuum slice (psi_axis == psi_boundary, empty mask)

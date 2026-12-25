@@ -407,7 +407,7 @@ def test_the_default_reproduces_develop_on_the_reference_cases():
     import json
     from pathlib import Path
 
-    table = json.loads((Path(__file__).parent / "data" / "pedestal_top_develop_f878d31ae.json").read_text())
+    table = json.loads((Path(__file__).parents[2] / "data" / "pedestal_top_develop_f878d31ae.json").read_text())
     disagreements = 0
     for row in table["rows"]:
         y = _h_mode(noise=row["noise"], seed=row["seed"])

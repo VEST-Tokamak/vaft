@@ -195,7 +195,7 @@ def _closures_module():
     import pathlib
     import sys
 
-    here = pathlib.Path(__file__).resolve().parents[1] / "workflow/confinement_scaling"
+    here = pathlib.Path(__file__).resolve().parents[3] / "workflow/confinement_scaling"
     sys.path.insert(0, str(here))
     try:
         spec = importlib.util.spec_from_file_location("lane_d_closures", here / "closures.py")

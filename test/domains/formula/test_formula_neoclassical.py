@@ -38,7 +38,7 @@ from vaft.formula.neoclassical import (
     trapped_particle_fraction,
 )
 
-FIXTURES = Path(__file__).parent / "data" / "gacode"
+FIXTURES = Path(__file__).parents[2] / "data" / "gacode"
 
 #: Two stored NEO runs, deliberately in different regimes: reg18 is GACODE's
 #: own conventional-aspect-ratio regression case with a carbon impurity, and

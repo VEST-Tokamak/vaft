@@ -214,7 +214,7 @@ def _efit_collection_parameters():
     from pathlib import Path
 
     script = (
-        Path(__file__).resolve().parents[1]
+        Path(__file__).resolve().parents[3]
         / "workflow" / "automatic_pipeline_1_routine_data_processing" / "generate_efit_ods.py"
     )
     spec = importlib.util.spec_from_file_location("_generate_efit_ods_for_uncertainty_model", script)

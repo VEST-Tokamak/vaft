@@ -437,7 +437,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "VEST SXR Viewer ratio.csv (2024-11-22), packaged in c0b9091b3.",
         "consumers": [
             "vaft/process/soft_x_rays.py:55 TE_RATIO_TABLE (load_te_ratio_calibration)",
-            "test/test_sxr_processing.py:249, test/test_packaging_issue45.py, test/verify_dist.py",
+            "test/domains/process/test_sxr_processing.py:249, test/test_packaging_issue45.py, test/verify_dist.py",
             "notebooks/soft_x_ray_signal_analysis.ipynb cells 15, 21; tutorial/04 cell 46",
         ],
         "access": ["runtime_offline", "test", "notebook"],

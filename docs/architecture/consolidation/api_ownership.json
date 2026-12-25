@@ -499,7 +499,7 @@
    "configuration_dependencies": [],
    "regression_tests": [
     "test/test_sxr_baseline_owner.py",
-    "test/test_sxr_processing.py",
+    "test/domains/process/test_sxr_processing.py",
     "test/test_soft_x_rays_mapping.py",
     "test/test_soft_x_rays_plot.py"
    ],
@@ -635,7 +635,7 @@
    ],
    "configuration_dependencies": [],
    "regression_tests": [
-    "test/test_fluctuation_cross_spectral_matrix.py"
+    "test/domains/process/test_fluctuation_cross_spectral_matrix.py"
    ],
    "migration_status": "canonical_unchanged"
   }

@@ -35,7 +35,7 @@ from vaft.process.gyrokinetics import (
     zonal_turbulence_intensity,
 )
 
-DATA = Path(__file__).parent / "data/gacode"
+DATA = Path(__file__).parents[3] / "data/gacode"
 NATIVE = DATA / "cgyro_nonlinear_39915_em"
 
 

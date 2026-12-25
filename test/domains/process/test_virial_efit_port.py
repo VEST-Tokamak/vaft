@@ -12,7 +12,7 @@ from vaft.formula.equilibrium import (
 from vaft.omas.process_wrapper import compute_virial_equilibrium_quantities_ods
 
 
-_PROC_EQ_PATH = Path(__file__).resolve().parents[1] / "vaft" / "process" / "equilibrium.py"
+_PROC_EQ_PATH = Path(__file__).resolve().parents[3] / "vaft" / "process" / "equilibrium.py"
 _PROC_EQ_SPEC = importlib.util.spec_from_file_location("vaft_process_equilibrium", _PROC_EQ_PATH)
 _PROC_EQ = importlib.util.module_from_spec(_PROC_EQ_SPEC)
 assert _PROC_EQ_SPEC is not None and _PROC_EQ_SPEC.loader is not None

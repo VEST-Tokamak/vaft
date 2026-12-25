@@ -423,7 +423,7 @@ def test_gkw_resolves_from_its_geometry(shifted):
 # the locpargen oracle
 # --------------------------------------------------------------------------
 
-sys.path.insert(0, str(Path(__file__).parent))
+sys.path.insert(0, str(Path(__file__).parents[2]))
 from test_tglf_input import RADII, SAMPLE, read_oracle, requires_sample  # noqa: E402
 
 

@@ -66,7 +66,7 @@ def shot_ods():
 def _fixture():
     import pathlib
 
-    path = pathlib.Path(__file__).parent / "data" / "profile_psi_norm_fixture.npz"
+    path = pathlib.Path(__file__).parents[2] / "data" / "profile_psi_norm_fixture.npz"
     return np.load(path)
 
 

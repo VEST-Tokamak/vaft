@@ -20,7 +20,7 @@ import pytest
 
 from vaft.process.kinetic_closure import fast_ion_slowing_down_estimate
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 REFERENCE = ROOT / "test" / "data" / "nubeam" / "vest_fast_ion_reference.json"
 
 

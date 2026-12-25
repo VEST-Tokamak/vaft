@@ -56,13 +56,13 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/database/test_database_namespace.py",
     "domains/formula/test_formula_lazy_namespace.py",
     "domains/machine_mapping/test_coil_geometry_3d_shim.py",
+    "domains/process/test_process_lazy_namespace.py",
     "test_compat_libnsl.py",
     "test_compat_runtime.py",
     "test_data_atomic.py",
     "test_data_code_namespace.py",
     "test_import.py",
     "test_local_importers.py",
-    "test_process_lazy_namespace.py",
     # Public API surface: catalogs, registries and the CLI must keep agreeing
     # with what the packages actually export.
     "domains/cli/test_cli.py",
@@ -72,12 +72,12 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/plot/test_plot_discovery.py",
     "domains/plot/test_plot_registry.py",
     "domains/plot/test_plot_submodule.py",
+    "domains/process/test_process_catalog.py",
     "test_external_archive.py",
     "test_mcp_execution.py",
     "test_mcp_phase2.py",
     "test_mcp_server.py",
     "test_mcp_tools.py",
-    "test_process_catalog.py",
     "test_setup.py",
     # Layer boundaries. Source-level architecture checks -- no solves, no I/O.
     "architecture/test_api_layer_boundaries.py",
@@ -99,8 +99,8 @@ CORE_MODULES: tuple[str, ...] = (
     # trace puts them, with every shipped test passing -- the kind of defect
     # only an absolute-placement check sees, and which the develop gate has to
     # be able to see.
+    "domains/process/test_magnetic_island.py",
     "test_gpec_island_geometry.py",
-    "test_magnetic_island.py",
     # Machine geometry: source vertices, unknown phi, camera units and mask.
     # Registry, taxonomy and display policy: the vocabulary the rest of the
     # package indexes itself by. The beta definitions: closed forms and
@@ -146,7 +146,7 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/machine_mapping/test_vest_config_loading.py",
     "domains/machine_mapping/test_vest_effective_config.py",
     "domains/machine_mapping/test_vest_yaml_boundaries.py",
-    "test_acquisition_checks.py",
+    "domains/process/test_acquisition_checks.py",
     # Predicted mode-frequency tracks and the Mirnov mode_overlay:
     # analytic fixtures only, a few seconds.
     "domains/plot/test_mode_frequency_overlay.py",
@@ -155,17 +155,17 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/process/test_ntv_coil_response.py",
     # The direct GPEC -> PENTRC NTV reference replayed without a solver: the
     # committed 18 + 4 run table qualifies Q at converged tolerances only.
-    "test_ntv_coil_reference_1887.py",
+    "domains/process/test_ntv_coil_reference_1887.py",
     # The verified resonant-field operator Phi = H conj(c) and stages A-D:
     # synthetic operators plus the committed 19-run GPEC reference, no solver.
     "domains/process/test_resonant_coil_response.py",
     # The coil operating-space result schema: synthetic
     # fixtures only, under a second.
-    "test_coil_operating_space.py",
+    "domains/process/test_coil_operating_space.py",
     # Equilibrium-native Mercier / GGJ indices against DCON tables:
     # packaged VEST g-file, no solver, a few seconds.
     "domains/plot/test_local_mhd_criteria_plots.py",
-    "test_local_mhd_criteria.py",
+    "domains/process/test_local_mhd_criteria.py",
     # The launch contract every external-code adapter goes through. Stub
     # programs only (`external_code_stubs`); no physics code is ever run.
     # The in-process memory guard beside it: fake cgroup trees and env only.
@@ -242,14 +242,14 @@ CORE_MODULES: tuple[str, ...] = (
     # hash-pinned artifact, registry resolution -- on the NumPy backend, and the
     # scikit-learn (ONNX) and PyTorch backends, which skip where not installed;
     # and the checker of the vaft-nn registry they resolve published models from.
+    "domains/process/test_check_vaft_nn.py",
     "domains/process/test_ml_data_usage.py",
     "domains/process/test_ml_experiment_store.py",
+    "domains/process/test_ml_graph_experiments.py",
     "domains/process/test_process_ml_contract.py",
     "domains/process/test_process_ml_sklearn.py",
     "domains/process/test_process_ml_structured.py",
     "domains/process/test_process_ml_torch.py",
-    "test_check_vaft_nn.py",
-    "test_ml_graph_experiments.py",
     "test_ml_validation_evidence.py",
     # Documentation drift. File reads and getattr only: what the READMEs claim
     # VAFT is, the site's navigation contract, and whether a documented snippet
@@ -288,7 +288,7 @@ CORE_MODULES: tuple[str, ...] = (
     # VEST sample and must give the atlas base table's numbers, ~10 s.
     "domains/diagram/test_li_qa.py",
     "domains/diagram/test_operational_space.py",
-    "test_equilibrium_state.py",
+    "domains/omas/test_equilibrium_state.py",
     # The new-shot worker: SQLite state, fake SQL and a fake runner only.
     # The per-shot master lock: an in-memory HSDS, ~4 s of threads.
     "domains/database/test_hsds_master_lock.py",
@@ -338,10 +338,10 @@ CORE_MODULES: tuple[str, ...] = (
     # uses synthetic products plus the recorded 48224 NEO fixture run. The
     # transport-hierarchy writer, its NEO/summary guards and recipes are synthetic.
     "domains/plot/test_plot_transport_atlas.py",
+    "domains/process/test_transport_projection.py",
     "test_classical_transport_summary.py",
     "test_neoclassical_summary.py",
     "test_transport_hierarchy.py",
-    "test_transport_projection.py",
     "test_transport_state.py",
     # Class-shot diagnostics (lane U): the checklist on synthetic ODS,
     # the recorded flux-loop and diagnostic fault boundaries (vest.yaml reads
@@ -383,16 +383,16 @@ CORE_MODULES: tuple[str, ...] = (
     # the vest.yaml impurity_model preset it reads. Pure NumPy, under 10 s.
     "domains/formula/test_formula_fast_ion.py",
     "domains/formula/test_formula_impurity.py",
-    "test_impurity_charge_states.py",
-    "test_kinetic_closure_nubeam.py",
-    "test_process_impurity.py",
-    "test_process_kinetic_closure.py",
-    "test_process_species.py",
+    "domains/process/test_impurity_charge_states.py",
+    "domains/process/test_kinetic_closure_nubeam.py",
+    "domains/process/test_process_impurity.py",
+    "domains/process/test_process_kinetic_closure.py",
+    "domains/process/test_process_species.py",
     # The impurity composition and stored Z_eff plots, on
     # synthetic ADF11 tables (no network). Under 10 s.
     "domains/machine_mapping/test_vest_core_profiles_policy.py",
     "domains/plot/test_impurity_plots.py",
-    "test_zeff_projection.py",
+    "domains/process/test_zeff_projection.py",
     # Turbulence-zonal-flow predator-prey reduced model: analytic kernels
     # checked against a numerical orbit, and the process layer (intensity split,
     # cycle metrics, trajectory fit) on synthetic orbits. Under 30 s.
@@ -402,9 +402,9 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/formula/test_formula_transport.py",
     "domains/process/test_process_gyrokinetics.py",
     # Retained native fields, scientific identity, statistics, comparisons and IMAS round trips.
+    "domains/process/gyrokinetics/test_gyrokinetic_cold_review.py",
+    "domains/process/gyrokinetics/test_gyrokinetic_result_contracts.py",
     "test_cgyro_time.py",
-    "test_gyrokinetic_cold_review.py",
-    "test_gyrokinetic_result_contracts.py",
     # Reduced MHD stability kernels: Suydam, circular Mercier, the GGJ
     # D_I/D_R identity, the magnetic well and Bussac against analytic limits.
     "domains/formula/test_formula_reduced_stability.py",
@@ -469,10 +469,10 @@ CORE_MODULES: tuple[str, ...] = (
     "test_adapter_ordering_provenance.py",
     # Core q / rational / low-shear / boundary context (lane N): synthetic
     # profiles with known answers and the packaged 39915 slice. Under 15 s.
-    "test_q_profile_context.py",
+    "domains/process/test_q_profile_context.py",
     # Ordering summary layer: each builder against
     # its textbook definition; missing inputs stay NaN. Pure NumPy, ~3 s.
-    "test_ordering_state.py",
+    "domains/process/test_ordering_state.py",
     # Preprocessing consolidation: each canonical owner held to frozen
     # copies of the helpers it replaced, on synthetic records. Pure NumPy, ~2 s.
     "test_baseline_consolidation.py",

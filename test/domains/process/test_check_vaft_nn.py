@@ -13,7 +13,7 @@ import yaml
 
 from vaft.process import ml
 
-INSTALL = Path(__file__).resolve().parents[1] / "install"
+INSTALL = Path(__file__).resolve().parents[3] / "install"
 
 
 def _checker():

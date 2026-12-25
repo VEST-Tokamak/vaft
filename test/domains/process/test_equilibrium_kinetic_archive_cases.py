@@ -123,7 +123,7 @@ def run_replay(tmp_path, monkeypatch, replay_snapshots):
     for name in ("get_adf11_path", "_download_adf11", "urlopen"):
         monkeypatch.setattr(open_adas, name, forbidden)
 
-    path = Path(__file__).parents[1] / "notebooks/equilibrium_kinetic_consistency_and_inference.ipynb"
+    path = Path(__file__).parents[3] / "notebooks/equilibrium_kinetic_consistency_and_inference.ipynb"
     cells = json.loads(path.read_text(encoding="utf-8"))["cells"]
     source = next(cell["source"] for cell in cells if cell["id"] == "c3d900f3")
 

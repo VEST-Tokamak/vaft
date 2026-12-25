@@ -243,7 +243,7 @@ def test_snapshot_schema():
     paths = [entry["path"] for entry in snapshot["source"]]
     assert "vaft/process/_equilibrium_parametric.py" in paths, "the private module must be checksummed too"
     assert "vaft/process/__init__.py" not in paths
-    root = Path(__file__).resolve().parents[1]
+    root = Path(__file__).resolve().parents[3]
     checksums = {entry["path"]: entry["sha256"] for entry in snapshot["source"]}
     for path in ("vaft/_docstring.py", "vaft/formula/units.py", "vaft/formula/dimensional.py",
                  "vaft/formula/constants.py"):

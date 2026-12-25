@@ -39,7 +39,7 @@ be accepted under bounds for its field fit; rank and condition remain explicit.
 From the repository root:
 
 ```bash
-python -m pytest test/test_equilibrium_coil_fit.py -q
+python -m pytest test/domains/process/test_equilibrium_coil_fit.py -q
 python -m vaft.validation.studies.fixed_free_1608.direct_fit
 ```
 

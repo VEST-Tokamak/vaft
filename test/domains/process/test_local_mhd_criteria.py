@@ -17,7 +17,7 @@ import pytest
 
 from vaft.process.local_mhd_criteria import interchange_comparison, mercier_ggj_from_ods, mercier_ggj_profile
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 REFERENCE = json.loads((ROOT / "test" / "data" / "gpec" / "mercier_reference_1902" / "dcon_di_dr.json").read_text())
 
 

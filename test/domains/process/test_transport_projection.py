@@ -25,7 +25,7 @@ from vaft.process.transport_state import (
     transport_species_state,
 )
 
-SAMPLE = Path(__file__).resolve().parents[1] / "vaft" / "data" / "kineticEfit" / "ods_48224_300ms.json"
+SAMPLE = Path(__file__).resolve().parents[3] / "vaft" / "data" / "kineticEfit" / "ods_48224_300ms.json"
 
 
 @pytest.fixture(scope="module")

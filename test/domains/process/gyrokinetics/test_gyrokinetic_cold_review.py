@@ -19,7 +19,7 @@ from vaft.process.gyrokinetic_comparison import (
 )
 from vaft.process.gyrokinetics import reduce_time_series
 
-DATA = Path(__file__).parent / "data/gacode/cgyro_nonlinear_39915_em"
+DATA = Path(__file__).parents[3] / "data/gacode/cgyro_nonlinear_39915_em"
 
 
 def test_uncertainty_and_stationarity_do_not_change_with_time_units():
