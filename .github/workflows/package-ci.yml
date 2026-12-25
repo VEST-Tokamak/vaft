@@ -543,7 +543,7 @@ jobs:
         run: sudo apt-get install -y texlive-latex-extra texlive-fonts-recommended librsvg2-bin
 
       - name: Render every deck to both backends
-        run: make -C tutorial presentations
+        run: make -C tutorials presentations
 
       - name: Upload the rendered decks for review
         uses: actions/upload-artifact@v4

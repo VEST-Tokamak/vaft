@@ -243,10 +243,10 @@ Author one source per deck. Do not write a deck in two formats.
 Build from the repository root:
 
 ```bash
-make -C tutorial presentations            # every deck, all three outputs
-make -C tutorial presentations-html       # Reveal.js only
-make -C tutorial presentations-pdf        # archival Beamer PDFs only
-make -C tutorial presentations-presenter  # Beamer PDFs with notes shown
+make -C tutorials presentations            # every deck, all three outputs
+make -C tutorials presentations-html       # Reveal.js only
+make -C tutorials presentations-pdf        # archival Beamer PDFs only
+make -C tutorials presentations-presenter  # Beamer PDFs with notes shown
 ```
 
 Requires [Quarto](https://quarto.org), a LaTeX installation for the PDF targets,
@@ -278,7 +278,7 @@ Run the repository contract before committing tutorial changes:
 
 ```bash
 python test/verify_tutorial.py
-make -B -C tutorial presentations
+make -B -C tutorials presentations
 ```
 
 The render is the check: nothing about a deck is committed, so a source that no

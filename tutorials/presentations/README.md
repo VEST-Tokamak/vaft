@@ -24,10 +24,10 @@ one carried and the committed PDFs that had to be kept in step with it.
 ## Building
 
 ```bash
-make -C tutorial presentations            # every deck, all three outputs
-make -C tutorial presentations-html       # Reveal.js only
-make -C tutorial presentations-pdf        # archival Beamer PDFs only
-make -C tutorial presentations-presenter  # Beamer PDFs with notes shown
+make -C tutorials presentations            # every deck, all three outputs
+make -C tutorials presentations-html       # Reveal.js only
+make -C tutorials presentations-pdf        # archival Beamer PDFs only
+make -C tutorials presentations-presenter  # Beamer PDFs with notes shown
 ```
 
 Requires [Quarto](https://quarto.org), a LaTeX installation for the PDF targets,
