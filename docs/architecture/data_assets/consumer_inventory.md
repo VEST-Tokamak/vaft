@@ -179,7 +179,7 @@ The result of the local run on this branch is recorded in the pull request.
 ## 7. Part (b): notebooks, tutorials and docs
 
 The scan covered every code cell of every notebook under `notebooks/`
-(recursively, including `notebooks/data/`) and `tutorial/`, every page and
+(recursively, including `notebooks/data/`) and `tutorials/`, every page and
 generator under `docs/`, and `workflow/` again, for any of the 19 file names
 or a `samples/<shot>/` path. Text that only names a file (provenance strings,
 captions, the audit script that reads git objects) needs no change.
@@ -226,8 +226,8 @@ Built from a commit equal to this branch minus the 19 files (local only), with
   projection) installed in a clean virtual environment, run outside the
   checkout through nbclient without writing back:
   `notebooks/magnetic_diagnostics_processing.ipynb` (raw dumps of 39915,
-  41524 and 41672 from the cache), `tutorial/01_getting_started_with_vaft.ipynb`
-  and `tutorial/04_fluctuation_diagnostics_for_plasma_perturbations_and_transient_events.ipynb`
+  41524 and 41672 from the cache), `tutorials/01_getting_started_with_vaft.ipynb`
+  and `tutorials/04_fluctuation_diagnostics_for_plasma_perturbations_and_transient_events.ipynb`
   all execute. `plotting_sample_using_vaft_plot_module.ipynb` reads `imas.nc`
   and so stays checkout-only (it resolves from the cache in a checkout without
   the bytes, like the docs build).
@@ -276,8 +276,8 @@ download and never a regeneration (#695).
 | `workflow/efit_tables/regenerate_legacy_table.py` | `base_table_dir=data_path("efit")` | unchanged (manifest and `dprobe.dat` only) |
 | `workflow/cluster_regeneration/setup_env.sh` | copied `$ROOT/efit-ddd/*.ddd` checked against the LFS pointer oids | materializes the six lock assets into the pinned worktree: pre-staged copies when they hash to the lock, else downloaded once into `$ROOT/vaft-cache`; `run_lane.sh` then stages a complete table as before |
 | `test/lfs_assets.py` (skip on an LFS pointer) | `test_efit_packaged_table`, `test_efund_adapter`, `test_efit_tables_workflow` skipped without LFS | deleted; those tests read `green_table_dir()` and fail, not skip, when the baseline is unavailable |
-| `test/domains/code/efit/test_efit_tables.py` (core) | lock vs LFS pointers in `HEAD` | lock `published`, current without the bytes, equal to the manifest pins; no tracked table, no LFS rule; `green_table_dir` branches against a local stand-in Release (no network) |
-| `test/domains/code/efit/test_efit_constraints_missing_channels.py` | -- | a k-file written from a product that stores `vaft/data/efit/` names the resolved view |
+| `test/packages/code/efit/test_efit_tables.py` (core) | lock vs LFS pointers in `HEAD` | lock `published`, current without the bytes, equal to the manifest pins; no tracked table, no LFS rule; `green_table_dir` branches against a local stand-in Release (no network) |
+| `test/packages/code/efit/test_efit_constraints_missing_channels.py` | -- | a k-file written from a product that stores `vaft/data/efit/` names the resolved view |
 | CI `core-test`, `test-matrix`, `tdst_gate.sh` | test-matrix: LFS cache + `git lfs pull` | no LFS step; `python -m vaft.code.efit.tables dir` after `vaft data fetch`, into the same `VAFT_CACHE_DIR` cache keyed on both locks' hashes; suites run with `VAFT_OFFLINE=1` |
 
 `vaft.code.efit.tables.build_baseline_lock` (and so `lock --check`) takes an

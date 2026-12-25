@@ -17,7 +17,7 @@ repos:
         name: verify tutorial source and artifacts
         entry: python test/verify_tutorial.py
         language: system
-        files: ^(tutorial/|test/verify_tutorial\.py)
+        files: ^(tutorials/|test/verify_tutorial\.py)
         pass_filenames: false
       # Optional locally (CI runs the same rules on every PR): the repository
       # footprint guard (#207) on what is staged. Install with `pre-commit install`.

@@ -16,7 +16,7 @@ import numpy as np
 from omas import ODS
 
 # ---------------------------------------------------------------------------
-# nbi_profile_* -- adapted from test/domains/plot/test_nbi_registered_plots.py (fixture `ods`)
+# nbi_profile_* -- adapted from test/packages/plot/test_nbi_registered_plots.py (fixture `ods`)
 # ---------------------------------------------------------------------------
 _ZONES = 4
 
@@ -94,8 +94,8 @@ def make_interferometer(_sample: ODS) -> ODS:
 
 # ---------------------------------------------------------------------------
 # passive_structure_time_current / magnetics_overview_* -- adapted from
-# test/domains/omas/test_vacuum_field_map.py (`solved` fixture) and the tutorial session 02
-# spine (test/integration/tutorial/test_tutorial_session_02.py): the sample with its eddy currents solved.
+# test/packages/omas/test_vacuum_field_map.py (`solved` fixture) and the tutorial session 02
+# spine (test/tutorials/test_tutorial_session_02.py): the sample with its eddy currents solved.
 # ---------------------------------------------------------------------------
 _SOLVED: ODS | None = None
 
@@ -156,7 +156,7 @@ def make_identity(sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# coil_3d_* -- adapted from test/domains/machine_mapping/test_machine_mapping_coils_non_axisymmetric.py
+# coil_3d_* -- adapted from test/packages/machine_mapping/test_machine_mapping_coils_non_axisymmetric.py
 # (`geometry_ods` fixture)
 # ---------------------------------------------------------------------------
 def make_coils_3d(_sample: ODS) -> ODS:
@@ -168,7 +168,7 @@ def make_coils_3d(_sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# pf_plasma_geometry_poloidal -- adapted from test/domains/omas/test_pf_plasma.py (_four_filaments)
+# pf_plasma_geometry_poloidal -- adapted from test/packages/omas/test_pf_plasma.py (_four_filaments)
 # ---------------------------------------------------------------------------
 def make_pf_plasma(_sample: ODS) -> ODS:
     from vaft.omas.pf_plasma import set_plasma_elements
@@ -192,7 +192,7 @@ def make_pf_plasma(_sample: ODS) -> ODS:
 # ---------------------------------------------------------------------------
 # core_profiles on the sample equilibrium -- shape after the packaged 48224 kinetic
 # sample (vaft/data/kineticEfit/ods_48224_300ms.json, used by
-# test/domains/validation/test_neoclassical_comparison.py); leaves are synthetic parabolas on the
+# test/packages/validation/test_neoclassical_comparison.py); leaves are synthetic parabolas on the
 # equilibrium's own rho_tor_norm grid, at the equilibrium slice time.
 # ---------------------------------------------------------------------------
 def _with_core_profiles(sample: ODS, *, zeff: bool) -> ODS:
@@ -231,7 +231,7 @@ def make_core_profiles(sample: ODS) -> ODS:
 
 def make_power_balance(sample: ODS) -> ODS:
     """summary_time_power_balance -- shape after the packaged 48224 kinetic sample
-    (test/domains/omas/test_omas_plot_adapters.py only asserts 39915 does NOT offer it).
+    (test/packages/omas/test_omas_plot_adapters.py only asserts 39915 does NOT offer it).
 
     compute_power_balance integrates magnetic energy over every equilibrium slice,
     so the sample's trailing Ip=0 vacuum slice (psi_axis == psi_boundary, empty mask)
@@ -292,7 +292,7 @@ def make_zeff_profile(sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# camera_visible_* -- adapted from test/domains/plot/test_camera_visible_image_api.py (_with_frames):
+# camera_visible_* -- adapted from test/packages/plot/test_camera_visible_image_api.py (_with_frames):
 # 39915 has a packaged pose, so frames added at the equilibrium slice time project.
 # ---------------------------------------------------------------------------
 _ROWS, _COLS = 1024, 1280
@@ -311,7 +311,7 @@ def make_camera(sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# ntms_time_delta_prime -- adapted from test/domains/plot/test_ntms_delta_prime_plot.py (_ods)
+# ntms_time_delta_prime -- adapted from test/packages/plot/test_ntms_delta_prime_plot.py (_ods)
 # ---------------------------------------------------------------------------
 def make_ntms(_sample: ODS) -> ODS:
     surfaces_by_time = [[(1, 2, 0.5), (1, 3, -1.5)], [(1, 2, 0.8), (1, 3, -1.2)]]
@@ -351,7 +351,7 @@ def make_rdcon_mapped(_sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# mhd_linear_* -- adapted from test/domains/plot/test_mhd_linear_validation_plots.py
+# mhd_linear_* -- adapted from test/packages/plot/test_mhd_linear_validation_plots.py
 # (_mhd_linear_ods + _add_eigenfunction)
 # ---------------------------------------------------------------------------
 def _add_eigenfunction(ods, base, *, n_tor, harmonics=(-3.0, -2.0, -1.0), n_psi=16):
@@ -390,7 +390,7 @@ def make_mhd_linear(_sample: ODS) -> ODS:
 
 
 # ---------------------------------------------------------------------------
-# chease_overview_refinement_summary -- adapted from test/domains/plot/test_chease_validation_plots.py
+# chease_overview_refinement_summary -- adapted from test/packages/plot/test_chease_validation_plots.py
 # (_chease_ods)
 # ---------------------------------------------------------------------------
 _COMPARISON_METRICS = {
@@ -537,7 +537,7 @@ UNSUPPORTED: dict[str, str] = {}
 
 # ---------------------------------------------------------------------------
 # camera_visible_image_fluctuation / _mhd_power / camera_visible_spectrogram --
-# adapted from test/domains/plot/test_camera_fluctuation_plots.py (fixture `camera_ods`):
+# adapted from test/packages/plot/test_camera_fluctuation_plots.py (fixture `camera_ods`):
 # 200 frames at 50 kfps with a 6 kHz oscillation on the right half.
 # ---------------------------------------------------------------------------
 
@@ -566,7 +566,7 @@ for _name in ("camera_visible_image_fluctuation", "camera_visible_image_mhd_powe
 
 # ---------------------------------------------------------------------------
 # mhd_linear_profile_resonant_flux / _island_width -- adapted from
-# test/domains/plot/test_gpec_resonant_plots.py (fixture `mapped`): an ODS built the way a
+# test/packages/plot/test_gpec_resonant_plots.py (fixture `mapped`): an ODS built the way a
 # real ideal-GPEC run reaches one, from the packaged netCDF fixtures.
 # ---------------------------------------------------------------------------
 
@@ -665,7 +665,7 @@ for _name in ("coil_3d_profile_current", "coil_3d_spectrum_current"):
 
 # ---------------------------------------------------------------------------
 # field_line_topology_field_connection_length -- one traced plane written
-# through the FLARE mapper, adapted from test/domains/plot/test_field_line_connection_plot.py
+# through the FLARE mapper, adapted from test/packages/plot/test_field_line_connection_plot.py
 # (`traced`). The grid is deliberately not square, so a transposed read fails.
 # ---------------------------------------------------------------------------
 

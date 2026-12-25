@@ -3,7 +3,7 @@
 ## Purpose
 
 These notebooks show what research VAFT supports, worked end to end on real
-VEST data. Where [`tutorial/`](../tutorial/README.md) teaches the workflow one
+VEST data. Where [`tutorials/`](../tutorials/README.md) teaches the workflow one
 session at a time, this collection is the reference: each notebook takes a
 scientific question and follows it from measurement to result.
 

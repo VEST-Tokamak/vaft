@@ -17,7 +17,7 @@ imported as well as everything they defined, and ``profile`` opened with
 ``load_omas_json``, ``machine_mappings``, ``mdstree``, ``IntSlider``,
 ``raw_db``, ``np`` -- against 172 that belong here.  Every submodule now
 declares ``__all__``.  ``test/data/process_export_inventory.json`` records the
-old surface and ``test/domains/process/test_process_lazy_namespace.py`` checks that each
+old surface and ``test/packages/process/test_process_lazy_namespace.py`` checks that each
 dropped name is still reachable from the module that really provides it.
 
 The discovery layer -- ``describe``, ``search``, ``list_processes``,

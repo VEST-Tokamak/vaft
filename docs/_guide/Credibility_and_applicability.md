@@ -24,7 +24,7 @@ quantities of `vaft.formula.ordering` and `vaft.process.ordering_state`.
 **Scientific assessment surrounds the fast path; it never burdens it.** A process computes its
 result and returns it. Assessment is a separate, optional call over that result, and so is
 uncertainty propagation. Nothing on this page is imported by `vaft.process`, and
-`test/domains/validation/test_validation_credibility.py` checks that in a clean interpreter.
+`test/packages/validation/test_validation_credibility.py` checks that in a clean interpreter.
 
 ## The six axes
 

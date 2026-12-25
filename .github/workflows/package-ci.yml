@@ -260,8 +260,8 @@ jobs:
         # The adapter suite (fakes) plus the two real-solver checks: the VEST
         # inboard-limited state and the reversed-field (F0 < 0) consistency.
         run: >-
-          python -m pytest -q test/domains/code/tokamaker/test_tokamaker_*.py
-          test/domains/validation/studies/fixed_free_1608/test_tokamaker_validation_matrix.py
+          python -m pytest -q test/packages/code/tokamaker/test_tokamaker_*.py
+          test/packages/validation/studies/fixed_free_1608/test_tokamaker_validation_matrix.py
           test/integration/test_inboard_limited_integration.py
 
   # Repository-footprint guard (#207, storage_policy.md §2): judges only what
@@ -403,7 +403,7 @@ jobs:
       - name: Check documentation assets and isolated pipeline generation
         # Surface compressor / Windows profile failures before the long suite.
         # The complete platform suite below still runs with its usual selection.
-        run: python -m pytest -q test/domains/diagram/test_diagram_replay.py test/domains/diagram/test_particle_motion_references.py test/integration/docs/test_pipeline_graph.py test/architecture/docs/test_docs_catalogs.py test/architecture/docs/test_docs_sources.py
+        run: python -m pytest -q test/packages/diagram/test_diagram_replay.py test/packages/diagram/test_particle_motion_references.py test/docs/test_pipeline_graph.py test/docs/test_docs_catalogs.py test/docs/test_docs_sources.py
 
       - name: Run test suite
         # Deliberately serial. VAFT is a scientific validation suite, so the
@@ -543,7 +543,7 @@ jobs:
         run: sudo apt-get install -y texlive-latex-extra texlive-fonts-recommended librsvg2-bin
 
       - name: Render every deck to both backends
-        run: make -C tutorial presentations
+        run: make -C tutorials presentations
 
       - name: Upload the rendered decks for review
         uses: actions/upload-artifact@v4
@@ -551,6 +551,6 @@ jobs:
           name: tutorial-presentations
           if-no-files-found: error
           path: |
-            tutorial/presentations/*.html
-            tutorial/presentations/*.pdf
-            tutorial/presentations/*_files/
+            tutorials/presentations/*.html
+            tutorials/presentations/*.pdf
+            tutorials/presentations/*_files/

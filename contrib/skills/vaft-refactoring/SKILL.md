@@ -41,7 +41,7 @@ Use optional source evidence only if pinned to that same revision.
    Preserve existing deprecation warnings and replacements. Flag any new
    deprecation for a decision.
 4. **Compare and prepare rollback.** Repeat the same cases through old and
-   new paths. Check [lazy exports](../../../test/domains/process/test_process_lazy_namespace.py)
+   new paths. Check [lazy exports](../../../test/packages/process/test_process_lazy_namespace.py)
    and [aliases and layer boundaries](../../../test/architecture/test_api_layer_boundaries.py)
    in a fresh interpreter. On drift, identify the smallest move to undo,
    including its caller and export changes, and the check that proves recovery.

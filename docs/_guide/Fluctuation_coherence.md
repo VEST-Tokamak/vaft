@@ -17,7 +17,7 @@ related:
 
 # Cross-diagnostic fluctuation coherence
 
-The [fluctuation tutorial](https://github.com/VEST-Tokamak/vaft/blob/develop/tutorial/04_fluctuation_diagnostics_for_plasma_perturbations_and_transient_events.ipynb)
+The [fluctuation tutorial](https://github.com/VEST-Tokamak/vaft/blob/develop/tutorials/04_fluctuation_diagnostics_for_plasma_perturbations_and_transient_events.ipynb)
 uses VEST shot 45531 to compare Mirnov, soft X-ray and H-alpha records. Its camera comparison uses
 **shot 40600**: no 45531 camera frames or interferometer record are supplied by that archive.
 Those missing diagnostics must not enter a 45531 matrix as zeros or as another shot's signals.

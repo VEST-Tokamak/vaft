@@ -7,7 +7,7 @@ They require no external orbit solver or video encoder.
 
 ```sh
 python -m workflow.particle_motion.run --output docs/assets/particle-motion
-python -m pytest -q test/domains/process/test_process_particle.py test/domains/diagram/test_particle_animation.py
+python -m pytest -q test/packages/process/test_process_particle.py test/packages/diagram/test_particle_animation.py
 ```
 
 The generator writes a deterministic physical-time GIF, quantitative panel image
@@ -18,7 +18,7 @@ artifacts for future gallery ingestion. It also writes synchronized mirror
 panels as `mirror-diagnostics.gif`. GIF timing is playback timing; physical
 sample values remain in the sidecar. Images are not numerical validation.
 
-Validation is in `test/domains/process/test_process_particle.py`: exact uniform motion,
+Validation is in `test/packages/process/test_process_particle.py`: exact uniform motion,
 charge-sensitive drifts, harmonic mirror period/action, independent tokamak
 field-line quadrature, full-orbit/GC ordering scan, a nonadiabatic control,
 canonical-momentum conservation and step refinement, divergence/curl audits,

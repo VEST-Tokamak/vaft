@@ -50,7 +50,7 @@ def test_every_glob_selects_something():
     """A glob that matches nothing has quietly emptied part of the gate."""
     for pattern in CORE_GLOBS:
         assert sorted(TEST_ROOT.glob(pattern)), f"CORE_GLOBS entry {pattern!r} matches no test module"
-    assert "domains/diagram/test_diagram_registry.py" in globbed_modules()
+    assert "packages/diagram/test_diagram_registry.py" in globbed_modules()
 
 
 def test_every_exclusion_exists_matches_a_glob_and_says_why():
@@ -280,9 +280,9 @@ def test_dash_m_core_selects_the_declared_modules_and_nothing_else():
     answer is answered just as well by four files.
     """
     inside = "architecture/test_import.py"
-    globbed = "domains/diagram/test_diagram_registry.py"
-    outside = "domains/data/test_aeqdsk.py"
-    excluded = "domains/diagram/test_diagram_side_by_side.py"
+    globbed = "packages/diagram/test_diagram_registry.py"
+    outside = "packages/data/test_aeqdsk.py"
+    excluded = "packages/diagram/test_diagram_side_by_side.py"
     assert inside in CORE_MODULES, f"{inside} is the core control; pick another"
     assert globbed in globbed_modules(), f"{globbed} is the glob-selected control; pick another"
     assert outside not in CORE_MODULES, f"{outside} is the non-core control; pick another"

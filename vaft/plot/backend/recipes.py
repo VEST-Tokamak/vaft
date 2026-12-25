@@ -12283,7 +12283,7 @@ def mode_overlay_reads(name: str) -> tuple[str, ...]:
     grid, with the profile's ``grid.psi`` that tells a genuine ``rho_tor_norm``
     from the ``sqrt(psi_N)`` proxy.
 
-    ``test/domains/plot/test_plot_recipe_reads.py`` records what the overlay actually reads
+    ``test/packages/plot/test_plot_recipe_reads.py`` records what the overlay actually reads
     and fails on a read missing here.
     """
     if name not in MODE_OVERLAY_PLOTS:
@@ -15916,7 +15916,7 @@ def _build_mhd_linear_geometry_island(ods: Any, **options: Any) -> GeometryLayer
     ``|c_1| = 1`` with no ``n = 3`` element, so a single toroidal harmonic is
     live.  The full hashes, the fit that reads ``xi_O`` off the punctures and
     the rest of the record are in
-    ``test/domains/plot/test_gpec_island_geometry.py::R01_PROVENANCE``.
+    ``test/packages/plot/test_gpec_island_geometry.py::R01_PROVENANCE``.
 
     **``field`` is required and has no default** -- ``"total"`` or
     ``"vacuum"``, see :data:`ISLAND_FIELD_SOURCES`.  They are different

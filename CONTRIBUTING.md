@@ -190,7 +190,7 @@ like `develop.json` above, substituting its own id.
 ## Formula docstrings
 
 Every public function in `vaft/formula` documents itself in one layout, and
-`test/domains/formula/test_formula_docstrings.py` enforces it: a one-sentence summary, the
+`test/packages/formula/test_formula_docstrings.py` enforces it: a one-sentence summary, the
 definition (math in `$..$`), numpydoc `Parameters` / `Returns` whose description
 paragraph closes with a unit tag such as `[Wb/rad]` or `[-]`, and any of the
 sections `Convention`, `Physical interpretation`, `Assumptions`, `Validity`,
@@ -204,7 +204,7 @@ convention-sensitive or empirical live in the test file.
 The docstring is the only source of truth: `vaft.formula.describe(name)`,
 `vaft.formula.search(text)` and `vaft.formula.list_formulas(category=...)` parse
 it on demand (the catalog is never imported by `import vaft.formula` or by a
-physics submodule -- `test/domains/formula/test_formula_catalog.py` pins that), and the site's
+physics submodule -- `test/packages/formula/test_formula_catalog.py` pins that), and the site's
 reference pages under `/reference/formula/` are generated from the same text by
 `python -m vaft.formula.catalog`, which `docs/build.py` runs for you.
 
@@ -241,9 +241,9 @@ SVGs and its own guide section -- no shared list:
    `vaft.diagram` cannot import a broken index -- and commit the result.
    `vaft.diagram.__all__` keeps the frozen legacy order and appends new names
    sorted. `--check` fails while the index is stale.
-4. **Test.** Add `test/domains/diagram/test_diagram_<family>.py`. For the
+4. **Test.** Add `test/packages/diagram/test_diagram_<family>.py`. For the
    develop gate, `CORE_GLOBS` in `test/core_selection.py` selects every
-   `test_diagram_*.py` in both `test/` and `test/domains/diagram/` unless
+   `test_diagram_*.py` in `test/packages/diagram/` unless
    listed in `CORE_EXCLUDED`. If a module is too slow for the gate, list it
    there with a reason. A `slow` marker alone is insufficient because the
    gate rejects modules marked `slow` instead of skipping them.
@@ -304,7 +304,7 @@ quantities described under formula docstrings above.
 validated-workflow default, numerical convenience, ...); `Provenance` takes
 the same `.. [1] text` form as `References` but cites a MATLAB file, a
 `vest.yaml` key or an issue as readily as a paper.
-`test/domains/process/test_process_docstrings.py` enforces it for every category in
+`test/packages/process/test_process_docstrings.py` enforces it for every category in
 `vaft.process.catalog.CATEGORIES`: each must collect at least one function and
 every function in it must conform, so a new or edited module that breaks the
 contract fails the suite. The catalog's own `conforming` flag is what
@@ -317,7 +317,7 @@ fraction, which radial coordinate profiles are fitted in -- belongs in
 `inferred`) and its provenance, is resolved per shot by a function in
 `vaft/machine_mapping` (for kinetic profiles,
 `vest_core_profiles_policy(shot)`), and is handed to the generic routine by
-the pipeline that calls it. `test/domains/machine_mapping/test_vest_core_profiles_policy.py` pins
+the pipeline that calls it. `test/packages/machine_mapping/test_vest_core_profiles_policy.py` pins
 that `vaft.process.profile` and `vaft.process.atomic` hold no such number
 and never import the machine layer.
 
@@ -363,7 +363,7 @@ sections, and the `interpretation` / `options` / `limitations` shortcuts,
 `python -m vaft.plot.docs_catalog`) and GUI help surfaces read.  Do not add
 scientific prose to `PlotSpec` or keep a second description table anywhere;
 the registry answers structural questions (model, DD paths, options), the
-docstring scientific ones.  `test/domains/plot/test_plot_docstrings.py` enforces the
+docstring scientific ones.  `test/packages/plot/test_plot_docstrings.py` enforces the
 contract, and its `PENDING` set names the plots not yet migrated: a plot
 leaves it the moment it conforms, and a newly registered plot must conform
 from the start (`PENDING_CEILING` only goes down).
@@ -397,7 +397,7 @@ architecture document at once.
 | Surface | Job | Not this |
 | --- | --- | --- |
 | `README.md` / `README.ko.md` | Landing page: what VAFT is, what you can do with it, how to start, where to go next | Reference material, extended history, API detail |
-| `tutorial/` | Taught course, offline-first, one session at a time | Research procedures, narrow techniques |
+| `tutorials/` | Taught course, offline-first, one session at a time | Research procedures, narrow techniques |
 | `notebooks/` + `notebooks/README.md` | Research workflows — to be indexed by scientific question (grouped by pipeline stage until then) | Teaching scaffolding |
 | `docs/` -> [the site](https://vest-tokamak.github.io/vaft/) | Long-form workflows, API reference, machine and research archive | Anything that must ship with the source |
 | `THIRD_PARTY_NOTICES.md` | Licence reproduction — a distribution obligation, so it ships with the source | Prose about dependencies |
@@ -405,12 +405,12 @@ architecture document at once.
 Three rules:
 
 1. **Keep the two READMEs semantically synchronized.** `README.ko.md` is not
-   optional and not a lagging translation. `test/architecture/docs/test_readme_consistency.py`
+   optional and not a lagging translation. `test/docs/test_readme_consistency.py`
    pins the core message, the identity narrative, the four framework concepts
-   and their order, and every relative link. `test/architecture/docs/test_docs_snippets.py` holds
+   and their order, and every relative link. `test/docs/test_docs_snippets.py` holds
    the site to the same standard for code: every `vaft.*` name a python fence
    mentions must resolve, every call must bind to the current signature, and
-   none may be a superseded plot name. `test/integration/docs/test_docs_snippets_run.py` then
+   none may be a superseded plot name. `test/docs/test_docs_snippets_run.py` then
    **executes** every python fence of the rendered pages and both READMEs,
    offline, against the packaged sample (`vaft`, `np`, `plt`,
    `ods = vaft.omas.sample_ods()` and `shot` are predefined; the fences of one
@@ -502,7 +502,7 @@ own ceiling and the reason. Oversized images are reported, never resized.
 Matplotlib dependency) and keeps a result only when it is smaller and decodes
 to identical pixels, mode, size and metadata; it is opt-in, because rewriting
 an unchanged notebook adds a blob to history for a ~0.2 % saving.
-`tutorial/` notebooks keep their no-output policy and are not in scope.
+`tutorials/` notebooks keep their no-output policy and are not in scope.
 
 ## Issue studies
 
@@ -615,9 +615,27 @@ When adding a test, decide on scope, intent and cost separately:
   wall-clock budget is `perf`; a cheap regression check still stays out of
   `core`, because intent, not cost, decides that.
 
+### Where a test goes
+
+No test module sits directly under `test/`. Choose the folder by what the test
+checks:
+
+| It checks | Put it in |
+| --- | --- |
+| one package `vaft/<name>/` | `test/packages/<name>/` |
+| one workflow `workflow/<name>/` | `test/workflow/<name>/` |
+| files in `docs/`, `notebooks/`, `tutorials/` or `install/` | the folder of that name under `test/` |
+| a result that several packages produce together | `test/integration/` |
+| a rule for the whole repository: API boundaries, CI, packaging | `test/architecture/` |
+| the data-model contracts | `test/contracts/` |
+
+File names must be unique across all of `test/`. Data stays in `test/data/`, and
+helpers that several folders share stay directly under `test/`.
+`test/architecture/ci/test_test_layout.py` enforces the folders.
+
 ### Writing a focused test
 
-Choose a directory by the code or scientific domain it covers. Group related
+Choose the folder with the table above. Group related
 behaviours in a cohesive file. Decide intent, required resources and cost
 separately using the markers above.
 
@@ -626,7 +644,7 @@ input, exercise the behaviour and assert the result. Keep fixtures local when
 only one module needs them. Classes can group examples that share a subject.
 Section labels are optional.
 
-- In `test/domains/process/signal_processing/test_resample_anti_alias.py`, plain interpolation of a 40 kHz tone
+- In `test/packages/process/signal_processing/test_resample_anti_alias.py`, plain interpolation of a 40 kHz tone
   onto a 25 kHz grid produces a 10 kHz alias. If that positive control fails,
   check the input and measurement before interpreting the filter result.
   In `test_resample_to_time_rejects_the_same_tone`, the amplitude at 10 kHz
@@ -636,7 +654,7 @@ Section labels are optional.
   to filter once fell back to interpolation and let the alias through.
   Check that the default warns and returns NaNs. The explicit
   `unfiltered="keep"` option warns and preserves interpolation on that input.
-- In `test/domains/code/efit/test_efit_config.py`,
+- In `test/packages/code/efit/test_efit_config.py`,
   `test_invalid_scientific_configuration_fails_before_execution` checks
   `ValueError` and the matching diagnostic together. A later solver failure
   would leave configuration validation untested.

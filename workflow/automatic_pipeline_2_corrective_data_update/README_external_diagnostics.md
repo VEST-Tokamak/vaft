@@ -209,7 +209,7 @@ It does not need a new command.
 ## Classification
 
 Every decision comes from names and header text, so it is reproducible and
-testable (`test/domains/workflow/automatic_pipeline_2_corrective_data_update/test_external_diagnostic_inventory.py`) without touching the
+testable (`test/workflow/automatic_pipeline_2_corrective_data_update/test_external_diagnostic_inventory.py`) without touching the
 archive:
 
 | Signal | Meaning |
