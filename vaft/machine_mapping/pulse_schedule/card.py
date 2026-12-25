@@ -20,6 +20,16 @@ Columns drift by one between template revisions (gas at T or S), so every
 section is located from its header text on each card rather than by letter.
 Plasma current is logged on row h2 under its header, i.e. on the card's own
 header row, one row above the shot number.
+
+The magnetic block is one row per power supply: the supply in the ``P/S``
+column, the coil(s) it drives that day in ``PF Coil``, its switch time in
+``SW``, its charging voltage and capacitor bank further right. A supply's
+setting can sit on the rows below its name (the OH bank logs its switch and
+voltage one row down), so every row up to the next supply belongs to it. The
+wiring changes from day to day -- ``34S`` is PF3 and PF4 in series, ``910P``
+PF9 and PF10 in parallel -- and the PF acquisition channels follow the
+*coil*, so a coil no supply drives carries no current whatever its channel
+shows (#2644).
 """
 
 from __future__ import annotations
@@ -40,6 +50,7 @@ from .values import (
 
 __all__ = [
     "extract_card",
+    "parse_pf_coils",
     "find_header_row",
     "is_header_row",
     "section_columns",
@@ -72,6 +83,22 @@ _SECTION_PREFIXES = {
     "ip_peak": ("ip, maximum", "ip (ka)"),
     "ip_length": ("ip, pulse length", "ip (ms)"),
 }
+#: Magnetic-block columns, by their second-header label.
+_MAGNETIC_COLUMNS = {
+    "coil": ("pf coil",),
+    "supply": ("p/s",),
+    "switch": ("sw",),
+    "charging_voltage": ("charging v",),
+    "capacitance": ("c (",),
+}
+_PF_COIL_RE = re.compile(r"^(-?)\s*(?:PF)?\s*(\d+(?:-\d+)?)\s*([SP]?)$", re.IGNORECASE)
+#: A supply label: a bank letter A-F with an optional unit digit (``D1``,
+#: ``F2``), then free text (``A (OH)``, ``E1(H-bridge1)``). Rows whose ``P/S``
+#: cell is anything else (a stray header, an NBI label) are not supplies.
+_SUPPLY_RE = re.compile(r"^([A-F]\d?)(?![0-9A-Za-z])")
+_PF_CONNECTION = {"S": "series", "P": "parallel"}
+#: VEST has ten PF coils, PF1 (the OH solenoid) to PF10.
+PF_COIL_COUNT = 10
 _UNIT_SUFFIX = re.compile(r"\s*\([^)]*\)\s*$")
 SCAN_MAX_COLUMNS = 40
 
@@ -302,6 +329,122 @@ def _gas(ws, rows, valve_column, card) -> None:
             card["settings"].append(_setting("gas", identifier, valve_raw, row, valve_column))
 
 
+def _coil_numbers(digits: str) -> list[int] | None:
+    """``"34"`` -> [3, 4], ``"910"`` and ``"9-10"`` -> [9, 10]; ``10`` is the
+    only two-digit coil."""
+    if "-" in digits:
+        parts = digits.split("-")
+        return [int(part) for part in parts] if all(part.isdigit() for part in parts) else None
+    numbers: list[int] = []
+    index = 0
+    while index < len(digits):
+        if digits.startswith("10", index):
+            numbers.append(10)
+            index += 2
+        else:
+            numbers.append(int(digits[index]))
+            index += 1
+    return numbers
+
+
+def parse_pf_coils(raw: Any) -> dict[str, Any]:
+    """Read a ``PF Coil`` cell: which coils, how they are joined, which reversed.
+
+    The forms on the 2023-2026 cards: ``"5"`` (PF5 alone), ``"34S"`` (PF3 and
+    PF4 in series), ``"910P"`` / ``"9-10P"`` (PF9 and PF10 in parallel),
+    ``"5&7"`` (PF5 and PF7, connection not written), and ``"2, -34S"`` (PF2
+    with PF3+4 in series, reversed). A minus marks a reversed group. The
+    connection is stated only for a single group with an ``S``/``P`` suffix;
+    anything else is left ``None`` with a flag rather than guessed at, and a
+    cell that is not coil numbers is kept raw and flagged.
+    """
+    text = _text(raw)
+    result: dict[str, Any] = {
+        "raw": text, "coils": [], "connection": None, "reversed_coils": [], "validation_flags": [],
+    }
+    if not text:
+        return result
+    groups = [part.strip() for part in re.split(r"[,&]", text)]
+    coils: list[int] = []
+    reversed_coils: list[int] = []
+    connections: list[str | None] = []
+    for group in groups:
+        match = _PF_COIL_RE.match(group)
+        numbers = _coil_numbers(match.group(2)) if match else None
+        if not numbers or any(not 1 <= number <= PF_COIL_COUNT for number in numbers):
+            result["validation_flags"].append("unparsed_coil")
+            return result
+        coils.extend(numbers)
+        if match.group(1):
+            reversed_coils.extend(numbers)
+        suffix = match.group(3).upper()
+        connections.append(
+            "single" if len(numbers) == 1 and not suffix else _PF_CONNECTION.get(suffix)
+        )
+    if len(set(coils)) != len(coils):
+        result["validation_flags"].append("unparsed_coil")
+        return result
+    result["coils"] = [f"PF{number}" for number in coils]
+    result["reversed_coils"] = [f"PF{number}" for number in reversed_coils]
+    if len(groups) == 1 and connections[0] is not None:
+        result["connection"] = connections[0]
+    else:
+        result["validation_flags"].append("connection_not_stated")
+    return result
+
+
+def _magnetic(ws, header2, rows, first, last, card) -> None:
+    columns: dict[str, int] = {}
+    for column in range(first, last):
+        text = _key(ws.cell(header2, column).value)
+        for name, prefixes in _MAGNETIC_COLUMNS.items():
+            if name not in columns and text.startswith(prefixes):
+                columns[name] = column
+    supply_column = columns.get("supply")
+    if supply_column is None:
+        return
+    supplies: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for row in rows:
+        label = ws.cell(row, supply_column).value
+        if label is not None and _text(label):
+            supply = _SUPPLY_RE.match(_text(label))
+            if supply is None:
+                current = None
+                continue
+            current = {
+                "identifier": supply.group(1),
+                "label": _text(label),
+                "coil": None,
+                "switch": None,
+                "charging_voltage": None,
+                "capacitance": None,
+                "cells": [_coordinate(row, supply_column)],
+            }
+            supplies.append(current)
+        if current is None:
+            continue
+        for name in ("coil", "switch", "charging_voltage", "capacitance"):
+            column = columns.get(name)
+            if column is None or current[name] is not None:
+                continue
+            value = ws.cell(row, column).value
+            if value is None or not _text(value):
+                continue
+            # Units are what the header states and nothing more: the charging
+            # voltage column says kV but older cards log volts (1000, 1200).
+            current[name] = parse_pf_coils(value) if name == "coil" else parse_value(value, None)
+            current[name]["source"] = {"cells": [_coordinate(row, column)]}
+    for supply in supplies:
+        coil = supply["coil"] or parse_pf_coils(None)
+        supply["coils"] = coil["coils"]
+        supply["connection"] = coil["connection"]
+        # No "fired" flag: a capacitor bank logs a switch time when it fires,
+        # but the H-bridge supplies (E1, F1) never log one and still drive
+        # their coil, so a blank switch cell does not mean "off".
+    card["power_supplies"] = supplies
+
+
 def extract_card(ws: Any, shot_row: int, end_row: int) -> dict[str, Any] | None:
     """Return the structured content of the card whose shot number is on ``shot_row``.
 
@@ -336,7 +479,10 @@ def extract_card(ws: Any, shot_row: int, end_row: int) -> dict[str, Any] | None:
         "settings": [],
         "plasma_current": {},
         "remarks": [],
+        "power_supplies": [],
     }
+    if "magnetic" in columns:
+        _magnetic(ws, header2, rows, columns["magnetic"], columns["diagnostics"], card)
     gas_column = columns.get("gas")
     heating_end = gas_column or columns.get("ip_peak") or SCAN_MAX_COLUMNS
     _diagnostics(ws, rows, columns["diagnostics"], columns["heating"], card)
