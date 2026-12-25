@@ -480,7 +480,7 @@ Three patterns are sanctioned, each with a stage that shows it:
 * **`key=value` lines** — `em_coupling`, for a short flat record read by eye as often as by code.
 
 A nested sub-path is not forbidden — EFIT's parser cache is genuinely useful and genuinely local —
-but it must be a decision somebody wrote down. `test/test_code_parameters_writers.py` scans `vaft/`,
+but it must be a decision somebody wrote down. `test/architecture/test_code_parameters_writers.py` scans `vaft/`,
 `workflow/` and `test/` and fails on a nested path whose file is not in its allow-list, with the
 role it plays and the reason that data may stop at the FileDB.
 

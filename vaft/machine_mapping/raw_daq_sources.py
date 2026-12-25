@@ -6,7 +6,7 @@ calibration, feed that diagnostic. Each resolver below is built from the same
 shot resolver its mapper calls (``resolve_vest_diagnostic``,
 ``coil_field_code_by_index``, ``magnetics_wiring_for_shot``, ...), so wiring
 eras, calibration revisions and channel exclusions come out the way the
-mapper applies them. ``test/test_raw_sources_mapper_agreement.py`` runs the
+mapper applies them. ``test/domains/machine_mapping/test_raw_sources_mapper_agreement.py`` runs the
 real mappers on a recording stub of :func:`vaft.database.raw.vest_load` and
 requires the fields they load to equal what this module reports.
 

@@ -6461,7 +6461,7 @@ def pest_angle_from_jacobian_angle(theta_norm, r, jacobian: str) -> np.ndarray:
        ``R``, against ``straight_field_line_map`` built from the equilibrium's
        own ``PSIRZ``, on each of the four rational surfaces the run reports;
        no solver runs. Same record as
-       ``test/test_gpec_island_geometry.py::R01_PROVENANCE``.
+       ``test/domains/plot/test_gpec_island_geometry.py::R01_PROVENANCE``.
     """
     theta_norm = np.asarray(theta_norm, dtype=float).reshape(-1)
     radius = np.asarray(r, dtype=float).reshape(-1)

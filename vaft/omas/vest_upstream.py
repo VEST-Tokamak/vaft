@@ -95,7 +95,7 @@ from vaft.process.magnetics import VestMagneticsProcessingConfig
 # The static machine eras (wall and PF geometry, and the ``machine_version``
 # stage products and HSDS sources are keyed by) live in vest.yaml's
 # ``machine_history.machine_eras``. The names and boundaries are pinned by
-# test/test_machine_history.py, so product identity still changes only with a
+# test/domains/machine_mapping/test_machine_history.py, so product identity still changes only with a
 # reviewed code-and-test change, never with a vest.yaml edit alone.
 VEST_MACHINE_ERAS = machine_eras()
 

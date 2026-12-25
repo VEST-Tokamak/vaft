@@ -7,7 +7,7 @@
 #     python -m pip install -e .
 #
 # Do not add a package here that also appears in `project.dependencies` of
-# pyproject.toml. test/test_install_bootstrap.py enforces that rule so the two
+# pyproject.toml. test/architecture/packaging/test_install_bootstrap.py enforces that rule so the two
 # files cannot drift apart.
 name: vaft
 channels:

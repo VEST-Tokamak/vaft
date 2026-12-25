@@ -2689,7 +2689,7 @@ machine_history:
   # PRODUCT IDENTITY: `name` is the static product's `machine_version`, and
   # stage products and HSDS sources are keyed by it. Renaming an era, or
   # moving a boundary, re-keys stored products, so the names and boundaries
-  # are pinned by test/test_machine_history.py: editing this table alone fails
+  # are pinned by test/domains/machine_mapping/test_machine_history.py: editing this table alone fails
   # CI on purpose. (The table was code-owned for this reason; it moved
   # here with the guard kept as a test.)
   #

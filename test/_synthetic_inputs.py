@@ -16,7 +16,7 @@ import numpy as np
 from omas import ODS
 
 # ---------------------------------------------------------------------------
-# nbi_profile_* -- adapted from test/test_nbi_registered_plots.py (fixture `ods`)
+# nbi_profile_* -- adapted from test/domains/plot/test_nbi_registered_plots.py (fixture `ods`)
 # ---------------------------------------------------------------------------
 _ZONES = 4
 

@@ -221,7 +221,7 @@
    "migration_status": "done",
    "classification": "direct_canonical_api_replacement",
    "blocked_on": [],
-   "evidence": "#2180 pf_current_filter, bit-identical (test/test_pf_current_filter.py) (merged via #2189); #2191 pf1-gain-45895-45896 passed",
+   "evidence": "#2180 pf_current_filter, bit-identical (test/domains/process/signal_processing/test_pf_current_filter.py) (merged via #2189); #2191 pf1-gain-45895-45896 passed",
    "notes": ""
   },
   {
@@ -239,7 +239,7 @@
    "migration_status": "done",
    "classification": "direct_canonical_api_replacement",
    "blocked_on": [],
-   "evidence": "#2182 (approved scientific correction, merged 2026-10-25): NaN where a short run could not be filtered; test/test_resample_short_run_alias.py. Not covered by #2191 (§10)",
+   "evidence": "#2182 (approved scientific correction, merged 2026-10-25): NaN where a short run could not be filtered; test/domains/process/signal_processing/test_resample_short_run_alias.py. Not covered by #2191 (§10)",
    "notes": ""
   },
   {

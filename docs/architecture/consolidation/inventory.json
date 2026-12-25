@@ -966,7 +966,7 @@
    "classification": "intentional_specialization",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": true,
-   "evidence": "test/test_box_average_series.py: bit-identical to the frozen workflow helper; per-sample box_average to 1e-12 relative.",
+   "evidence": "test/domains/code/efit/test_box_average_series.py: bit-identical to the frozen workflow helper; per-sample box_average to 1e-12 relative.",
    "implementation": "vaft.code.efit.legacy.box_average_series",
    "operation": [
     "cumulative_sum",
@@ -1066,7 +1066,7 @@
    "classification": "legacy",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": true,
-   "evidence": "test/test_preprocessing_duplicates.py pins the NaN difference.",
+   "evidence": "test/domains/process/signal_processing/test_preprocessing_duplicates.py pins the NaN difference.",
    "implementation": "vaft.code.efit.legacy.smooth",
    "operation": [
     "smoothing"
@@ -6069,7 +6069,7 @@
    "classification": "intentional_specialization",
    "configuration_source": "vest.yaml 0.diagnostics.pf_active.processing.filter (251 taps, 2.5 kHz, fs 25 kHz, smoothing 10).",
    "curated": true,
-   "evidence": "test/test_pf_current_filter.py: bit-identical to the frozen develop _legacy_pf_filter at 20000/754/753/200/5 samples; 4-shot capture leaf-identical.",
+   "evidence": "test/domains/process/signal_processing/test_pf_current_filter.py: bit-identical to the frozen develop _legacy_pf_filter at 20000/754/753/200/5 samples; 4-shot capture leaf-identical.",
    "implementation": "vaft.machine_mapping.pf_active._pf_filter",
    "operation": [
     "filter_application"
@@ -6292,7 +6292,7 @@
    "classification": "intentional_specialization",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": true,
-   "evidence": "test/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy, error text included.",
+   "evidence": "test/domains/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy, error text included.",
    "implementation": "vaft.machine_mapping.soft_x_rays.vfit_soft_x_rays_dynamic",
    "operation": [
     "baseline"
@@ -8743,7 +8743,7 @@
    "classification": "intentional_specialization",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": true,
-   "evidence": "test/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy.",
+   "evidence": "test/domains/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy.",
    "implementation": "vaft.plot.soft_x_rays._baseline_correct",
    "operation": [
     "baseline"
@@ -15348,7 +15348,7 @@
    "classification": "canonical",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": true,
-   "evidence": "test/test_resample_short_run_alias.py: 20 kHz tone and 1-100 kHz chirp on a 900-sample run (kept: folded at full amplitude; default: NaN); AST guard that only a mask-reading caller passes 'keep'; 4-shot capture leaf-identical.",
+   "evidence": "test/domains/process/signal_processing/test_resample_short_run_alias.py: 20 kHz tone and 1-100 kHz chirp on a 900-sample run (kept: folded at full amplitude; default: NaN); AST guard that only a mask-reading caller passes 'keep'; 4-shot capture leaf-identical.",
    "implementation": "vaft.process.signal_processing.resample_to_time",
    "operation": [
     "filter_application",
@@ -15479,7 +15479,7 @@
    "classification": "canonical",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": true,
-   "evidence": "test/test_baseline_consolidation.py: bit-identical to frozen develop copies of _linear_baseline and _linear_baseline_subtract; 4-shot capture (39915/41524/41672/42962) leaf-identical.",
+   "evidence": "test/domains/process/signal_processing/test_baseline_consolidation.py: bit-identical to frozen develop copies of _linear_baseline and _linear_baseline_subtract; 4-shot capture (39915/41524/41672/42962) leaf-identical.",
    "implementation": "vaft.process.signal_processing.subtract_baseline",
    "operation": [
     "baseline",
@@ -15620,7 +15620,7 @@
    "classification": "intentional_specialization",
    "configuration_source": "caller arguments / module literals (not curated)",
    "curated": true,
-   "evidence": "test/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy (matrix and trace, NaN, fallback).",
+   "evidence": "test/domains/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy (matrix and trace, NaN, fallback).",
    "implementation": "vaft.process.soft_x_rays.sxr_baseline_correction",
    "operation": [
     "baseline"

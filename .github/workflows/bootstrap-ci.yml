@@ -57,7 +57,7 @@ jobs:
           relevant=false
           while IFS= read -r path; do
             case "$path" in
-              install/*|environment.yml|pyproject.toml|test/test_install_bootstrap.py|.github/workflows/bootstrap-ci.yml|.github/scripts/assert_uninstalled.py)
+              install/*|environment.yml|pyproject.toml|test/architecture/packaging/test_install_bootstrap.py|.github/workflows/bootstrap-ci.yml|.github/scripts/assert_uninstalled.py)
                 relevant=true
                 echo "affects the bootstrap: $path"
                 ;;
@@ -101,7 +101,7 @@ jobs:
 
       - name: Run the bootstrap contract tests
         if: needs.applicability.outputs.relevant == 'true'
-        run: python -m pytest test/test_install_bootstrap.py -q
+        run: python -m pytest test/architecture/packaging/test_install_bootstrap.py -q
 
       - name: Lint the shell entry points
         if: needs.applicability.outputs.relevant == 'true'

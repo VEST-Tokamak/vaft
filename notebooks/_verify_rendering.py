@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Execute notebooks in a real Jupyter kernel and report rendered figures.
 
-The static tests in ``test/test_notebook_reliability.py`` compile cells and
+The static tests in ``test/architecture/notebooks/test_notebook_reliability.py`` compile cells and
 check the backend guard, but they cannot tell whether a figure actually reaches
 a frontend. Jupyter Lab and VS Code both drive an ipykernel and paint only the
 outputs that kernel emits, so an ``image/png`` output here is exactly what those
