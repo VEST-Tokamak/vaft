@@ -294,7 +294,7 @@ def fast_ion_slowing_down_estimate(
     NUBEAM loses 13 % of the deposited power to bad orbits and CX, and
     with that removed the totals agree to 10-15 % (1.14x, 1.10x).  Radial
     profiles differ more, most at the edge, where orbit losses concentrate
-    (``test/test_kinetic_closure_nubeam.py``).
+    (``test/domains/process/test_kinetic_closure_nubeam.py``).
 
     Provenance
     ----------

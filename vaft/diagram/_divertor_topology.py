@@ -19,7 +19,7 @@ balanced double null, positive for an upper single null):
 
 Every equilibrium is the analytic family
 $\\psi = (R - 1)^2 + Z^2 - Z^4/a^2 + s Z^3$ ($a = 0.65$) of
-``test/test_separatrix_balance.py``: an O-point at $(1, 0)$ and two saddles
+``test/integration/test_separatrix_balance.py``: an O-point at $(1, 0)$ and two saddles
 on $R = 1$ that the skew $s$ biases ($s > 0$ lowers the lower saddle's flux,
 a lower single null). It is an illustrative flux map, not a VEST
 reconstruction. The topology, the X-points with their ``role`` and ``branch``,

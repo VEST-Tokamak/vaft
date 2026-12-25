@@ -218,7 +218,7 @@ jobs:
         # serialization smoke, packaging policy -- declared in one place, in
         # test/core_selection.py, and applied by test/conftest.py. It is chosen
         # from measured per-module durations rather than from filenames, and
-        # test/test_core_selection.py holds it to what it declares.
+        # test/architecture/ci/test_core_selection.py holds it to what it declares.
         #
         # `not perf` for the same reason the Windows leg drops it: a `perf`
         # test asserts a wall-clock ratio, and this job's whole purpose is to
@@ -261,6 +261,8 @@ jobs:
         # inboard-limited state and the reversed-field (F0 < 0) consistency.
         run: >-
           python -m pytest -q test/test_tokamaker_*.py
+          test/domains/code/tokamaker/test_tokamaker_*.py
+          test/domains/validation/studies/fixed_free_1608/test_tokamaker_validation_matrix.py
           test/test_inboard_limited_integration.py
           test/test_tokamaker_negative_f0_integration.py
 
@@ -403,7 +405,7 @@ jobs:
       - name: Check documentation assets and isolated pipeline generation
         # Surface compressor / Windows profile failures before the long suite.
         # The complete platform suite below still runs with its usual selection.
-        run: python -m pytest -q test/test_diagram_replay.py test/test_particle_motion_references.py test/test_pipeline_graph.py test/test_docs_catalogs.py test/test_docs_sources.py
+        run: python -m pytest -q test/test_diagram_replay.py test/domains/diagram/test_particle_motion_references.py test/integration/docs/test_pipeline_graph.py test/architecture/docs/test_docs_catalogs.py test/architecture/docs/test_docs_sources.py
 
       - name: Run test suite
         # Deliberately serial. VAFT is a scientific validation suite, so the

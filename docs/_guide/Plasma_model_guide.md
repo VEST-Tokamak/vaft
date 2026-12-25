@@ -22,7 +22,7 @@ literature, confidence marks - is the audit page,
 [Plasma models, orderings, and scales]({{ '/reference/plasma-models/' | relative_url }}), cited below as
 "audit §n". The machine-readable record is `vaft.code.formalism.PlasmaFormalism`. The tables on this page
 marked *generated* are rendered from that record, and every other table cell that names a record value (a column
-or row headed by a field name, and the glossary) is checked against it, by `test/test_docs_plasma_model_guide.py`.
+or row headed by a field name, and the glossary) is checked against it, by `test/architecture/docs/test_docs_plasma_model_guide.py`.
 Confidence is not part of the record: the audit marks each classification verified, provisional or unresolved,
 and §9 below says where a row is provisional.
 

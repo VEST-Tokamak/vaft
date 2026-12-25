@@ -14,7 +14,7 @@ History is read from the local branches, tags and remote-tracking refs (not
 stashes or other ``refs/*``), so run it in a full clone with every branch
 fetched. ``packed_bytes`` is the local pack's ``objectsize:disk`` and differs
 between clones, so ``--check`` is a local review aid, not a CI gate.
-``test/test_legacy_registry.py`` checks the committed registry against the
+``test/domains/workflow/data_asset_audit/test_legacy_registry.py`` checks the committed registry against the
 working tree; it does not need history.
 
 The file is JSON so that ``footprint_guard.py`` (the #207 guard, standard
@@ -83,8 +83,8 @@ RELEASE_TAG = "samples-v1"
 
 PNG_CONSUMERS = [
     "vaft/data/resources.py:335 sample_camera_visible_frame_paths() globs {shot}_*_ms.png (public API; FileNotFoundError when none)",
-    "test/test_equilibrium_camera_section.py:30 (fails)",
-    "test/test_startup_plots.py:368 camera_sample fixture (fails)",
+    "test/domains/plot/test_equilibrium_camera_section.py:30 (fails)",
+    "test/domains/plot/test_startup_plots.py:368 camera_sample fixture (fails)",
     "notebooks/fast_camera_video_analysis.ipynb cell 3",
     "notebooks/equilibrium_representation_reference.ipynb cell 27",
     "tutorial/02_startup_scenario_and_vacuum_fields.ipynb cell 16 (try/except FileNotFoundError)",
@@ -105,7 +105,7 @@ CURATED: dict[str, dict[str, Any]] = {
             "vaft/machine_mapping/soft_x_rays.py:191 _digitizer_file_candidates: resolve_data_root()/legacy/digitizer_{daq}_{shot}.h5 then .csv (FileNotFoundError when neither)",
             "vaft/data/samples/45531/manifest.yaml:22 sxr_sources sha256 pin",
             "test/test_digitizer_hdf5.py:134 byte-exact container round trip (skips)",
-            "test/test_plot_machine_overview.py:33 (skips)",
+            "test/domains/plot/test_plot_machine_overview.py:33 (skips)",
             "notebooks/soft_x_ray_signal_analysis.ipynb cells 3, 23",
             "notebooks/fluctuation_diagnostics_analysis.ipynb cell 6",
         ],
@@ -145,7 +145,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "consumers": [
             "notebooks/fluctuation_diagnostics_analysis.ipynb cells 4, 6 (raw_source template fixture.parent/shot_{shot}.json.gz)",
             "notebooks/publication_figures.ipynb cell 24",
-            "test/test_toroidal_array_eras.py:158 (skips)",
+            "test/domains/machine_mapping/magnetics/test_toroidal_array_eras.py:158 (skips)",
             "vaft/data/samples/45531/manifest.yaml:16 raw_note (records its sha256)",
         ],
         "access": ["test", "notebook"],
@@ -168,7 +168,7 @@ CURATED: dict[str, dict[str, Any]] = {
             "test/contracts/test_models_uncertainty.py:9 cwd-relative vaft/data/legacy/shot_{shot}.json.gz (fails; CORE gate)",
             "test/test_mirnov_pipeline.py:37 cwd-relative template (fails)",
             "test/test_impa_mapping.py:293 (skips)",
-            "test/test_toroidal_array_eras.py:158 (skips)",
+            "test/domains/machine_mapping/magnetics/test_toroidal_array_eras.py:158 (skips)",
             "notebooks/vest_raw_signal_sql_database.ipynb cells 2, 8, 11",
             "${VAFT_DATA_DIR}/legacy/shot_{shot}.json.gz template in workflow/automatic_pipeline_1_routine_data_processing/config.yaml:29 and samples/{39915,41524,41672}/source/pipeline-config.yaml:12 (raw.mode archive only; every config uses sql)",
         ],
@@ -226,7 +226,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "Thomson fit product of the VEST TS analysis; input of the EFIT reference set and the consolidation case manifest (sha-pinned).",
         "consumers": [
             THOMSON_LOOKUP,
-            "test/test_thomson_mat_resolve.py:20 (fails)",
+            "test/domains/machine_mapping/test_thomson_mat_resolve.py:20 (fails)",
             "test/data/consolidation/case_manifest.yaml:375 + test/test_consolidation_case_manifest.py:73 (exists + sha256)",
             "workflow/efit_reference_set/build_reference_set.py:114; test/data/efit_reference_set.json:309,338,344 + test/test_efit_reference_set.py",
             "docs/_guide/Profiles.md:55",
@@ -417,7 +417,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "VEST shot-log table (#152).",
         "consumers": [
             "vaft/machine_mapping/langmuir_probes.py:453 DEFAULT_POSITION_CSV (every langmuir_probes() call)",
-            "test/test_langmuir_probes_issue152.py:645, test/test_packaging_issue45.py, test/verify_dist.py",
+            "test/test_langmuir_probes_issue152.py:645, test/architecture/packaging/test_packaging_issue45.py, test/verify_dist.py",
         ],
         "access": ["runtime_offline", "test"],
         "packaged": "wheel_and_sdist (package-data; allow-listed in verify_dist.py, asserted by test_packaging_issue45.py)",
@@ -437,7 +437,7 @@ CURATED: dict[str, dict[str, Any]] = {
         "lineage": "VEST SXR Viewer ratio.csv (2024-11-22), packaged in c0b9091b3.",
         "consumers": [
             "vaft/process/soft_x_rays.py:55 TE_RATIO_TABLE (load_te_ratio_calibration)",
-            "test/test_sxr_processing.py:249, test/test_packaging_issue45.py, test/verify_dist.py",
+            "test/domains/process/test_sxr_processing.py:249, test/architecture/packaging/test_packaging_issue45.py, test/verify_dist.py",
             "notebooks/soft_x_ray_signal_analysis.ipynb cells 15, 21; tutorial/04 cell 46",
         ],
         "access": ["runtime_offline", "test", "notebook"],
@@ -850,7 +850,7 @@ def build() -> dict[str, Any]:
         "_comment": [
             "Generated by `python workflow/data_asset_audit/legacy_registry.py`; do not edit by hand.",
             "The classification is curated in that script; size, SHA-256, Git blob and first commit are read from Git.",
-            "Read by test/test_legacy_registry.py and by the legacy rule of workflow/data_asset_audit/footprint_guard.py (#207).",
+            "Read by test/domains/workflow/data_asset_audit/test_legacy_registry.py and by the legacy rule of workflow/data_asset_audit/footprint_guard.py (#207).",
         ],
         "schema_version": 1,
         "issue": "https://github.com/VEST-Tokamak/vaft/issues/2598",

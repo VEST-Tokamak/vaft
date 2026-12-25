@@ -198,7 +198,7 @@ None of these may be treated as disposable before it is decided.
 
 ## 10. Repository legacy directory
 
-Added by #2598, whose decision the #2304 supervisor approved on 2026-12-05. That approval covers this section only; the rest of this document keeps its status above. The per-file record is [`legacy_registry.json`](legacy_registry.json), written by `workflow/data_asset_audit/legacy_registry.py` and checked by `test/test_legacy_registry.py` (develop gate).
+Added by #2598, whose decision the #2304 supervisor approved on 2026-12-05. That approval covers this section only; the rest of this document keeps its status above. The per-file record is [`legacy_registry.json`](legacy_registry.json), written by `workflow/data_asset_audit/legacy_registry.py` and checked by `test/domains/workflow/data_asset_audit/test_legacy_registry.py` (develop gate).
 
 ### 10.1. Roles
 

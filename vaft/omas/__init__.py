@@ -361,7 +361,7 @@ def to_equilibrium(ods, *, time_index=0, profile_index=0, convention=None):
 #: here -- the ``vaft.process`` and ``vaft.formula`` functions imported above --
 #: stays reachable as an attribute but is not this package's API.  The generated
 #: API reference reads this list (cold review 0.8.0 docs-and-tutorials F4;
-#: test/test_docs_omas_surface.py).
+#: test/domains/omas/test_docs_omas_surface.py).
 __all__ = [
     *_general.__all__,
     *_process_wrapper.__all__,

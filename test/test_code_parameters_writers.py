@@ -74,7 +74,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
     "vaft/plot/backend/recipes.py": (
         ("equilibrium.code.parameters.time_slice.", "read", "convergence plot reads the cache"),
     ),
-    "test/test_imas_plot_adapters.py": (
+    "test/domains/imas/test_imas_plot_adapters.py": (
         ("equilibrium.code.parameters.time_slice.", "read",
          "proves the native walk decodes the per-slice cache like an ODS, on an "
          "in-memory toplevel that is never written to a product"),
@@ -94,59 +94,59 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
          "`limloc_absent` rather than silently as limited (#76)"),
     ),
     # -- Tests that build or read that cache as a fixture.
-    "test/test_aeqdsk.py": (
+    "test/domains/data/test_aeqdsk.py": (
         ("equilibrium.code.parameters.time_slice.", "read", "a-file cache fixture"),
     ),
-    "test/test_diamagnetic_flux_sign.py": (
+    "test/integration/test_diamagnetic_flux_sign.py": (
         ("equilibrium.code.parameters.time_slice.", "write", "k-file namelist fixture"),
     ),
-    "test/test_efit_config.py": (
+    "test/domains/code/efit/test_efit_config.py": (
         ("equilibrium.code.parameters.time_slice.", "write", "k-file namelist fixture"),
     ),
-    "test/test_efit_constraints_missing_channels.py": (
+    "test/domains/code/efit/test_efit_constraints_missing_channels.py": (
         ("code.parameters.time_slice.", "read",
          "asserts the constraints product records no profile model (#869)"),
     ),
     "test/test_efit_fit_quality.py": (
         ("equilibrium.code.parameters.time_slice.", "write", "a/m-file cache fixture"),
     ),
-    "test/test_efit_km_mapping.py": (
+    "test/domains/code/efit/test_efit_km_mapping.py": (
         ("equilibrium.code.parameters.time_slice.", "write", "k/m-file cache fixture"),
     ),
-    "test/test_efit_ip_vessel_chi_squared.py": (
+    "test/domains/omas/test_efit_ip_vessel_chi_squared.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "a/k-file cache fixture: criterion #1 is restated beside EFIT's a-file "
          "verdict, and whether the vessel term applies is the k-file's IVESEL (#918)"),
     ),
-    "test/test_efit_profile_model_study.py": (
+    "test/domains/workflow/efit_profile_models/test_efit_profile_model_study.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "k-file namelist fixture: the study's run identity reads TABLE_DIR from "
          "the local constraints product"),
     ),
-    "test/test_eqdsk_derived_quantities.py": (
+    "test/domains/data/test_eqdsk_derived_quantities.py": (
         ("equilibrium.code.parameters.time_slice.", "read", "a-file cache fixture"),
     ),
-    "test/test_equilibrium_regime.py": (
+    "test/domains/validation/test_equilibrium_regime.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "a-file cache fixture: the topology cases need a `limloc` to classify"),
     ),
-    "test/test_equilibrium_cohorts.py": (
+    "test/domains/validation/test_equilibrium_cohorts.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "a-file cache fixture: the cohort cut on topology needs a `limloc`, so the "
          "join's fixtures write one the same way the regime tests do (#76)"),
     ),
-    "test/test_ods_access.py": (
+    "test/integration/test_ods_access.py": (
         ("equilibrium.code.parameters.time_slice.", "read",
          "the accessor's own tests for descending into the cache"),
     ),
-    "test/test_code_parameters_entry_payload.py": (
+    "test/domains/imas/test_code_parameters_entry_payload.py": (
         ("equilibrium.code.parameters.time_slice.", "write",
          "fixtures for the save-side split: the shape is written in order to show "
          "that it stays local and is named rather than carried (#642)"),
         ("core_profiles.code.parameters.fits.", "write",
          "second-IDS fixture for the same"),
     ),
-    "test/test_equilibrium_psi_to_weber.py": (
+    "test/domains/omas/test_equilibrium_psi_to_weber.py": (
         ("equilibrium.code.parameters.efit_collection.", "write",
          "pins that promotion declines a nested cache, and that the COCOS index is "
          "unreadable beside one -- the reading half of the loss #561 measures"),

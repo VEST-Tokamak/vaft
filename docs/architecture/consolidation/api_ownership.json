@@ -499,7 +499,7 @@
    "configuration_dependencies": [],
    "regression_tests": [
     "test/test_sxr_baseline_owner.py",
-    "test/test_sxr_processing.py",
+    "test/domains/process/test_sxr_processing.py",
     "test/test_soft_x_rays_mapping.py",
     "test/test_soft_x_rays_plot.py"
    ],
@@ -533,7 +533,7 @@
    ],
    "regression_tests": [
     "test/domains/process/signal_processing/test_consolidation_numerics.py",
-    "test/test_diamagnetic_flux_saturation.py",
+    "test/domains/machine_mapping/magnetics/test_diamagnetic_flux_saturation.py",
     "test/test_pf_active_processing.py"
    ],
    "migration_status": "canonical_unchanged"
@@ -575,8 +575,8 @@
    ],
    "regression_tests": [
     "test/test_barometry_gauge_eras.py",
-    "test/test_barometry_pig.py",
-    "test/test_flux_loop_voltage.py"
+    "test/domains/machine_mapping/test_barometry_pig.py",
+    "test/domains/machine_mapping/magnetics/test_flux_loop_voltage.py"
    ],
    "migration_status": "not_migrated"
   },
@@ -635,7 +635,7 @@
    ],
    "configuration_dependencies": [],
    "regression_tests": [
-    "test/test_fluctuation_cross_spectral_matrix.py"
+    "test/domains/process/test_fluctuation_cross_spectral_matrix.py"
    ],
    "migration_status": "canonical_unchanged"
   }

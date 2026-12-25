@@ -184,7 +184,7 @@ def _resolve(source: Any, path: str) -> Any:
     unsupported -- and every node kind in that situation is a static container
     that raises instead of vivifying: ``CodeParameters`` raises ``KeyError`` for
     a missing path and leaves nothing behind, a string leaf raises
-    ``TypeError``. Both are verified in ``test/test_ods_access.py`` so an OMAS
+    ``TypeError``. Both are verified in ``test/integration/test_ods_access.py`` so an OMAS
     change cannot quietly reintroduce the very side effect this module exists to
     prevent.
     """

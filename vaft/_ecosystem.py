@@ -18,7 +18,7 @@ Values that already have an owner are *referenced*, not copied: a code's
 ``{CODE}HOME`` variable is the adapter's own constant (``home``, read by the
 catalog generator), the standardized result is a ``STAGE_REPLICATION`` stage
 or a named mapping function, and installers and checkers are repository paths
-the tests require to exist.  ``test/test_ecosystem_catalog.py`` holds every
+the tests require to exist.  ``test/architecture/docs/test_ecosystem_catalog.py`` holds every
 entry against the repository, so this registry cannot silently drift.
 
 ``python -m vaft._ecosystem_catalog`` turns it, with ``pyproject.toml``, into

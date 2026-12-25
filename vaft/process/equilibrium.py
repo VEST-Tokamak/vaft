@@ -1774,7 +1774,7 @@ def virial_alpha_thin_annulus(
     .. [1] M. W. Bongard et al., Phys. Plasmas 23 (2016), the low-aspect-ratio
        virial closure and its annulus estimate of alpha.
     .. [2] Measured against analytic Solov'ev equilibria in
-       ``test/test_virial_alpha_approximations.py``.
+       ``test/domains/formula/test_virial_alpha_approximations.py``.
     """
     if mode not in ("conformal", "uniform"):
         raise ValueError(f"mode must be 'conformal' or 'uniform'; got {mode!r}.")
@@ -1923,7 +1923,7 @@ def virial_alpha_conformal_annulus(
     .. [1] M. W. Bongard et al., Phys. Plasmas 23 (2016), the low-aspect-ratio
        virial closure and its annulus estimate of alpha.
     .. [2] Measured against analytic Solov'ev equilibria in
-       ``test/test_virial_alpha_approximations.py``.
+       ``test/domains/formula/test_virial_alpha_approximations.py``.
     """
     if np.ndim(R_grid) == 1 and np.ndim(Z_grid) == 1:
         R_grid, Z_grid = np.meshgrid(

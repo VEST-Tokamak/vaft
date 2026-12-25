@@ -8,7 +8,7 @@ This directory holds the direct GPEC → PENTRC scan that tests whether the sign
 
 Coil currents follow the operating-space convention: `I_k = A cos(n φ_k + δ)` with `c = A e^{+iδ}`. Here `φ_k` is each coil's toroidal centroid in its `.dat` file's frame, and one phasor unit is `--unit` A per turn.
 
-The study's converged result is committed as `test/data/gpec/ntv_diiid_like_1887/scan.json`. `test/test_ntv_coil_reference_1887.py` replays it without a solver.
+The study's converged result is committed as `test/data/gpec/ntv_diiid_like_1887/scan.json`. `test/domains/process/test_ntv_coil_reference_1887.py` replays it without a solver.
 
 Decisions the scan encodes:
 - **Reference case.** The default case is upstream's `docs/examples/DIIID_ideal_example`. It is an *artificial* TokaMaker DIII-D-like H-mode, not DIII-D #147131 (which is not in GPEC e68d7ac2). Its kinetic file carries ω_E, not ω_tor.

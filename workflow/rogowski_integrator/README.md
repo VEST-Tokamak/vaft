@@ -30,9 +30,9 @@ Step removal assumes zero post-discharge current.
 
 | script | question | test (no SQL) |
 | --- | --- | --- |
-| `survey_field_275.py` | WP1 coverage and pairing | `test/test_rogowski_integrator_survey.py` |
-| `correct_ip_tail.py` | tail correction and its held-out validation | `test/test_rogowski_integrator_tail_correction.py` |
-| `hybrid_ip.py` | hybrid reconstruction, Q1, Q2, cluster bound test | `test/test_rogowski_integrator_hybrid.py` |
+| `survey_field_275.py` | WP1 coverage and pairing | `test/domains/workflow/rogowski_integrator/test_rogowski_integrator_survey.py` |
+| `correct_ip_tail.py` | tail correction and its held-out validation | `test/domains/workflow/rogowski_integrator/test_rogowski_integrator_tail_correction.py` |
+| `hybrid_ip.py` | hybrid reconstruction, Q1, Q2, cluster bound test | `test/domains/workflow/rogowski_integrator/test_rogowski_integrator_hybrid.py` |
 
 For offline review, use the committed WP1 survey CSV and metadata, the two
 aggregate summaries and the figures. The following **live VEST SQL** examples

@@ -9,7 +9,7 @@ table now carries 26 current groups.
 It is kept for one reason: it describes the same machine, written by other
 hands, so agreeing with it on coil centroids, turns, probe positions and
 angles is evidence that the canonical projection is right rather than merely
-self-consistent. `test/test_efund_geometry.py` checks exactly that.
+self-consistent. `test/domains/machine_mapping/test_efund_geometry.py` checks exactly that.
 
 It is **not** loadable as a table directory any more: its `nfsum` no longer
 matches the tables, which is the whole point of the change that moved it here.

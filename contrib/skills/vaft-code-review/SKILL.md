@@ -28,9 +28,9 @@ and REVIEW.md is pending while #2663 is a draft.
    context instead of substituting the current checkout.
 2. **Follow the value to a consumer.** Trace imports, lazy exports, signatures,
    omitted defaults and explicit arguments through adapters to stored fields
-   or plots. Check [namespace resolution](../../../test/test_data_code_namespace.py).
-   For equilibrium data, follow [flux units and derivative scaling](../../../test/test_psi_weber_convention.py),
-   [COCOS signs](../../../test/test_cocos_conventions.py), normalization,
+   or plots. Check [namespace resolution](../../../test/architecture/test_data_code_namespace.py).
+   For equilibrium data, follow [flux units and derivative scaling](../../../test/integration/test_psi_weber_convention.py),
+   [COCOS signs](../../../test/domains/data/test_cocos_conventions.py), normalization,
    array orientation and time selection across the boundary.
 3. **Check ownership and lifetime.** In [IMAS access](../../../vaft/imas/access.py),
    compare selected and default occurrences across lazy and full reads,

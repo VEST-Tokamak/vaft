@@ -440,7 +440,7 @@ of a stage product; that decides what a local reader sees, not whether the block
 | a nested block | a note naming what stayed local | that note |
 | a nested block **and a flat leaf beside it** | the leaf, plus that note | both |
 
-`test/test_code_parameters_contract.py` measures every row through the real Access Layer, so the
+`test/integration/test_code_parameters_contract.py` measures every row through the real Access Layer, so the
 table stays true rather than being a claim about a version of OMAS somebody once used.
 
 Two consequences are worth stating on their own.
@@ -762,7 +762,7 @@ maximum (`principal_only` in the `plasma_timing` policy), so a window is one run
 duration. The alternative — the *envelope* of every accepted segment, which the light rule once
 returned — reports, for a record of scattered flashes, one long window that is mostly gap, and opens it
 at the first flash, which the plasma current confirmed as the discharge in only 11 of 35 fragmented-light
-shots (`test/test_onset_corpus.py`). A record whose brightest feature is a spike the segment tests refused now yields
+shots (`test/domains/workflow/plasma_onset/test_onset_corpus.py`). A record whose brightest feature is a spike the segment tests refused now yields
 no light window at all rather than a window built from lesser bursts.
 
 `plasma_timing(ods).duty_cycle` is how much of a window is above threshold; the shot overview carries

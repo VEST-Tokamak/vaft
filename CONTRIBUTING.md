@@ -363,7 +363,7 @@ sections, and the `interpretation` / `options` / `limitations` shortcuts,
 `python -m vaft.plot.docs_catalog`) and GUI help surfaces read.  Do not add
 scientific prose to `PlotSpec` or keep a second description table anywhere;
 the registry answers structural questions (model, DD paths, options), the
-docstring scientific ones.  `test/test_plot_docstrings.py` enforces the
+docstring scientific ones.  `test/domains/plot/test_plot_docstrings.py` enforces the
 contract, and its `PENDING` set names the plots not yet migrated: a plot
 leaves it the moment it conforms, and a newly registered plot must conform
 from the start (`PENDING_CEILING` only goes down).
@@ -405,12 +405,12 @@ architecture document at once.
 Three rules:
 
 1. **Keep the two READMEs semantically synchronized.** `README.ko.md` is not
-   optional and not a lagging translation. `test/test_readme_consistency.py`
+   optional and not a lagging translation. `test/architecture/docs/test_readme_consistency.py`
    pins the core message, the identity narrative, the four framework concepts
-   and their order, and every relative link. `test/test_docs_snippets.py` holds
+   and their order, and every relative link. `test/architecture/docs/test_docs_snippets.py` holds
    the site to the same standard for code: every `vaft.*` name a python fence
    mentions must resolve, every call must bind to the current signature, and
-   none may be a superseded plot name. `test/test_docs_snippets_run.py` then
+   none may be a superseded plot name. `test/integration/docs/test_docs_snippets_run.py` then
    **executes** every python fence of the rendered pages and both READMEs,
    offline, against the packaged sample (`vaft`, `np`, `plt`,
    `ods = vaft.omas.sample_ods()` and `shot` are predefined; the fences of one
@@ -591,7 +591,7 @@ a wall-clock ratio is the last thing to trust in a job built to be quick.
 `core` is not written into test modules by hand. It is one declared list in
 [`test/core_selection.py`](test/core_selection.py), applied during collection by
 `test/conftest.py`, so the whole develop gate is reviewable in a single diff.
-`test/test_core_selection.py` holds the list to what it declares — every entry
+`test/architecture/ci/test_core_selection.py` holds the list to what it declares — every entry
 must exist, no `slow` module may be in it, the workflow must still run the
 expression above, and the marker must be applied early enough that `-m core`
 selects anything at all.
@@ -636,7 +636,7 @@ Section labels are optional.
   to filter once fell back to interpolation and let the alias through.
   Check that the default warns and returns NaNs. The explicit
   `unfiltered="keep"` option warns and preserves interpolation on that input.
-- In `test/test_efit_config.py`,
+- In `test/domains/code/efit/test_efit_config.py`,
   `test_invalid_scientific_configuration_fails_before_execution` checks
   `ValueError` and the matching diagnostic together. A later solver failure
   would leave configuration validation untested.

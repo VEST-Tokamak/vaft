@@ -8,7 +8,7 @@ The proposal awaits review and leaves #1135 defaults unchanged. The agreed
 
 ## Offline check on develop
 
-Run `python -m pytest -q test/test_imas_equilibrium_current_contract.py` with
+Run `python -m pytest -q test/domains/imas/test_imas_equilibrium_current_contract.py` with
 IMAS-Python, its HDF5 backend and OMAS. The fixture writes three sparse
 occurrences to a temporary DBEntry (dictionary 3.41.0) and reopens it.
 The test specifies the numeric occurrence at `db.get("equilibrium", occurrence)`

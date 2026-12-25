@@ -65,7 +65,7 @@ EXCLUDED_PATHS = (
     ("vaft/data/", "packaged data file", (".json", ".csv", ".yaml", ".yml", ".txt", ".dat")),
     (".github/issue-refs-baseline.json", "this audit's own baseline"),
     (".github/scripts/audit_issue_refs.py", "this audit's own patterns"),
-    ("test/test_audit_issue_refs.py", "this audit's own test cases"),
+    ("test/architecture/ci/test_audit_issue_refs.py", "this audit's own test cases"),
     ("", "data file (values, not prose)", (".csv", ".tsv", ".json", ".jsonl", ".geojson")),
     ("package-lock.json", "lock file"),
     ("Gemfile.lock", "lock file"),
