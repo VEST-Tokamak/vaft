@@ -262,6 +262,7 @@ jobs:
         run: >-
           python -m pytest -q test/test_tokamaker_*.py
           test/domains/code/tokamaker/test_tokamaker_*.py
+          test/domains/validation/studies/fixed_free_1608/test_tokamaker_validation_matrix.py
           test/test_inboard_limited_integration.py
           test/test_tokamaker_negative_f0_integration.py
 
