@@ -71,13 +71,13 @@ fixture and assertions alongside the definition.
    `separatrix_q_asymptotic` gives dimensionless `|q| ≈ A ln(1/δ) + B`,
    `δ = 1 − ψ_N`. Inputs require `0 < δ < 1` and `A > 0`. The approximation
    requires δ near zero inside a diverted separatrix with a non-degenerate
-   X-point. Check the expression in `test/domains/formula/test_formula_separatrix.py`,
+   X-point. Check the expression in `test/test_formula_separatrix.py`,
    `test_the_log_asymptote_and_its_gradient`. Limited plasmas are outside scope.
 3. **Where does VEST Thomson density come from?** Trace
    `docs/_guide/VEST_diagnostics.md` to `vaft/machine_mapping/vest.yaml:3778`
    and `thomson_scattering` in `vaft/machine_mapping/thomson_scattering.py:636`.
    Follow the MAT reader to `thomson_scattering.channel.{channel}.n_e.data`.
-   `test/domains/machine_mapping/test_diagnostic_registry.py::test_implemented_registry_entries_resolve_to_real_mapping_entrypoints`
+   `test/test_diagnostic_registry.py::test_implemented_registry_entries_resolve_to_real_mapping_entrypoints`
    checks callability. Availability is `If-requested` and coverage for a
    specific shot needs separate evidence.
 4. **Can one equilibrium slice pass continuity?** Follow
