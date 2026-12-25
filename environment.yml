@@ -9,6 +9,12 @@
 # Do not add a package here that also appears in `project.dependencies` of
 # pyproject.toml. test/test_install_bootstrap.py enforces that rule so the two
 # files cannot drift apart.
+#
+# One kind of exception: a *transitive* compiled dependency with no PyPI wheel
+# for the pinned interpreter. pip would compile its sdist, which fails on
+# machines without a C compiler (servers, containers). conda-forge supplies the
+# binary instead, and pip then sees the requirement as already satisfied. The
+# wheel-portability workflow finds these; drop an entry once PyPI has wheels.
 name: vaft
 channels:
   - conda-forge
@@ -18,3 +24,5 @@ dependencies:
   - pip
   - git
   - jupyterlab
+  # Needed by snakemake >= 8. immutables 0.21 ships no cp314 or cp315 wheel.
+  - immutables

@@ -51,7 +51,8 @@ _ROOT = _PACKAGE.parent
 OTHER_LAYER = "other"
 
 #: Standard-library top-level names that ``sys.stdlib_module_names`` lacks on some
-#: supported interpreter (``requires-python >=3.10``): added in a later release.
+#: interpreter the generator may run on: added in a later release (kept for
+#: older generator interpreters even though ``requires-python`` is now >=3.11).
 #: Without them the external set would depend on which Python ran the generator.
 _LATER_STDLIB = frozenset({"tomllib", "annotationlib", "compression"})
 
