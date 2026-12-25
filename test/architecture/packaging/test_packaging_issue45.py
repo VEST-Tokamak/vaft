@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 from pathlib import Path
 
+import matplotlib
 import pytest
 import yaml
 
@@ -162,7 +163,10 @@ def test_legacy_seaborn_style_module_imports_with_supported_matplotlib():
     spec = importlib.util.spec_from_file_location("issue45_efit_analysis", path)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
-    spec.loader.exec_module(module)
+    # The script applies a global seaborn theme on import; keep it out of the
+    # figures that later tests draw in this process.
+    with matplotlib.rc_context():
+        spec.loader.exec_module(module)
 
 
 def test_wheel_sample_carries_the_same_conventions_as_the_checkout_sample():
