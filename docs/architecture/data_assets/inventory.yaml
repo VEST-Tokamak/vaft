@@ -170,7 +170,9 @@ groups:
     - test/domains/omas/test_diamagnetism_volume_normaliser.py
     - test/domains/omas/test_eddy_impedance.py
     - test/domains/omas/test_eddy_vacuum_validation.py
+    - test/domains/omas/test_efit_fit_quality.py
     - test/domains/omas/test_equilibrium_2d_current.py
+    - test/domains/omas/test_equilibrium_derived_profiles.py
     - test/domains/omas/test_equilibrium_global_scalars.py
     - test/domains/omas/test_equilibrium_psi_to_weber.py
     - test/domains/omas/test_equilibrium_state.py
@@ -249,6 +251,7 @@ groups:
     - test/domains/process/signal_processing/test_signal_activity.py
     - test/domains/process/test_flux_surface_convergence.py
     - test/domains/process/test_ordering_state.py
+    - test/domains/process/test_parametric_equilibrium.py
     - test/domains/process/test_process_kinetic_closure.py
     - test/domains/process/test_q_profile_context.py
     - test/domains/process/test_resistive_zeff.py
@@ -261,6 +264,7 @@ groups:
     - test/domains/validation/test_equilibrium_regime.py
     - test/domains/validation/test_equilibrium_validation.py
     - test/domains/validation/test_flux_loop_assessment.py
+    - test/domains/validation/test_vacuum_benchmark.py
     - test/domains/validation/test_vacuum_benchmark_negative_controls.py
     - test/domains/validation/test_vacuum_mapping_check.py
     - test/domains/validation/test_validation_credibility.py
@@ -282,8 +286,6 @@ groups:
     - test/integration/tutorial/test_tutorial_session_04.py
     - test/integration/tutorial/test_tutorial_session_05.py
     - test/test_database_summary_from_ods.py
-    - test/test_efit_fit_quality.py
-    - test/test_equilibrium_derived_profiles.py
     - test/test_equilibrium_field_2d.py
     - test/test_genray_adapter.py
     - test/test_inboard_limited_integration.py
@@ -291,11 +293,9 @@ groups:
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_notebook_reliability.py
-    - test/test_parametric_equilibrium.py
     - test/test_plot_recipe_reads.py
     - test/test_public_equilibria.py
     - test/test_tokamaker_negative_f0_integration.py
-    - test/test_vacuum_benchmark.py
     - test/test_validation_plots.py
     - test/test_verify_dist.py
     - tutorial/01_getting_started_with_vaft.ipynb
@@ -553,13 +553,13 @@ groups:
     - notebooks/verification_and_validation.ipynb
     - notebooks/vest_ordering_and_model_applicability.ipynb
     - test/domains/data/test_sample_collections.py
+    - test/domains/process/test_transport_state.py
     - test/domains/validation/test_validation_kinetic_population.py
     - test/domains/workflow/kinetic_state/test_verification_snapshot_capture.py
     - test/integration/tutorial/test_tutorial_session_06.py
     - test/test_confinement_power_balance.py
     - test/test_notebook_reliability.py
     - test/test_public_confinement.py
-    - test/test_transport_state.py
     - tutorial/06_operational_space_and_data_driven_analysis.ipynb
     - tutorial/presentations/06_operational_space_and_data_driven_analysis.qmd
     - workflow/kinetic_state/staged_inference_filedb.py
@@ -661,6 +661,7 @@ groups:
     - test/domains/code/gacode/test_cgyro_oracle.py
     - test/domains/code/gacode/test_gacode_input.py
     - test/domains/code/gacode/test_neoclassical_impurity.py
+    - test/domains/code/gacode/test_tglf_input.py
     - test/domains/code/mitim/test_mitim_adapter.py
     - test/domains/data/test_cocos_conventions.py
     - test/domains/data/test_eqdsk_boundary_x_point.py
@@ -672,6 +673,7 @@ groups:
     - test/domains/diagram/test_diagram_density_semantics.py
     - test/domains/machine_mapping/test_neo_imas_mapping.py
     - test/domains/machine_mapping/turbulence/test_tglf_imas_mapping.py
+    - test/domains/omas/test_equilibrium_derived_profiles.py
     - test/domains/omas/test_equilibrium_global_scalars.py
     - test/domains/plot/test_plot_machine_overview.py
     - test/domains/plot/test_profile_fit_plots.py
@@ -683,18 +685,16 @@ groups:
     - test/domains/process/test_process_species.py
     - test/domains/process/test_profile_fit_report.py
     - test/domains/process/test_transport_projection.py
+    - test/domains/process/test_transport_state.py
     - test/domains/validation/test_adapter_ordering_provenance.py
     - test/domains/validation/test_neoclassical_comparison.py
     - test/integration/test_canonical_rho_tor.py
     - test/integration/test_kinetic_chain_data.py
     - test/integration/test_psi_weber_convention.py
-    - test/test_equilibrium_derived_profiles.py
     - test/test_load_sample.py
     - test/test_notebook_reliability.py
     - test/test_public_confinement.py
-    - test/test_tglf_input.py
     - test/test_tglf_surrogate.py
-    - test/test_transport_state.py
     - vaft/diagram/_density_semantics.py
     - vaft/formula/equilibrium.py
     - vaft/machine_mapping/conventions.py
@@ -950,6 +950,7 @@ groups:
     - test/domains/process/test_gs_residual_modes.py
     - test/domains/process/test_kinetic_profile_coordinates.py
     - test/domains/process/test_local_mhd_criteria.py
+    - test/domains/process/test_parametric_equilibrium.py
     - test/domains/process/test_profile_fit_report.py
     - test/domains/process/test_soft_x_rays_synthetic.py
     - test/domains/process/test_solovev_lab.py
@@ -975,7 +976,6 @@ groups:
     - test/integration/tutorial/test_tutorial05_mhd_sample.py
     - test/test_filedb.py
     - test/test_mcp_phase2.py
-    - test/test_parametric_equilibrium.py
     - test/test_public_equilibria.py
     - test/test_shafranov_integral.py
     - test/test_tokamaker_closure.py
@@ -1585,6 +1585,7 @@ samples:
     - test/domains/plot/test_spectrogram_methods.py
     - test/domains/plot/test_uncertainty_and_validity.py
     - test/domains/plot/test_vacuum_benchmark_plots.py
+    - test/domains/process/test_parametric_equilibrium.py
     - test/domains/process/test_transients.py
     - test/domains/validation/test_vacuum_benchmark_negative_controls.py
     - test/domains/validation/test_vacuum_mapping_check.py
@@ -1598,7 +1599,6 @@ samples:
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_notebook_reliability.py
-    - test/test_parametric_equilibrium.py
     - test/test_plot_recipe_reads.py
     - test/test_public_equilibria.py
     - test/test_verify_dist.py
@@ -1769,9 +1769,9 @@ samples:
     - test/domains/plot/test_layout_contract.py
     - test/domains/plot/test_plot_discovery.py
     - test/domains/plot/test_psi_display_convention.py
+    - test/domains/validation/test_vacuum_benchmark.py
     - test/domains/workflow/operational_space_atlas/test_operational_space_atlas_base.py
     - test/test_load_sample.py
-    - test/test_vacuum_benchmark.py
     - test/verify_dist.py
     - workflow/efit_reference_set/build_reference_set.py
 - shot: 41672
@@ -2326,6 +2326,7 @@ samples:
     - test/domains/plot/test_spectrogram_methods.py
     - test/domains/plot/test_uncertainty_and_validity.py
     - test/domains/plot/test_vacuum_benchmark_plots.py
+    - test/domains/process/test_parametric_equilibrium.py
     - test/domains/process/test_transients.py
     - test/domains/validation/test_vacuum_benchmark_negative_controls.py
     - test/domains/validation/test_vacuum_mapping_check.py
@@ -2339,7 +2340,6 @@ samples:
     - test/test_mcp_phase2.py
     - test/test_mcp_tools.py
     - test/test_notebook_reliability.py
-    - test/test_parametric_equilibrium.py
     - test/test_plot_recipe_reads.py
     - test/test_public_equilibria.py
     - test/test_verify_dist.py

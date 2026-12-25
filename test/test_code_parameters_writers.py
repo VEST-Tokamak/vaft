@@ -107,7 +107,7 @@ ALLOWED: dict[str, tuple[tuple[str, str, str], ...]] = {
         ("code.parameters.time_slice.", "read",
          "asserts the constraints product records no profile model (#869)"),
     ),
-    "test/test_efit_fit_quality.py": (
+    "test/domains/omas/test_efit_fit_quality.py": (
         ("equilibrium.code.parameters.time_slice.", "write", "a/m-file cache fixture"),
     ),
     "test/domains/code/efit/test_efit_km_mapping.py": (

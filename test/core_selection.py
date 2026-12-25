@@ -124,10 +124,10 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/plot/test_mirnov_spatial_phase.py",
     "domains/plot/test_panels_suptitle_placement.py",
     "domains/plot/test_plot_3d_contract.py",
+    "domains/plot/test_plot_contract.py",
     "domains/plot/test_plot_intent.py",
     "domains/plot/test_plot_presentation.py",
     "test_parameter_history.py",
-    "test_plot_contract.py",
     # Sensor geometry, plot reference lines and taxonomy, and profile coordinates.
     "domains/plot/test_plot_reference_lines.py",
     "domains/plot/test_plot_taxonomy.py",
@@ -194,6 +194,7 @@ CORE_MODULES: tuple[str, ...] = (
     "contracts/test_models_plasma.py",
     "contracts/test_models_uncertainty.py",
     "domains/data/public/test_public_pr08_mhd_state.py",
+    "domains/data/public/test_public_profile.py",
     "domains/data/test_eqdsk_omas_roundtrip.py",
     "domains/database/test_database_summary.py",
     "domains/database/test_turbulent_transport_summary.py",
@@ -203,7 +204,6 @@ CORE_MODULES: tuple[str, ...] = (
     "test_dataset_description.py",
     "test_public_confinement.py",
     "test_public_equilibria.py",
-    "test_public_profile.py",
     "test_public_transition.py",
     "test_shotlog.py",
     # Packaging and documentation policy. Metadata reads; they catch the
@@ -341,8 +341,8 @@ CORE_MODULES: tuple[str, ...] = (
     "domains/database/test_neoclassical_summary.py",
     "domains/plot/test_plot_transport_atlas.py",
     "domains/process/test_transport_projection.py",
+    "domains/process/test_transport_state.py",
     "integration/test_transport_hierarchy.py",
-    "test_transport_state.py",
     # Class-shot diagnostics (lane U): the checklist on synthetic ODS,
     # the recorded flux-loop and diagnostic fault boundaries (vest.yaml reads
     # only), the plasma-current Rogowski verdict, the TF excursion repair and

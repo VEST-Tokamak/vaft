@@ -28,7 +28,7 @@ from vaft.process.transport_state import (
     run_identity,
 )
 
-ROOT = Path(__file__).resolve().parents[1]
+ROOT = Path(__file__).resolve().parents[3]
 SAMPLE = ROOT / "vaft" / "data" / "kineticEfit" / "ods_48224_300ms.json"
 REG05 = ROOT / "test" / "data" / "gacode" / "tglf_reg05"
 

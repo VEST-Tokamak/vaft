@@ -39,7 +39,7 @@ from vaft.code.gacode.tglf import (
     write_input_tglf,
 )
 
-ORACLE = Path(__file__).parent / "data" / "gacode" / "tglf_locpargen_48224"
+ORACLE = Path(__file__).parents[3] / "data" / "gacode" / "tglf_locpargen_48224"
 RADII = (0.3, 0.5, 0.7)
 
 SAMPLE = None
