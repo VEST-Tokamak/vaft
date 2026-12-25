@@ -34,7 +34,7 @@ margin lies on the boundary.
 Examples
 --------
 Greenwald limit on the Hugill diagram, and one operating state on it
-(``test/domains/formula/test_formula_boundaries_vest_sample.py`` does this for the packaged
+(``test/packages/formula/test_formula_boundaries_vest_sample.py`` does this for the packaged
 VEST sample)::
 
     import numpy as np

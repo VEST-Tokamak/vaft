@@ -295,7 +295,7 @@ spike yields no light window rather than one built from lesser bursts.
 The rules were tuned on a scan of the raw database, and that scan is reproducible:
 `workflow/plasma_onset/scan_corpus.py --shots 39900-41700` runs the raw-side detector over every shot in the
 range and writes `test/data/onset_corpus.json` (one row per shot: the verdict, both detectors' windows, why a
-shot could not be judged), which `test/domains/workflow/plasma_onset/test_onset_corpus.py` holds to the current policy and to the packaged
+shot could not be judged), which `test/workflow/plasma_onset/test_onset_corpus.py` holds to the current policy and to the packaged
 products; `--npz-dir` also writes the per-shot records `review_onset.py` draws from. A retuned rule means a
 re-scan, not an edit of the quoted numbers.
 
@@ -655,7 +655,7 @@ registry_fingerprint()                                    # sha256 of the resolv
 The resolver validates 64/11 sensors, unique ids, indices and effective field codes, finite positions,
 non-zero calibration, and that wiring never moves a label onto a sensor that does not list it. The three
 YAMLs the registry replaced (`MD.yaml`, `VEST_MagneticsGeometry_Full_ver_2302.yaml`, `table.yaml`) are
-frozen, non-runtime fixtures in `test/data/legacy_magnetics/`; `test/domains/machine_mapping/magnetics/test_magnetics_registry.py` checks the
+frozen, non-runtime fixtures in `test/data/legacy_magnetics/`; `test/packages/machine_mapping/magnetics/test_magnetics_registry.py` checks the
 registry against them field by field. The static product manifest (and so the `! static input` header of a
 newly generated EFUND `mhdin.dat`) records the sensors as `magnetics_registry` with the registry fingerprint;
 EFUND table manifests made while the sensors were still separate geometry and calibration files keep the

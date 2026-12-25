@@ -228,7 +228,7 @@ def _structural_violations(parsed: ParsedDocstring, function: Any) -> list[str]:
     when ``Parameters`` is present -- one item per named signature parameter
     in signature order.  Which plots must also state ``Limitations``, and that
     ``Options`` explains rather than re-enumerates a vocabulary, are policy and
-    stay in ``test/domains/plot/test_plot_docstrings.py``.
+    stay in ``test/packages/plot/test_plot_docstrings.py``.
     """
     if not parsed.summary:
         return ["missing summary line"]

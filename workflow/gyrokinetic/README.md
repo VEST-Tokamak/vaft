@@ -16,7 +16,7 @@ progress log" (#1484).
 - State key: Lane T's provisional `(shot, time_efit_s, efit_lineage)`; surfaces r/a.
 - Ti = Te (the `vest.yaml` policy), H+/C6+ at Z_eff 2, no rotation or ExB shear: exactly the TGLF atlas input.
 - CGYRO's input is a renaming of TGLF's local input (`vaft.code.gacode.cgyro.inputs`),
-  held against CGYRO's own `PROFILE_MODEL=2` projection (`test/domains/code/gacode/test_cgyro_oracle.py`).
+  held against CGYRO's own `PROFILE_MODEL=2` projection (`test/packages/code/gacode/test_cgyro_oracle.py`).
 - Frequencies are written with the **ion diamagnetic direction negative** (TGLF's
   convention). CGYRO's native sign depends on IPCCW/BTCCW; the conversion uses the
   direction CGYRO itself prints in `out.cgyro.info`.

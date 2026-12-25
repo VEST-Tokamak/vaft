@@ -42,7 +42,7 @@ Machine descriptions and diagnostic measurements are registered and mapped to IM
 
 ## Research with VAFT
 
-Start with [offline sample data](tutorial/README.md), then [explore shots and diagnostics](https://vest-tokamak.github.io/vaft/workflows/data-access-imas/) or [reconstruct equilibria and fit profiles](https://vest-tokamak.github.io/vaft/workflows/equilibrium-kinetic-profiles/). The [research notebooks](notebooks/README.md) and [workflow guide](https://vest-tokamak.github.io/vaft/workflows/start-here/) show complete examples.
+Start with [offline sample data](tutorials/README.md), then [explore shots and diagnostics](https://vest-tokamak.github.io/vaft/workflows/data-access-imas/) or [reconstruct equilibria and fit profiles](https://vest-tokamak.github.io/vaft/workflows/equilibrium-kinetic-profiles/). The [research notebooks](notebooks/README.md) and [workflow guide](https://vest-tokamak.github.io/vaft/workflows/start-here/) show complete examples.
 
 ## Architecture across devices
 
@@ -78,5 +78,5 @@ For a plotted first result, follow [Start here](https://vest-tokamak.github.io/v
 ## Learn more
 
 - [Documentation](https://vest-tokamak.github.io/vaft/) · [IMAS concepts](https://vest-tokamak.github.io/vaft/reference/imas-concepts/) · [Data access](https://vest-tokamak.github.io/vaft/reference/database-data-sources/) · [Equilibrium representations](https://vest-tokamak.github.io/vaft/develop/reference/equilibrium-representations/)
-- [Tutorials](tutorial/README.md) · [Notebook catalog](notebooks/README.md) · [Contributing](CONTRIBUTING.md)
+- [Tutorials](tutorials/README.md) · [Notebook catalog](notebooks/README.md) · [Contributing](CONTRIBUTING.md)
 - [Citation and acknowledgements](https://vest-tokamak.github.io/vaft/reference/vest-tokamak-physics/) · [References](https://vest-tokamak.github.io/vaft/reference/references/) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -16,14 +16,14 @@ sys.path.insert(0, str(_TEST_ROOT))
 # directory on the path only once it collects that module, so the owners are
 # named here; appended, so they never shadow an installed package.
 _SHARED_FIXTURE_OWNERS = (
-    "domains/code/chease",  # test_chease_output_convention
-    "domains/code/gacode",  # test_tglf_input
-    "domains/code/gacode/cgyro",  # test_cgyro_adapter
-    "domains/database",  # test_lazy_imas, test_lazy_ods
-    "domains/omas",  # test_efit_fit_quality, test_equilibrium_derived_profiles
-    "domains/plot",  # test_imas_omas_plot_equivalence
-    "domains/process",  # test_parametric_equilibrium
-    "domains/validation",  # test_vacuum_benchmark
+    "packages/code/chease",  # test_chease_output_convention
+    "packages/code/gacode",  # test_tglf_input
+    "packages/code/gacode/cgyro",  # test_cgyro_adapter
+    "packages/database",  # test_lazy_imas, test_lazy_ods
+    "packages/omas",  # test_efit_fit_quality, test_equilibrium_derived_profiles
+    "packages/plot",  # test_imas_omas_plot_equivalence
+    "packages/process",  # test_parametric_equilibrium
+    "packages/validation",  # test_vacuum_benchmark
 )
 sys.path.extend(str(_TEST_ROOT / owner) for owner in _SHARED_FIXTURE_OWNERS)
 

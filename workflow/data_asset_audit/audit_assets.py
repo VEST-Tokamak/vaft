@@ -92,20 +92,20 @@ SCHEMA_VERSION = 2
 #: The audit's own code, test and outputs: excluded from counts and consumers.
 AUDIT_PATHS = (
     "workflow/data_asset_audit/**",
-    "test/domains/workflow/data_asset_audit/test_data_asset_audit.py",
-    "test/domains/workflow/data_asset_audit/test_legacy_registry.py",
+    "test/workflow/data_asset_audit/test_data_asset_audit.py",
+    "test/workflow/data_asset_audit/test_legacy_registry.py",
     "docs/architecture/data_assets/**",
 )
 
 #: Where consumers are searched; ``vaft/data`` itself is excluded.
-CONSUMER_AREAS = (".github", "docs", "notebooks", "test", "tutorial", "vaft", "workflow")
+CONSUMER_AREAS = (".github", "docs", "notebooks", "test", "tutorials", "vaft", "workflow")
 CONSUMER_EXCLUDES = (
     "vaft/data",
     "docs/assets",
     "docs/architecture/data_assets",
     "workflow/data_asset_audit",
-    "test/domains/workflow/data_asset_audit/test_data_asset_audit.py",
-    "test/domains/workflow/data_asset_audit/test_legacy_registry.py",
+    "test/workflow/data_asset_audit/test_data_asset_audit.py",
+    "test/workflow/data_asset_audit/test_legacy_registry.py",
 )
 
 #: A tree file at least this large that no group claims is listed as unassigned.

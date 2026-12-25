@@ -1,9 +1,9 @@
 *.ipynb diff=jupyter
 # Tutorial notebooks are committed without outputs (test/verify_tutorial.py).
-# `python tutorial/_strip_outputs.py --install` registers this filter in a
-# clone, so executed copies stay out of commits. Only tutorial/: the notebooks
+# `python tutorials/_strip_outputs.py --install` registers this filter in a
+# clone, so executed copies stay out of commits. Only tutorials/: the notebooks
 # under notebooks/ keep their normalized outputs on purpose.
-tutorial/**/*.ipynb filter=vaft-tutorial-outputs
+tutorials/**/*.ipynb filter=vaft-tutorial-outputs
 
 # Content-addressed fixtures: a manifest pins their sha256, so a CRLF checkout
 # changes the hash and offline verification fails on Windows. `text=auto` lets

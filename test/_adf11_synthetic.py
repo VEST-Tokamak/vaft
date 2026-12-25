@@ -1,6 +1,6 @@
 """Synthetic ADF11 tables for C and O, written once per session: no network, no OPEN-ADAS.
 
-The shape follows test/domains/process/test_impurity_charge_states.py: ionisation that turns on
+The shape follows test/packages/process/test_impurity_charge_states.py: ionisation that turns on
 with T_e stage by stage, constant recombination, on a 2 x 4 (n_e, T_e) grid.
 """
 

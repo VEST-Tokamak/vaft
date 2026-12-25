@@ -1805,7 +1805,7 @@ def helical_phase(theta, phi, m_pol, n_tor, phase=0.0):
     45 field lines $\times$ 300 punctures, ``nsym = 1``, on a single ``Gpec``
     element carrying that vacuum field at $|c_1| = 1$ with no $n = 3$ element.
     The full hashes and the fit that reads $\xi_O$ off the punctures are in
-    ``test/domains/plot/test_gpec_island_geometry.py::R01_PROVENANCE``.
+    ``test/packages/plot/test_gpec_island_geometry.py::R01_PROVENANCE``.
 
     Physical interpretation
     -----------------------

@@ -3430,7 +3430,7 @@ def spectral_field_on_mesh(
     Provenance
     ----------
     .. [1] W. D. D'haeseleer et al., *Flux Coordinates and Magnetic Field Structure*, Springer, 1991, ch. 6 (straight-field-line coordinate pairs).
-    .. [2] GPEC v1.5.5 ``gpec_profile_output`` ``b_n`` against ``b_n_fun``, Tutorial 05 VEST case, 2026-11-12: the sign convention reproduced GPEC's real-space field to 1e-2; see ``test/domains/process/test_spectral_field_on_mesh.py``.
+    .. [2] GPEC v1.5.5 ``gpec_profile_output`` ``b_n`` against ``b_n_fun``, Tutorial 05 VEST case, 2026-11-12: the sign convention reproduced GPEC's real-space field to 1e-2; see ``test/packages/process/test_spectral_field_on_mesh.py``.
     """
     from vaft.process.equilibrium import pest_angle_from_jacobian_angle
 

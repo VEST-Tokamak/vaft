@@ -636,7 +636,7 @@ def test_canonical_registry_schema_and_uniqueness(tmp_path):
 
     Calls B1's own validator (vaft.machine_mapping.magnetics_registry), not a
     CI-only reinterpretation of the schema; negative control: duplicate id.
-    The per-rule negative controls live in test/domains/machine_mapping/magnetics/test_magnetics_registry.py.
+    The per-rule negative controls live in test/packages/machine_mapping/magnetics/test_magnetics_registry.py.
     """
     import math
 

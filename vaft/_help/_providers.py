@@ -324,7 +324,7 @@ def database_item(name: str):
 # -- code --------------------------------------------------------------------
 #: (display name, installation-root variable, executable beneath that root).
 #: The layouts are the adapters' own ``*_HOME_EXECUTABLE`` constants (pinned by
-#: test/domains/cli/test_help.py); they are restated here because importing an adapter
+#: test/packages/cli/test_help.py); they are restated here because importing an adapter
 #: module pulls in omas and the database layer.
 CODES = (
     ("EFIT", "EFITHOME", "bin/efit"),

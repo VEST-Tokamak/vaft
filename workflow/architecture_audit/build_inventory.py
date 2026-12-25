@@ -308,7 +308,7 @@ CURATED: dict[tuple[str, str], dict[str, Any]] = {
         "recommended_action": "keep as the resampling owner; direct np.interp in mappers stays where the source is already band-limited (documented per site).",
         "related_issue": "#425, #2162",
         "resolved_by": "#2162 (B3.12)",
-        "evidence": "test/domains/process/signal_processing/test_resample_short_run_alias.py: 20 kHz tone and 1-100 kHz chirp on a 900-sample run (kept: folded at full amplitude; default: NaN); AST guard that only a mask-reading caller passes 'keep'; 4-shot capture leaf-identical.",
+        "evidence": "test/packages/process/signal_processing/test_resample_short_run_alias.py: 20 kHz tone and 1-100 kHz chirp on a 900-sample run (kept: folded at full amplitude; default: NaN); AST guard that only a mask-reading caller passes 'keep'; 4-shot capture leaf-identical.",
     },
     ("vaft/process/signal_processing.py", "vaft.process.signal_processing.subtract_baseline"): {
         "classification": "canonical",
@@ -317,7 +317,7 @@ CURATED: dict[tuple[str, str], dict[str, Any]] = {
         "recommended_action": "keep as the single linear-baseline owner.",
         "related_issue": "#2162, #639",
         "resolved_by": "#2162 (B3.1)",
-        "evidence": "test/domains/process/signal_processing/test_baseline_consolidation.py: bit-identical to frozen develop copies of _linear_baseline and _linear_baseline_subtract; 4-shot capture (39915/41524/41672/42962) leaf-identical.",
+        "evidence": "test/packages/process/signal_processing/test_baseline_consolidation.py: bit-identical to frozen develop copies of _linear_baseline and _linear_baseline_subtract; 4-shot capture (39915/41524/41672/42962) leaf-identical.",
     },
     ("vaft/process/signal_processing.py", "vaft.process.signal_processing._polyfit_linear_baseline"): {
         "classification": "canonical",
@@ -438,7 +438,7 @@ CURATED: dict[tuple[str, str], dict[str, Any]] = {
         "recommended_action": "keep (config adapter).",
         "related_issue": "#2162, #2135",
         "resolved_by": "#2162 (B3.5)",
-        "evidence": "test/domains/process/signal_processing/test_pf_current_filter.py: bit-identical to the frozen develop _legacy_pf_filter at 20000/754/753/200/5 samples; 4-shot capture leaf-identical.",
+        "evidence": "test/packages/process/signal_processing/test_pf_current_filter.py: bit-identical to the frozen develop _legacy_pf_filter at 20000/754/753/200/5 samples; 4-shot capture leaf-identical.",
     },
     ("vaft/process/signal_processing.py", "vaft.process.signal_processing.pf_current_filter"): {
         "classification": "canonical",
@@ -499,7 +499,7 @@ CURATED: dict[tuple[str, str], dict[str, Any]] = {
         "recommended_action": "keep (the viewer's window rule over the shared owner).",
         "related_issue": "#2162",
         "resolved_by": "#2162 (B3.11)",
-        "evidence": "test/domains/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy (matrix and trace, NaN, fallback).",
+        "evidence": "test/packages/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy (matrix and trace, NaN, fallback).",
     },
     ("vaft/process/soft_x_rays.py", "vaft.process.soft_x_rays.sxr_offset_baseline"): {
         "classification": "canonical",
@@ -516,7 +516,7 @@ CURATED: dict[tuple[str, str], dict[str, Any]] = {
         "scientific_risk": "low",
         "recommended_action": "kept in B3.2 (not delegated, the NaN behaviour differs); retire together with its only caller, the deprecated H-alpha detector (E).",
         "related_issue": "#2162",
-        "evidence": "test/domains/process/signal_processing/test_preprocessing_duplicates.py pins the NaN difference.",
+        "evidence": "test/packages/process/signal_processing/test_preprocessing_duplicates.py pins the NaN difference.",
     },
 }
 
@@ -670,7 +670,7 @@ CURATED.update(
             "recommended_action": "keep (the plot's window rule over the shared owner).",
             "related_issue": "#2162",
             "resolved_by": "#2162 (B3.11)",
-            "evidence": "test/domains/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy.",
+            "evidence": "test/packages/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy.",
         },
         ("vaft/compat.py", "vaft.compat.cumtrapz_compat"): {
             "classification": "canonical",
@@ -789,7 +789,7 @@ CURATED.update(
             "recommended_action": "keep beside box_average (vectorised form of the same contract).",
             "related_issue": "#2162, #2164",
             "resolved_by": "#2162 (B3.10)",
-            "evidence": "test/domains/code/efit/test_box_average_series.py: bit-identical to the frozen workflow helper; per-sample box_average to 1e-12 relative.",
+            "evidence": "test/packages/code/efit/test_box_average_series.py: bit-identical to the frozen workflow helper; per-sample box_average to 1e-12 relative.",
         },
         ("vaft/machine_mapping/soft_x_rays.py", "vaft.machine_mapping.soft_x_rays.vfit_soft_x_rays_dynamic"): {
             "classification": "intentional_specialization",
@@ -798,7 +798,7 @@ CURATED.update(
             "recommended_action": "keep (the mapper's window rule over the shared owner). The rolling detrend in sxr_electron_temperature is a Te trend, not a detector offset, and stays separate.",
             "related_issue": "#2162",
             "resolved_by": "#2162 (B3.11)",
-            "evidence": "test/domains/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy, error text included.",
+            "evidence": "test/packages/process/test_sxr_baseline_owner.py: bit-identical to the frozen develop copy, error text included.",
         },
         ("workflow/resistive_zeff/build_zeff.py", "workflow.resistive_zeff.build_zeff._ip_trace"): {
             "classification": "unverified",

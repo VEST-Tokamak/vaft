@@ -7,7 +7,7 @@
 # Nothing in this file may say `passed` on the strength of
 # availability alone (#2166 A2: "a requested shot is not a passing validation
 # case until its required inputs are available and its tests have been
-# executed").  `test/domains/workflow/architecture_audit/test_consolidation_case_manifest.py` enforces that.
+# executed").  `test/workflow/architecture_audit/test_consolidation_case_manifest.py` enforces that.
 #
 # Field meanings
 #   purpose          the scientific question the case answers
@@ -383,7 +383,7 @@ cases:
     shots: []
     purpose: >-
       Closed-form references for resampling, anti-alias filtering, smoothing,
-      baselines, integration and clip repair (test/domains/process/signal_processing/test_consolidation_numerics.py).
+      baselines, integration and clip repair (test/packages/process/signal_processing/test_consolidation_numerics.py).
       No shot data: synthetic signals with analytically known content.
     selection: the resampling / baseline / integration / repair primitives B3 (#2162) canonicalizes
     evidence_types: [analytic]

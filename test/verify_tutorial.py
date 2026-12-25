@@ -12,7 +12,7 @@ import nbformat
 
 
 ROOT = Path(__file__).resolve().parents[1]
-TUTORIAL = ROOT / "tutorial"
+TUTORIAL = ROOT / "tutorials"
 
 # Session 01 is a beginner's walkthrough of the everyday VAFT workflow, so it
 # follows the workflow itself rather than the analysis-session structure the
@@ -112,11 +112,11 @@ def _validate_inventory(failures: list[str]) -> None:
 
     inventories = (
         ("notebook", expected_notebooks, artifact_names("*.ipynb")),
-        # Slides are rendered, never committed, so tutorial/ must hold no deck
+        # Slides are rendered, never committed, so tutorials/ must hold no deck
         # artifact at all -- a stray .tex or .pdf here is a leftover.
         ("TeX source", set(), artifact_names("*.tex")),
         ("PDF", set(), artifact_names("*.pdf")),
-        # Quarto sources are addressed relative to tutorial/, so compare the
+        # Quarto sources are addressed relative to tutorials/, so compare the
         # declared paths against what the presentations tree actually holds.
         (
             "Quarto source",
@@ -305,7 +305,7 @@ def _validate_qmd_deck(session: int, filename: str, failures: list[str]) -> None
 def validate() -> list[str]:
     failures: list[str] = []
     if not TUTORIAL.is_dir():
-        return ["tutorial directory is missing"]
+        return ["tutorials directory is missing"]
 
     _validate_inventory(failures)
     for session, entry in SESSIONS.items():

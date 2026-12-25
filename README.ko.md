@@ -42,7 +42,7 @@ VAFT는 장치별 진단·운전 데이터를 [IMAS Data Dictionary](https://ima
 
 ## VAFT로 할 수 있는 연구
 
-[오프라인 예제](tutorial/README.md)로 시작해 [샷과 진단 데이터를 탐색](https://vest-tokamak.github.io/vaft/workflows/data-access-imas/)하거나 [평형을 재구성하고 프로파일을 피팅](https://vest-tokamak.github.io/vaft/workflows/equilibrium-kinetic-profiles/)할 수 있습니다. [연구 노트북](notebooks/README.md)과 [워크플로 안내](https://vest-tokamak.github.io/vaft/workflows/start-here/)에 전체 예제가 있습니다.
+[오프라인 예제](tutorials/README.md)로 시작해 [샷과 진단 데이터를 탐색](https://vest-tokamak.github.io/vaft/workflows/data-access-imas/)하거나 [평형을 재구성하고 프로파일을 피팅](https://vest-tokamak.github.io/vaft/workflows/equilibrium-kinetic-profiles/)할 수 있습니다. [연구 노트북](notebooks/README.md)과 [워크플로 안내](https://vest-tokamak.github.io/vaft/workflows/start-here/)에 전체 예제가 있습니다.
 
 ## 여러 장치에 적용하는 구조
 
@@ -78,5 +78,5 @@ print(sorted(ods.keys()))
 ## 자세한 문서
 
 - [문서 사이트](https://vest-tokamak.github.io/vaft/) · [IMAS 개념](https://vest-tokamak.github.io/vaft/reference/imas-concepts/) · [데이터 접근](https://vest-tokamak.github.io/vaft/reference/database-data-sources/) · [평형 표현](https://vest-tokamak.github.io/vaft/develop/reference/equilibrium-representations/)
-- [튜토리얼](tutorial/README.md) · [노트북 목록](notebooks/README.md) · [기여 안내](CONTRIBUTING.md)
+- [튜토리얼](tutorials/README.md) · [노트북 목록](notebooks/README.md) · [기여 안내](CONTRIBUTING.md)
 - [논문 인용과 감사의 글](https://vest-tokamak.github.io/vaft/reference/vest-tokamak-physics/) · [참고 자료](https://vest-tokamak.github.io/vaft/reference/references/) · [제3자 고지](THIRD_PARTY_NOTICES.ko.md)

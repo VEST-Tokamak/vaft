@@ -97,7 +97,7 @@ choosing a minor radius or a field strength:
 | shear | `shear_from_volume` | $\hat s_V = (2V/q)(q_\psi/V_\psi) = d\ln q/d\ln r_V$, $r_V = \sqrt{V/2\pi^2R_0}$ | exactly $\hat s = (r/q)\,dq/dr$, for **any** flux label |
 | pressure gradient | `ballooning_alpha_from_volume` | $\alpha = -(2\mu_0/(2\pi)^2)\,V_\psi\,p_\psi\,\sqrt{V/2\pi^2R_0}$ | exactly $-2\mu_0R_0q^2p'(r)/B_0^2$, with $\psi$ **per radian** and $R_0$ the magnetic axis |
 
-Both identities are checked analytically in `test/domains/formula/test_formula_ballooning_normalisation.py`. With the full
+Both identities are checked analytically in `test/packages/formula/test_formula_ballooning_normalisation.py`. With the full
 flux in Wb, $\alpha$ comes out $(2\pi)^2$ too small. The older `ballooning_alpha_from_p_B_R` differentiates
 against the major radius $R$, so it agrees only on the outboard midplane of a large-aspect-ratio circle.
 

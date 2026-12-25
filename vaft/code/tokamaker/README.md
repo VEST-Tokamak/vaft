@@ -120,9 +120,9 @@ Install OFT 26.9 in the pytest environment because `python -I` ignores
 `26.9`. The free-boundary test skips other versions.
 
 ```sh
-VAFT_RUN_OFT_TARGET_PAIRS=1 python -B -m pytest -qs test/domains/code/tokamaker/test_tokamaker_native_target_pairs.py
-VAFT_RUN_OFT_VSC=1 python -B -m pytest -qs test/domains/code/tokamaker/test_tokamaker_native_vsc.py
-VAFT_OFFLINE=1 VAFT_RUN_OFT_RUNNER_PRESSURE=1 python -B -m pytest -q test/domains/code/tokamaker/test_tokamaker_native_runner_pressure.py
+VAFT_RUN_OFT_TARGET_PAIRS=1 python -B -m pytest -qs test/packages/code/tokamaker/test_tokamaker_native_target_pairs.py
+VAFT_RUN_OFT_VSC=1 python -B -m pytest -qs test/packages/code/tokamaker/test_tokamaker_native_vsc.py
+VAFT_OFFLINE=1 VAFT_RUN_OFT_RUNNER_PRESSURE=1 python -B -m pytest -q test/packages/code/tokamaker/test_tokamaker_native_runner_pressure.py
 ```
 
 The test files at this revision match the original fixtures for
