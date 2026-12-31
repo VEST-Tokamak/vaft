@@ -14,7 +14,10 @@ outside the temporary directory is touched.
 
 from __future__ import annotations
 
+import errno
+import hashlib
 import importlib.util
+import json
 import os
 import re
 import shutil
@@ -195,6 +198,170 @@ def test_leaked_tooling_is_caught(build, composed, tracks, leaked):
 def test_an_oversized_tree_is_caught(build, composed, tracks, monkeypatch):
     monkeypatch.setattr(build, "MAX_SITE_MIB", 0)
     _expect_failure(build, composed, tracks, "over the")
+
+
+# --------------------------------------------------------------------------
+# particle-motion artifacts against each track's own manifest (#2117, #2132)
+# --------------------------------------------------------------------------
+
+PM = Path("assets") / "particle-motion"
+PM_MEDIA = {"orbit.gif": b"GIF89a-orbit-frames", "orbit.gif.json": b'{"frames": 12}'}
+
+
+def _write_manifest(track, data):
+    path = track.root / "docs" / PM / "manifest.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(data), encoding="utf-8")
+
+
+def _artifacts(media):
+    return {
+        name: {"sha256": hashlib.sha256(body).hexdigest(), "bytes": len(body), "kind": "render"}
+        for name, body in media.items()
+    }
+
+
+@pytest.fixture
+def pm_tracks(build, tmp_path):
+    """Stable carries a schema-2 manifest with no artifacts table; develop declares its media."""
+    stable = _track(build, "stable", tmp_path, "a" * 40)
+    develop = _track(build, "development", tmp_path, "b" * 40)
+    for track in (stable, develop):
+        (track.site / PM).mkdir(parents=True)
+        for name, body in PM_MEDIA.items():
+            (track.site / PM / name).write_bytes(body)
+    _write_manifest(stable, {"schema_version": 2, "sources": []})
+    _write_manifest(develop, {"schema_version": 2, "artifacts": _artifacts(PM_MEDIA)})
+    return [stable, develop]
+
+
+@pytest.fixture
+def pm_composed(build, pm_tracks, tmp_path):
+    return build.compose(pm_tracks, tmp_path / "composed-pm")
+
+
+def _develop_media(tree, name="orbit.gif"):
+    return tree / "develop" / PM / name
+
+
+def test_legacy_and_current_particle_manifests_validate(build, pm_composed, pm_tracks):
+    assert build.validate_composed(pm_composed, pm_tracks) > 0
+
+
+def test_a_same_size_artifact_mutation_is_caught(build, pm_composed, pm_tracks):
+    target = _develop_media(pm_composed)
+    body = bytearray(target.read_bytes())
+    body[-1] ^= 0x01
+    target.write_bytes(bytes(body))
+    _expect_failure(build, pm_composed, pm_tracks, "development: particle-motion artifact orbit.gif digest mismatch")
+
+
+def test_an_artifact_size_change_is_caught(build, pm_composed, pm_tracks):
+    with _develop_media(pm_composed, "orbit.gif.json").open("ab") as handle:
+        handle.write(b" ")
+    _expect_failure(build, pm_composed, pm_tracks, "development: particle-motion artifact orbit.gif.json size mismatch")
+
+
+def test_a_missing_artifact_is_caught(build, pm_composed, pm_tracks):
+    _develop_media(pm_composed).unlink()
+    _expect_failure(build, pm_composed, pm_tracks, "development: particle-motion artifact orbit.gif is missing")
+
+
+def test_an_artifact_under_the_wrong_track_prefix_is_caught(build, tmp_path):
+    stable = _track(build, "stable", tmp_path, "a" * 40)
+    develop = _track(build, "development", tmp_path, "b" * 40)
+    # Develop declares the media, but only the stable build carries them.
+    (stable.site / PM).mkdir(parents=True)
+    for name, body in PM_MEDIA.items():
+        (stable.site / PM / name).write_bytes(body)
+    _write_manifest(develop, {"artifacts": _artifacts(PM_MEDIA)})
+    tree = build.compose([stable, develop], tmp_path / "composed-wrong")
+    _expect_failure(build, tree, [stable, develop], "is missing at develop/assets/particle-motion/orbit.gif")
+
+
+@pytest.mark.parametrize(
+    "artifacts, fragment",
+    [
+        ({}, "non-empty mapping"),
+        ([], "non-empty mapping"),
+        (None, "non-empty mapping"),
+        ({"orbit.gif": "deadbeef"}, "orbit.gif is not a mapping"),
+        ({"orbit.gif": {"sha256": "ab" * 31, "bytes": 1}}, "orbit.gif has invalid sha256"),
+        ({"orbit.gif": {"sha256": "AB" * 32, "bytes": 1}}, "orbit.gif has invalid sha256"),
+        ({"orbit.gif": {"sha256": "ab" * 32, "bytes": True}}, "orbit.gif has invalid bytes"),
+        ({"orbit.gif": {"sha256": "ab" * 32, "bytes": -1}}, "orbit.gif has invalid bytes"),
+        ({"orbit.gif": {"sha256": "ab" * 32, "bytes": "19"}}, "orbit.gif has invalid bytes"),
+        ({"orbit.gif": {"sha256": "ab" * 32}}, "orbit.gif has invalid bytes"),
+    ],
+)
+def test_malformed_artifact_metadata_is_caught(build, pm_composed, pm_tracks, artifacts, fragment):
+    _write_manifest(pm_tracks[1], {"schema_version": 2, "artifacts": artifacts})
+    _expect_failure(build, pm_composed, pm_tracks, "development: particle-motion manifest")
+    _expect_failure(build, pm_composed, pm_tracks, fragment)
+
+
+def test_an_unparseable_particle_manifest_is_caught(build, pm_composed, pm_tracks):
+    (pm_tracks[1].root / "docs" / PM / "manifest.json").write_text("{not json", encoding="utf-8")
+    _expect_failure(build, pm_composed, pm_tracks, "development: particle-motion manifest is unreadable")
+
+
+@pytest.mark.parametrize("name", ["../index.html", "/etc/passwd", "sub/orbit.gif", "sub\\orbit.gif", "..", ".", ""])
+def test_an_unsafe_artifact_name_is_refused(build, pm_composed, pm_tracks, name):
+    entry = _artifacts({"x": PM_MEDIA["orbit.gif"]})["x"]
+    _write_manifest(pm_tracks[1], {"artifacts": {**_artifacts(PM_MEDIA), name: entry}})
+    _expect_failure(build, pm_composed, pm_tracks, "unsafe artifact name")
+
+
+def test_an_artifact_symlink_escaping_the_track_is_refused(build, pm_composed, pm_tracks, tmp_path):
+    outside = tmp_path / "outside.gif"
+    outside.write_bytes(PM_MEDIA["orbit.gif"])  # identical bytes: only the link is wrong
+    target = _develop_media(pm_composed)
+    target.unlink()
+    _symlink_or_skip(target, outside)
+    _expect_failure(build, pm_composed, pm_tracks, "develop/assets/particle-motion/orbit.gif escapes through a symlink")
+
+
+@pytest.mark.parametrize("data", [[], [{"artifacts": {}}], "artifacts", 2, None])
+def test_a_particle_manifest_that_is_not_an_object_is_caught(build, pm_composed, pm_tracks, data):
+    _write_manifest(pm_tracks[1], data)
+    _expect_failure(build, pm_composed, pm_tracks, "development: particle-motion manifest is malformed")
+
+
+def test_a_legacy_manifest_without_artifacts_is_still_not_checked(build, pm_composed, pm_tracks):
+    stable = pm_tracks[0]
+    _write_manifest(stable, {"schema_version": 2, "sources": []})
+    assert build._particle_motion_artifact_problems(pm_composed, stable) == []
+
+
+def _symlink_or_skip(link, target, *, target_is_directory=False):
+    """Create a symlink; skip only when the platform or permissions refuse it."""
+    try:
+        link.symlink_to(target, target_is_directory=target_is_directory)
+    except (NotImplementedError, PermissionError) as exc:
+        pytest.skip(f"symlink creation unavailable: {exc}")
+    except OSError as exc:
+        # 1314: ERROR_PRIVILEGE_NOT_HELD on Windows without developer mode.
+        unsupported = {getattr(errno, code) for code in ("ENOSYS", "EOPNOTSUPP", "ENOTSUP") if hasattr(errno, code)}
+        if getattr(exc, "winerror", None) == 1314 or exc.errno in unsupported:
+            pytest.skip(f"symlink creation unavailable: {exc}")
+        raise
+
+
+def test_a_track_prefix_symlinked_outside_the_composed_root_is_refused(build, pm_composed, pm_tracks, tmp_path):
+    # The whole develop/ directory is moved out of the composed root and linked
+    # back in; the media bytes are identical, only the location is wrong.
+    outside = tmp_path / "outside-develop"
+    shutil.move(str(pm_composed / "develop"), str(outside))
+    _symlink_or_skip(pm_composed / "develop", outside, target_is_directory=True)
+    # Exercise the track-level helper directly: other composed-tree checks are
+    # not concerned with this case and may object for unrelated reasons.
+    problems = build._particle_motion_artifact_problems(pm_composed, pm_tracks[1])
+    assert any(
+        "development: particle-motion artifact develop/assets/particle-motion/orbit.gif escapes through a symlink"
+        in problem
+        for problem in problems
+    ), problems
+    assert all("escapes through a symlink" in problem for problem in problems), problems
 
 
 # --------------------------------------------------------------------------

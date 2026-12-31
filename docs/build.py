@@ -18,6 +18,12 @@ makes no difference to the result.
     python docs/build.py --publish            # the same, then one commit on gh-pages
     python docs/build.py --regenerate-only    # refresh _data in this checkout, for a local preview
 
+Large generated media (GIFs, trajectory sidecars) can be kept out of git: when a
+track carries ``docs/media.lock.json``, it pins them by SHA-256 and they are
+fetched from the ``docs-media`` release (or taken from the media cache, which
+``--offline-media`` makes the only source) into the tree before generators and
+Jekyll run (#2117).  A track without a lock has no such media.
+
 Publishing is all-or-nothing.  If any track fails to generate, build or
 validate, or if the composed tree fails its own checks, ``gh-pages`` is left
 exactly as it was.
@@ -31,6 +37,8 @@ from __future__ import annotations
 import argparse
 import datetime as _datetime
 import hashlib
+import importlib.util
+import json
 import os
 import re
 import shutil
@@ -400,6 +408,23 @@ def write_track_provenance(track: Track) -> Path:
 BUNDLE_ROOT = Path(__file__).resolve().parent
 
 
+def _media():
+    """docs/scripts/media.py of the checkout running this script, loaded by path."""
+    spec = importlib.util.spec_from_file_location("vaft_docs_media", BUNDLE_ROOT / "scripts" / "media.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def materialize_media(track: Track, cache: Path | None = None, *, offline: bool = False) -> list[str]:
+    """Fetch the track's locked media into its extracted tree; a lock-less track has none."""
+    media = _media()
+    try:
+        return media.materialize(track.docs, cache, offline=offline)
+    except media.MediaError as error:
+        raise BuildError(f"{track.name}: {error}") from error
+
+
 def _bundle_env() -> dict[str, str]:
     env = dict(os.environ)
     env["BUNDLE_GEMFILE"] = str(BUNDLE_ROOT / "Gemfile")
@@ -501,6 +526,105 @@ def compose(tracks: list[Track], destination: Path) -> Path:
     return destination
 
 
+#: Where a track's particle-motion media live, both in its source and in its
+#: built output (Jekyll copies ``docs/assets`` verbatim).
+PARTICLE_MOTION_ASSETS = Path("assets") / "particle-motion"
+_SHA256_HEX = re.compile(r"[0-9a-f]{64}")
+
+
+def _safe_artifact_name(name) -> bool:
+    """A single plain filename: no separators, traversal, drive or NUL."""
+    if not isinstance(name, str) or name in ("", ".", ".."):
+        return False
+    if any(ch in name for ch in ("/", "\\", "\x00", ":")):
+        return False
+    return not Path(name).is_absolute() and Path(name).name == name
+
+
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def _particle_motion_artifact_problems(tree: Path, track: Track) -> list[str]:
+    """Compare the composed copy of each declared particle-motion artifact with
+    the track's own ``docs/assets/particle-motion/manifest.json``.
+
+    The track's extracted source is the authority.  A track with no extracted
+    root, no manifest, or a manifest without an ``artifacts`` table (stable
+    schema 2 predates it) is not checked.  Only declared entries are examined.
+    """
+    if track.root is None:
+        return []
+    manifest = track.root / "docs" / PARTICLE_MOTION_ASSETS / "manifest.json"
+    if not manifest.is_file():
+        return []
+    label = f"{track.name}: particle-motion manifest"
+    try:
+        data = json.loads(manifest.read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, ValueError) as exc:
+        return [f"{label} is unreadable: {exc}"]
+    if not isinstance(data, dict):
+        return [f"{label} is malformed: expected a JSON object, got {type(data).__name__}"]
+    if "artifacts" not in data:
+        return []
+    artifacts = data["artifacts"]
+    if not isinstance(artifacts, dict) or not artifacts:
+        return [f"{label} 'artifacts' must be a non-empty mapping"]
+
+    # Anchor to the resolved composed root but do not resolve the track prefix:
+    # a prefix directory that is itself a symlink must remain visible to the
+    # symlink check below instead of being silently followed.
+    root = tree.resolve()
+    base = root / track.spec.prefix if track.spec.prefix else root
+    directory = base / PARTICLE_MOTION_ASSETS
+    shown_dir = (Path(track.spec.prefix) / PARTICLE_MOTION_ASSETS).as_posix()
+    problems: list[str] = []
+    for name, entry in artifacts.items():
+        if not _safe_artifact_name(name):
+            problems.append(f"{label} declares an unsafe artifact name {name!r}")
+            continue
+        if not isinstance(entry, dict):
+            problems.append(f"{label} entry {name} is not a mapping")
+            continue
+        recorded = entry.get("sha256")
+        size = entry.get("bytes")
+        bad = []
+        if not isinstance(recorded, str) or not _SHA256_HEX.fullmatch(recorded):
+            bad.append("sha256")
+        if isinstance(size, bool) or not isinstance(size, int) or size < 0:
+            bad.append("bytes")
+        if bad:
+            problems.append(f"{label} entry {name} has invalid {' and '.join(bad)}")
+            continue
+
+        target = directory / name
+        shown = f"{shown_dir}/{name}"
+        if target.is_symlink() or (target.exists() and target.resolve() != target):
+            problems.append(f"{track.name}: particle-motion artifact {shown} escapes through a symlink")
+            continue
+        if not target.is_file():
+            problems.append(f"{track.name}: particle-motion artifact {name} is missing at {shown}")
+            continue
+        actual_size = target.stat().st_size
+        if actual_size != size:
+            problems.append(
+                f"{track.name}: particle-motion artifact {name} size mismatch at {shown}: "
+                f"{actual_size} bytes, manifest records {size}"
+            )
+            continue
+        actual = _sha256_file(target)
+        if actual != recorded:
+            problems.append(
+                f"{track.name}: particle-motion artifact {name} digest mismatch at {shown}: "
+                f"{actual[:12]}, manifest records {recorded[:12]}"
+            )
+    return problems
+
+
 def validate_composed(tree: Path, tracks: list[Track]) -> float:
     """Check the properties only the composed tree can have; return its size in MiB.
 
@@ -515,6 +639,7 @@ def validate_composed(tree: Path, tracks: list[Track]) -> float:
         index = tree / track.spec.prefix / "index.html" if track.spec.prefix else tree / "index.html"
         if not index.is_file():
             problems.append(f"{track.name}: no index.html at {index.relative_to(tree)}")
+        problems.extend(_particle_motion_artifact_problems(tree, track))
 
     for required in (".nojekyll", "provenance.yml"):
         if not (tree / required).is_file():
@@ -558,6 +683,20 @@ def validate_composed(tree: Path, tracks: list[Track]) -> float:
         if not in_develop:
             for reference in re.findall(r'href="(/vaft/develop/[^"]*)"', text):
                 problems.append(f"stable page links into the development track: {relative} -> {reference}")
+
+    media = _media()
+    for track in tracks:
+        try:
+            lock = media.load_lock(track.docs) if track.root is not None else None
+        except (media.MediaError, ValueError) as error:
+            problems.append(f"{track.name}: unreadable media lock: {error}")
+            continue
+        for path, entry in sorted((lock or {}).get("files", {}).items()):
+            published = tree / track.spec.prefix / path if track.spec.prefix else tree / path
+            if not published.is_file():
+                problems.append(f"{track.name}: locked media {path} is not in the composed tree")
+            elif hashlib.sha256(published.read_bytes()).hexdigest() != entry["sha256"]:
+                problems.append(f"{track.name}: locked media {path} does not match its sha256")
 
     size_mib = sum(p.stat().st_size for p in tree.rglob("*") if p.is_file()) / 1048576
     if size_mib > MAX_SITE_MIB:
@@ -675,8 +814,14 @@ def _commit_message(tracks: list[Track], replaces: str) -> str:
 # --------------------------------------------------------------------------
 
 
-def _regenerate_only(repo: Path, quiet: bool) -> int:
-    """Refresh this checkout's generated _data, for a local preview."""
+def _regenerate_only(
+    repo: Path, quiet: bool, cache: Path | None = None, *, offline: bool = False
+) -> int:
+    """Refresh this checkout's generated _data, for a local preview.
+
+    ``cache`` and ``offline`` are passed to :func:`materialize_media` exactly as
+    a normal build passes ``--media-cache`` and ``--offline-media``.
+    """
     docs = repo / "docs"
     generators = declared_generators(docs)
     if not generators:
@@ -691,6 +836,9 @@ def _regenerate_only(repo: Path, quiet: bool) -> int:
     )
     if not quiet:
         print(f"==> regenerating docs/_data from {branch} ({head[:7]})")
+    placed = materialize_media(track, cache, offline=offline)
+    if not quiet and placed:
+        print(f"    {len(placed)} locked media file(s) fetched")
     regenerate_data(track, quiet=quiet)
     write_track_provenance(track)
     if not quiet:
@@ -717,6 +865,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--remote", default="origin")
     parser.add_argument("--branch", default=PUBLISH_BRANCH)
     parser.add_argument("--no-fetch", action="store_true", help="skip `git fetch`")
+    parser.add_argument("--media-cache", type=Path,
+                        help="cache for media outside git (default: $VAFT_DOCS_MEDIA_CACHE "
+                             "or ~/.cache/vaft-docs-media)")
+    parser.add_argument("--offline-media", action="store_true",
+                        help="use only the media cache; fail clearly instead of downloading")
     parser.add_argument("--keep-temp", action="store_true")
     parser.add_argument("--quiet", action="store_true")
     arguments = parser.parse_args(argv)
@@ -727,7 +880,9 @@ def main(argv: list[str] | None = None) -> int:
     try:
         _require("git")
         if arguments.regenerate_only:
-            return _regenerate_only(repo, arguments.quiet)
+            return _regenerate_only(
+                repo, arguments.quiet, arguments.media_cache, offline=arguments.offline_media
+            )
 
         if arguments.publish and arguments.track != "both":
             print(
@@ -757,6 +912,11 @@ def main(argv: list[str] | None = None) -> int:
             for track in tracks:
                 say(f"==> {track.name}: exporting, regenerating, building")
                 export_source(track, scratch / "src" / track.name, repo)
+                placed = materialize_media(
+                    track, arguments.media_cache, offline=arguments.offline_media
+                )
+                if placed:
+                    say(f"    media{'':<29} {len(placed)} locked file(s) verified")
                 regenerate_data(track, quiet=arguments.quiet)
                 write_track_provenance(track)
                 build_track(track, scratch / "site" / track.name)
