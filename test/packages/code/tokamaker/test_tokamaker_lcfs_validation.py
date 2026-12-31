@@ -469,6 +469,140 @@ def test_malformed_validation_blocks_collection(tmp_path, monkeypatch, parsed, f
     assert not parsed
 
 
+def _duplicate_verdict_key(record, damage):
+    """Prepend a contradictory duplicate that a last-value-wins reader would hide."""
+    verdict = json.loads(record.read_text())
+    text = json.dumps(verdict)
+    if damage == "accepted":
+        text = '{"accepted": false, ' + text[1:]
+    elif damage == "pprime":
+        assert verdict["validation"]["comparisons"]["PPRIME"]["observed"] == -12
+        text = text.replace('"PPRIME": {', '"PPRIME": {"observed": 0, ', 1)
+    assert damage is None or text != json.dumps(verdict)
+    # The later valid value still wins under plain json.loads.
+    assert json.loads(text) == verdict
+    record.write_text(text)
+
+
+@pytest.mark.parametrize("vertical", [False, True])
+@pytest.mark.parametrize("damage", [None, "accepted", "pprime"])
+def test_duplicate_verdict_keys_block_collection(tmp_path, monkeypatch, parsed, vertical, damage):
+    _valid_exports(_fake_exports(monkeypatch), 10000)
+    inputs = make_inputs(tmp_path)
+    if vertical:
+        cfg = replace(CHECK, include_vessel=True)
+        result = run_tokamaker_vertical_stability(inputs, cfg)
+        collect = collect_tokamaker_stability_outputs
+    else:
+        cfg = CHECK
+        result = run_tokamaker(inputs, cfg)
+        collect = collect_tokamaker_outputs
+    assert result.ok and result.gfile is not None
+    path = result.gfile
+    _duplicate_verdict_key(outputs._lcfs_record(path), damage)
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    assert outputs._usable_gfile(path, True, {"gfile_sha256": digest}) is (damage is None)
+    parsed.clear()
+    assert collect(tmp_path, cfg).gfile == (path if damage is None else None)
+    # Stability collection never parses; static parses only accepted bytes.
+    assert parsed == ([path] if damage is None and not vertical else [])
+
+
+def _write_run_sidecar(path, text, duplicate):
+    """Write the ambiguous text, or the single reading plain json.loads gives it."""
+    plain = json.dumps(json.loads(text))
+    assert plain != text
+    path.write_text(text if duplicate else plain)
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+@pytest.mark.parametrize("text", [
+    '{"converged": false, "converged": true, "stats": {"Ip": 51000}}',
+    '{"converged": true, "gfile": null, "gfile": "g039915.00325"}',
+    '{"converged": true, "stats": {"Ip": 0, "Ip": 51000}}',
+])
+def test_duplicate_run_static_sidecar_blocks_legacy_discovery(tmp_path, parsed, text, duplicate):
+    path = _write(tmp_path / "g039915.00325")
+    sidecar = tmp_path / outputs.SIDECAR_NAME
+    _write_run_sidecar(sidecar, text, duplicate)
+    if duplicate:
+        with pytest.raises(outputs._DuplicateJSONKeyError):
+            outputs.parse_stats_sidecar(sidecar)
+    for config in (None, TokaMakerConfig()):
+        result = collect_tokamaker_outputs(tmp_path, config)
+        if duplicate:
+            assert list(result.scalars) == ["_parse_error"]
+            assert "duplicate JSON key" in result.scalars["_parse_error"]
+            assert result.gfile is None and result.geqdsk == () and result.ods is None
+        else:
+            assert result.scalars["converged"] is True and result.gfile == path
+    assert parsed == ([] if duplicate else [path, path])
+
+
+_STEP = '"index": 0, "time": 0.1, "converged": true, "gfile": "g039915.00100"'
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+@pytest.mark.parametrize("text", [
+    '{"times": [0.1], "steps": [{"time": 0.2, ' + _STEP + '}]}',
+    '{"times": [0.1], "steps": [{"gfile": null, ' + _STEP + '}]}',
+    '{"times": [0.2], "times": [0.1], "steps": [{' + _STEP + '}]}',
+])
+def test_duplicate_run_evolution_sidecar_reaches_no_merge(tmp_path, monkeypatch, text, duplicate):
+    path = _write(tmp_path / "g039915.00100")
+    merges = []
+
+    def merge(paths, times):
+        merges.append((paths, times))
+        return None, ""
+
+    monkeypatch.setattr(outputs, "_merge_equilibrium", merge)
+    _write_run_sidecar(tmp_path / outputs.EVOLUTION_SIDECAR_NAME, text, duplicate)
+    result = collect_tokamaker_evolution_outputs(tmp_path)
+    if duplicate:
+        assert "duplicate JSON key" in result.scalars["_parse_error"]
+        assert result.steps == () and result.times == () and result.gfiles == ()
+        assert result.scalars["n_steps"] == 0 and result.scalars["vacuum"] is False
+        assert merges == [((), ())]
+    else:
+        assert "_parse_error" not in result.scalars
+        assert result.times == (0.1,) and result.gfiles == (path,)
+        assert merges == [((path,), (0.1,))]
+
+
+@pytest.mark.parametrize("duplicate", [False, True])
+@pytest.mark.parametrize("text", [
+    '{"vertical": {"gs_converged": false, "gs_converged": true, "gamma_s": -1.0}}',
+    '{"vertical": {"gamma_s": 1.0, "gamma_s": -1.0}, "wall": {"tau_wall_s": [0.01]}}',
+    '{"vertical": {"gfile": null, "gfile": "g039915.00325", "gamma_s": -1.0}}',
+])
+def test_duplicate_run_stability_sidecar_blocks_legacy_discovery(tmp_path, text, duplicate):
+    path = _write(tmp_path / "g039915.00325")
+    _write_run_sidecar(tmp_path / outputs.STABILITY_SIDECAR_NAME, text, duplicate)
+    for config in (None, TokaMakerConfig()):
+        result = collect_tokamaker_stability_outputs(tmp_path, config)
+        if duplicate:
+            assert list(result.scalars) == ["_parse_error"]
+            assert "duplicate JSON key" in result.scalars["_parse_error"]
+            assert result.gfile is None and result.gamma_s is None and result.tau_wall_s == ()
+        else:
+            assert "_parse_error" not in result.scalars and result.gfile == path
+            assert result.gamma_s == -1.0 and result.scalars["stable"] is True
+
+
+@pytest.mark.parametrize("collect,name", [
+    (collect_tokamaker_outputs, outputs.SIDECAR_NAME),
+    (collect_tokamaker_stability_outputs, outputs.STABILITY_SIDECAR_NAME),
+])
+def test_duplicate_run_check_keeps_other_malformed_sidecars_best_effort(tmp_path, collect, name):
+    path = _write(tmp_path / "g039915.00325")
+    (tmp_path / name).write_text('{"converged": true,')
+    result = collect(tmp_path)
+    assert list(result.scalars) == ["_parse_error"]
+    assert "duplicate JSON key" not in result.scalars["_parse_error"]
+    assert result.gfile == path
+
+
 def _replay(path, validation):
     digest = hashlib.sha256(path.read_bytes()).hexdigest()
     outputs._lcfs_record(path).write_text(json.dumps({
@@ -973,6 +1107,23 @@ def test_checked_scan_preview_invalidates_only_damaged_export(tmp_path, monkeypa
         first.gfile.unlink()
 
     _assert_preview(scan, monkeypatch, [("pending", None), ("succeeded", second.manifest)])
+
+
+@pytest.mark.parametrize("damage", [None, "accepted", "pprime"])
+def test_checked_scan_resume_rejects_duplicate_verdict_keys(tmp_path, monkeypatch, damage):
+    _valid_exports(_fake_exports(monkeypatch), 10000, 15000, 20000)
+    scan = _scan(tmp_path, monkeypatch)
+    first, second = scan.run().cases
+    assert first.ok and second.ok
+    _duplicate_verdict_key(outputs._lcfs_record(first.gfile), damage)
+    head = ("succeeded", first.manifest) if damage is None else ("pending", None)
+    _assert_preview(scan, monkeypatch, [head, ("succeeded", second.manifest)])
+
+    resumed_first, resumed_second = scan.run(resume=True).cases
+    assert resumed_first.ok and resumed_second.ok
+    expected = 10000 if damage is None else 20000
+    assert eqdsk.read_geqdsk(resumed_first.gfile)["CURRENT"] == expected
+    assert eqdsk.read_geqdsk(resumed_second.gfile)["CURRENT"] == 15000
 
 
 @pytest.mark.parametrize("name", [

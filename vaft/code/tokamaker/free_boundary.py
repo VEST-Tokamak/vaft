@@ -41,6 +41,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import numbers
 import os
 import pathlib
 import re
@@ -58,7 +59,7 @@ from ._oft import get_oft_env, import_oft
 from .config import TokaMakerConfig, TokaMakerInputs
 from .inputs import prepare_tokamaker_inputs
 from .mesh import build_tokamaker_mesh
-from .outputs import _usable_gfile
+from .outputs import _reject_duplicate_keys, _usable_gfile
 from .runner import (
     _apply_profiles,
     _apply_vsc,
@@ -254,7 +255,8 @@ def _finite_json_number(value: Any) -> bool:
 
 
 def _matches_prescription(recorded: Any, expected: Any) -> bool:
-    """Compare nested holds and targets without treating JSON booleans as numbers."""
+    """Compare nested JSON dicts (holds, targets, discontinuity flags) without
+    treating JSON booleans as numbers; compatible numbers still compare equal."""
     if isinstance(expected, dict):
         return (
             isinstance(recorded, dict)
@@ -286,11 +288,84 @@ def _checked_materialized_currents(
     return checked
 
 
+def _blank_success_error(error: Any) -> bool:
+    """Whether a success record's error is absent: only None or exactly ""."""
+    # Falsy non-strings such as false, 0, [] or {} and whitespace are contradictory.
+    return error is None or (type(error) is str and error == "")
+
+
+def _valid_refinement_history(history: Any, case: ScanCase, continuation: bool) -> bool:
+    """Check recorded attempts against a successful case, independent of today's budget."""
+    if not isinstance(history, list):
+        return False
+    if not history:
+        return True
+    if not continuation or case.index == 0:
+        return False
+
+    complete = True
+    for index, attempt in enumerate(history):
+        if not isinstance(attempt, dict):
+            return False
+        if "step" in attempt and (type(attempt["step"]) is not int or attempt["step"] < 1):
+            return False
+        retry = attempt.get("target_retry", False)
+        if type(retry) is not bool:
+            return False
+        if "converged" in attempt:
+            if type(attempt["converged"]) is not bool:
+                return False
+            # A converged attempt cannot also have failed; failed ones keep any error.
+            if attempt["converged"] and not _blank_success_error(attempt.get("error")):
+                return False
+            # A converged target ends refinement immediately, even in a sparse log.
+            if retry and attempt["converged"] != (index == len(history) - 1):
+                return False
+        if "commanded" in attempt:
+            currents = attempt["commanded"]
+            if not isinstance(currents, dict) or currents.keys() != case.commanded.keys():
+                return False
+            if not all(map(_finite_json_number, currents.values())):
+                return False
+            if retry and currents != case.commanded:
+                return False
+        if not {"step", "commanded", "converged"} <= attempt.keys():
+            complete = False
+
+    # Only complete logs establish the midpoint/retry sequence in _refine_toward.
+    if not complete:
+        return True
+    step = 1
+    expect_retry = False
+    for attempt in history:
+        retry = attempt.get("target_retry", False)
+        if attempt["step"] != step or retry != expect_retry:
+            return False
+        if retry and attempt["converged"]:
+            return True  # Already checked that this is the final attempt.
+        expect_retry = attempt["converged"]
+        if not expect_retry:
+            step += 1
+    return False
+
+
 def _valid_result_fields(payload: Mapping[str, Any], commanded: Mapping[str, float]) -> bool:
     """Check the structures used by reload and discontinuity refresh."""
+    # A succeeded record cannot carry a top-level error. Missing, null and the
+    # empty string written by successful runs stay compatible; any other value,
+    # including falsy non-strings such as false, 0, [] or {}, is contradictory.
+    if not _blank_success_error(payload.get("error")):
+        return False
     for key in ("achieved", "discontinuity"):
         if not isinstance(payload.get(key, {}), dict):
             return False
+    # Missing or null Ip is a legacy unavailable diagnostic. The writer and legacy
+    # runner also record non-finite float diagnostics (NaN/+-inf) as unavailable, so
+    # any float is accepted; every other type must be a finite JSON number, which
+    # rejects booleans, strings, containers, and integers too large for a float.
+    ip = payload.get("achieved", {}).get("Ip")
+    if ip is not None and type(ip) is not float and not _finite_json_number(ip):
+        return False
     if "materialized_currents_A" in payload:
         try:
             _checked_materialized_currents(payload["materialized_currents_A"], commanded)
@@ -304,10 +379,17 @@ def _valid_result_fields(payload: Mapping[str, Any], commanded: Mapping[str, flo
         drsep = topology.get("d_r_sep")
         if drsep is not None and not _finite_json_number(drsep):
             return False
+        # Check the type before set membership so unhashable tags cannot raise.
+        tag = topology.get("topology")
+        if tag is not None and (
+            type(tag) is not str or tag not in {item.value for item in ScanTopology}
+        ):
+            return False
 
-    history = payload.get("refinement_history", [])
-    if not isinstance(history, list) or not all(isinstance(step, dict) for step in history):
+    diverted = payload.get("solver_diverted")
+    if diverted is not None and type(diverted) is not bool:
         return False
+
     points = payload.get("solver_x_points", [])
     return isinstance(points, list) and all(
         isinstance(point, list) and len(point) == 2 and all(map(_finite_json_number, point))
@@ -350,6 +432,47 @@ def _value_slug(value: float) -> str:
     return re.sub(r"[^0-9a-zA-Z+.-]", "", f"{value:g}").replace("+", "")
 
 
+def _coerce_scan_scalar(raw: Any, label: str, *, threshold: bool = False) -> float:
+    """Coerce real scalars. An absolute command can replace a nonfinite baseline."""
+    seen: set[int] = set()
+    while isinstance(raw, np.ndarray):
+        if id(raw) in seen:
+            raise ValueError(f"{label} must not be a cyclic object array")
+        seen.add(id(raw))
+        if raw.ndim != 0 or np.ma.is_masked(raw):
+            raise ValueError(f"{label} must be an unmasked scalar")
+        raw = raw[()]
+        if threshold:
+            break  # nested ndarray thresholds stay rejected as non-numeric
+    if isinstance(raw, (bool, np.bool_)):
+        raise ValueError(f"{label} must not be a boolean")  # noqa: TRY004
+    if isinstance(raw, (np.datetime64, np.timedelta64)):
+        raise ValueError(f"{label} must not be a datetime or timedelta")  # noqa: TRY004
+    if isinstance(raw, (complex, np.complexfloating)):
+        raise ValueError(f"{label} must be real")  # noqa: TRY004
+    if threshold and not isinstance(raw, numbers.Number):
+        raise ValueError(f"{label} must be numeric")
+    try:
+        value = float(raw)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError(f"{label} must be representable as a finite float") from exc
+    if threshold and (not np.isfinite(value) or value < 0):
+        raise ValueError(f"{label} must be finite and nonnegative")
+    return value
+
+
+def _parse_explicit_currents(currents: Mapping[str, float]) -> dict[str, float]:
+    if not isinstance(currents, Mapping):
+        raise ValueError("config.coil_currents must be a mapping")  # noqa: TRY004
+    normalized = {}
+    for name, raw in currents.items():
+        coil = str(name).upper()
+        if coil in normalized:
+            raise ValueError(f"Duplicate coil {coil!r} in config.coil_currents")
+        normalized[coil] = _coerce_scan_scalar(raw, f"config.coil_currents[{coil!r}]")
+    return normalized
+
+
 def _case_id(index: int, requested: Mapping[str, Mapping[str, float]]) -> str:
     parts = [
         f"{coil}_{mode.split('_')[0]}_{_value_slug(value)}"
@@ -369,6 +492,13 @@ def _valid_checked_gfile_name(name: object) -> bool:
     )
 
 
+def _load_case_manifest(manifest: Path) -> Any:
+    """Parse a case manifest; contradictory duplicate keys make it malformed."""
+    return json.loads(
+        manifest.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys
+    )
+
+
 def _gs_allows_success(record: Mapping[str, Any]) -> bool:
     """Legacy manifests omit the flag. An explicit value must be JSON true."""
     return record.get("gs_converged", True) is True
@@ -384,7 +514,7 @@ def _checked_export_usable(manifest: Path, record: dict[str, Any]) -> bool:
 
 def _preview_success_usable(manifest: Path, validate_lcfs: bool) -> bool:
     try:
-        record = json.loads(manifest.read_text(encoding="utf-8"))
+        record = _load_case_manifest(manifest)
         if not isinstance(record, dict) or record.get("status") != CaseStatus.SUCCEEDED.value:
             return False
         if not _gs_allows_success(record):
@@ -396,7 +526,12 @@ def _preview_success_usable(manifest: Path, validate_lcfs: bool) -> bool:
 
 def _parse_controls(controls: Mapping[str, Mapping[str, Sequence[float]]]) -> tuple[CoilControl, ...]:
     axes = []
+    seen = set()
     for coil, spec in controls.items():
+        coil = str(coil).upper()
+        if coil in seen:
+            raise ValueError(f"Duplicate control axis for coil {coil!r}")
+        seen.add(coil)
         if not isinstance(spec, Mapping) or len(spec) != 1:
             raise ValueError(
                 f"Control for coil {coil!r} must be a single-entry mapping "
@@ -408,13 +543,40 @@ def _parse_controls(controls: Mapping[str, Mapping[str, Sequence[float]]]) -> tu
                 f"Unknown control mode {mode!r} for coil {coil!r}; "
                 f"valid modes: {', '.join(CONTROL_MODES)}"
             )
-        values = tuple(float(v) for v in values)
-        if not values:
+        if isinstance(values, (str, bytes, bytearray, memoryview, Mapping)):
+            raise ValueError(  # noqa: TRY004 - scan validation consistently raises ValueError
+                f"Control for coil {coil!r} cannot use text, bytes or a mapping as values"
+            )
+        try:
+            iterator = iter(values)
+        except TypeError as exc:
+            raise ValueError(f"Control for coil {coil!r} requires an iterable of values") from exc
+        parsed = []
+        for index, raw in enumerate(iterator):
+            label = f"Control {mode}[{index}] for coil {coil!r}"
+            value = _coerce_scan_scalar(raw, label)
+            if not np.isfinite(value):
+                raise ValueError(f"{label} must be finite")
+            parsed.append(value)
+        if not parsed:
             raise ValueError(f"Control for coil {coil!r} has no values")
-        axes.append(CoilControl(coil=str(coil).upper(), mode=mode, values=values))
+        axes.append(CoilControl(coil=coil, mode=mode, values=tuple(parsed)))
     if not axes:
         raise ValueError("At least one coil control is required")
     return tuple(sorted(axes, key=lambda axis: axis.coil))
+
+
+def _midpoint(left: float, right: float) -> float:
+    """Midpoint of two currents without overflowing finite endpoints.
+
+    The ordinary ``0.5 * (left + right)`` is kept whenever the sum is finite
+    (exact for equal subnormals and opposite extremes); half-left plus
+    half-right is used only when that sum of finite endpoints overflows.
+    """
+    total = left + right
+    if np.isfinite(total) or not (np.isfinite(left) and np.isfinite(right)):
+        return 0.5 * total
+    return 0.5 * left + 0.5 * right
 
 
 def _status_for_error(exc: Exception) -> CaseStatus:
@@ -470,6 +632,14 @@ class FreeBoundaryScan:
         self.jump_thresholds = dict(jump_thresholds)
         self.workdir = workdir
         self.classify_kwargs = dict(classify_kwargs)
+        for name, raw in self.jump_thresholds.items():
+            if name in ("axis_m", "d_r_sep_m"):
+                self.jump_thresholds[name] = _coerce_scan_scalar(raw, name, threshold=True)
+        for name, raw in self.classify_kwargs.items():
+            if name in ("active_tolerance", "near_null_band") or (
+                name == "contact_tolerance" and raw is not None
+            ):
+                self.classify_kwargs[name] = _coerce_scan_scalar(raw, name, threshold=True)
 
         if config.vessel_currents:
             raise ValueError(
@@ -478,6 +648,10 @@ class FreeBoundaryScan:
             )
         # Baseline inputs at config.time: measured coil currents + prescribed targets.
         base_config = replace(config, workdir=workdir)
+        if base_config.coil_currents is not None:
+            base_config = replace(
+                base_config, coil_currents=_parse_explicit_currents(base_config.coil_currents)
+            )
         self.base_inputs: TokaMakerInputs = prepare_tokamaker_inputs(ods, base_config)
         self.baseline_currents: dict[str, float] = dict(self.base_inputs.coil_currents)
         for axis in self.axes:
@@ -590,6 +764,12 @@ class FreeBoundaryScan:
             commanded = dict(self.baseline_currents)
             for axis, value in point.items():
                 commanded[axis.coil] = axis.apply(self.baseline_currents[axis.coil], value)
+            for coil, current in commanded.items():
+                if not np.isfinite(current):
+                    raise ValueError(
+                        f"Commanded current for coil {coil!r} in case {index} "
+                        f"must be finite, got {current!r} A"
+                    )
             case_id = _case_id(index, requested)
             case_dir = self.workdir / case_id
             case_config = replace(
@@ -621,7 +801,11 @@ class FreeBoundaryScan:
             "continuation": self.continuation,
             "refine_on_failure": self.refine_on_failure,
             "jump_thresholds": self.jump_thresholds,
-            "baseline_currents_A": self.baseline_currents,
+            # Finite absolute commands can replace a nonfinite baseline in every case.
+            "baseline_currents_A": {
+                coil: current if np.isfinite(current) else None
+                for coil, current in self.baseline_currents.items()
+            },
             "axes": [
                 {"coil": axis.coil, "mode": axis.mode, "values": list(axis.values)}
                 for axis in self.axes
@@ -652,6 +836,26 @@ class FreeBoundaryScan:
         continuation = payload.get("continuation")
         if type(continuation) is not bool or continuation != self.continuation:
             return False
+
+        # The original warm start can differ from today's discontinuity reference.
+        parent = payload.get("continuation_from")
+        broken = payload.get("continuation_break", False)
+        if type(broken) is not bool or (broken and parent is not None):
+            return False
+        if (broken or parent is not None) and (not continuation or case.index == 0):
+            return False
+        if parent is not None:
+            if not isinstance(parent, str) or not parent.strip():
+                return False
+            # Only generated IDs establish ordering. Compare decimal strings
+            # without converting arbitrarily long manifest values to integers.
+            match = re.match(r"case_([0-9]{3,})(?:_|\Z)", parent)
+            if match:
+                digits = match.group(1).lstrip("0") or "0"
+                current = str(case.index)
+                if (len(digits), digits) >= (len(current), current):
+                    return False
+
         if not _matches_prescription(payload.get("held"), self.held):
             return False
         # The config pins only the mesh path. A missing mesh or digest proves nothing.
@@ -703,6 +907,8 @@ class FreeBoundaryScan:
                 return False
             if not _valid_result_fields(payload, case.commanded):
                 return False
+            if not _valid_refinement_history(payload.get("refinement_history", []), case, continuation):
+                return False
 
         # F0 is a signed setup input. Only a missing legacy field can fall
         # back to the explicit prescription covered by the matched config hash.
@@ -748,7 +954,7 @@ class FreeBoundaryScan:
             status = CaseStatus.PENDING
             if manifest.is_file():
                 try:
-                    payload = json.loads(manifest.read_text(encoding="utf-8"))
+                    payload = _load_case_manifest(manifest)
                     if self._matches_case(case, payload, mesh_sha256):
                         status = CaseStatus(payload["status"])
                     else:
@@ -806,7 +1012,7 @@ class FreeBoundaryScan:
         if not manifest.is_file():
             return None
         try:
-            payload = json.loads(manifest.read_text(encoding="utf-8"))
+            payload = _load_case_manifest(manifest)
         except Exception:
             return None
         if not self._matches_case(case, payload, mesh_sha256):
@@ -956,7 +1162,17 @@ class FreeBoundaryScan:
             if "requested_contact_tolerance" in payload
             else contact_tolerance is None
         )
-        if (
+        # JSON booleans compare equal to 0/1 in Python but are not tolerances.
+        stored_bool_tolerance = any(
+            type(value) is bool
+            for value in (
+                payload.get("requested_contact_tolerance"),
+                stored.get("active_tolerance"),
+                stored.get("near_null_band"),
+                stored.get("contact_tolerance"),
+            )
+        )
+        if stored_bool_tolerance or (
             stored.get("active_tolerance"),
             stored.get("near_null_band"),
         ) != (
@@ -989,7 +1205,8 @@ class FreeBoundaryScan:
                 changed = True
 
         discontinuity = self._discontinuity(previous, reloaded)
-        if discontinuity != dict(reloaded.discontinuity):
+        # JSON false/true must not stand in for numeric 0/1 (or vice versa).
+        if not _matches_prescription(dict(reloaded.discontinuity), discontinuity):
             reloaded.discontinuity = discontinuity
             changed = True
 
@@ -1155,7 +1372,7 @@ class FreeBoundaryScan:
                 break
             # march half the remaining distance, then retry the target
             midpoint = {
-                name: 0.5 * (origin.get(name, value) + value)
+                name: _midpoint(origin.get(name, value), value)
                 for name, value in probe.items()
             }
             entry: dict[str, Any] = {"step": step, "commanded": midpoint}
@@ -1237,6 +1454,10 @@ def scan(
     contact_tolerance: Optional[float] = None,
 ) -> FreeBoundaryScan:
     """Materialize a TokaMaker free-boundary PF-coil-current scan.
+
+    Coil names must be unique ignoring case within each of ``controls`` and
+    ``config.coil_currents``. All final commanded currents must be finite,
+    including those of uncontrolled coils.
 
     ``controls`` maps coil-set names (use ``TokaMakerConfig.split_coils`` for
     independent upper/lower halves) to a single ``{mode: values}`` entry with
