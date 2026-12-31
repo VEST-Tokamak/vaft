@@ -2,6 +2,8 @@
 
 import gzip
 import json
+import os
+from unittest.mock import patch
 
 import numpy as np
 import pytest
@@ -237,6 +239,51 @@ def test_pf2_never_reads_the_field_carrying_the_diamagnetic_rogowski(shot, reads
 
     assert (coil_field_code_by_index(shot).get(PF2_INDEX) == 4) is reads_field_4
     assert diamagnetic_field_for_shot(shot) not in coil_field_code_by_index(shot).values()
+
+
+@pytest.mark.parametrize("field, renamed, coil", [(5, 6, PF5_INDEX), (62, 63, PF6_INDEX)])
+@pytest.mark.parametrize("strict", [True, False], ids=["strict", "acquired"])
+def test_pf_refreshes_same_size_and_mtime_archive(tmp_path, field, renamed, coil, strict):
+    from vaft.database import raw as raw_db
+    from vaft.machine_mapping.pf_active import vfit_pf_acquired
+
+    shot = 48450
+    source = tmp_path / "raw_{shot}.json.gz"
+    path = tmp_path / f"raw_{shot}.json.gz"
+    samples = [0] * 160 + [1] * 160
+    original = None
+    for missing in (False, True, False):
+        fields = {code: {"type": "slow", "data": samples} for code in (4, 5, 59, 62, 65)}
+        fields[4]["data"] = samples[:-20]
+        if missing:
+            fields[renamed] = fields.pop(field)
+        # Stored gzip blocks keep equal-width field renames the same size.
+        payload = json.dumps({"shot": shot, "fields": fields}).encode()
+        replacement = tmp_path / "replacement.gz"
+        replacement.write_bytes(gzip.compress(payload, compresslevel=0))
+        if original is not None:
+            os.utime(replacement, ns=(original.st_atime_ns, original.st_mtime_ns))
+        replacement.replace(path)
+        current = path.stat()
+        if original is None:
+            original = current
+        assert (current.st_size, current.st_mtime_ns) == (original.st_size, original.st_mtime_ns)
+
+        with patch.object(raw_db, "_read_sample_archive", wraps=raw_db._read_sample_archive) as parse:
+            if strict and missing:
+                with pytest.raises(raw_db.RawSignalUnavailableError, match=f"field {field} "):
+                    vfit_pf(shot, raw_source=source)
+            elif strict:
+                time, currents = vfit_pf(shot, raw_source=source)
+            else:
+                time, currents, unacquired = vfit_pf_acquired(shot, raw_source=source)
+                assert set(unacquired) == ({coil} if missing else set())
+            parse.assert_called_once_with(str(path))
+        if not missing:
+            assert time.size == len(samples)
+            assert np.isfinite(currents[coil]).all() and np.any(currents[coil] != 0)
+        elif not strict:
+            assert np.isnan(currents[coil]).all()
 
 
 def test_unclipped_pf6_waveform_is_not_altered_by_the_repair_hook(tmp_path):

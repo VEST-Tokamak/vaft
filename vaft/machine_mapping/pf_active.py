@@ -273,12 +273,27 @@ def _read_pf_circuits(
     }
     required_signals: dict[int, tuple[np.ndarray, np.ndarray]] = {}
     unacquired: set[int] = set()
+    # A replacement can preserve both size and mtime. Take one fresh snapshot
+    # per call, decoding fields separately to keep their independent time axes.
+    archive_fields = None
+    if raw_source is not None:
+        sample_path = raw_db._resolve_sample_path(shot, raw_source)
+        if sample_path is None or not Path(sample_path).is_file():
+            raise FileNotFoundError(
+                f"Archived raw source not found for shot={shot}: {sample_path}"
+            )
+        archive_fields = raw_db._read_sample_fields(shot, sample_path, cached=False)
     # Required channels that came back empty: kept, as NaN, never as zero.
     missing_required: dict[int, raw_db.RawSignalUnavailableError] = {}
     for field_code in sorted(set(coil_codes.values())):
         try:
+            loaded = (
+                _safe_vest_load(shot, field_code, raw_source)
+                if raw_source is None
+                else raw_db._decode_sample_fields(shot, [field_code], archive_fields)
+            )
             required_signals[field_code] = raw_db.require_signal(
-                _safe_vest_load(shot, field_code, raw_source),
+                loaded,
                 shot=shot,
                 field=field_code,
                 signal_name="PF active coil current",

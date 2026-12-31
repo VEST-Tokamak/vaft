@@ -682,13 +682,17 @@ def _parse_sample_archive(json_path: str, mtime_ns: int, size: int) -> dict:
     one level up (`_safe_vest_load_cached`) is keyed on the field, so it never
     collapsed those reads.
 
-    `mtime_ns` and `size` are part of the key, not decoration: an archive
-    rewritten in place is a different file and must not be served from cache.
+    Changes to `mtime_ns` or `size` invalidate the key. Callers that need to
+    observe replacements preserving both must read the archive directly.
     The bound is small because each parsed dump is tens of megabytes.
 
     The result is shared between callers, so treat it as read-only.
     `_load_from_sample_file` only reads from it and builds fresh arrays.
     """
+    return _read_sample_archive(json_path)
+
+
+def _read_sample_archive(json_path: str) -> dict:
     with gzip.open(json_path, "rt", encoding="utf-8") as handle:
         return json.load(handle)
 
@@ -709,15 +713,23 @@ def _load_from_sample_file(
     Returns:
         Tuple of (time_array, data_array) as np.ndarrays or None if loading fails
     """
-    try:
-        json_path = sample_opt if isinstance(sample_opt, str) else f"SHOT_{shot}.json"
+    json_path = sample_opt if isinstance(sample_opt, str) else f"SHOT_{shot}.json"
+    data_dict = _read_sample_fields(shot, json_path, cached=True)
+    return _decode_sample_fields(shot, fields, data_dict)
 
+
+def _read_sample_fields(shot: int, json_path: str, *, cached: bool) -> dict | None:
+    """Read the field mapping once, retaining the sample loader's shot checks."""
+    try:
         if not os.path.isfile(json_path):
             logger.error(f"Sample JSON file not found: {json_path}")
             return None
 
-        stat = os.stat(json_path)
-        shot_json = _parse_sample_archive(json_path, stat.st_mtime_ns, stat.st_size)
+        if cached:
+            stat = os.stat(json_path)
+            shot_json = _parse_sample_archive(json_path, stat.st_mtime_ns, stat.st_size)
+        else:
+            shot_json = _read_sample_archive(json_path)
 
         file_shot = shot_json.get("shot")
         if file_shot is not None and file_shot != shot:
@@ -728,7 +740,19 @@ def _load_from_sample_file(
         if not data_dict:
             logger.error(f"No 'fields' found in JSON for shot={shot}")
             return None
+        return data_dict
+    except Exception as e:
+        logger.error(f"Error loading from sample file: {e}", exc_info=not cached)
+        return None
 
+
+def _decode_sample_fields(
+    shot: int, fields: list[int], data_dict: dict | None
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """Decode selected fields from a single archive snapshot."""
+    if data_dict is None:
+        return None
+    try:
         if not fields:
             fields = list(map(int, data_dict.keys()))
 

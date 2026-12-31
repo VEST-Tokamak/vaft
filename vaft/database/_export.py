@@ -16,9 +16,11 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterable
 from contextlib import contextmanager
+import errno
 import os
 from pathlib import Path
 import shutil
+import stat
 from typing import Any, Iterator, Literal
 import uuid
 
@@ -33,6 +35,7 @@ BACKENDS: dict[str, tuple[Callable[[int], str], bool]] = {
     "geqdsk": (lambda shot: f"geqdsk_{shot}", True),
 }
 
+_DIRECTORY_BACKENDS = frozenset({"imas-hdf5", "geqdsk"})
 _NETCDF_BACKENDS = frozenset({"imas-nc", "omas-nc"})
 _OMAS_BACKENDS = frozenset({"omas-json", "omas-hdf5", "omas-nc"})
 
@@ -64,8 +67,26 @@ def _require_netcdf(names: list[str]) -> None:
         ) from error
 
 
+def _target_exists(target: Path, *, backend: str, overwrite: bool) -> bool:
+    """Check the directory entry itself and reject unsafe overwrites."""
+    try:
+        mode = target.lstat().st_mode
+    except FileNotFoundError:
+        return False
+    if not overwrite or stat.S_ISLNK(mode):
+        return True
+    if not (stat.S_ISDIR(mode) or stat.S_ISREG(mode)):
+        raise OSError(errno.EINVAL, "Refusing to overwrite a special file", target)
+    if backend in _DIRECTORY_BACKENDS:
+        if not stat.S_ISDIR(mode):
+            raise NotADirectoryError(errno.ENOTDIR, f"{backend} requires a directory", target)
+    elif stat.S_ISDIR(mode):
+        raise IsADirectoryError(errno.EISDIR, f"{backend} requires a regular file", target)
+    return True
+
+
 @contextmanager
-def _atomic(target: Path, *, overwrite: bool) -> Iterator[Path]:
+def _atomic(target: Path, *, backend: str, overwrite: bool) -> Iterator[Path]:
     """Yield a hidden sibling path; move it onto ``target`` only on success.
 
     A failed backend leaves neither a partial artifact nor a damaged previous
@@ -82,7 +103,7 @@ def _atomic(target: Path, *, overwrite: bool) -> Iterator[Path]:
         yield partial
         if not partial.exists():
             raise RuntimeError(f"export backend wrote nothing for {target.name}")
-        if target.exists() or target.is_symlink():
+        if _target_exists(target, backend=backend, overwrite=overwrite):
             if not overwrite:
                 raise FileExistsError(f"{target} already exists; pass overwrite=True")
             os.replace(target, previous)
@@ -109,9 +130,11 @@ def _atomic(target: Path, *, overwrite: bool) -> Iterator[Path]:
 
 
 def _remove(path: Path) -> None:
-    if path.is_dir() and not path.is_symlink():
+    if path.is_symlink():
+        path.unlink()
+    elif path.is_dir():
         shutil.rmtree(path, ignore_errors=True)
-    elif path.exists() or path.is_symlink():
+    elif path.exists():
         path.unlink()
 
 
@@ -257,7 +280,10 @@ def export(
     shot = int(shot)
     root = Path(Path.cwd() if output is None else output).expanduser()
     targets = {name: root / BACKENDS[name][0](shot) for name in names}
-    existing = [str(path) for path in targets.values() if path.exists() or path.is_symlink()]
+    existing = [
+        str(path) for name, path in targets.items()
+        if _target_exists(path, backend=name, overwrite=overwrite)
+    ]
     if existing and not overwrite:
         raise FileExistsError(
             f"Export target(s) already exist: {', '.join(existing)}; pass overwrite=True"
@@ -312,7 +338,7 @@ def export(
             ods.setdefault("dataset_description.data_entry.run", 0)
 
         for name in names:
-            with _atomic(targets[name], overwrite=overwrite) as partial:
+            with _atomic(targets[name], backend=name, overwrite=overwrite) as partial:
                 if name == "imas-hdf5":
                     shutil.copytree(entry, partial)
                 elif name == "imas-nc":
