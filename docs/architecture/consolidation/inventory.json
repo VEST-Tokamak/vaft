@@ -4,7 +4,7 @@
   "duplicate": 1,
   "intentional_specialization": 40,
   "legacy": 8,
-  "unverified": 417
+  "unverified": 419
  },
  "entry_modules": {
   "pipeline1": [
@@ -3605,6 +3605,72 @@
    "resolved_by": "",
    "scientific_risk": "unassessed",
    "source_file": "vaft/diagram/_gs_equilibrium.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.interp (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.interp",
+     "snippet": "np.interp(t_star / width, t, error)"
+    }
+   ],
+   "callers": [
+    "vaft.diagram._inductive_sensor.integrator_response_and_drift"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.diagram._inductive_sensor._drift_origin",
+   "operation": [
+    "resampling"
+   ],
+   "owning_layer": "diagram",
+   "primitives": [
+    "numpy.interp"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/diagram/_inductive_sensor.py"
+  },
+  {
+   "algorithm_semantics": "calls numpy.gradient (not curated)",
+   "assets": [],
+   "audit_scope": "derived_numerics_not_triaged",
+   "call_sites": [
+    {
+     "call": "numpy.gradient",
+     "snippet": "np.gradient(y, t, edge_order=2)"
+    }
+   ],
+   "callers": [
+    "vaft.diagram._inductive_sensor.inductive_coil_rlc_bode"
+   ],
+   "classification": "unverified",
+   "configuration_source": "caller arguments / module literals (not curated)",
+   "curated": false,
+   "evidence": "",
+   "implementation": "vaft.diagram._inductive_sensor._stored_energy",
+   "operation": [
+    "differentiation"
+   ],
+   "owning_layer": "diagram",
+   "primitives": [
+    "numpy.gradient"
+   ],
+   "production_reachability": "not_statically_reached",
+   "production_reachability_note": "",
+   "recommended_action": "outside the #2147 measured-signal consolidation; not triaged in Phase A.",
+   "related_issue": "",
+   "resolved_by": "",
+   "scientific_risk": "unassessed",
+   "source_file": "vaft/diagram/_inductive_sensor.py"
   },
   {
    "algorithm_semantics": "calls numpy.interp (not curated)",

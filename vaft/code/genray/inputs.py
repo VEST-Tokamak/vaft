@@ -17,12 +17,20 @@ from __future__ import annotations
 
 import json
 import math
+import numbers
 from pathlib import Path
 from typing import Any, Mapping
 
 import numpy as np
 
-from .config import GENRAYConfig, GENRAYInputs
+from .config import (
+    _PREPARE_AGAIN,
+    _SCENARIO_KEY,
+    GENRAYConfig,
+    GENRAYInputs,
+    _positive_power,
+    _record_fields,
+)
 
 #: File names inside the case directory. GENRAY opens ``genray.dat`` first.
 GENRAY_INPUT_NAME = "genray.dat"
@@ -179,6 +187,63 @@ def _launcher(ods: Any, config: GENRAYConfig) -> dict[str, Any]:
     }
 
 
+def _is_scenario(config: GENRAYConfig) -> bool:
+    """Whether ``config.case_provenance`` carries a VEST EC scenario record."""
+    provenance = config.case_provenance
+    return isinstance(provenance, Mapping) and _SCENARIO_KEY in provenance
+
+
+def _check_scenario_beam_index(config: GENRAYConfig) -> None:
+    """A VEST EC scenario writes its launcher into ``ec_launchers.beam.0`` only."""
+    index = config.beam_index
+    if isinstance(index, bool) or not isinstance(index, numbers.Integral) or index != 0:
+        raise ValueError(
+            f"beam_index {index!r} is not the VEST EC scenario launcher; scenarios require beam_index=0; "
+            f"{_PREPARE_AGAIN}"
+        )
+
+
+def _check_scenario_pairing(
+    ods: object, launcher: Mapping[str, object], record: object, config: GENRAYConfig
+) -> None:
+    """Require the ODS launcher port and frequency [Hz] to equal the scenario record.
+
+    The record and the ODS are read only; nothing is guessed or rewritten.
+    """
+    fields = _record_fields(record)
+    if fields is None:
+        raise ValueError(f"VEST EC scenario record has no fields for port and frequency_hz; {_PREPARE_AGAIN}")
+
+    entry = fields.get("port")
+    selected = entry.get("selected") if isinstance(entry, Mapping) else None
+    if not isinstance(selected, str) or not selected:
+        raise ValueError(f"VEST EC scenario record has no selected port; {_PREPARE_AGAIN}")
+    path = f"ec_launchers.beam.{int(config.beam_index)}.identifier"
+    identifier = _get(ods, path)
+    if not isinstance(identifier, str) or not identifier:
+        raise ValueError(
+            f"{path} is missing or empty; the VEST EC scenario selected port {selected!r}; {_PREPARE_AGAIN}"
+        )
+    if identifier != selected:
+        raise ValueError(
+            f"{path} port {identifier!r} contradicts the VEST EC scenario selected port {selected!r}; "
+            f"{_PREPARE_AGAIN}"
+        )
+
+    entry = fields.get("frequency_hz")
+    recorded = _positive_power(entry.get("value")) if isinstance(entry, Mapping) else None
+    if recorded is None:
+        raise ValueError(f"VEST EC scenario record has no finite positive frequency_hz value [Hz]; {_PREPARE_AGAIN}")
+    actual = _positive_power(launcher.get("frequency_hz"))
+    if actual is None:
+        raise ValueError(f"launcher frequency is not a finite positive value [Hz]; {_PREPARE_AGAIN}")
+    if actual != recorded:
+        raise ValueError(
+            f"launcher frequency {actual!r} Hz contradicts the VEST EC scenario frequency_hz {recorded!r} Hz "
+            f"for port {selected!r}; {_PREPARE_AGAIN}"
+        )
+
+
 def _equilibrium_index(ods: Any, config: GENRAYConfig) -> int:
     times = _get(ods, "equilibrium.time")
     if times is None:
@@ -315,6 +380,8 @@ def render_namelists(groups: Mapping[str, Mapping[str, Any]]) -> str:
 
 def genray_namelists(launcher: Mapping[str, Any], profiles: Mapping[str, Any], config: GENRAYConfig) -> dict[str, dict[str, Any]]:
     """The namelist groups VAFT sets; everything else keeps GENRAY's ``default_in``."""
+    # A frozen config can still contain mutable override mappings; check them first.
+    overrides = config._checked_namelist_overrides()
     n = int(config.n_rho)
     groups: dict[str, dict[str, Any]] = {
         "genr": {"mnemonic": "genray", "rayop": "netcdf", "dielectric_op": "disabled",
@@ -346,7 +413,7 @@ def genray_namelists(launcher: Mapping[str, Any], profiles: Mapping[str, Any], c
         "vflowtab": {"prof": np.zeros(n)},
         "zeftab": {"zeff1": np.asarray(profiles["zeff"])},
     }
-    for group, entries in config.namelist_overrides.items():
+    for group, entries in overrides.items():
         groups.setdefault(str(group), {}).update(dict(entries))
     return groups
 
@@ -361,10 +428,18 @@ def prepare_genray_inputs(ods: Any, config: GENRAYConfig, workdir: str | Path | 
     """
     from vaft.data.eqdsk import from_omas, write_geqdsk
 
+    # Refuse scenario-owned overrides added after construction before any file.
+    config._checked_namelist_overrides()
     directory = Path(config.workdir if workdir is None else workdir).expanduser()
     directory.mkdir(parents=True, exist_ok=True)
 
+    # A scenario's port and frequency must still be the ODS launcher's, before any file.
+    scenario = _is_scenario(config)
+    if scenario:
+        _check_scenario_beam_index(config)
     launcher = _launcher(ods, config)
+    if scenario:
+        _check_scenario_pairing(ods, launcher, config.case_provenance[_SCENARIO_KEY], config)
     equilibrium_index = _equilibrium_index(ods, config)
     profiles = _profiles(ods, config, equilibrium_index)
 

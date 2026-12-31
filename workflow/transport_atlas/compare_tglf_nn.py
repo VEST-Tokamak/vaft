@@ -207,6 +207,115 @@ def _n_species(state: Any, surfaces: Iterable[float]) -> Optional[int]:
 # --------------------------------------------------------------------------- native
 
 
+def _finite(value: Any, field: str) -> float:
+    value = float(value)
+    if not math.isfinite(value):
+        raise ValueError(f"{field} must be finite, got {value}")
+    return value or 0.0  # signed zeros must also share a directory
+
+
+def _native_workdir(root: Path, key: Any, radius: float) -> Path:
+    """Keep legacy cache paths only where their labels identify the input exactly."""
+    slug = key.slug()
+    if key.time_efit_s != key.time_ms / 1000:
+        slug += f"-t{key.time_efit_s:.4f}"
+    radius = _finite(radius, "r_over_a")
+    label = f"{radius:.2f}"
+    if float(label) != radius:
+        label = repr(radius)
+    return root / slug / f"r{label}"
+
+
+#: The gyro-Bohm vectors :func:`native_channels` reads; each must cover every species.
+NATIVE_VECTORS = ("particle", "energy", "momentum")
+
+#: How to recover from a refused ``outputs.json`` without destroying the evidence.
+NATIVE_RECOVERY_HINT = ("preserve this outputs.json and its run record for diagnosis, and rerun the "
+                        "native stage into a fresh --out directory")
+
+
+def _invalid_native(path: Path, detail: str) -> ValueError:
+    """The malformed-data :class:`ValueError` naming ``path``; callers ``raise`` it."""
+    return ValueError(f"{path}: {detail}")
+
+
+def _is_integer(value: Any) -> bool:
+    return isinstance(value, (int, np.integer)) and not isinstance(value, (bool, np.bool_))
+
+
+def _matches_species(value: Any, n_species: int) -> bool:
+    """Whether a grid ``n_species`` is an integer-valued real number equal to ``n_species``."""
+    if _is_integer(value):
+        return int(value) == n_species  # exact, even for integers beyond float precision
+    if isinstance(value, (float, np.floating)):
+        return math.isfinite(value) and value % 1 == 0 and int(value) == n_species
+    return False
+
+
+def _expected_species(local_input: Any, path: Path) -> int:
+    """TGLF's ``NS`` for the job, from its own input: electrons then at least one ion."""
+    try:
+        count = getattr(local_input, "n_species", None)
+    except Exception as error:  # a malformed input must not pass as a species count
+        raise ValueError(f"{path}: cannot read the job's TGLF NS from local_input ({error})") from error
+    if not _is_integer(count):
+        raise _invalid_native(path, "the job's local_input.n_species (TGLF NS) must be an integer, "
+                                    f"got {count!r}; cannot validate the solved outputs")
+    if count < 2:
+        raise ValueError(f"{path}: the job's local_input.n_species (TGLF NS) is {int(count)}; "
+                         "electrons then at least one ion (NS >= 2) are required")
+    return int(count)
+
+
+def validated_native(path: Path, n_species: int, reader: Any) -> Any:
+    """A solved ``outputs.json`` whose flux vectors cover exactly ``n_species`` species.
+
+    ``n_species`` is TGLF's ``NS`` from the job input, never inferred from the output.
+    Raises an actionable :class:`ValueError` naming ``path`` rather than letting a
+    truncated or inconsistent payload reach ``native.csv`` as a partial ion sum.
+    """
+    path = Path(path)
+    hint = NATIVE_RECOVERY_HINT
+    if not path.is_file():
+        raise ValueError(f"{path}: the run is recorded as solved but outputs.json is absent; {hint}")
+    try:
+        native = reader(path)
+    except Exception as error:
+        raise ValueError(f"{path}: outputs.json is unreadable or malformed ({error}); {hint}") from error
+    flux = getattr(native, "gbflux", None)
+    if not isinstance(flux, Mapping):
+        raise _invalid_native(path, f"outputs.json has no gyro-Bohm flux mapping; {hint}")
+    try:
+        solved = bool(native.solved)
+    except Exception as error:
+        raise ValueError(f"{path}: outputs.json flux payload is malformed ({error}); {hint}") from error
+    if not solved:
+        raise ValueError(f"{path}: outputs.json is not a successfully solved TGLF run "
+                         f"(errors or missing/non-finite fluxes); {hint}")
+    grid = getattr(native, "grid", None)
+    if grid is not None:
+        if not isinstance(grid, Mapping):
+            raise _invalid_native(path, f"outputs.json grid is malformed ({grid!r}); {hint}")
+        if "n_species" in grid:
+            value = grid["n_species"]
+            if not _matches_species(value, n_species):
+                raise ValueError(f"{path}: outputs.json grid n_species={value!r} does not match the "
+                                 f"job's TGLF NS={n_species}; {hint}")
+    for quantity in NATIVE_VECTORS:
+        if quantity not in flux:
+            raise ValueError(f"{path}: outputs.json lacks the {quantity} flux vector; {hint}")
+        try:
+            values = np.asarray(flux[quantity], dtype=float)
+        except (TypeError, ValueError) as error:
+            raise ValueError(f"{path}: outputs.json {quantity} flux is malformed ({error}); {hint}") from error
+        if values.ndim != 1 or values.size != n_species:
+            raise ValueError(f"{path}: outputs.json {quantity} flux has shape {values.shape}, expected "
+                             f"({n_species},) for the job's TGLF NS={n_species}; {hint}")
+        if not np.all(np.isfinite(values)):
+            raise ValueError(f"{path}: outputs.json {quantity} flux is not finite; {hint}")
+    return native
+
+
 def native_stage(args, resolved) -> list[dict[str, Any]]:
     from vaft.code.gacode.tglf.outputs import TglfOutputs
     from vaft.process.transport_state import physics_parameters, run_identity
@@ -243,17 +352,23 @@ def native_stage(args, resolved) -> list[dict[str, Any]]:
                                     memory_mb=base.memory_mb)
                 configs.append((label, keywords["sat_rule"], "nn-preset", config, n_species))
     jobs = []
+    destinations = set()
     for label, sat_rule, field_model, config, n_species in configs:
         revision = driver.gacode_revision(config)
         parameters = physics_parameters(config)
         for ident, state in resolved:
             if n_species is not None and _n_species(state, args.surfaces) != n_species:
                 continue
+            root = args.out / "native" / label / ident["scenario"]
+            if ident.get("projection_id"):
+                root /= f"projection-{ident['projection_id']}"
             for surface in ready_surfaces(state, args.surfaces, config):
+                workdir = _native_workdir(root, state.key, surface.r_over_a)
+                if workdir in destinations:
+                    raise ValueError(f"duplicate native destination: {workdir}")
+                destinations.add(workdir)
                 identity = run_identity(state, solver="tglf", parameters=parameters,
                                         surface=surface.r_over_a, solver_revision=revision)
-                workdir = (args.out / "native" / label / ident["scenario"] / state.key.slug()
-                           / f"r{surface.r_over_a:.2f}")
                 jobs.append(({**ident, "state_slug": state.key.slug(), "r_over_a": surface.r_over_a,
                               "config": label,
                               "sat_rule": sat_rule, "field_model": field_model,
@@ -273,8 +388,9 @@ def native_stage(args, resolved) -> list[dict[str, Any]]:
                    "cached": record.get("cached"), "elapsed_s": record.get("elapsed_s"),
                    "run_identity": job["identity"]}
             outputs = Path(job["workdir"]) / "outputs.json"
-            if record["status"] == "solved" and outputs.is_file():
-                row.update(native_channels(TglfOutputs.read_json(outputs)))
+            if record["status"] == "solved":
+                expected = _expected_species(job["local_input"], outputs)
+                row.update(native_channels(validated_native(outputs, expected, TglfOutputs.read_json)))
             rows.append(row)
             if done % 200 == 0 or done == len(jobs):
                 print(f"native: {done}/{len(jobs)}", flush=True)
@@ -331,12 +447,55 @@ def nn_stage(args, resolved) -> list[dict[str, Any]]:
 # --------------------------------------------------------------------------- compare
 
 
-KEY = ("scenario", "state_slug", "r_over_a")
+KEY = ("scenario", "state_slug", "r_over_a", "time_efit_s")
 
 
 def _key(row: Mapping[str, Any]) -> tuple:
-    """Join on the state's own slug (whole milliseconds) and the surface, not on a float time."""
-    return (str(row["scenario"]), str(row["state_slug"]), round(float(row["r_over_a"]), 3))
+    """The slug carries shot and lineage. Only EFIT time follows TransportStateKey rounding."""
+    projection = row.get("projection_id")
+    return (str(row["scenario"]), str(row["state_slug"]), _finite(row["r_over_a"], "r_over_a"),
+            round(_finite(row["time_efit_s"], "time_efit_s"), 4),
+            projection if isinstance(projection, str) else "")
+
+
+def _surface_columns(key: tuple) -> dict:
+    *surface, projection = key
+    columns = dict(zip(KEY, surface))
+    if projection:
+        columns["projection_id"] = projection
+    return columns
+
+
+def _unique_rows(rows: list[dict], source: str, field: str):
+    seen = set()
+    for row in rows:
+        key = _key(row)
+        identity = (key, row[field])
+        if identity in seen:
+            raise ValueError(f"duplicate {source} row for {key}, {field}={row[field]!r}")
+        seen.add(identity)
+        yield key, row
+
+
+def _require_subset(rows: list[dict], source: str, field: str, subset: str) -> None:
+    """Every row must carry ``subset`` as a whole token of its space-separated ``subsets``.
+
+    The rows were produced for some population; a row that does not belong to the
+    requested one would be summarised under a label it does not represent. Rows are
+    neither relabelled nor filtered: a mismatch means the producer stages ran with a
+    different ``--subset``.
+    """
+    for index, row in enumerate(rows):
+        labels = row.get("subsets")
+        if isinstance(labels, str) and subset in labels.split():
+            continue
+        where = ", ".join(f"{k}={row.get(k)!r}" for k in ("scenario", "state_slug", "time_efit_s", "r_over_a", field))
+        problem = ("has no subsets label" if not isinstance(labels, str) or not labels.strip()
+                   else f"has subsets={labels!r}")
+        raise ValueError(
+            f"{source} row {index} ({where}) {problem}, which does not include the requested "
+            f"subset {subset!r}; rerun the native and nn stages with --subset {subset} "
+            f"so both inputs describe that population")
 
 
 def compare(native_rows: list[dict], nn_rows: list[dict], subset: str
@@ -344,20 +503,22 @@ def compare(native_rows: list[dict], nn_rows: list[dict], subset: str
     """Pair NN predictions with their upstream-preset native run; summarise for ``subset``."""
     from scipy.stats import spearmanr
 
+    _require_subset(native_rows, "native", "config", subset)
+    _require_subset(nn_rows, "NN", "model", subset)
     solved = {}
-    for row in native_rows:
+    for key, row in _unique_rows(native_rows, "native", "config"):
         if row.get("status") == "solved":
-            solved[(_key(row), row["config"])] = row
+            solved[(key, row["config"])] = row
     paired = []
-    for row in nn_rows:
+    for key, row in _unique_rows(nn_rows, "NN", "model"):
         if row.get("domain_class") == "refused":
             continue
         config = row.get("preset")
-        native = None if not isinstance(config, str) else solved.get((_key(row), config))
+        native = None if not isinstance(config, str) else solved.get((key, config))
         if native is None:
             continue
-        out = {k: row[k] for k in (*KEY, "shot", "time_efit_s", "subsets", "model", "nn_tags",
-                                   "domain_class", "max_abs_z")}
+        out = _surface_columns(key)
+        out.update({k: row[k] for k in ("shot", "subsets", "model", "nn_tags", "domain_class", "max_abs_z")})
         out["config"] = config
         for channel in CHANNELS:
             n, m, s = float(native[channel]), float(row[channel]), float(row[f"{channel}_spread"])
@@ -374,11 +535,14 @@ def compare(native_rows: list[dict], nn_rows: list[dict], subset: str
         # The population was resolved for ``subset`` only; every row also carries the
         # wider labels (tier_a), which would name a group it does not represent.
         for cls in (row["domain_class"], "all"):
-            groups.setdefault((row["scenario"], row["model"], row["config"], cls), []).append(row)
+            group = (row["scenario"], row["model"], row["config"], cls, row.get("projection_id", ""))
+            groups.setdefault(group, []).append(row)
     summary = []
-    for (scenario, model, config, cls), members in sorted(groups.items()):
+    for (scenario, model, config, cls, projection), members in sorted(groups.items()):
         entry = {"scenario": scenario, "subset": subset, "model": model, "config": config,
                  "domain_class": cls, "surfaces": len(members)}
+        if projection:
+            entry["projection_id"] = projection
         for channel in CHANNELS:
             native = np.array([r[f"{channel}_native"] for r in members], dtype=float)
             nn = np.array([r[f"{channel}_nn"] for r in members], dtype=float)
@@ -412,7 +576,7 @@ def compare(native_rows: list[dict], nn_rows: list[dict], subset: str
             continue
         by_surface.setdefault((key, row["field_model"]), {})[config] = row
     for (key, field_model), configs in sorted(by_surface.items()):
-        entry = dict(zip(KEY, key))
+        entry = _surface_columns(key)
         entry.update(field_model=field_model, configs=len(configs))
         for channel in LOG_CHANNELS:
             values = np.array([c[channel] for c in configs.values()], dtype=float)
@@ -431,7 +595,7 @@ def compare(native_rows: list[dict], nn_rows: list[dict], subset: str
         default = solved.get((key, f"tglf-sat{sat}-{'em-bper-bpar' if '-em-' in config else 'es'}"))
         if default is None:
             continue
-        entry = {**dict(zip(KEY, key)), "preset": config, "default": default["config"]}
+        entry = {**_surface_columns(key), "preset": config, "default": default["config"]}
         for channel in LOG_CHANNELS:
             a, b = float(row[channel]), float(default[channel])
             entry[f"{channel}_log10_preset_over_default"] = (
@@ -443,10 +607,25 @@ def compare(native_rows: list[dict], nn_rows: list[dict], subset: str
 # --------------------------------------------------------------------------- driver
 
 
+def _csv_value(key: str, value: Any) -> Any:
+    # The audit writer's .6g display format can create ties and flip spread coverage.
+    if key in ("time_efit_s", "r_over_a"):
+        return repr(float(value))
+    if key.startswith(CHANNELS) and isinstance(value, (float, np.floating)) and math.isfinite(value):
+        return repr(float(value))
+    return value
+
+
+def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
+    _audit()._write_csv(path, [{k: _csv_value(k, v) for k, v in row.items()} for row in rows])
+
+
 def _read_csv(path: Path) -> list[dict[str, Any]]:
     import pandas as pd
 
-    return pd.read_csv(path).to_dict(orient="records")
+    return pd.read_csv(path, float_precision="round_trip",
+                       converters={"time_efit_s": float, "r_over_a": float,
+                                   "projection_id": str}).to_dict(orient="records")
 
 
 def main(argv: Optional[list[str]] = None) -> int:
@@ -483,23 +662,22 @@ def main(argv: Optional[list[str]] = None) -> int:
     args.surfaces = list(DEFAULT_SURFACES) if args.surfaces is None else args.surfaces
     args.rho_max = DEFAULT_RHO_MAX if args.rho_max is None else args.rho_max
     args.out.mkdir(parents=True, exist_ok=True)
-    audit = _audit()
 
     if args.stage in ("native", "nn", "all"):
         resolved, state_rows, plan = resolved_population(args)
-        audit._write_csv(args.out / "states.csv", state_rows)
+        _write_csv(args.out / "states.csv", state_rows)
         print(f"resolved {len(resolved)} state x scenario pairs", flush=True)
         if args.stage in ("native", "all"):
-            audit._write_csv(args.out / "native.csv", native_stage(args, resolved))
+            _write_csv(args.out / "native.csv", native_stage(args, resolved))
         if args.stage in ("nn", "all"):
-            audit._write_csv(args.out / "nn.csv", nn_stage(args, resolved))
+            _write_csv(args.out / "nn.csv", nn_stage(args, resolved))
     if args.stage in ("compare", "all"):
         paired, summary, model_form, preset_gap = compare(
             _read_csv(args.out / "native.csv"), _read_csv(args.out / "nn.csv"), args.subset)
-        audit._write_csv(args.out / "compare.csv", paired)
-        audit._write_csv(args.out / "compare_summary.csv", summary)
-        audit._write_csv(args.out / "model_form.csv", model_form)
-        audit._write_csv(args.out / "preset_vs_default.csv", preset_gap)
+        _write_csv(args.out / "compare.csv", paired)
+        _write_csv(args.out / "compare_summary.csv", summary)
+        _write_csv(args.out / "model_form.csv", model_form)
+        _write_csv(args.out / "preset_vs_default.csv", preset_gap)
         print(f"compare: {len(paired)} paired surfaces", flush=True)
 
     manifest_path = args.out / "MANIFEST.json"
