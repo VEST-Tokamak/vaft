@@ -14,10 +14,13 @@ import numpy as np
 
 from vaft.database.filedb import FileDB
 
-from .utils import path_exists, set_path
+from .utils import path_count, path_exists, path_value, set_path
 
 
 AXUV_FIELDS = (210, 211, 212, 213)
+_AXUV_IDENTIFIERS = tuple(f"axuv:1:{field}" for field in AXUV_FIELDS)
+_AXUV_POLICY = "AXUV 1 DAQ fields 210-213, archival time (s), timebase policy: "
+_AXUV_CONFLICT = "Conflicting AXUV channels already present in soft_x_rays IDS"
 
 
 @dataclass(frozen=True)
@@ -25,6 +28,11 @@ class _AXUVRecord:
     traces: list[np.ndarray]
     source_paths: list[str]
     timebase: str
+
+    @property
+    def homogeneous(self) -> bool:
+        time = self.traces[0][:, 0]
+        return all(np.array_equal(time, trace[:, 0]) for trace in self.traces[1:])
 
 
 def _axuv_shot_dir(db: FileDB, shot: int) -> Path:
@@ -74,32 +82,65 @@ def _read_axuv(shot_dir: Path, shot: int) -> _AXUVRecord:
     return _AXUVRecord(traces, source_paths, record.get("trigger", {}).get("timebase_policy", "unverified"))
 
 
+def _validate_axuv_repeat(
+    ods: Any, record: _AXUVRecord, stored_ids: list[str], sources: list[str], comment: str,
+) -> None:
+    """Require a complete, unambiguous match before reusing archived signals."""
+    axuv_ids = [identifier for identifier in stored_ids if identifier.startswith("axuv:")]
+    source_names = {Path(path).name for path in record.source_paths}
+    axuv_sources = [path for path in sources if Path(path).name in source_names]
+    if (sorted(axuv_ids) != sorted(_AXUV_IDENTIFIERS)
+            or sorted(axuv_sources) != sorted(record.source_paths)
+            or comment.count("timebase policy: ") != 1
+            or f"{_AXUV_POLICY}{record.timebase}. Brightness" not in comment):
+        raise ValueError(_AXUV_CONFLICT)
+
+    homogeneous = len(stored_ids) == len(record.traces) and record.homogeneous
+    stored_mode = path_value(ods, "soft_x_rays.ids_properties.homogeneous_time")
+    if (not np.array_equal(stored_mode, int(homogeneous))
+            or path_exists(ods, "soft_x_rays.time") != homogeneous
+            or (homogeneous and not np.array_equal(path_value(ods, "soft_x_rays.time"), record.traces[0][:, 0]))):
+        raise ValueError(_AXUV_CONFLICT)
+
+    for identifier, trace in zip(_AXUV_IDENTIFIERS, record.traces):
+        channel = f"soft_x_rays.channel.{stored_ids.index(identifier)}"
+        if (not np.array_equal(path_value(ods, f"{channel}.brightness.data"), trace[None, :, 1])
+                or not np.array_equal(path_value(ods, f"{channel}.brightness.time"), trace[:, 0])
+                or not np.array_equal(path_value(ods, f"{channel}.validity_timed.time"), trace[:, 0])):
+            raise ValueError(_AXUV_CONFLICT)
+
+
+def _preflight_axuv(ods: Any, record: _AXUVRecord) -> _AXUVRecord | None:
+    """Validate repeats against the original IDS and return only a new record."""
+    from .soft_x_rays import _existing_sxr_source_files
+
+    offset = path_count(ods, "soft_x_rays.channel")
+    existing_sources = _existing_sxr_source_files(ods)
+    comment = str(path_value(ods, "soft_x_rays.ids_properties.comment", ""))
+    stored_ids = [str(path_value(ods, f"soft_x_rays.channel.{i}.identifier", "")) for i in range(offset)]
+    if (any(identifier.startswith("axuv:") for identifier in stored_ids)
+            or _AXUV_POLICY in comment or set(record.source_paths).intersection(existing_sources)):
+        _validate_axuv_repeat(ods, record, stored_ids, existing_sources, comment)
+        return None
+    return record
+
+
 def _append_axuv(ods: Any, record: _AXUVRecord) -> None:
+    """Append a new record at the current offset after any digitizer writes."""
     from .soft_x_rays import (
         _clear_sxr_global_time,
-        _existing_sxr_channel_count,
-        _existing_sxr_channel_identifiers,
         _existing_sxr_source_files,
         vfit_soft_x_rays_dynamic,
     )
 
-    offset = _existing_sxr_channel_count(ods)
-    existing_sources = _existing_sxr_source_files(ods)
-    identifiers = [f"axuv:1:{field}" for field in AXUV_FIELDS]
-    overlap = _existing_sxr_channel_identifiers(ods).intersection(identifiers)
-    if overlap:
-        if len(overlap) == len(identifiers) and set(record.source_paths).issubset(existing_sources):
-            return
-        raise ValueError("Conflicting AXUV channels already present in soft_x_rays IDS")
-
-    traces = record.traces
-    homogeneous = not offset and all(np.array_equal(traces[0][:, 0], trace[:, 0]) for trace in traces[1:])
     prefix = "soft_x_rays"
+    offset = path_count(ods, f"{prefix}.channel")
+    existing_sources = _existing_sxr_source_files(ods)
     comment_path = f"{prefix}.ids_properties.comment"
-    existing_comment = ""
-    if offset and path_exists(ods, comment_path):
-        value = ods[prefix]["ids_properties"]["comment"] if isinstance(ods, dict) else ods[comment_path]
-        existing_comment = f"{value} "
+    comment = str(path_value(ods, comment_path, ""))
+    traces = record.traces
+    homogeneous = not offset and record.homogeneous
+    existing_comment = f"{comment} " if offset and comment else ""
     set_path(ods, f"{prefix}.ids_properties.name", "VEST soft X-ray arrays" if offset else "VEST AXUV 1")
     set_path(ods, f"{prefix}.ids_properties.homogeneous_time", int(homogeneous))
     source_paths = dict.fromkeys([*existing_sources, *record.source_paths])
@@ -107,7 +148,7 @@ def _append_axuv(ods: Any, record: _AXUVRecord) -> None:
     set_path(ods, f"{prefix}.ids_properties.creation_date", datetime.now(timezone.utc).isoformat())
     set_path(
         ods, comment_path,
-        f"{existing_comment}AXUV 1 DAQ fields 210-213, archival time (s), timebase policy: {record.timebase}. "
+        f"{existing_comment}{_AXUV_POLICY}{record.timebase}. "
         "Brightness stores measured detector voltage (V) as a signal proxy. "
         "Channel identity is documented in the source provenance.",
     )
@@ -115,7 +156,7 @@ def _append_axuv(ods: Any, record: _AXUVRecord) -> None:
         set_path(ods, f"{prefix}.time", traces[0][:, 0])
     else:
         _clear_sxr_global_time(ods)
-    for index, (identifier, trace) in enumerate(zip(identifiers, traces)):
+    for index, (identifier, trace) in enumerate(zip(_AXUV_IDENTIFIERS, traces)):
         channel = f"{prefix}.channel.{offset + index}"
         set_path(ods, f"{channel}.name", f"AXUV 1 Ch {index + 1}")
         set_path(ods, f"{channel}.identifier", identifier)
@@ -128,7 +169,9 @@ def _append_axuv(ods: Any, record: _AXUVRecord) -> None:
 def axuv(ods: Any, shot: int, *, filedb_root: str | Path | None = None) -> None:
     """Map the verified AXUV archive into the soft X-ray IDS."""
     db = FileDB.from_config() if filedb_root is None else FileDB(filedb_root)
-    _append_axuv(ods, _read_axuv(_axuv_shot_dir(db, shot), shot))
+    record = _preflight_axuv(ods, _read_axuv(_axuv_shot_dir(db, shot), shot))
+    if record is not None:
+        _append_axuv(ods, record)
 
 
 def axuv_from_filedb(

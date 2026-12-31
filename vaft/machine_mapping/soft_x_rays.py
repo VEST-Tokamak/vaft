@@ -24,10 +24,10 @@ import yaml
 from vaft.database.filedb import FileDB
 from vaft.process.soft_x_rays import sxr_offset_baseline
 
-from .axuv import _append_axuv, _axuv_shot_dir, _read_axuv
+from .axuv import _append_axuv, _axuv_shot_dir, _preflight_axuv, _read_axuv
 from .conventions import clock_angle_to_toroidal_angle
 from .machine_history import sxr_hxr_trigger_fallback_shots, sxr_mapping_history
-from .utils import path_exists, resolve_data_root, set_path
+from .utils import _resolve_info_file_path, path_exists, resolve_data_root, set_path
 
 # ``sample_v3.py`` records a waveform relative to its digitizer trigger and
 # then decimates it.  In the 455xx SXR campaign both digitizers decimate by
@@ -66,7 +66,7 @@ PACKAGED_TRIGGER_SETTINGS = "legacy/diagnostic-trigger-settings.yaml"
 # The 455xx SXR CSV campaign has no SXR entry in the legacy settings table.
 # It is allowed to inherit HXR timing because paired SXR/HXR records in the
 # later campaign have the same 285 ms trigger start. The shots are vest.yaml's
-# ``machine_history.soft_x_rays.hxr_trigger_fallback`` (issue #2267);
+# ``machine_history.soft_x_rays.hxr_trigger_fallback``;
 # ``HXR_FALLBACK_SHOT_RANGE`` is derived from it on access.
 
 
@@ -546,6 +546,8 @@ def sxr_sightlines(
         if not revision["enabled"]:
             raise FileNotFoundError(f"Shot {shot} has no verified SXR LOS table")
         geometry_table = _geometry_for_revision(None, revision)
+    elif info_file is not None:
+        _resolve_info_file_path(info_file)
     table = load_sxr_geometry_table(geometry_table)
     if not table:
         raise FileNotFoundError("no SXR geometry table could be resolved")
@@ -610,6 +612,8 @@ def default_channel_map(
     info_file: str | Path | None = None,
 ) -> list[dict[str, Any]]:
     """Return the shot's digitizer mapping, or the legacy defaults without a shot."""
+    if shot is None and info_file is not None:
+        _resolve_info_file_path(info_file)
     history = sxr_mapping_history(shot, info_file=info_file) if shot is not None else None
     return _channel_map_for_history(str(daq_label), n_channels, history)
 
@@ -1059,6 +1063,8 @@ def soft_x_rays(
     includes verified legacy AXUV channels. Each retains the archived time
     and voltage. Digitizer-specific options apply to digitizer files only.
     """
+    if info_file is not None:
+        info_file = _resolve_info_file_path(info_file)
     if time_reference not in {"auto", "archive"}:
         raise ValueError("time_reference must be 'auto' or 'archive'.")
     axuv_record = None
@@ -1103,7 +1109,11 @@ def soft_x_rays(
                 channel_map, channel_maps, sample_rate, time_offset, baseline_range, geometry_root,
             )) or brightness_scale != 1.0 or polarity != 1.0:
                 raise ValueError("AXUV-only shots use archived time and voltage without digitizer overrides")
-            _append_axuv(ods, axuv_record)
+        if axuv_record is not None:
+            axuv_record = _preflight_axuv(ods, axuv_record)
+        if not sources:
+            if axuv_record is not None:
+                _append_axuv(ods, axuv_record)
             return
 
     if channel_map is not None and len(sources) > 1:
