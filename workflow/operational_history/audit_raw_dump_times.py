@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Stream canonical FileDB raw dumps for acquisition metadata, without arrays."""
 from __future__ import annotations
+
 import argparse
-from collections import Counter
 import gzip
 import hashlib
 import json
-from pathlib import Path
+import os
 import re
+from collections import Counter
+from pathlib import Path
 
 # VAFT raw.dump_all_raw_signals_for_shot writes indent=2 JSON. Exact root
 # indentation prevents confusing a nested diagnostic field with acquisition
@@ -15,6 +17,8 @@ import re
 # layouts are unresolved, never called undated.
 _SCALAR=re.compile(rb'\n  "(shot|pulse_datetime|pulse_timezone)"\s*:\s*("(?:[^"\\]|\\.)*"|null|-?\d+)\s*[,}]')
 _KEY=re.compile(rb'\n  "(shot|pulse_datetime|pulse_timezone)"\s*:')
+_COMPACT = 'streamed root scalars, compact JSON; waveform tokens unparsed'
+_PRETTY = 'canonical indent=2 root scalars; waveforms unparsed'
 
 
 def _stream_compact_metadata(path, *, chunk_size):
@@ -99,7 +103,7 @@ def _stream_compact_metadata(path, *, chunk_size):
     metadata.update(path=str(path),sha256=digest.hexdigest(),file_bytes=before.st_size,
                     mtime_ns=before.st_mtime_ns,uncompressed_bytes=offset,
                     timestamp_key_present='pulse_datetime' in metadata,root_keys=sorted(root_keys),
-                    parser='streamed root scalars, compact JSON; waveform tokens unparsed')
+                    parser=_COMPACT)
     return metadata
 
 
@@ -152,8 +156,130 @@ def stream_raw_metadata(path, *, chunk_size=1024*1024):
     if compressed!=before.st_size:raise ValueError('raw dump was not completely consumed')
     result.update(path=str(path),sha256=digest.hexdigest(),file_bytes=before.st_size,
                   mtime_ns=before.st_mtime_ns,uncompressed_bytes=offset,
-                  timestamp_key_present='pulse_datetime' in keys,parser='canonical indent=2 root scalars; waveforms unparsed')
+                  timestamp_key_present='pulse_datetime' in keys,parser=_PRETTY)
     return result
+
+
+def _unique_pairs(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError('duplicate cache key')
+    return obj
+
+
+def _previous_rows(path, shots):
+    """Index only unambiguous rows. Never inspect a filename from the report."""
+    cached = {}
+    with path.open('rb') as stream:
+        for line in stream:
+            try:
+                old = json.loads(line, object_pairs_hook=_unique_pairs)
+            except (ValueError, RecursionError):
+                continue  # Including an interrupted final line.
+            if not isinstance(old, dict) or type(old.get('shot')) is not int:
+                continue
+            shot = old['shot']
+            if shot in shots:
+                cached[shot] = None if shot in cached else old
+    return cached
+
+
+def _identity(stat):
+    return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+
+
+def _matches_archive(path, item):
+    """Hash stored bytes without inflating gzip, checking for changes during the read."""
+    before = path.stat()
+    if (type(item['file_bytes']) is not int or item['file_bytes'] != before.st_size
+            or type(item['mtime_ns']) is not int or item['mtime_ns'] != before.st_mtime_ns
+            or (path.suffix != '.gz' and item['uncompressed_bytes'] != before.st_size)):
+        return False
+    identity = _identity(before)
+    digest = hashlib.sha256()
+    size = 0
+    with path.open('rb') as stream:
+        if _identity(os.fstat(stream.fileno())) != identity:
+            return False
+        for block in iter(lambda: stream.read(1024 * 1024), b''):
+            digest.update(block)
+            size += len(block)
+        if _identity(os.fstat(stream.fileno())) != identity:
+            return False
+    return (size == before.st_size and _identity(path.stat()) == identity
+            and digest.hexdigest() == item['sha256'])
+
+
+def _observation(data, shot):
+    from vaft.machine_mapping.dataset_description import pulse_time_begin_utc
+    from vaft.machine_mapping.machine_history import pulse_datetime_timezone
+
+    if type(data['shot']) is not int or data['shot'] != shot:
+        raise ValueError('raw dump shot identity mismatch')
+    data.update(kind='raw_dump', status='observed', value=data.get('pulse_datetime'),
+                pulse=data['shot'], source_timezone=data.get('pulse_timezone') or pulse_datetime_timezone())
+    if data['value'] not in (None, ''):
+        data['utc'] = pulse_time_begin_utc(data['value'], source_timezone=data['source_timezone'])
+    return data
+
+
+def _result(found, errors):
+    if errors:
+        return 'raw_dump_unresolved', None
+    if not found:
+        return 'raw_dump_absent', None
+    instants = {item['utc'] for item in found if item.get('utc')}
+    if len(instants) > 1:
+        return 'raw_dump_conflict', None
+    if instants:
+        return 'candidate', instants.pop()
+    return 'raw_dump_timestamp_absent', None
+
+
+def _cached_observation(item, shot):
+    """Rebuild derived evidence, including UTC, from the required scanner fields."""
+    data = {key: item[key] for key in ('shot', 'path', 'file_bytes', 'mtime_ns', 'sha256',
+                                       'uncompressed_bytes', 'timestamp_key_present', 'parser')}
+    for key in ('pulse_datetime', 'pulse_timezone'):
+        if key in item:
+            data[key] = item[key]
+    if data['parser'] == _COMPACT:
+        keys = data['root_keys'] = item['root_keys']
+        if (not isinstance(keys, list) or keys != sorted(set(keys)) or 'fields' not in keys
+                or any((key in keys) != (key in data) for key in ('shot', 'pulse_datetime', 'pulse_timezone'))):
+            raise ValueError('inconsistent compact metadata keys')
+    elif data['parser'] != _PRETTY:
+        raise ValueError('unknown raw dump parser')
+    if (data['timestamp_key_present'] is not ('pulse_datetime' in data)
+            or type(data['uncompressed_bytes']) is not int or data['uncompressed_bytes'] <= 0
+            or type(item['pulse']) is not int):
+        raise ValueError('invalid raw dump metadata')
+    observed = _observation(data, shot)
+    if observed != item:
+        raise ValueError('inconsistent derived evidence')
+    return observed
+
+
+def _cached_dumps(old, row, paths):
+    """Reuse a complete shot or let the normal scanner handle every current path."""
+    if (not old or row.get('source') != 'main' or old.get('source') != 'main'
+            or type(row['shot']) is not int or old['shot'] != row['shot']):
+        return None
+    if old.get('errors') != [] or old.get('status') not in (
+            'candidate', 'raw_dump_timestamp_absent', 'raw_dump_absent'):
+        return None
+    try:
+        items = old['raw_dumps']
+        if not isinstance(items, list) or [item['path'] for item in items] != [str(p) for p in paths]:
+            return None
+        found = [_cached_observation(item, row['shot']) for item in items]
+        if _result(found, [])[0] != old['status']:
+            return None
+        if all(_matches_archive(path, item) for path, item in zip(paths, found)):
+            return found
+    except (KeyError, TypeError, ValueError, OSError, OverflowError):
+        return None
+    return None
 
 
 def main(argv=None):
@@ -163,49 +289,36 @@ def main(argv=None):
     parser.add_argument('--output',type=Path,required=True)
     parser.add_argument('--previous',type=Path,help='reuse unchanged completed raw-dump audit rows')
     args=parser.parse_args(argv)
-    from vaft.machine_mapping.dataset_description import pulse_time_begin_utc
-    from vaft.machine_mapping.machine_history import pulse_datetime_timezone
-    rows=[json.loads(l) for l in args.evidence.open()]
-    args.output.mkdir(parents=True,exist_ok=True);counts=Counter();updated=[]
-    cached={}
+    with args.evidence.open() as stream:
+        rows = [row for row in map(json.loads, stream) if row['status'] == 'no_acquisition_evidence']
+    args.output.mkdir(parents=True, exist_ok=True)
+    counts = Counter()
+    updated = []
+    cached = {}
     if args.previous:
-        for line in args.previous.open():
-            try:
-                old=json.loads(line)
-            except json.JSONDecodeError:
-                continue  # an interrupted final line is not a completed row
-            if old['status'] not in ('candidate','raw_dump_timestamp_absent','raw_dump_absent'):continue
-            valid=True
-            for item in old['raw_dumps']:
-                p=Path(item['path'])
-                if not p.is_file() or p.stat().st_mtime_ns!=item['mtime_ns'] or p.stat().st_size!=item['file_bytes']:valid=False
-            if valid:cached[old['shot']]=old
+        try:
+            cached = _previous_rows(args.previous, {row['shot'] for row in rows})
+        except OSError:
+            pass  # An unreadable cache cannot establish any completed shots.
 
     with (args.output/'raw-dump-evidence.jsonl').open('w') as report:
-        for n,row in enumerate(rows,1):
-            if row['status']!='no_acquisition_evidence':continue
+        for row in rows:
             shot=row['shot'];directory=args.filedb/'raw'/str(shot)
             paths=[p for name in (f'vest_{shot}_daq_raw.json.gz',f'vest_{shot}_daq_raw.json') if (p:=directory/name).is_file()]
-            old=cached.get(shot)
-            if old and bool(paths)!=bool(old['raw_dumps']):old=None
-            found=list(old['raw_dumps']) if old else [];errors=[]
-            instants=[item['utc'] for item in found if item.get('utc')]
-            for p in ([] if old else paths):
-                try:
-                    data=stream_raw_metadata(p)
-                    if type(data['shot']) is not int or data['shot']!=shot:raise ValueError('raw dump shot identity mismatch')
-                    data.update(kind='raw_dump',status='observed',value=data.get('pulse_datetime'),pulse=data['shot'],
-                                source_timezone=data.get('pulse_timezone') or pulse_datetime_timezone())
-                    if data['value'] not in (None,''):
-                        data['utc']=pulse_time_begin_utc(data['value'],source_timezone=data['source_timezone']);instants.append(data['utc'])
-                    found.append(data)
-                except Exception as error:errors.append({'path':str(p),'error':f'{type(error).__name__}: {error}'})
-            status=('raw_dump_absent' if not paths else 'raw_dump_unresolved' if errors else
-                    'raw_dump_conflict' if len(set(instants))>1 else 'candidate' if instants else 'raw_dump_timestamp_absent')
+            found = _cached_dumps(cached.get(shot), row, paths)
+            errors = []
+            if found is None:
+                found = []
+                for path in paths:
+                    try:
+                        found.append(_observation(stream_raw_metadata(path), shot))
+                    except Exception as error:
+                        errors.append({'path': str(path), 'error': f'{type(error).__name__}: {error}'})
+            status, proposed = _result(found, errors)
             detail={'source':'main','shot':shot,'status':status,'raw_dumps':found,'errors':errors}
             report.write(json.dumps(detail,sort_keys=True)+'\n');report.flush();counts[status]+=1
             if status=='candidate':
-                item=dict(row,status='candidate',proposed=instants[0],evidence=[*row['evidence'],*found]);updated.append(item)
+                updated.append(dict(row, status='candidate', proposed=proposed, evidence=[*row['evidence'], *found]))
             if sum(counts.values())%100==0:print(json.dumps({'raw_dumps_audited':sum(counts.values()),'counts':dict(counts)}),flush=True)
     with (args.output/'additional-date-candidates.jsonl').open('w') as stream:
         for row in updated:stream.write(json.dumps(row,sort_keys=True)+'\n')

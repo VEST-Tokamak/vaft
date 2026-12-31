@@ -10,12 +10,14 @@ import numpy as np
 import pandas as pd
 from matplotlib.ticker import FixedFormatter, FixedLocator
 
+from vaft._history_time import is_undated_time
+
 
 def _parse_dates(values: pd.Series, *, naive_timezone=None) -> list[pd.Timestamp | None]:
     """Parse each timestamp independently, including mixed ISO 8601 offsets."""
     parsed = []
     for value in values:
-        if pd.isna(value) or isinstance(value, (bool, int, float, np.number)):
+        if pd.isna(value) or isinstance(value, (bool, int, float, np.number)) or is_undated_time(value):
             parsed.append(None)
             continue
         try:

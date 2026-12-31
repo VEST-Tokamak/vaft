@@ -32,7 +32,9 @@ def _events(axis, events, x):
             first = pd.to_datetime(event.get('first_observed_date'), utc=True, errors='coerce')
             last = pd.to_datetime(event.get('last_observed_date'), utc=True, errors='coerce')
             if pd.isna(first):
-                continue
+                if pd.isna(last):
+                    continue
+                first = last
             first = mdates.date2num(first.to_pydatetime())
             last = mdates.date2num(last.to_pydatetime()) if pd.notna(last) else first
         else:
@@ -64,6 +66,7 @@ def _events(axis, events, x):
         label_left = max(.01, min(left, .99 - width))
         placed.append((min(left, label_left), max(right, label_left + width), first, last, event, label, label_left))
     lanes = []
+    texts = []
     for start, end, first, last, event, label, text_x in sorted(placed, key=lambda v: (v[0], v[1])):
         lane = next((i for i, occupied in enumerate(lanes) if start > occupied + .01), len(lanes))
         if lane == len(lanes):
@@ -71,15 +74,78 @@ def _events(axis, events, x):
         else:
             lanes[lane] = end
         axis.plot([first, last], [lane, lane], marker='|', color=colors[event.category], linewidth=3)
-        axis.text(text_x, lane + .18, label, transform=axis.get_yaxis_transform(), fontsize=fontsize,
-                  color=colors[event.category], va='bottom')
+        texts.append(axis.text(text_x, lane + .18, label, transform=axis.get_yaxis_transform(), fontsize=fontsize,
+                               color=colors[event.category], va='bottom'))
+    # Handed to campaign_history, which fits them once the figure is laid out.
+    axis._vaft_event_texts = texts
     axis.set_ylim(-.5, len(lanes) + .2)
     axis.set_yticks([])
     axis.set_ylabel('Events' + ('\nobserved at shots' if x == 'date' else ''))
     from matplotlib.lines import Line2D
-    axis.legend([Line2D([], [], color=color, linewidth=3) for color in colors.values()], list(colors),
-                fontsize=6, ncol=min(3, len(colors)), loc='lower left', bbox_to_anchor=(0, 1.02))
+    # Only categories with a plotted observation; colors stay those of all selected categories.
+    plotted = {event.category for _, _, event in visible}
+    shown = [name for name in colors if name in plotted]
+    axis.legend([Line2D([], [], color=colors[name], linewidth=3) for name in shown], shown,
+                fontsize=6, ncol=min(3, len(shown)), loc='lower left', bbox_to_anchor=(0, 1.005),
+                borderaxespad=.25, handlelength=1.2, handletextpad=.4, columnspacing=.8)
     axis.vaft_events = events.copy()
+
+
+def _fits(axis, texts, renderer, pad=0.):
+    """Whether the rendered labels lie inside ``axis`` and neither touch nor overlap.
+
+    Extents are measured at the current resolution, grown by ``pad`` pixels
+    on every side; nothing is promised for other resolutions.
+    """
+    frame = axis.get_window_extent(renderer)
+    boxes = []
+    for text in texts:
+        b = text.get_window_extent(renderer).padded(pad)
+        if b.x0 < frame.x0 or b.y0 < frame.y0 or b.x1 > frame.x1 or b.y1 > frame.y1:
+            return False
+        boxes.append(b)
+    boxes.sort(key=lambda b: b.x0)
+    for i, a in enumerate(boxes):
+        for b in boxes[i + 1:]:
+            if b.x0 > a.x1:
+                break
+            if a.overlaps(b):
+                return False
+    return True
+
+
+def _fit_event_labels(axis, texts, *, floor=.2, steps=12):
+    """Shrink only the event labels to the largest common fitting size.
+
+    Labels whose exact extents already fit are left untouched; otherwise a
+    bounded bisection over one common scale (never above the original size)
+    is measured with the renderer on the laid-out figure, keeping a 0.15pt
+    margin on every side. On undersized canvases the floor scale is a best
+    effort and may still not fit.
+    """
+    texts = [t for t in texts if t.axes is axis and t.get_visible()]
+    if not texts:
+        return
+    from .presentation import _renderer_of
+    renderer = _renderer_of(axis.figure)
+    if renderer is None or _fits(axis, texts, renderer):
+        return
+    sizes = [t.get_fontsize() for t in texts]
+    pad = .15 * axis.figure.dpi / 72
+
+    def scaled(scale):
+        for text, size in zip(texts, sizes):
+            text.set_fontsize(size * scale)
+        return _fits(axis, texts, renderer, pad)
+
+    lo, hi = floor, 1.
+    for _ in range(steps):
+        mid = (lo + hi) / 2
+        if scaled(mid):
+            lo = mid
+        else:
+            hi = mid
+    scaled(lo)
 
 
 def campaign_history(df, *, y, x='shot', secondary_x=None, category='shot_class',
@@ -98,10 +164,16 @@ def campaign_history(df, *, y, x='shot', secondary_x=None, category='shot_class'
         raise TypeError('df must be a pandas DataFrame')
     count = 1 if isinstance(y, str) else len(y)
     model = _CampaignView(df, count + (coverage is not None) + (events is not None))
-    return _render_campaign_history(model, y=y, x=x, secondary_x=secondary_x, category=category,
-                                    include=include, highlight=highlight, coverage=coverage, events=events,
-                                    event_categories=event_categories, records=records, connect=connect,
-                                    ax=ax, figsize=figsize, format=format, theme=theme, show=show)
+    # Shown here, after the event labels are fitted to the final layout.
+    figure, axes = _render_campaign_history(model, y=y, x=x, secondary_x=secondary_x, category=category,
+                                            include=include, highlight=highlight, coverage=coverage, events=events,
+                                            event_categories=event_categories, records=records, connect=connect,
+                                            ax=ax, figsize=figsize, format=format, theme=theme, show=False)
+    if events is not None:
+        _fit_event_labels(axes[-1], axes[-1].__dict__.pop('_vaft_event_texts', ()))
+    if show:
+        plt.show()
+    return figure, axes
 
 
 @presented(default_figsize=(11, 9))

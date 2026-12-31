@@ -50,6 +50,7 @@ def main(argv=None):
     args=parser.parse_args(argv)
     from vaft.database.filedb import FileDB
     from vaft.database.history import read_history_snapshot
+    from vaft.database.metadata import _acquisition_shot
     from vaft.machine_mapping.dataset_description import pulse_time_begin_utc
     from vaft.machine_mapping.machine_history import pulse_datetime_timezone
     from vaft.machine_mapping.thomson_scattering import thomson_file_shot
@@ -62,8 +63,8 @@ def main(argv=None):
     missing=inventory.loc[inventory.pulse_time_begin.isna() | inventory.pulse_time_begin.eq('')]
     counts=Counter()
     with (args.output/'date-evidence.jsonl').open('w') as stream:
-        for n,shot in enumerate(missing.shot,1):
-            shot=int(shot);evidence=[];issues=[]
+        for n,entry_row in enumerate(missing.itertuples(index=False),1):
+            shot=_acquisition_shot(entry_row.shot);evidence=[];issues=[]
             raw=f.raw(shot)/f'vest_{shot}_daq_manifest.json'
             if raw.is_file():
                 payload=raw.read_bytes();data=json.loads(payload)
@@ -77,9 +78,10 @@ def main(argv=None):
             instants=[]
             for e in evidence:
                 value=e.get('value')
-                if value in (None,''):continue
                 try:
-                    if e.get('pulse') is not None and int(e['pulse'])!=shot:raise ValueError('shot mismatch')
+                    if e.get('pulse') is not None and _acquisition_shot(e['pulse'],name='evidence pulse')!=shot:
+                        raise ValueError('shot mismatch')
+                    if value in (None,''):continue
                     e['utc']=pulse_time_begin_utc(value,source_timezone=e.get('source_timezone') or zone)
                     instants.append(e['utc'])
                 except (ValueError,TypeError) as error:issues.append(str(error))
@@ -87,7 +89,7 @@ def main(argv=None):
             status=('conflict' if issues or len(set(instants))>1 else 'unresolved_evidence' if unresolved else
                     'candidate' if instants else 'no_acquisition_evidence')
             row={'source':'main','shot':shot,'status':status,'proposed':instants[0] if status=='candidate' else None,
-                 'has_dataset_description':bool(missing.loc[missing.shot.eq(shot),'has_dataset_description'].iloc[0]),
+                 'has_dataset_description':bool(entry_row.has_dataset_description),
                  'evidence':evidence,'issues':issues}
             stream.write(json.dumps(row,sort_keys=True)+'\n');stream.flush();counts[status]+=1
             if n%500==0:print(json.dumps({'date_evidence':n,'counts':dict(counts)}),flush=True)
@@ -96,9 +98,9 @@ def main(argv=None):
     for p in args.uploads.rglob('*.mat'):
         if any(v in ('#recycle','@eaDir') for v in p.parts):continue
         shot=thomson_file_shot(p.name)
-        if shot is not None:uploads.setdefault(int(shot),[]).append(str(p))
+        if shot is not None:uploads.setdefault(_acquisition_shot(shot),[]).append(str(p))
         m=re.match(r'^(?:CES|IDS)_(\d+)\.mat$',p.name,re.I)
-        if m:ces.setdefault(int(m[1]),[]).append(str(p))
+        if m:ces.setdefault(_acquisition_shot(m[1]),[]).append(str(p))
     stages={};successful_efit=set()
     for stage in ('thomson','ces','core_profiles','composition','ti_inferred','resistive_zeff','electron_efit','kinetic_efit','efit'):
         records=[];sc=Counter()
@@ -107,7 +109,7 @@ def main(argv=None):
         for p in base.glob(pattern):
             d=json.loads(p.read_text());sc[str(d.get('status'))]+=1
             if stage=='efit':
-                if d.get('status')=='success' and d.get('shot') is not None:successful_efit.add(int(d['shot']))
+                if d.get('status')=='success' and d.get('shot') is not None:successful_efit.add(_acquisition_shot(d['shot']))
             else:records.append({'path':str(p),'manifest':d})
         stages[stage]={'counts':dict(sc),'records':records}
     candidates=sorted(successful_efit & set(uploads))

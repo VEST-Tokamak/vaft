@@ -7,11 +7,14 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+from vaft._history_time import is_undated_time
 
 from .sources import resolve
 
@@ -41,7 +44,7 @@ def _fatal(exc):
 
 
 def _date(value):
-    if value is None or isinstance(value, (bool, int, float, np.number)):
+    if value is None or isinstance(value, (bool, int, float, np.number)) or is_undated_time(value):
         return pd.NaT
     try:
         from vaft.machine_mapping.machine_history import pulse_datetime_timezone
@@ -49,6 +52,9 @@ def _date(value):
         return (stamp.tz_localize(pulse_datetime_timezone()) if stamp.tzinfo is None else stamp).tz_convert("UTC")
     except (ValueError, TypeError, OverflowError):
         return pd.NaT
+
+
+_DD_UTC_TEXT = re.compile(r'[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z')
 
 
 def acquisition_time_audit(inventory):
@@ -72,7 +78,8 @@ def acquisition_time_audit(inventory):
                 instant = pulse_time_begin_utc(raw, source_timezone=zone)
                 stamp = pd.Timestamp(raw)
                 status = 'legacy_wall_clock' if stamp.tzinfo is None else 'explicit_offset'
-                valid = isinstance(raw, str) and raw.endswith('Z') and stamp.utcoffset().total_seconds() == 0
+                valid = (isinstance(raw, str) and _DD_UTC_TEXT.fullmatch(raw) is not None
+                         and stamp.utcoffset().total_seconds() == 0)
             except (ValueError, TypeError, OverflowError):
                 instant, status, valid = None, 'invalid', False
         instants.append(instant)

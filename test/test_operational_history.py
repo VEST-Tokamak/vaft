@@ -229,6 +229,102 @@ def test_all_undated_history_remains_inspectable():
     plt.close(fig)
 
 
+@pytest.mark.parametrize('first, last, expected', [
+    (None, '2024-03-05T12:00:00+09:00', ('2024-03-05T03:00:00Z', '2024-03-05T03:00:00Z')),
+    ('not-a-date', '2024-03-05T03:00:00Z', ('2024-03-05T03:00:00Z', '2024-03-05T03:00:00Z')),
+    ('2024-03-01T09:00:00+09:00', None, ('2024-03-01T00:00:00Z', '2024-03-01T00:00:00Z')),
+    ('2024-03-01T00:00:00Z', '2024-03-05T12:00:00+09:00', ('2024-03-01T00:00:00Z', '2024-03-05T03:00:00Z')),
+    (None, 'not-a-date', None),
+])
+def test_date_events_use_only_observed_endpoints(first, last, expected):
+    import matplotlib.dates as mdates
+    from vaft.plot.campaign_history import _events
+    events = pd.DataFrame({'category': ['maintenance'], 'label': ['vent'], 'first_shot': [np.nan], 'last_shot': [np.nan],
+                           'first_observed_date': [first], 'last_observed_date': [last]})
+    events.attrs['source'] = 'synthetic'
+    original = events.copy()
+    fig, axis = plt.subplots()
+    _events(axis, events, 'date')
+    pd.testing.assert_frame_equal(events, original)
+    assert events.attrs == {'source': 'synthetic'}
+    if expected is None:
+        assert not axis.lines and not hasattr(axis, 'vaft_events')
+        assert axis.texts[0].get_text() == 'No dated event observations'
+    else:
+        want = [mdates.date2num(pd.Timestamp(v).to_pydatetime()) for v in expected]
+        assert len(axis.lines) == 1 and list(axis.lines[0].get_xdata()) == want
+        pd.testing.assert_frame_equal(axis.vaft_events, original)
+    plt.close(fig)
+
+
+def test_date_event_legend_lists_only_plotted_categories_with_original_colors():
+    from vaft.plot.campaign_history import _events
+    events = pd.DataFrame({'category': ['calibration', 'hardware', 'maintenance'], 'label': ['cal', 'hw', 'vent'],
+                           'first_shot': [np.nan] * 3, 'last_shot': [np.nan] * 3,
+                           'first_observed_date': [None, '2024-03-01T00:00:00Z', None],
+                           'last_observed_date': ['not-a-date', None, '2024-03-05T00:00:00Z']})
+    original = events.copy()
+    fig, axis = plt.subplots()
+    _events(axis, events, 'date')
+    legend = axis.get_legend()
+    assert [t.get_text() for t in legend.get_texts()] == ['hardware', 'maintenance']
+    tab10 = plt.get_cmap('tab10')
+    handles = getattr(legend, 'legend_handles', None) or legend.legendHandles
+    assert [tuple(h.get_color()) for h in handles] == [tab10(1), tab10(2)]
+    assert [tuple(line.get_color()) for line in axis.lines] == [tab10(1), tab10(2)]
+    assert getattr(legend, '_ncols', getattr(legend, '_ncol', None)) == 2 and {t.get_fontsize() for t in legend.get_texts()} == {6}
+    pd.testing.assert_frame_equal(axis.vaft_events, original)
+    plt.close(fig)
+
+
+def _assert_event_legend_between_panels(fig, axis, format):
+    renderer = fig.canvas.get_renderer()
+    legend = axis.get_legend()
+    assert getattr(legend, '_ncols', getattr(legend, '_ncol', 0)) <= 3 and {t.get_fontsize() for t in legend.get_texts()} == {6}, format
+    box, canvas, frame = legend.get_window_extent(renderer), fig.bbox, axis.get_window_extent(renderer)
+    assert canvas.x0 <= box.x0 and box.x1 <= canvas.x1 and canvas.y0 <= box.y0 and box.y1 <= canvas.y1, format
+    assert box.y0 >= frame.y1 - 1, format
+    for other in fig.axes:
+        if other is not axis:
+            assert not box.overlaps(other.get_window_extent(renderer)), format
+
+
+def _dense_event_history(format, dpi):
+    from vaft.data import data_path
+    from vaft.plot import campaign_history
+    tables, _ = h.read_history_snapshot(data_path('samples/vest_hsds_history/v1'))
+    events = machine_events(inventory=tables['inventory'], categories=[
+        'hardware', 'diagnostic_wiring', 'calibration', 'daq_timing', 'diagnostic_fault'])
+    with plt.rc_context({'figure.dpi': dpi}):
+        fig, axes = campaign_history(tables['overview'], events=events, include=('Plasma',), format=format,
+                                     y=['max_ip_kA', 'pulse_duration_s', 'mean_b_t_T', 'pulse_duty_cycle'])
+        fig.canvas.draw()
+        renderer = fig.canvas.get_renderer()
+        axis = axes[-1]
+        return fig, axis, axis.get_window_extent(renderer), [t.get_window_extent(renderer) for t in axis.texts]
+
+
+@pytest.mark.parametrize('dpi', [100, 150])
+def test_dense_event_labels_are_rendered_inside_panel_and_disjoint(dpi):
+    legacy, reference, *_ = _dense_event_history('legacy', dpi)
+    labels = [t.get_text() for t in reference.texts]
+    assert len(labels) == len(reference.lines) > 1
+    assert {t.get_fontsize() for t in reference.texts} == {.7 * plt.rcParams['font.size']}
+    _assert_event_legend_between_panels(legacy, reference, 'legacy')
+    plt.close(legacy)
+    for format in ('screen', 'single_column', 'double_column'):
+        fig, axis, frame, boxes = _dense_event_history(format, dpi)
+        assert sorted(t.get_text() for t in axis.texts) == sorted(labels) and len(axis.lines) == len(labels)
+        assert len({t.get_fontsize() for t in axis.texts}) == 1
+        assert not hasattr(axis, '_vaft_event_texts')
+        for box in boxes:
+            assert frame.x0 <= box.x0 and box.x1 <= frame.x1 and frame.y0 <= box.y0 and box.y1 <= frame.y1, format
+        for i, a in enumerate(boxes):
+            assert not any(a.overlaps(b) for b in boxes[i + 1:]), format
+        _assert_event_legend_between_panels(fig, axis, format)
+        plt.close(fig)
+
+
 def test_state_selection_uses_time_window_lineage_and_explicit_tolerance():
     slices = pd.DataFrame(dict(shot=[10]*3, source=['main']*3, lineage=['main']*3,
                               time_s=[.05, .15, .5], eq_index=[0, 1, 2], state_valid=[True]*3))
@@ -444,6 +540,68 @@ def test_confirmed_clock_audit_keeps_raw_text_and_distinguishes_dd_compliance():
     assert len(h.inventory_join(inv, table)) == 5
     from vaft.plot.parameter_history import _parse_dates
     assert _parse_dates(result.pulse_time_begin[:1], naive_timezone='Asia/Seoul')[0].tz_convert('UTC') == pd.Timestamp('2024-07-15T00:40:26Z')
+
+
+def test_acquisition_audit_dd_clock_format_requires_exact_utc_layout():
+    import sys
+    resolved = {
+        '2024-07-15T00:40:26.500Z': '2024-07-15T00:40:26.500000Z',
+        '2024-07-15 00:40:26Z': '2024-07-15T00:40:26Z',
+        '2024-07-15T00:40Z': '2024-07-15T00:40:00Z',
+        '2024-07-15T00:40:26+00:00': '2024-07-15T00:40:26Z',
+    }
+    if sys.version_info >= (3, 11):  # basic-format ISO text needs Python 3.11 fromisoformat
+        resolved['20240715T004026Z'] = '2024-07-15T00:40:26Z'
+    raw = ['2024-07-15T00:40:26Z', None, '2024-02-30T00:00:00Z'] + list(resolved)
+    index = [f'row{i}' for i in range(len(raw))]
+    inv = pd.DataFrame({'source': 'main', 'shot': range(len(raw)), 'pulse_time_begin': raw}, index=index)
+    result = h.acquisition_time_audit(inv)
+    assert result.index.tolist() == index
+    pd.testing.assert_series_equal(result.pulse_time_begin, inv.pulse_time_begin)
+    utc = result.pulse_time_begin_utc
+    assert utc.iloc[1:3].isna().all()
+    expected_utc = ['2024-07-15T00:40:26Z'] + list(resolved.values())
+    assert [utc.iloc[0]] + utc.iloc[3:].tolist() == expected_utc
+    assert result.acquisition_clock_status.tolist() == ['explicit_offset', 'missing', 'invalid'] + ['explicit_offset'] * len(resolved)
+    conformant = result.pulse_time_dd_conformant
+    assert str(conformant.dtype) == 'boolean'
+    assert bool(conformant.iloc[0]) is True
+    assert conformant.iloc[1] is pd.NA
+    assert conformant.iloc[2:].tolist() == [False] * (1 + len(resolved))
+
+
+def test_relative_time_is_undated_in_calendar_and_plot():
+    from vaft.plot.parameter_history import _parse_dates
+
+    undated = [
+        'now', 'today', '  NoW ', '\tTODAY\n', '12:34', '12:34:56',
+        '12:34:56.123456789Z', '12:34+09:00', '12:34:56.5-0430',
+        '  1:23 pm  ', '9 AM', '1:23:45.6 PM +09:00', '12:34 UTC', '12h34m56s',
+        '12:34:56.5 p. m.', '12:34:56 +09:00 PM', '12:34:56.123-0400 (EDT)',
+    ]
+    raw = undated + ['2024-07-15']
+    inv = pd.DataFrame({'source': 'main', 'shot': range(len(raw)), 'pulse_time_begin': raw})
+    assert all(h._date(value) is pd.NaT for value in undated)
+    assert _parse_dates(inv.pulse_time_begin.iloc[:-1]) == [None] * len(undated)
+    assert _parse_dates(inv.pulse_time_begin, naive_timezone='Asia/Seoul')[:-1] == [None] * len(undated)
+    calendar = h.acquisition_calendar(inv)
+    assert calendar.attrs['undated'] == len(undated)
+    assert calendar.rows.sum() == 1
+    assert inv.pulse_time_begin.tolist() == raw
+
+
+def test_relative_time_filter_preserves_dated_vest_and_offset_inputs():
+    from datetime import date, datetime
+
+    from vaft.plot.parameter_history import _parse_dates
+
+    values = pd.Series([
+        '2024-01-02', date(2024, 1, 2), datetime(2024, 1, 2, 0, 30),
+        '2024-01-02T00:30:00', '2024-01-02T00:30:00+09:00', '2024-01-01T15:30:00Z',
+    ], dtype=object)
+    expected = [pd.Timestamp('2024-01-01T15:00:00Z')] * 2 + [pd.Timestamp('2024-01-01T15:30:00Z')] * 4
+    assert [h._date(value) for value in values] == expected
+    assert _parse_dates(values, naive_timezone='Asia/Seoul') == expected
 
 
 def test_clock_coordinates_and_labels_use_the_same_utc_day():
