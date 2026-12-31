@@ -230,8 +230,10 @@ def test_plot_listing_is_the_registry_catalog():
     import vaft.plot
 
     direct = [record.name for record in vaft.plot.available_plots()]
-    result = _json(tools.list_plots(limit=500))
-    assert [row["name"] for row in result["items"]] == direct
+    # One page holds at most MAX_LIMIT rows; the catalog may outgrow it.
+    result = _json(tools.list_plots(limit=tools.MAX_LIMIT))
+    assert result["total"] == len(direct)
+    assert [row["name"] for row in result["items"]] == direct[: tools.MAX_LIMIT]
     queried = _json(tools.list_plots(query="q"))
     assert [row["name"] for row in queried["items"]] == [r.name for r in vaft.plot.available_plots(query="q")]
 

@@ -51,8 +51,8 @@ def find_genray_executable(config: GENRAYConfig | None = None) -> Path:
 def run_genray(inputs: GENRAYInputs, config: GENRAYConfig) -> GENRAYResult:
     """Execute GENRAY in ``inputs.workdir`` and parse ``genray.nc`` if it was written.
 
-    GENRAY exits 0 on some input errors, so success is the return code *and*
-    a non-empty ``genray.nc``; :attr:`GENRAYResult.ok` checks both.
+    GENRAY can exit 0 after a partial run. :attr:`GENRAYResult.ok` also
+    requires the NetCDF output to satisfy the configured output mode.
     """
     executable = find_genray_executable(config)
     stale = collect_genray_outputs(inputs.workdir)
@@ -75,7 +75,7 @@ def run_genray(inputs: GENRAYInputs, config: GENRAYConfig) -> GENRAYResult:
     parsed = None
     if netcdf is not None and returncode == 0:
         try:
-            parsed = read_genray_netcdf(netcdf)
+            parsed = read_genray_netcdf(netcdf, ray_only=config.ray_only)
         except (KeyError, OSError, ValueError, IndexError) as error:
             # A writer that stopped part-way leaves a file without the ray arrays.
             parsed = {"complete": False, "parse_error": f"{type(error).__name__}: {error}"}

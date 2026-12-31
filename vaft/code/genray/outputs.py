@@ -16,9 +16,9 @@ Two definitions worth stating:
   ``delpwr`` by ``refl_loss`` at each reflection, which is not absorption, so
   the node is written only when ``refl_loss`` is zero (GENRAY's default).
 
-A run is *complete* only when every total is present and at least one ray was
-actually traced into the plasma: GENRAY exits 0 and writes ``genray.nc`` even
-when no ray reaches the plasma (``nrayelt`` 0, status -1).
+A run is complete when at least one ray entered the plasma and the required
+outputs are present. The default requires aggregate totals. The explicit
+ray-only mode requires ray stop status and has no aggregate-output requirement.
 """
 
 from __future__ import annotations
@@ -62,8 +62,8 @@ def _text(variable: Any) -> str:
     return str(raw)
 
 
-def read_genray_netcdf(path: str | Path) -> dict[str, Any]:
-    """The per-ray arrays and totals of ``genray.nc``, in SI, trimmed to each ray's length."""
+def read_genray_netcdf(path: str | Path, *, ray_only: bool = False) -> dict[str, Any]:
+    """Read SI ray arrays and available totals, trimming each ray to its length."""
     import netCDF4
 
     with netCDF4.Dataset(str(path)) as data:
@@ -115,7 +115,9 @@ def read_genray_netcdf(path: str | Path) -> dict[str, Any]:
             ) if value is None
         ]
         parsed["missing_totals"] = missing
-        parsed["complete"] = bool(any(traced) and not missing)
+        parsed["complete"] = bool(
+            any(traced) and parsed["stop_status"] is not None and (ray_only or not missing)
+        )
         for i in range(counts.size):
             x = r[i] * np.cos(phi[i])
             y = r[i] * np.sin(phi[i])
@@ -208,6 +210,7 @@ def genray_to_waves(
         "refl_loss": parsed.get("refl_loss"),
         "ray_stop_status": parsed.get("stop_status"),
         "ray_stop_reasons": parsed.get("stop_reasons"),
+        "missing_totals": parsed.get("missing_totals", []),
         "rays_traced": parsed.get("traced"),
         "rays_written": "only rays that entered the plasma, in GENRAY order",
         "first_traced_point": (

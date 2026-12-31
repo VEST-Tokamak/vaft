@@ -25,6 +25,7 @@ from vaft.plot.models import (
     Profile1D,
     Series,
     Spectrogram,
+    WavePowerBudget,
 )
 
 # The table and text views return text, not a figure; their own contract
@@ -35,6 +36,8 @@ _SPEC_IDS = [spec.name for spec in _SPECS]
 
 def _minimal_model(model_type):
     x = np.linspace(0.0, 1.0, 8)
+    if model_type is WavePowerBudget:
+        return WavePowerBudget(terms=("Traced input",), power=np.array([4000.0]))
     if model_type is LineSeries:
         return LineSeries(series=(Series(x=x, y=x**2, label="a"),), y_label="y")
     if model_type is Profile1D:
