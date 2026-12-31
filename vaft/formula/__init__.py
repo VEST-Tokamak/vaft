@@ -53,6 +53,7 @@ _SUBMODULES = {
     "kinetic": ".kinetic",
     "turbulence": ".turbulence",
     "transport": ".transport",
+    "inductive_sensor": ".inductive_sensor",
 }
 
 #: The order these submodules were star-imported in when this package loaded
@@ -94,6 +95,7 @@ _IMPORT_ORDER = (
     "kinetic",
     "turbulence",
     "transport",
+    "inductive_sensor",
 )
 
 #: Names served by ``.catalog`` on first access.  Deliberately not in
