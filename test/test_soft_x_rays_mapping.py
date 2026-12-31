@@ -398,6 +398,22 @@ def test_sxr_mapper_does_not_use_raw_database_trigger_correction():
     assert "_daq_trigger_time_correction" not in source
 
 
+def test_missing_info_file_precedes_source_discovery_and_explicit_geometry(tmp_path, monkeypatch):
+    from vaft.machine_mapping.utils import VestConfigurationError
+
+    missing = tmp_path / "campaign.yaml"
+
+    def unexpected_lookup(*args, **kwargs):
+        pytest.fail("SXR lookup started before validating info_file")
+
+    monkeypatch.setattr(sxr_mapping, "_discover_digitizer_files", unexpected_lookup)
+    monkeypatch.setattr(sxr_mapping, "load_sxr_geometry_table", unexpected_lookup)
+    with pytest.raises(VestConfigurationError, match=r"campaign\.yaml.*does not exist"):
+        soft_x_rays({}, 45531, data_root=tmp_path, info_file=missing)
+    with pytest.raises(VestConfigurationError, match=r"campaign\.yaml.*does not exist"):
+        sxr_mapping.sxr_sightlines(shot=45531, geometry_table=tmp_path / "los.csv", info_file=missing)
+
+
 def test_shot_revisions_apply_wiring_filter_and_los_independently(tmp_path):
     import yaml
 
@@ -450,30 +466,104 @@ def test_paper_shots_do_not_inherit_later_sxr_wiring_or_los():
         sxr_sightlines(shot=35783)
 
 
-def test_verified_axuv_preserves_csv_axis_and_checks_identity(tmp_path, monkeypatch):
+def _write_axuv_archive(root, *, middle=0.04, last=4, policy="trigger"):
     import hashlib
     import json
 
-    from vaft.machine_mapping import axuv_from_filedb
-    from vaft.omas.vest_upstream import write_stage_product
-
-    root = tmp_path / "filedb"
     directory = root / "legacy" / "axuv" / "8477"
-    directory.mkdir(parents=True)
-    time = np.array([0.00, 0.04, 0.10])
+    directory.mkdir(parents=True, exist_ok=True)
+    time = np.array([0.00, middle, 0.10])
     channels = []
     for logical_channel, code in enumerate(range(210, 214), start=1):
         filename = f"{code}.csv"
         source = directory / filename
-        np.savetxt(source, np.column_stack((time, [0.1, -0.2, logical_channel])), delimiter=",")
+        voltage = [0.1, -0.2, last if code == 213 else logical_channel]
+        np.savetxt(source, np.column_stack((time, voltage)), delimiter=",")
         channels.append({
             "file": filename, "field_code": code, "array": "AXUV 1", "logical_channel": logical_channel,
             "unit": "V", "time_unit": "s", "samples": 3,
             "source_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
         })
     (directory / "provenance.json").write_text(json.dumps({
-        "diagnostic": "axuv", "shot": 8477, "trigger": {"timebase_policy": "trigger"}, "channels": channels,
+        "diagnostic": "axuv", "shot": 8477, "trigger": {"timebase_policy": policy}, "channels": channels,
     }), encoding="utf-8")
+    return directory
+
+
+@pytest.mark.parametrize("change", [{"last": 9}, {"middle": 0.075}, {"policy": "trigger-relative"}])
+def test_axuv_repeat_requires_same_verified_record(tmp_path, change):
+    from copy import deepcopy
+
+    from vaft.machine_mapping.axuv import axuv
+
+    _write_axuv_archive(tmp_path)
+    ods = {}
+    axuv(ods, 8477, filedb_root=tmp_path)
+    before = deepcopy(ods)
+    axuv(ods, 8477, filedb_root=tmp_path)
+    np.testing.assert_equal(ods, before)
+
+    _write_axuv_archive(tmp_path, **change)
+    with pytest.raises(ValueError, match="Conflicting AXUV"):
+        axuv(ods, 8477, filedb_root=tmp_path)
+    np.testing.assert_equal(ods, before)
+
+
+@pytest.mark.parametrize("missing", [
+    "time", "channel.1.brightness.time", "channel.2.brightness.data",
+    "channel.3.identifier", "ids_properties.source", "ids_properties.comment",
+])
+def test_axuv_repeat_does_not_restore_missing_data(tmp_path, missing):
+    from vaft.machine_mapping.axuv import axuv, axuv_from_filedb
+
+    _write_axuv_archive(tmp_path)
+    ods = axuv_from_filedb(8477, filedb_root=tmp_path)
+    path = f"soft_x_rays.{missing}"
+    del ods[path]
+    with pytest.raises(ValueError, match="Conflicting AXUV"):
+        axuv(ods, 8477, filedb_root=tmp_path)
+    assert path not in ods
+
+
+@pytest.mark.parametrize("changed", [True, False], ids=["conflict", "unchanged"])
+def test_first_digitizer_with_existing_axuv(tmp_path, changed):
+    from copy import deepcopy
+
+    _write_axuv_archive(tmp_path)
+    ods = soft_x_rays_from_digitizer_csv(8477, data_root=tmp_path)
+    assert len(ods["soft_x_rays.channel"]) == 4
+    np.testing.assert_array_equal(ods["soft_x_rays.time"], [0.0, 0.04, 0.10])
+    before = deepcopy(ods.flat())
+
+    digitizer = tmp_path / "digitizer_17592_8477.csv"
+    np.savetxt(digitizer, [[7.0, 8.0]], delimiter=",")
+    if changed:
+        _write_axuv_archive(tmp_path, last=9)
+        with pytest.raises(ValueError, match="Conflicting AXUV"):
+            soft_x_rays(ods, 8477, data_root=tmp_path, time_reference="archive")
+        np.testing.assert_equal(ods.flat(), before)
+        return
+
+    soft_x_rays(ods, 8477, data_root=tmp_path, time_reference="archive")
+    assert len(ods["soft_x_rays.channel"]) == 5
+    assert ods["soft_x_rays.ids_properties.homogeneous_time"] == 0
+    assert "time" not in ods["soft_x_rays"]
+    assert ods["soft_x_rays.channel.3.identifier"] == "axuv:1:213"
+    np.testing.assert_array_equal(ods["soft_x_rays.channel.3.brightness.time"], [0.0, 0.04, 0.10])
+    assert ods["soft_x_rays.channel.4.identifier"].startswith("17592:")
+    np.testing.assert_array_equal(ods["soft_x_rays.channel.4.brightness.data"], [[7.0, 8.0]])
+    mixed = deepcopy(ods.flat())
+    soft_x_rays(ods, 8477, data_root=tmp_path, time_reference="archive")
+    np.testing.assert_equal(ods.flat(), mixed)
+
+
+def test_verified_axuv_preserves_csv_axis_and_checks_identity(tmp_path, monkeypatch):
+    from vaft.machine_mapping import axuv_from_filedb
+    from vaft.omas.vest_upstream import write_stage_product
+
+    root = tmp_path / "filedb"
+    directory = _write_axuv_archive(root)
+    time = np.array([0.00, 0.04, 0.10])
     monkeypatch.setenv("VAFT_FILEDB_DIR", str(root))
     for ods in (axuv_from_filedb(8477, filedb_root=root),
                 soft_x_rays_from_digitizer_csv(8477, data_root=root / "legacy" / "soft_x_rays"),
@@ -508,6 +598,18 @@ def test_verified_axuv_preserves_csv_axis_and_checks_identity(tmp_path, monkeypa
     assert str(directory / "provenance.json") in mixed["soft_x_rays.ids_properties.source"]
     assert "timebase policy: trigger" in mixed["soft_x_rays.ids_properties.comment"]
     assert "line_of_sight" not in mixed["soft_x_rays.channel.4"]
+
+    mixed["soft_x_rays.channel.5.identifier"] = "axuv:1:213"
+    with pytest.raises(ValueError, match="Conflicting AXUV"):
+        soft_x_rays(mixed, 8477, sample_rate=sr, time_reference="archive")
+    del mixed["soft_x_rays.channel.5"]
+
+    _write_axuv_archive(root, middle=0.075)
+    with pytest.raises(ValueError, match="Conflicting AXUV"):
+        soft_x_rays(mixed, 8477, sample_rate=sr, time_reference="archive")
+    assert len(mixed["soft_x_rays.channel"]) == 5
+    np.testing.assert_array_equal(mixed["soft_x_rays.channel.0.brightness.data"], [[7.0, 8.0]])
+    np.testing.assert_array_equal(mixed["soft_x_rays.channel.4.brightness.time"], time)
 
     specific = soft_x_rays_from_digitizer_csv(8477, "17592", data_root=root, time_reference="archive")
     assert len(specific["soft_x_rays.channel"]) == 1

@@ -78,6 +78,9 @@ undeclared:
   - vaft.deploy
   - vaft.deploy.gui
   - vaft.diagram.build
+  - vaft.machine_mapping.axuv
+  - vaft.machine_mapping.ec_scenarios
+  - vaft.machine_mapping.engineering_geometry
   - vaft.plot.analysis
   - vaft.plot.backend
   - vaft.plot.backend.convention

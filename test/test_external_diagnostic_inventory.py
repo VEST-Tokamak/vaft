@@ -18,7 +18,7 @@ import sys
 
 import pytest
 
-from vaft.machine_mapping.soft_x_rays import _daq_label_from_filename
+from vaft.machine_mapping.soft_x_rays import _digitizer_filename_identity
 
 
 def _load(name: str):
@@ -188,15 +188,14 @@ class TestDigitizerClassification:
         assert INVENTORY.classify_digitizer_filename(name) is None
 
     def test_agrees_with_the_mapping_that_will_read_the_archive(self):
-        """The inventory must infer the same DAQ label `soft_x_rays` resolves.
-
-        `vaft` parses the label knowing the shot; the inventory has to infer
-        both at once. A disagreement here would file a CSV under a shot the
-        mapping then cannot find.
-        """
+        """Both the CSV and its packed HDF5 file must match the inventory's shot and DAQ label."""
         name = "digitizer_22577_45531.csv"
         info = INVENTORY.classify_digitizer_filename(name)
-        assert info.daq_label == _daq_label_from_filename(name, info.shot)
+        assert info is not None
+        expected = (info.shot, info.daq_label)
+        assert expected == (45531, "22577")
+        assert _digitizer_filename_identity(name) == expected
+        assert _digitizer_filename_identity(Path(name).with_suffix(".h5")) == expected
 
 
 class TestOtherArtifacts:

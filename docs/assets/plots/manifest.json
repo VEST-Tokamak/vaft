@@ -1107,11 +1107,29 @@
       "shot": 39915,
       "status": "rendered"
     },
+    "soft_x_rays_geometry_3d": {
+      "call": "vaft.omas.plot_soft_x_rays_geometry_3d(vaft.omas.load(vaft.data.sample(45531)))",
+      "model_sha256": "a98f5aafd4ef56ec40fa7917e91777f0efa88e8468d22e7931ff7123ecd9d79c",
+      "png_sha256": "d79069dec23b5435c4032e82d7c64d3e45e8db0a1fc7bfad25cf917cc51d91c0",
+      "renderer_sha256": "127c739853fa329f2bc9ca15602bdf72f4aedab26d19f7b11d6de39132a00c26",
+      "sample_sha256": "41b62e19c41da83d62d9f3d4b0bb5359641ef67b28bbcaeb5dee3c872878f21f",
+      "shot": 45531,
+      "status": "rendered"
+    },
     "soft_x_rays_geometry_lines_of_sight": {
       "call": "vaft.omas.plot_soft_x_rays_geometry_lines_of_sight(vaft.omas.load(vaft.data.sample(45531)))",
       "model_sha256": "ad614b948318b8dd0ab31529231c81f79bcdd48da1a2089b4e666646643ad422",
       "png_sha256": "160addbfe2e6b4a77c725047df448e6b7a216b5a51ed2f1f713135549cf2b893",
       "renderer_sha256": "066f3e32f1660bb561f26db9ac30290b1f33ee8d742fed6956d302d229d66fa9",
+      "sample_sha256": "41b62e19c41da83d62d9f3d4b0bb5359641ef67b28bbcaeb5dee3c872878f21f",
+      "shot": 45531,
+      "status": "rendered"
+    },
+    "soft_x_rays_geometry_topview": {
+      "call": "vaft.omas.plot_soft_x_rays_geometry_topview(vaft.omas.load(vaft.data.sample(45531)))",
+      "model_sha256": "dc87aa38f58530553f6001e4a2dc9c24e2c2fc8332a4c23cbd4264d622e778af",
+      "png_sha256": "90aca34f5a1ca68fe1d87f105a652203aa96e080cc5bddc9cd45167d0655e111",
+      "renderer_sha256": "127c739853fa329f2bc9ca15602bdf72f4aedab26d19f7b11d6de39132a00c26",
       "sample_sha256": "41b62e19c41da83d62d9f3d4b0bb5359641ef67b28bbcaeb5dee3c872878f21f",
       "shot": 45531,
       "status": "rendered"
@@ -1388,8 +1406,8 @@
     }
   },
   "toolchain": {
-    "matplotlib": "3.10.8",
-    "numpy": "2.4.3",
-    "pillow": "12.1.1"
+    "matplotlib": "3.11.2",
+    "numpy": "2.5.3",
+    "pillow": "12.3.0"
   }
 }

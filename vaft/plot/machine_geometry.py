@@ -471,9 +471,16 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
             direction_xyz=entry.get("direction_xyz"),
         ))
     composite = (manifest or {}).get("kind") == "cross-shot-diagnostic-fixture"
-    machine = get(data, "dataset_description.data_entry.machine")
-    shot = get(data, "dataset_description.data_entry.pulse")
-    vest_shot = str(machine).upper() == "VEST" and isinstance(shot, (int, np.integer)) and shot > 0
+    needs_uv_geometry = "spectrometer_uv" in selected and not any(
+        record.family == "spectrometer_uv" for record in records
+    )
+    vest_shot = False
+    if not composite and (needs_uv_geometry or set(selected).intersection(
+        {"helicity_injection", "movable_limiter", "mach_probe", "ec_launcher_hypotheses"}
+    )):
+        machine = get(data, "dataset_description.data_entry.machine")
+        shot = get(data, "dataset_description.data_entry.pulse")
+        vest_shot = str(machine).upper() == "VEST" and isinstance(shot, (int, np.integer)) and shot > 0
     if composite and "nbi_see" in selected:
         from vaft.machine_mapping.engineering_geometry import resolve_see_detector_geometry
 
@@ -576,7 +583,7 @@ def machine_geometry_registry(data: Any, *, families: tuple[str, ...] | None = N
                         }, sort_keys=True),
                         direction_xyz=direction,
                     ))
-    if "spectrometer_uv" in selected and not any(record.family == "spectrometer_uv" for record in records):
+    if needs_uv_geometry:
         from vaft.machine_mapping.spectrometer_uv import resolve_filterscope_geometry
 
         if composite or vest_shot:

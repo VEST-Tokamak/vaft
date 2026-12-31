@@ -15,20 +15,24 @@ refusal to invent a timebase.
 from __future__ import annotations
 
 import importlib.util
-from pathlib import Path
 import sys
+from copy import deepcopy
+from pathlib import Path
+from unittest.mock import Mock
 
 import numpy as np
 import pytest
 from scipy.io import loadmat, savemat
 
 from vaft.machine_mapping.thomson_scattering import (
-    _set_dynamic_from_simple,
     _recover_simple_time,
     _resolve_thomson_mat_file,
+    _set_dynamic_from_simple,
     thomson_scattering,
     thomson_source_rank,
+    vfit_thomson_scattering_dynamic,
 )
+from vaft.ods_access import get_path, set_path
 
 ODS = pytest.importorskip("omas").ODS
 
@@ -394,3 +398,282 @@ class TestUnmappableLayoutsReportTheirSchema:
         ods = ODS(consistency_check=False)
         thomson_scattering(ods, 40330, data_root=tmp_path)
         np.testing.assert_allclose(_channel_te(ods), np.full(SAMPLES, 20.0))
+
+
+def _legacy_bayesian_payload(alternate="234"):
+    payload = {"time_TS": [308, 309]}
+    for tag, filters, value in (
+        ("poly1R1", "234", 15.0),
+        ("poly2R3", alternate, 20.0),
+        ("poly2R3", "2345", 25.0),
+    ):
+        for quantity, scale in (("Te", 1.0), ("Ne", 1e17)):
+            payload[f"{tag}_{quantity}_bay_{filters}"] = [value * scale, 0]
+            payload[f"{tag}_{quantity}_bay_under{filters}"] = [(value - 2) * scale, 0]
+            payload[f"{tag}_{quantity}_bay_upper{filters}"] = [(value + 3) * scale, 0]
+    return payload
+
+
+def test_legacy_bayesian_fit_preserves_radial_slots_and_asymmetric_errors(tmp_path):
+    path = tmp_path / "NeTe_Shot22700_v4.mat"
+    savemat(path, _legacy_bayesian_payload())
+
+    ods = ODS()
+    thomson_scattering(ods, 22700, mat_file=path)
+    assert len(ods["thomson_scattering.channel"]) == 2
+    np.testing.assert_allclose(ods["thomson_scattering.time"], [0.308, 0.309])
+    channel = ods["thomson_scattering.channel.1"]
+    assert channel["name"] == "Polychrometer 2R3"
+    assert channel["position.r"] == pytest.approx(0.370)
+    np.testing.assert_allclose(channel["t_e.data"], [25, np.nan])
+    np.testing.assert_allclose(channel["t_e.data_error_lower"], [2, np.nan])
+    np.testing.assert_allclose(channel["t_e.data_error_upper"], [3, np.nan])
+    np.testing.assert_allclose(channel["n_e.data"], [2.5e18, np.nan])
+
+
+@pytest.mark.parametrize("mapper", [thomson_scattering, vfit_thomson_scattering_dynamic])
+@pytest.mark.parametrize("container", [ODS, dict])
+@pytest.mark.parametrize("populated", [False, True])
+@pytest.mark.parametrize("defect", ["time", "length", "conversion", "ambiguous"])
+def test_legacy_rejection_preserves_target_and_allows_retry(
+    tmp_path, monkeypatch, mapper, container, populated, defect,
+):
+    ods = container()
+    if populated:
+        set_path(ods, "thomson_scattering.ids_properties.homogeneous_time", 0)
+        set_path(ods, "thomson_scattering.time", np.array([0.1, 0.2, 0.3]))
+        first = "thomson_scattering.channel.0"
+        set_path(ods, f"{first}.name", "prior channel")
+        set_path(ods, f"{first}.position.r", 0.42)
+        set_path(ods, f"{first}.position.phi", 1.2)
+        set_path(ods, f"{first}.t_e.data", np.array([1., 2., 3.]))
+        set_path(ods, f"{first}.t_e.data_error_lower", np.array([0.1, 0.2, np.nan]))
+        set_path(ods, f"{first}.t_e.data_error_upper", np.array([0.3, 0.4, np.nan]))
+    before = deepcopy(ods.flat() if container is ODS else ods)
+
+    path = tmp_path / "NeTe_Shot22700_v4.mat"
+    payload = _legacy_bayesian_payload("1234" if defect == "ambiguous" else "234")
+    if defect == "time":
+        payload["time_TS"] = [308, 308]
+    elif defect == "length":
+        payload["poly2R3_Ne_bay_upper2345"] = [2.8e18]
+    elif defect == "conversion":
+        payload["poly2R3_Ne_bay_upper2345"] = ["bad", "bad"]
+    savemat(path, payload)
+    reader = Mock(wraps=loadmat)
+    monkeypatch.setattr(importlib.import_module(mapper.__module__), "loadmat", reader)
+    with pytest.raises(ValueError):
+        mapper(ods, 22700, mat_file=path)
+    reader.assert_called_once()
+    np.testing.assert_equal(ods.flat() if container is ODS else ods, before)
+    if not populated:
+        assert len(ods) == 0
+
+    savemat(path, _legacy_bayesian_payload())
+    mapper(ods, 22700, mat_file=path)
+    assert reader.call_count == 2
+    np.testing.assert_allclose(get_path(ods, "thomson_scattering.time"), [0.308, 0.309])
+    assert len(get_path(ods, "thomson_scattering.channel")) == 2
+    last = "thomson_scattering.channel.1"
+    assert get_path(ods, f"{last}.position.r") == pytest.approx(0.370)
+    np.testing.assert_allclose(get_path(ods, f"{last}.n_e.data"), [2.5e18, np.nan])
+    np.testing.assert_allclose(get_path(ods, f"{last}.n_e.data_error_upper"), [3e17, np.nan])
+
+
+@pytest.mark.parametrize("mapper", [thomson_scattering, vfit_thomson_scattering_dynamic])
+@pytest.mark.parametrize("container", [ODS, dict])
+def test_absent_upload_keeps_static_defaults_and_reraises(tmp_path, mapper, container):
+    # build_thomson_ods catches this error for an unavailable shot and keeps
+    # the five static channels; the dynamic-only entry point writes nothing.
+    data_root = tmp_path / "empty"
+    data_root.mkdir()
+    ods = container()
+    with pytest.raises(FileNotFoundError):
+        mapper(ods, 99999, data_root=data_root)
+    if mapper is vfit_thomson_scattering_dynamic:
+        assert len(ods) == 0
+        return
+    assert get_path(ods, "thomson_scattering.ids_properties.homogeneous_time") == 1
+    assert len(get_path(ods, "thomson_scattering.channel")) == CHANNELS
+    assert get_path(ods, "thomson_scattering.channel.0.position.r") == pytest.approx(0.475)
+    if container is dict:
+        assert "time" not in ods["thomson_scattering"]
+    else:
+        assert "thomson_scattering.time" not in ods
+
+
+def test_sigma_free_mixed_legacy_file_keeps_bayesian_fallback(tmp_path):
+    # A lone plain endpoint without any v9 sigma must not select the v9 path.
+    payload = _asymmetric_v9(2)
+    del payload["poly5R5_Ne_upper"]
+    for quantity, scale in (("Te", 1.0), ("Ne", 1e17)):
+        payload[f"poly5R5_{quantity}_bay_2345"] = [25 * scale, 0]
+        payload[f"poly5R5_{quantity}_bay_under2345"] = [23 * scale, 0]
+        payload[f"poly5R5_{quantity}_bay_upper2345"] = [28 * scale, 0]
+    path = tmp_path / "synthetic.mat"
+    savemat(path, payload)
+
+    ods = ODS()
+    thomson_scattering(ods, 22700, mat_file=path)
+    assert len(ods["thomson_scattering.channel"]) == CHANNELS
+    np.testing.assert_allclose(ods["thomson_scattering.channel.0.t_e.data"], [20, 20])
+    fifth = ods["thomson_scattering.channel.4"]
+    assert fifth["name"] == "Polychrometer 5R5"
+    np.testing.assert_allclose(fifth["n_e.data"], [2.5e18, np.nan])
+    np.testing.assert_allclose(fifth["n_e.data_error_lower"], [2e17, np.nan])
+    np.testing.assert_allclose(fifth["n_e.data_error_upper"], [3e17, np.nan])
+
+
+def test_versioned_fit_prefers_asymmetric_endpoints_and_preserves_sigma_fallback(tmp_path):
+    path = tmp_path / "NeTe_Shot40330_v10.mat"
+    _write_v9(path, te=20.0, ne=2e18)
+
+    payload = loadmat(path)
+    payload["poly1R1_Te"][0, 0] = 0
+    payload["poly1R1_Te_under"] = np.full(SAMPLES, 18.0)
+    payload["poly1R1_Te_upper"] = np.full(SAMPLES, 27.0)
+    payload["poly1R1_Te_under"][1] = 21.0
+    savemat(path, {key: value for key, value in payload.items() if not key.startswith("__")})
+
+    ods = ODS()
+    thomson_scattering(ods, 40330, mat_file=path)
+    channel = ods["thomson_scattering.channel.0"]
+    np.testing.assert_allclose(channel["t_e.data"][:3], [0, 20, 20])
+    np.testing.assert_allclose(channel["t_e.data_error_upper"][:3], [np.nan, 7, 7])
+    np.testing.assert_allclose(channel["t_e.data_error_lower"][:3], [np.nan, np.nan, 2])
+    np.testing.assert_allclose(channel["n_e.data_error_upper"], 1e17)
+    assert "n_e.data_error_lower" not in channel
+
+
+def _asymmetric_v9(samples):
+    payload = {"time_TS": 300 + np.arange(samples)}
+    for tag in TAGS:
+        for quantity, scale in (("Te", 1.0), ("Ne", 1e17)):
+            key = f"{tag}_{quantity}"
+            payload[key] = np.full(samples, 20 * scale)
+            payload[f"{key}_under"] = np.full(samples, 18 * scale)
+            payload[f"{key}_upper"] = np.full(samples, 27 * scale)
+    return payload
+
+
+@pytest.mark.parametrize("mapper", [thomson_scattering, vfit_thomson_scattering_dynamic])
+@pytest.mark.parametrize("container", [ODS, dict])
+@pytest.mark.parametrize("populated", [False, True])
+@pytest.mark.parametrize(
+    ("defect", "error"),
+    [
+        ("length", ValueError),
+        ("conversion", ValueError),
+        ("missing_sigma", KeyError),
+        ("bad_sigma", ValueError),
+        ("bad_center", ValueError),
+    ],
+)
+def test_v9_rejection_preserves_target_and_allows_retry(
+    tmp_path, monkeypatch, mapper, container, populated, defect, error,
+):
+    ods = container()
+    first = "thomson_scattering.channel.0"
+    if populated:
+        set_path(ods, "thomson_scattering.time", np.array([0.1]))
+        set_path(ods, f"{first}.position.r", 0.42)
+        set_path(ods, f"{first}.t_e.data", np.array([1.0]))
+        set_path(ods, f"{first}.t_e.data_error_lower", np.array([0.1]))
+        set_path(ods, f"{first}.t_e.data_error_upper", np.array([0.3]))
+    before = deepcopy(ods.flat() if container is ODS else ods)
+
+    # An early sigma fit would clear old bounds before the last Ne fit fails.
+    valid = _asymmetric_v9(2)
+    del valid["poly1R1_Te_under"]
+    valid["poly1R1_sigmaTe"] = [1.0, 1.5]
+    broken = valid.copy()
+    if defect == "length":
+        broken["poly5R5_Ne_upper"] = [2.7e18]
+    elif defect == "conversion":
+        broken["poly5R5_Ne_under"] = ["bad", "bad"]
+    else:
+        del broken["poly5R5_Ne_upper"]
+        if defect == "bad_sigma":
+            broken["poly5R5_sigmaNe"] = ["bad", "bad"]
+        elif defect == "bad_center":
+            broken["poly5R5_sigmaNe"] = [1e17, 1e17]
+            broken["poly5R5_Ne"] = ["bad", "bad"]
+
+    path = tmp_path / "NeTe_Shot40330_v9.mat"
+    savemat(path, broken)
+    reader = Mock(wraps=loadmat)
+    monkeypatch.setattr(importlib.import_module(mapper.__module__), "loadmat", reader)
+    with pytest.raises(error):
+        mapper(ods, 40330, mat_file=path)
+    reader.assert_called_once()
+    np.testing.assert_equal(ods.flat() if container is ODS else ods, before)
+    if not populated:
+        assert len(ods) == 0
+
+    savemat(path, valid)
+    mapper(ods, 40330, mat_file=path)
+    assert reader.call_count == 2
+    np.testing.assert_allclose(get_path(ods, "thomson_scattering.time"), [0.300, 0.301])
+    assert "data_error_lower" not in get_path(ods, f"{first}.t_e")
+    last = get_path(ods, "thomson_scattering.channel.4.n_e")
+    np.testing.assert_allclose(last["data"], [2e18, 2e18])
+    np.testing.assert_allclose(last["data_error_upper"], [7e17, 7e17])
+
+
+@pytest.mark.parametrize("container", [ODS, dict])
+@pytest.mark.parametrize("samples", [SAMPLES, 6])
+@pytest.mark.parametrize("layout", ["sigma", "missing_under", "missing_upper", "simple", "suffixed"])
+def test_symmetric_reload_replaces_only_the_selected_errors(monkeypatch, container, samples, layout):
+    module = importlib.import_module(thomson_scattering.__module__)
+    monkeypatch.setattr(module, "_resolve_thomson_mat_file", lambda **kwargs: Path("synthetic.mat"))
+    payload = _asymmetric_v9(SAMPLES)
+    monkeypatch.setattr(module, "loadmat", lambda path: payload)
+    ods = container()
+    thomson_scattering(ods, 40330)
+    first = "thomson_scattering.channel.0"
+    set_path(ods, f"{first}.t_e.data_error_index", 1)
+    np.testing.assert_allclose(get_path(ods, f"{first}.t_e.data_error_lower"), np.full(SAMPLES, 2))
+
+    quantities = (("Te", "t_e", 1.0), ("Ne", "n_e", 1e17))
+    if layout in ("simple", "suffixed"):
+        time = 300 + np.arange(samples)
+        payload = {"time": time}
+        if layout == "suffixed":
+            payload = {"tsTime": time, "Rposition": [475, 425, 370, 310, 255]}
+        shape = (samples, CHANNELS)
+        for quantity, _, scale in quantities:
+            payload[quantity] = np.full(shape, 30 * scale)
+            payload[f"sigma{quantity}"] = np.full(shape, 1.5 * scale)
+        if layout == "suffixed":
+            payload = {f"{key}_40330": value for key, value in payload.items()}
+    else:
+        payload = _asymmetric_v9(samples)
+        for quantity, _, scale in quantities:
+            if (layout, quantity) in (("missing_under", "Ne"), ("missing_upper", "Te")):
+                continue
+            key = f"poly1R1_{quantity}"
+            payload[key] = np.full(samples, 30 * scale)
+            payload[f"poly1R1_sigma{quantity}"] = np.full(samples, 1.5 * scale)
+            for endpoint in ("under", "upper"):
+                if layout in ("sigma", f"missing_{endpoint}"):
+                    del payload[f"{key}_{endpoint}"]
+
+    thomson_scattering(ods, 40330)
+    assert get_path(ods, f"{first}.t_e.data_error_index") == 1
+    np.testing.assert_allclose(get_path(ods, "thomson_scattering.time"), (300 + np.arange(samples)) / 1000)
+    for channel in range(CHANNELS if layout == "suffixed" else 1):
+        for quantity, node, scale in quantities:
+            signal = get_path(ods, f"thomson_scattering.channel.{channel}.{node}")
+            if f"poly1R1_{quantity}_under" in payload and f"poly1R1_{quantity}_upper" in payload:
+                np.testing.assert_allclose(signal["data_error_lower"], np.full(samples, 2 * scale))
+                np.testing.assert_allclose(signal["data_error_upper"], np.full(samples, 7 * scale))
+                continue
+            assert "data_error_lower" not in signal
+            if container is dict:
+                assert "data_error_upper" not in signal
+                values = module.unumpy.nominal_values(signal["data"])
+                sigma = module.unumpy.std_devs(signal["data"])
+            else:
+                values, sigma = signal["data"], signal["data_error_upper"]
+            np.testing.assert_allclose(values, np.full(samples, 30 * scale))
+            np.testing.assert_allclose(sigma, np.full(samples, 1.5 * scale))
