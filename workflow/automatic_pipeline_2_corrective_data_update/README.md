@@ -1,4 +1,4 @@
-# Pipeline 2 — the Thomson lineage
+# Pipeline 2 — late diagnostics and corrective products
 
 Builds the products that depend on data uploaded *after* a shot was processed:
 Thomson scattering, charge exchange (CES), the `core_profiles` mapped from them,
@@ -67,8 +67,35 @@ supported pipeline; see its README.
 
 ## Default scope
 
-Without a `stages` key a run builds `thomson`, `ces`, `core_profiles`, `composition`,
-`electron_efit` and `kinetic_efit`. `composition` writes the stated assumptions to `main`:
+Without a `stages` key a run builds `thomson`, `ces`, `interferometer`, `core_profiles`,
+`composition`, `electron_efit` and `kinetic_efit`. `composition` writes the stated assumptions to `main`:
 `<Z_eff> = 2` with the C/O composition, and `T_i = T_e` on slices with no measured `T_i`
 (`ti_te_ratio=1; status=assumed`; `composition.assume_ti_eq_te: false` turns the latter off).
-`ti_inferred` and `resistive_zeff` are opt-in: name them in `stages`.
+`ti_inferred`, `resistive_zeff` and `hard_x_rays` are opt-in: name them in `stages`.
+
+The worker scans only the uploads of the root stages (`thomson`, `ces`,
+`interferometer`, `hard_x_rays`) selected in `stages`, so a newly computed shot
+signature covers only those roots. Work queued before the update is kept. On
+the first scan after updating, a completed shot that has uploads both for selected
+roots and for roots it used to track but that are now out of scope may run once
+more, because its stored signature shrinks. After that, changes to ignored uploads
+alone do not start a new run. This was checked against a synthetic SQLite state
+database.
+
+## Archived hard X-rays
+
+Run with `stages: [hard_x_rays]` and the desired `shots` in the run configuration.
+Pipeline 2 reads the HXR archives at `<base_dir>/legacy/hard_x_rays/<shot>/` and
+writes `omas/hard_x_rays/<shot>/output/hard_x_rays.json.gz` and its stage manifest.
+The worker watches this archive when the HXR stage is selected.
+
+A digitizer Eflux CSV takes precedence when both formats exist. For June 2020
+`<shot>HXR.csv` files, the mapper verifies the CSV hash and reads the
+reconstructed 1 ms shot-time edges from the adjacent `provenance.json`.
+Missing sources produce an `unavailable` manifest.
+
+The 2020 product stores a 100 × 30 count histogram in `hard_x_rays`.
+`code.parameters` records the actual count units, A.U. bin edges and per-column
+counts for zeros and events above the display range. The physical eV fields
+stay empty and `radiance.validity` is −2 for use as physical radiance. The
+corrective HXR product stays in FileDB.

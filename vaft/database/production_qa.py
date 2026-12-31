@@ -216,6 +216,9 @@ STAGE_VALIDATION_PLOTS: dict[str, tuple[ValidationPlot, ...]] = {
         ValidationPlot("thomson_scattering_time_electron_temperature", "thomson_te_time.png", required=False),
         ValidationPlot("thomson_scattering_time_electron_density", "thomson_ne_time.png", required=False),
     ),
+    "interferometer": (
+        ValidationPlot("interferometer_overview", required=False),
+    ),
     "ces": (
         ValidationPlot("charge_exchange_time_ion_temperature", "ces_ti_time.png", required=False),
     ),
@@ -572,6 +575,43 @@ def _render_ods_plot(entry: ValidationPlot, source: Any):
     return result[0]
 
 
+def _interferometer_overview_skip_reason(source: Any) -> str | None:
+    """Skip only valid single-shot LID traces unsuitable for the channel 0 spectrogram."""
+    from vaft.omas import normalize_entries
+    from vaft.process.fluctuation import NONUNIFORM_TOLERANCE
+
+    entries = normalize_entries(source)
+    if len(entries) != 1:
+        return None
+    _, ods = entries[0]
+    trace = "interferometer.channel.0.n_e_line"
+    data = np.asarray(ods.get(f"{trace}.data", []), dtype=float)
+    time = np.asarray(ods.get(f"{trace}.time", []), dtype=float)
+    if time.shape == (0,):
+        time = np.asarray(ods.get("interferometer.time", []), dtype=float)
+
+    # Leave malformed inputs to the usual rendering path.
+    if time.ndim != 1 or time.shape != data.shape or not time.size:
+        return None
+    if not np.all(np.isfinite(time)) or not np.all(np.isfinite(data)):
+        return None
+    if time.size == 1:
+        return "channel 0 spectrogram requires at least two samples but has only one sample"
+
+    # Match vaft.process.fluctuation._validate_time_axis on the native grid.
+    steps = np.diff(time)
+    if np.any(steps <= 0):
+        return None
+    median_step = float(np.median(steps))
+    deviation = float(np.max(np.abs(steps - median_step))) / median_step
+    if deviation > NONUNIFORM_TOLERANCE:
+        return (
+            "channel 0 spectrogram unavailable due to materially nonuniform sampling "
+            f"(maximum relative deviation from the median step exceeds {NONUNIFORM_TOLERANCE:g})"
+        )
+    return None
+
+
 def _raw_plot_unavailable_reason(entry: ValidationPlot, context: Mapping[str, Any]) -> str | None:
     """Whether a "raw" kind plot's data is missing, mirroring the "ods" availability check.
 
@@ -679,8 +719,16 @@ def render_stage_plots(
                 }
             )
             continue
+        reason = None
         if entry.kind == "ods" and entry.plot not in available:
             reason = f"ODS does not carry the data {entry.plot!r} requires"
+        elif (
+            stage == "interferometer"
+            and entry.plot == "interferometer_overview"
+            and not entry.required
+        ):
+            reason = _interferometer_overview_skip_reason(source)
+        if reason is not None:
             if entry.required:
                 raise ValueError(
                     f"required validation plot {entry.plot!r} for stage {stage!r}: {reason}"

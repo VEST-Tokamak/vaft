@@ -13,6 +13,7 @@ from datetime import datetime, timedelta
 import json
 from pathlib import Path
 import sys
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -1085,13 +1086,35 @@ def test_a_relative_base_dir_is_harvested_where_snakemake_writes_it(setup):
     [
         (["python", "/env/bin/snakemake", "--cores", "4"], str(WORKFLOW), True),
         (["snakemake", "all", "--directory", str(WORKFLOW)], "/", True),
-        (["snakemake", "--directory", "/elsewhere"], str(WORKFLOW), False),
+        (["snakemake", "--directory", str(WORKFLOW.parent)], str(WORKFLOW), False),
         (["python", "generate_eddy_ods.py"], str(WORKFLOW), False),
         ([], str(WORKFLOW), False),
     ],
 )
 def test_which_processes_count_as_a_snakemake_in_the_workflow(cmdline, cwd, expected):
     assert _runs_in(cmdline, cwd, WORKFLOW) is expected
+
+
+@pytest.mark.parametrize("flag", ["-d", "--directory"])
+def test_relative_directory_after_chdir_keeps_live_lock(setup, tmp_path, monkeypatch, flag):
+    config, _, _ = setup
+    runner = SnakemakeRunner(config, {})
+    cmdline = ["python", "-m", "snakemake", flag, str(WORKFLOW.relative_to(REPO))]
+    # The observer is outside the launch directory and the workflow.
+    monkeypatch.chdir(tmp_path)
+    assert _runs_in(cmdline, str(WORKFLOW), WORKFLOW) is True
+    assert _runs_in(cmdline, str(tmp_path), WORKFLOW) is False
+
+    holder = SimpleNamespace(info={"pid": -1, "cmdline": cmdline, "cwd": str(WORKFLOW)})
+    monkeypatch.setitem(sys.modules, "psutil", SimpleNamespace(process_iter=lambda attrs: [holder]))
+    monkeypatch.setattr(runner, "_unlock", lambda: pytest.fail("attempted to unlock a live workflow"))
+    assert runner.unlock_if_stale() is False
+
+
+def test_relative_directory_still_matches_before_chdir(monkeypatch):
+    monkeypatch.chdir(REPO)
+    cmdline = ["snakemake", "-d", str(WORKFLOW.relative_to(REPO))]
+    assert _runs_in(cmdline, str(REPO), WORKFLOW) is True
 
 
 def test_run_timeout_and_reprocess_are_validated(tmp_path):

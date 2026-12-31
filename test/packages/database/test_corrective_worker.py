@@ -146,6 +146,20 @@ def test_the_scanner_groups_thomson_and_ces_files_by_shot(tmp_path):
     assert [name for name, _, _ in found[41000].files] == [os.path.join("thomson_scattering", "41000_NeTe.mat")]
 
 
+def test_lid_uploads_are_discovered_and_track_changes(tmp_path):
+    (tmp_path / "interferometry").mkdir()
+    lid = tmp_path / "interferometry" / "48755_056789_LID.mat"
+    lid.write_bytes(b"horizontal")
+    (tmp_path / "48755_ALL_LID.mat").write_bytes(b"vertical")
+    (tmp_path / "48755_interferometer.txt").write_bytes(b"historical")
+    scanner = cw.UploadScanner(tmp_path)
+    before = scanner.scan()[48755]
+    assert len(before.files) == 2
+    lid.write_bytes(b"corrected horizontal")
+    assert scanner.scan()[48755].digest != before.digest
+    assert cw.UploadScanner(tmp_path, interferometer=False).scan() == {}
+
+
 def test_a_replaced_or_touched_upload_changes_the_signature(tmp_path):
     root = tmp_path / "incoming"
     root.mkdir()
@@ -160,9 +174,163 @@ def test_a_replaced_or_touched_upload_changes_the_signature(tmp_path):
     assert cw.UploadScanner(root).scan()[40330].digest != after_size.digest
 
 
+def test_hxr_only_worker_watches_csv_and_provenance(config, pipeline_config):
+    pipeline_config.pop("external")
+    pipeline_config["stages"] = ["hard_x_rays"]
+    pipeline_config["hsds"] = {"replicate": True}
+    root = Path(pipeline_config["base_dir"]) / "legacy" / "hard_x_rays"
+    shot_dir = root / "26801"
+    shot_dir.mkdir(parents=True)
+    (shot_dir / "26801HXR.csv").touch()
+    provenance = shot_dir / "provenance.json"
+    provenance.write_text("{}")
+    with cw.CorrectiveState(config.state_db) as state:
+        worker = cw.CorrectiveWorker(config, pipeline_config=pipeline_config, state=state)
+        signature = worker.scanner.scan()[26801]
+        assert [name for name, _, _ in signature.files] == [
+            "legacy/hard_x_rays/26801/26801HXR.csv",
+            "legacy/hard_x_rays/26801/provenance.json",
+        ]
+        provenance.write_text('{"revised": true}')
+        assert worker.scanner.scan()[26801].digest != signature.digest
+        assert [(target.stage, target.kind) for target in worker.harvester.targets(26801)] == [
+            ("hard_x_rays", cw.MANIFEST),
+        ]
+
+
+_ROOT_UPLOADS = {
+    "thomson": lambda shot: f"Shot{shot}_v10.mat",
+    "ces": lambda shot: f"CES_{shot}.mat",
+    "interferometer": lambda shot: os.path.join("interferometry", f"{shot}_ALL_LID.mat"),
+    "hard_x_rays": lambda shot: f"legacy/hard_x_rays/{shot}/{shot}HXR.csv",
+}
+
+
+@pytest.mark.parametrize("stages", [
+    ["thomson"], ["ces"], ["interferometer"], ["hard_x_rays"], ["interferometer", "hard_x_rays"],
+    ["thomson", "ces", "hard_x_rays"],
+])
+def test_the_worker_scans_only_the_uploads_of_its_scoped_roots(config, pipeline_config, stages):
+    pipeline_config["stages"] = stages
+    incoming, base = Path(pipeline_config["external"]["data_root"]), Path(pipeline_config["base_dir"])
+
+    def upload(root, shot, payload):
+        name = _ROOT_UPLOADS[root](shot)
+        path = base / name if root == "hard_x_rays" else incoming / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(payload)
+
+    shared, alone = 40000, {root: 40001 + i for i, root in enumerate(_ROOT_UPLOADS)}
+    for root, shot in alone.items():
+        upload(root, shot, b"x")
+        upload(root, shared, b"x")
+    with cw.CorrectiveState(config.state_db) as state:
+        worker = cw.CorrectiveWorker(config, pipeline_config=pipeline_config, state=state, clock=Clock())
+        assert (worker.scanner.data_root is None) == (stages == ["hard_x_rays"])
+        first = cw.CorrectiveCycleReport()
+        worker.scan(first)
+        assert first.new == sorted([shared, *(alone[root] for root in stages)])
+        signature = worker.scanner.scan()[shared]
+        assert [name for name, _, _ in signature.files] == sorted(_ROOT_UPLOADS[root](shared) for root in stages)
+
+        for root in set(_ROOT_UPLOADS) - set(stages):
+            upload(root, shared, b"replaced out of scope")
+            upload(root, 40100, b"x")
+        unrelated = cw.CorrectiveCycleReport()
+        worker.scan(unrelated)
+        assert unrelated.new == [] and unrelated.changed == []
+        assert worker.scanner.scan()[shared].digest == signature.digest
+
+        upload(stages[-1], shared, b"replaced in scope")
+        relevant = cw.CorrectiveCycleReport()
+        worker.scan(relevant)
+        assert relevant.new == [] and relevant.changed == [shared]
+        assert state.shot(shared)["force"] == 1
+
+
 def test_an_unreadable_upload_root_is_an_error_not_an_empty_scan(tmp_path):
     with pytest.raises(OSError, match="not available"):
         cw.UploadScanner(tmp_path / "unmounted").scan()
+
+
+class _FailingIterator:
+    """A scandir iterator that fails mid-listing, as an EIO would."""
+
+    def __init__(self):
+        self.closed = False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.closed = True
+
+    def __iter__(self):
+        return self
+
+    def __next__(self):
+        raise OSError(5, "Input/output error")
+
+
+def test_a_transient_error_on_one_lid_source_fails_the_scan_without_forcing_a_rerun(
+    config, harvester, pipeline_config, tmp_path, monkeypatch,
+):
+    root = tmp_path / "incoming"
+    (root / "interferometry").mkdir(parents=True)
+    (root / "interferometry" / "48755_056789_LID.mat").write_bytes(b"horizontal")
+    (root / "48755_ALL_LID.mat").write_bytes(b"vertical")
+    clock = Clock()
+    worker = make_worker(config, harvester, pipeline_config, cw.UploadScanner(root), FakeRunner(harvester, {}), clock)
+    worker.scan(cw.CorrectiveCycleReport())
+    worker.state.new_run([48755], at=NOW)
+    worker.state.settle(48755, state=cw.COMPLETED, reason="ok", attempts=0, force=False, at=NOW)
+    settled = dict(worker.state.shot(48755))
+
+    real_scandir, failing = os.scandir, _FailingIterator()
+
+    def denied(path):
+        if Path(path).name == "interferometry":
+            raise PermissionError(13, "Permission denied", str(path))
+        return real_scandir(path)
+
+    def broken(path):
+        return failing if Path(path).name == "interferometry" else real_scandir(path)
+
+    for fault in (denied, broken):
+        monkeypatch.setattr(cw.os, "scandir", fault)
+        report = cw.CorrectiveCycleReport()
+        worker.scan(report)
+        assert report.scan_error and report.scanned == 0 and report.new == report.changed == []
+        assert dict(worker.state.shot(48755)) == settled
+    assert failing.closed
+
+    monkeypatch.setattr(cw.os, "scandir", real_scandir)
+    recovered = cw.CorrectiveCycleReport()
+    worker.scan(recovered)
+    assert recovered.scan_error is None and recovered.scanned == 1 and recovered.changed == []
+    row = worker.state.shot(48755)
+    assert row["state"] == cw.COMPLETED and row["force"] == 0
+
+
+def test_missing_optional_upload_directories_are_tolerated_but_a_vanished_root_is_not(tmp_path, monkeypatch):
+    root = tmp_path / "incoming"
+    root.mkdir()
+    (root / "legacy").write_bytes(b"a file, not a directory")
+    (root / "CES_40330.mat").write_bytes(b"x")
+    assert sorted(cw.UploadScanner(root).scan()) == [40330]
+
+    real_scandir = os.scandir
+
+    def unmounted(path):
+        if root.exists():
+            (root / "legacy").unlink()
+            (root / "CES_40330.mat").unlink()
+            root.rmdir()
+        return real_scandir(path)
+
+    monkeypatch.setattr(cw.os, "scandir", unmounted)
+    with pytest.raises(FileNotFoundError):
+        cw.UploadScanner(root).scan()
 
 
 # --- the state -------------------------------------------------------------------------------------
@@ -397,16 +565,32 @@ def test_recover_puts_interrupted_shots_back_and_unlocks_a_stale_lock(config, ha
 # --- the runner command ----------------------------------------------------------------------------
 
 
-def test_a_forced_plan_adds_forcerun_for_the_two_root_rules_after_everything_else(config, pipeline_config):
+def test_a_forced_plan_adds_forcerun_for_the_upload_rules_after_everything_else(config, pipeline_config):
     runner = cw.CorrectiveRunner(config, pipeline_config)
     plain = runner.command(cw.CorrectivePlan(run_id=1, full_shots=(48226,)), Path("c.yaml"))
     forced = runner.command(cw.CorrectivePlan(run_id=1, full_shots=(48226,), force=True), Path("c.yaml"))
     assert "--forcerun" not in plain
     assert forced[: len(plain)] == plain
-    assert forced[len(plain):] == ["--forcerun", "generate_thomson_ods", "generate_ces_ods"]
+    assert forced[len(plain):] == [
+        "--forcerun", "generate_thomson_ods", "generate_ces_ods", "generate_interferometer_ods",
+    ]
     assert forced[1] == "all"
     # a plain RunPlan (the routine worker's) is unaffected
     assert "--forcerun" not in runner.command(RunPlan(run_id=2, full_shots=(1,)), Path("c.yaml"))
+
+
+@pytest.mark.parametrize("stages, expected", [
+    (["hard_x_rays", "interferometer"], ["generate_interferometer_ods", "generate_hard_x_rays_ods"]),
+    (["hard_x_rays"], ["generate_hard_x_rays_ods"]),
+])
+def test_forced_hxr_reruns_only_the_scoped_roots_once(config, pipeline_config, stages, expected):
+    pipeline_config["stages"] = stages
+    if stages == ["hard_x_rays"]:
+        pipeline_config.pop("external")
+    runner = cw.CorrectiveRunner(config, pipeline_config)
+    plan = cw.CorrectivePlan(run_id=1, full_shots=(26801,), force=True)
+    command = runner.command(plan, Path("c.yaml"))
+    assert command[command.index("--forcerun") + 1:] == expected
 
 
 # --- configuration ---------------------------------------------------------------------------------
@@ -467,6 +651,8 @@ def test_the_pipeline_config_is_the_workflows_own_overlaid_by_the_deployments_an
     (tmp_path / "p.yaml").write_text("external:\n  data_root: ''\n")
     with pytest.raises(WorkerConfigError, match="data_root"):
         cw.load_corrective_pipeline_config(config)
+    hxr = cw.corrective_config_from_mapping(_mapping(p2, stages=["hard_x_rays"]), base_dir=tmp_path)
+    assert cw.load_corrective_pipeline_config(hxr)["stages"] == ["hard_x_rays"]
 
 
 # --- the command line ------------------------------------------------------------------------------

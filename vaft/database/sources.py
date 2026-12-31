@@ -1003,6 +1003,20 @@ STAGE_REPLICATION: Mapping[str, StageReplication] = {
         produced_by="corrective",
         note="explicit ingest of qualified antenna-feed power",
     ),
+    "interferometer": StageReplication(
+        source=DEFAULT_SOURCE,
+        ids=("interferometer",),
+        optional=True,
+        produced_by="corrective",
+        note="externally uploaded line-integrated density",
+    ),
+    "hard_x_rays": StageReplication(
+        source=None,
+        ids=("hard_x_rays",),
+        optional=True,
+        produced_by="corrective",
+        note="FileDB-only archived HXR proxies without absolute radiance calibration",
+    ),
     "camera_visible": StageReplication(
         source=DEFAULT_SOURCE,
         ids=("camera_visible",),

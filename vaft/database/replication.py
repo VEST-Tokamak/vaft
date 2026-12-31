@@ -28,6 +28,7 @@ import json
 import re
 import logging
 from pathlib import Path
+import shutil
 import tempfile
 import time
 from collections.abc import Iterable
@@ -259,6 +260,84 @@ def _check_eligible(manifest: dict[str, Any], stage: str, product: Path) -> None
             f"The {stage} stage is {status!r}, not one of "
             f"{', '.join(sorted(REPLICABLE_STATUSES))}; there is nothing to replicate."
         )
+
+
+def _interferometer_manifest(path: Path) -> dict[str, Any]:
+    try:
+        manifest = _read_manifest(path)
+    except (ValueError, RecursionError) as exc:
+        raise ProductNotEligibleError(f"Unreadable interferometer manifest {path}") from exc
+    if not isinstance(manifest, dict):
+        raise ProductNotEligibleError(f"Invalid interferometer manifest {path}")
+    return manifest
+
+
+def _interferometer_sha256(manifest: dict[str, Any], shot: int, product: Path) -> str:
+    """Bind a replicable LID manifest to this shot and its canonical product."""
+    _check_eligible(manifest, "interferometer", product)
+    output = manifest.get("output")
+    if (
+        manifest.get("stage") != "interferometer"
+        or type(manifest.get("shot")) is not int
+        or manifest["shot"] != shot
+        or not isinstance(output, dict)
+        or output.get("name") != product.name
+    ):
+        raise ProductNotEligibleError(
+            f"Interferometer manifest does not identify shot {shot} product {product}"
+        )
+    try:
+        digest = sha256_file(product)
+    except OSError as exc:
+        raise ProductNotEligibleError(f"Cannot read interferometer product {product}") from exc
+    if output.get("sha256") != digest:
+        raise ProductNotEligibleError(f"Interferometer manifest SHA-256 mismatch for {product}")
+    return digest
+
+
+def _check_interferometer_provenance(ods, manifest: dict[str, Any], shot: int) -> None:
+    """A swap before the generator hashes its output can pass the file digest check."""
+    import numpy as np
+
+    pulse = ods.get("dataset_description.data_entry.pulse")
+    if isinstance(pulse, (np.integer, np.ndarray)) and pulse.ndim == 0 and pulse.dtype.kind in "iu":
+        pulse = int(pulse)
+    if type(pulse) is not int or pulse != shot:
+        raise ProductNotEligibleError(f"Interferometer pulse does not identify shot {shot}")
+
+    inputs = manifest.get("input")
+    sources = inputs.get("sources") if isinstance(inputs, dict) else None
+    if not isinstance(sources, dict) or not sources or sources.keys() - {"94ghz", "282ghz"}:
+        raise ProductNotEligibleError(f"Invalid interferometer input sources for shot {shot}")
+    if "systems" in manifest:
+        systems = manifest["systems"]
+        if not isinstance(systems, list) or sorted(systems) != sorted(sources):
+            raise ProductNotEligibleError(f"Conflicting interferometer systems for shot {shot}")
+
+    expected = []
+    for system, record in sources.items():
+        if not isinstance(record, dict):
+            raise ProductNotEligibleError(f"Invalid {system} input record for shot {shot}")
+        uri, digest = record.get("source"), record.get("sha256")
+        if (
+            # Path.as_uri() grammar only: local file:///... or UNC file://host/share/file.
+            not isinstance(uri, str)
+            or not re.fullmatch(r"file://(?:/\S+|[^/\s]+/[^/\s]+/\S*[^/\s])", uri)
+            or not isinstance(digest, str) or not re.fullmatch(r"[0-9a-f]{64}", digest)
+        ):
+            raise ProductNotEligibleError(f"Invalid {system} input provenance for shot {shot}")
+        expected.append(f"{uri} sha256={digest} ({system}; line_den, m^-2)")
+
+    embedded = ods.get("interferometer.ids_properties.provenance.node.0.sources")
+    if isinstance(embedded, np.ndarray):
+        embedded = embedded.tolist()
+    # Preserve multiplicity: a repeated source is not a second acquisition.
+    if (
+        not isinstance(embedded, (list, tuple))
+        or not all(isinstance(item, str) for item in embedded)
+        or sorted(embedded) != sorted(expected)
+    ):
+        raise ProductNotEligibleError(f"Interferometer sources do not match inputs for shot {shot}")
 
 
 def _project(ods, ids_names: tuple[str, ...]) -> tuple[Any, tuple[str, ...]]:
@@ -859,27 +938,61 @@ def replicate_stage(
                 ) from exc
         raise AssertionError("unreachable")  # pragma: no cover
 
-    try:
-        manifest = _read_manifest(manifest_path)
-        nothing = _nothing_to_replicate(manifest, name)
-        if nothing is not None:
-            stale = published_ids_retried()
-            if stale:
-                # Skipping would leave an earlier run's IDS on the shot,
-                # linked and read as current, under a record saying nothing
-                # was published. Fail instead, so it is seen and retired.
-                raise ProductNotEligibleError(
-                    f"{nothing[:-1]}, but hdf5://{source}/{shot}/ still holds "
-                    f"{', '.join(stale)} from an earlier run; retire it before "
-                    "recording this stage as skipped."
-                )
-            return skipped(nothing)
-        _check_eligible(manifest, name, product_path)
-    except ProductNotEligibleError as error:
-        if not entry.optional:
-            raise
-        return skipped(str(error))
-    product_sha256 = sha256_file(product_path)
+    if name == "interferometer":
+        # An optional LID acquisition can be absent, but a broken binding
+        # must never become a skip or reuse a previously validated record.
+        manifest = _interferometer_manifest(manifest_path)
+        status = str(manifest.get("status", "")).strip().lower()
+        if status in {"unavailable", "failed"}:
+            return skipped(f"The interferometer stage is {status!r} and has nothing to replicate.")
+        product_sha256 = _interferometer_sha256(manifest, shot, product_path)
+    else:
+        try:
+            manifest = _read_manifest(manifest_path)
+            nothing = _nothing_to_replicate(manifest, name)
+            if nothing is not None:
+                stale = published_ids_retried()
+                if stale:
+                    # Skipping would leave an earlier run's IDS on the shot,
+                    # linked and read as current, under a record saying nothing
+                    # was published. Fail instead, so it is seen and retired.
+                    raise ProductNotEligibleError(
+                        f"{nothing[:-1]}, but hdf5://{source}/{shot}/ still holds "
+                        f"{', '.join(stale)} from an earlier run; retire it before "
+                        "recording this stage as skipped."
+                    )
+                return skipped(nothing)
+            _check_eligible(manifest, name, product_path)
+        except ProductNotEligibleError as error:
+            if not entry.optional:
+                raise
+            return skipped(str(error))
+        product_sha256 = sha256_file(product_path)
+
+    if name == "interferometer":
+        from ..omas import load as load_local
+
+        # Even a matching replication record cannot attest to the current input manifest.
+        # A pathname can be replaced and restored entirely inside load_local.
+        # Check the private copy itself before handing it to the HDF5 reader.
+        try:
+            with tempfile.TemporaryDirectory(prefix="vaft-lid-") as workdir:
+                snapshot = Path(workdir) / product_path.name
+                shutil.copyfile(product_path, snapshot)
+                if sha256_file(snapshot) != product_sha256:
+                    raise ProductNotEligibleError(
+                        f"Interferometer product changed during copy: {product_path}"
+                    )
+                ods = load_local(snapshot)
+                _check_interferometer_provenance(ods, manifest, shot)
+        except (OSError, ValueError, TypeError, LookupError, AttributeError) as exc:
+            raise ProductNotEligibleError(f"Cannot load interferometer product {product_path}") from exc
+        current = _interferometer_manifest(manifest_path)
+        current_sha256 = _interferometer_sha256(current, shot, product_path)
+        if current_sha256 != product_sha256 or current != manifest:
+            raise ProductNotEligibleError(
+                f"Interferometer manifest changed during load: {manifest_path}"
+            )
 
     previous = read_record(record_path)
     if not force and is_reusable(
@@ -893,10 +1006,12 @@ def replicate_stage(
         )
         return previous
 
-    from ..omas import load as load_local
     from . import save as save_remote
 
-    ods = load_local(product_path)
+    if name != "interferometer":
+        from ..omas import load as load_local
+
+        ods = load_local(product_path)
     projected, present = _project(ods, entry.ids)
     if not present and entry.optional:
         return skipped(

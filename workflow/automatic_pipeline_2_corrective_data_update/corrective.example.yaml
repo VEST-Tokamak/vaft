@@ -6,8 +6,8 @@
 # See DEPLOYMENT.md in this directory.
 #
 # This worker is independent of `vaft pipeline-worker`: its own state file, its
-# own lock, its own run directories. It watches the directory where Thomson and
-# CES `.mat` files are uploaded (external.data_root of the pipeline configuration)
+# own lock, its own run directories. It watches the directory where Thomson,
+# CES and interferometer `.mat` files are uploaded (external.data_root of the pipeline configuration)
 # and runs this pipeline for a shot when an upload for it appears or changes.
 
 # Durable state: one row per shot with an upload, runs, stage status, events.
@@ -56,7 +56,7 @@ env:
   # EFIT: ${HOME}/git/efit/vaft-install/bin/efitd129d
 
 # Which stages to build and judge. Omitted: the default scope
-#   thomson, ces, core_profiles, composition, electron_efit, kinetic_efit
+#   thomson, ces, interferometer, core_profiles, composition, electron_efit, kinetic_efit
 # (<Z_eff> = 2 and T_i = T_e, both stated as assumptions, reach main). The opt-in
 # stages ti_inferred and resistive_zeff are built only when named here: the
 # pressure partition gives T_i/T_e ~ 2 and the resistive Z_eff is identifiable on
