@@ -1,8 +1,8 @@
-"""The corrective-pipeline worker: run pipeline 2 when a Thomson or CES upload arrives.
+"""Run pipeline 2 when a diagnostic upload or an opted-in HXR archive arrives.
 
 The routine worker (:mod:`vaft.database.worker.service`) is driven by the VEST
 SQL ``shot`` table: a new shot number appears, its upload finishes, the routine
-pipeline runs once.  Pipeline 2 is driven by something else.  A Thomson or CES
+pipeline runs once.  Pipeline 2 is driven by something else.  A Thomson, CES or interferometer
 ``.mat`` file is uploaded by hand for a shot that was processed days ago, in any
 order, and sometimes replaced by a later version.  So this worker watches the
 upload directory (``external.data_root`` of the pipeline configuration), keeps
@@ -26,10 +26,8 @@ replication) are retried.
 
 Why a finished shot is *forced* to rerun
 ----------------------------------------
-Pipeline 2's roots have no input files, so Snakemake sees an existing output as
-up to date even after the upload it was built from has been replaced.  A shot
-that changed, or that failed, is therefore run with ``--forcerun`` on the two
-root rules, which reruns everything downstream of them.
+When a shot's input signature changes or a product fails, the worker uses
+``--forcerun`` on the root rules in scope to refresh their downstream products.
 
 One writer per shot
 -------------------
@@ -54,7 +52,7 @@ import sqlite3
 import threading
 from typing import Any, Callable, Iterator, Mapping, Sequence
 
-from vaft.database.corrective_lineage import scoped, stage_scope
+from vaft.database.corrective_lineage import UPSTREAM, scoped, stage_scope
 from vaft.database.sources import STAGE_REPLICATION
 
 from .config import WorkerConfigError, _command, _deep_merge, _path, _read_yaml, _stages
@@ -92,8 +90,6 @@ ABSENT_BY_DESIGN = frozenset({"unavailable", "no_output"})
 STAGE_FAILURES = frozenset({"failed", MISSING, UNREADABLE})
 #: Replication record states that are not failures (``skipped``: nothing eligible to send).
 REPLICATION_SETTLED = frozenset({"validated", "replicated", "skipped"})
-#: The two rules with no input file; forcing them reruns the whole lineage downstream.
-ROOT_RULES = ("generate_thomson_ods", "generate_ces_ods")
 
 _REQUIRED = (
     "state_db",
@@ -256,12 +252,12 @@ def load_corrective_pipeline_config(config: CorrectiveWorkerConfig) -> dict[str,
     data["conda"] = None
     if (data.get("layout") or "filedb") != "filedb":
         raise WorkerConfigError("pipeline 2 requires layout: filedb")
-    if not (data.get("external") or {}).get("data_root"):
+    if config.stages is not None:
+        data["stages"] = list(config.stages)
+    if stage_scope(data.get("stages")) != {"hard_x_rays"} and not (data.get("external") or {}).get("data_root"):
         raise WorkerConfigError(
             "the pipeline configuration needs external.data_root: it is the directory the worker watches for uploads"
         )
-    if config.stages is not None:
-        data["stages"] = list(config.stages)
     return data
 
 
@@ -286,21 +282,48 @@ class UploadSignature:
 
 
 class UploadScanner:
-    """List the Thomson and CES uploads under ``data_root`` and group them by shot.
+    """Group the configured uploads and HXR archive inputs by shot.
 
     Thomson files are recognised by :func:`vaft.machine_mapping.thomson_scattering.thomson_file_shot`
     -- the very patterns the mapper resolves with, in the directories it searches --
-    and CES files are ``CES_{shot}.mat`` or ``IDS_{shot}.mat`` in the upload root.
+    CES files are ``CES_{shot}.mat`` or ``IDS_{shot}.mat`` in the upload root.
+    Interferometer MAT naming and directories come from its mapper.
     """
 
-    def __init__(self, data_root: str | os.PathLike[str]):
-        self.data_root = Path(data_root)
+    def __init__(
+        self,
+        data_root: str | os.PathLike[str] | None,
+        *,
+        interferometer: bool = True,
+        hxr_root: Path | None = None,
+    ):
+        self.data_root = Path(data_root) if data_root is not None else None
+        self.interferometer = interferometer
+        self.hxr_root = hxr_root
+        self._thomson = True
+        self._ces = True
+
+    @classmethod
+    def _for_scope(
+        cls, data_root: str | os.PathLike[str] | None, scope: frozenset[str], *, hxr_root: Path | None = None,
+    ) -> UploadScanner:
+        """A scanner that collects only the uploads of the root stages in ``scope``.
+
+        An upload of a root outside the scope neither schedules its shot nor
+        changes the signature of a shot that is in it.
+        """
+        uploads = scope & {"thomson", "ces", "interferometer"}
+        scanner = cls(data_root if uploads else None, interferometer="interferometer" in scope, hxr_root=hxr_root)
+        scanner._thomson = "thomson" in scope
+        scanner._ces = "ces" in scope
+        return scanner
 
     def scan(self) -> dict[int, UploadSignature]:
         """Every shot with an upload.  Raises :class:`OSError` if the root cannot be read."""
+        from vaft.machine_mapping.interferometer import LID_UPLOAD_DIRECTORIES, interferometer_file_shot
         from vaft.machine_mapping.thomson_scattering import thomson_file_shot
 
-        if not self.data_root.is_dir():
+        if self.data_root is not None and not self.data_root.is_dir():
             raise OSError(f"the upload directory is not available: {self.data_root}")
         found: dict[int, list[tuple[str, int, int]]] = {}
 
@@ -311,20 +334,45 @@ class UploadScanner:
             relative = os.path.relpath(entry.path, self.data_root)
             found.setdefault(shot, []).append((relative, info.st_size, info.st_mtime_ns))
 
-        for subdirectory in _THOMSON_DIRECTORIES:
+        thomson_directories = _THOMSON_DIRECTORIES if self._thomson else ()
+        lid_directories = LID_UPLOAD_DIRECTORIES if self.interferometer else ()
+        ces_directories = ("",) if self._ces else ()
+        directories = dict.fromkeys((*thomson_directories, *lid_directories, *ces_directories))
+        for subdirectory in directories if self.data_root is not None else ():
             directory = self.data_root / subdirectory if subdirectory else self.data_root
+            # Only an absent optional subdirectory is skipped, and only when opened.
+            # Any other error -- or the root vanishing -- fails the whole scan, so a
+            # transient fault never drops one source from a shot's signature.
             try:
-                entries = sorted(os.scandir(directory), key=lambda e: e.name)
-            except OSError:
+                iterator = os.scandir(directory)
+            except (FileNotFoundError, NotADirectoryError):
+                if not subdirectory or not self.data_root.is_dir():
+                    raise
                 continue
+            with iterator:
+                entries = sorted(iterator, key=lambda e: e.name)
             for entry in entries:
                 if not entry.is_file():
                     continue
-                add(thomson_file_shot(entry.name), entry)
-                if not subdirectory:
+                if subdirectory in thomson_directories:
+                    add(thomson_file_shot(entry.name), entry)
+                if subdirectory in lid_directories:
+                    add(interferometer_file_shot(entry.name), entry)
+                if subdirectory in ces_directories:
                     match = _CES_UPLOAD.match(entry.name)
                     if match is not None:
                         add(int(match.group("shot")), entry)
+        if self.hxr_root is not None and self.hxr_root.is_dir():
+            from vaft.machine_mapping.hard_x_rays import hxr_archive_inputs
+
+            for directory in self.hxr_root.iterdir():
+                if not directory.is_dir() or not directory.name.isascii() or not directory.name.isdecimal():
+                    continue
+                shot = int(directory.name)
+                for path in hxr_archive_inputs(shot, self.hxr_root):
+                    info = path.stat()
+                    name = "legacy/hard_x_rays/" + path.relative_to(self.hxr_root).as_posix()
+                    found.setdefault(shot, []).append((name, info.st_size, info.st_mtime_ns))
         return {shot: UploadSignature(tuple(sorted(files))) for shot, files in found.items()}
 
 
@@ -656,12 +704,14 @@ class CorrectivePlan(RunPlan):
 
 
 class CorrectiveRunner(SnakemakeRunner):
-    """The routine worker's runner, plus ``--forcerun`` on the two root rules when the plan asks."""
+    """The routine worker's runner, plus ``--forcerun`` on the root rules when the plan asks."""
 
     def command(self, plan: RunPlan, configfile: Path) -> list[str]:
         command = super().command(plan, configfile)
         if getattr(plan, "force", False):
-            command += ["--forcerun", *ROOT_RULES]
+            scope = stage_scope(self.pipeline_config.get("stages"))
+            roots = [f"generate_{stage}_ods" for stage in scoped(scope) if not UPSTREAM[stage]]
+            command += ["--forcerun", *roots]
         return command
 
 
@@ -702,7 +752,15 @@ class CorrectiveWorker:
             dict(pipeline_config) if pipeline_config is not None else load_corrective_pipeline_config(config)
         )
         self.state = state if state is not None else CorrectiveState(config.state_db)
-        self.scanner = scanner if scanner is not None else UploadScanner(self.pipeline_config["external"]["data_root"])
+        if scanner is None:
+            scan_config = _expand(self.pipeline_config, config.environment())
+            scope = stage_scope(scan_config.get("stages"))
+            data_root = (scan_config.get("external") or {}).get("data_root")
+            hxr_root = None
+            if "hard_x_rays" in scope:
+                hxr_root = Path(scan_config["base_dir"]) / "legacy" / "hard_x_rays"
+            scanner = UploadScanner._for_scope(data_root, scope, hxr_root=hxr_root)
+        self.scanner = scanner
         self.runner = runner if runner is not None else CorrectiveRunner(config, self.pipeline_config)
         self.harvester = harvester if harvester is not None else CorrectiveHarvester(
             self.pipeline_config, paths_workflow_dir=config.paths_workflow_dir, environment=config.environment()
@@ -825,7 +883,8 @@ class CorrectiveWorker:
         return report
 
     def run_forever(self) -> None:
-        logger.info("corrective worker started; watching %s", self.pipeline_config["external"]["data_root"])
+        logger.info("corrective worker started for stages %s",
+                    ", ".join(scoped(stage_scope(self.pipeline_config.get("stages")))))
         self.run_cycle(recover=True)
         while not self._stop.wait(self.config.poll_interval):
             try:

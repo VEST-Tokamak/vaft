@@ -81,7 +81,12 @@ def _runs_in(cmdline: Sequence[str], cwd: str | None, workflow_dir: Path) -> boo
         if flag in cmdline:
             index = cmdline.index(flag)
             if index + 1 < len(cmdline):
-                return _same_path(cmdline[index + 1], workflow_dir)
+                directory = Path(cmdline[index + 1])
+                # Snakemake can chdir into the workflow while argv still
+                # names it relative to the original launch directory.
+                if not directory.is_absolute() and cwd is not None and _same_path(cwd, workflow_dir):
+                    return True
+                return _same_path(directory, workflow_dir)
     return cwd is not None and _same_path(cwd, workflow_dir)
 
 

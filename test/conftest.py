@@ -20,6 +20,7 @@ _SHARED_FIXTURE_OWNERS = (
     "packages/code/gacode",  # test_tglf_input
     "packages/code/gacode/cgyro",  # test_cgyro_adapter
     "packages/database",  # test_lazy_imas, test_lazy_ods
+    "packages/machine_mapping",  # test_hard_x_rays_mapping
     "packages/omas",  # test_efit_fit_quality, test_equilibrium_derived_profiles
     "packages/plot",  # test_imas_omas_plot_equivalence
     "packages/process",  # test_parametric_equilibrium

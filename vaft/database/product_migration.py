@@ -114,7 +114,7 @@ def _migrations() -> tuple[Recontainment, ...]:
 
     Derived from the declarations rather than listed, so a stage that changes
     container later is migrated by this tool without an edit -- and a stage
-    that never moved (the three HDF5 ones) is skipped without having to be
+    that started in HDF5 is skipped without having to be
     named.
     """
     rows = []

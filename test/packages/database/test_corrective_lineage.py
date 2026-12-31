@@ -5,13 +5,14 @@ from __future__ import annotations
 import pytest
 
 from vaft.database.corrective_lineage import CORRECTIVE_LINEAGE, DEFAULT_STAGES, UPSTREAM, scoped, stage_scope
-from vaft.database.sources import STAGE_REPLICATION, replicable_stages
+from vaft.database.sources import STAGE_REPLICATION
 
 
 def test_every_stage_is_a_registered_corrective_product():
-    corrective = set(replicable_stages(produced_by="corrective"))
+    corrective = {stage for stage, entry in STAGE_REPLICATION.items() if entry.produced_by == "corrective"}
     assert set(CORRECTIVE_LINEAGE) <= corrective
     assert all(STAGE_REPLICATION[stage].optional for stage in CORRECTIVE_LINEAGE)
+    assert not STAGE_REPLICATION["hard_x_rays"].replicable
 
 
 def test_the_lineage_is_in_a_dependency_respecting_order():

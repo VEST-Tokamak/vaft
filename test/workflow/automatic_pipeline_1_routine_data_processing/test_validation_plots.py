@@ -105,7 +105,7 @@ def test_the_declared_stage_set():
         "mhd_linear",
         "raw",
         "static",
-    } | set(CORRECTIVE_LINEAGE)
+    } | (set(CORRECTIVE_LINEAGE) - {"hard_x_rays"})
 
 
 def test_unknown_kind_and_empty_plot_name_are_refused():

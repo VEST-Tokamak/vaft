@@ -227,7 +227,16 @@ def test_every_filedb_omas_stage_has_an_explicit_replication_contract():
     """A new stage must fail loudly rather than silently replicate nowhere."""
     for stage in OMASStage:
         entry = _contract(stage)
-        if entry.source is None:
+        if stage is OMASStage.HARD_X_RAYS:
+            assert entry.ids == ("hard_x_rays",)
+            assert entry.source is None
+            assert entry.replicable is False
+            assert entry.produced_by == "corrective"
+            assert entry.optional is True
+            assert entry.note
+            with pytest.raises(sources.HSDSSourceError, match="not replicated to HSDS"):
+                sources.source_for_stage(stage)
+        elif entry.source is None:
             # Opting out is allowed, but only with a stated reason.
             assert entry.note, stage
             assert entry.ids == ()

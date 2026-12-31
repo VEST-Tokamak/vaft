@@ -518,6 +518,8 @@ _LOG_OWNER = {
     # pipeline, but their logs belong to the stage that owns the product.
     "generate_thomson_ods": ("omas", "thomson"),
     "generate_ces_ods": ("omas", "ces"),
+    "generate_interferometer_ods": ("omas", "interferometer"),
+    "generate_hard_x_rays_ods": ("omas", "hard_x_rays"),
     "generate_core_profiles_ods": ("omas", "core_profiles"),
     "generate_composition_ods": ("omas", "composition"),
     "generate_ti_inferred_ods": ("omas", "ti_inferred"),
@@ -526,7 +528,7 @@ _LOG_OWNER = {
     **{
         f"plot_{stage}": ("omas", stage)
         for stage in (
-            "thomson", "ces", "core_profiles", "composition", "ti_inferred",
+            "thomson", "ces", "interferometer", "core_profiles", "composition", "ti_inferred",
             "resistive_zeff", "electron_efit", "kinetic_efit",
         )
     },
@@ -539,6 +541,7 @@ _LOG_OWNER = {
             "impa",
             "thomson",
             "ces",
+            "interferometer",
             "eddy",
             "efit",
             "core_profiles",
@@ -792,6 +795,14 @@ class PipelinePaths:
                 "tree is a read-only legacy reference and never carried it."
             )
 
+    def interferometer_ods(self, shot) -> str:
+        self._canonical_only("interferometer")
+        return str(self._filedb.omas_product("interferometer", shot=shot))
+
+    def interferometer_manifest(self, shot) -> str:
+        self._canonical_only("interferometer")
+        return str(self._filedb.omas_manifest("interferometer", shot=shot))
+
     def thomson_ods(self, shot) -> str:
         self._canonical_only("thomson")
         return str(self._filedb.omas_product("thomson", shot=shot))
@@ -807,6 +818,14 @@ class PipelinePaths:
     def ces_manifest(self, shot) -> str:
         self._canonical_only("ces")
         return str(self._filedb.omas_manifest("ces", shot=shot))
+
+    def hard_x_rays_ods(self, shot) -> str:
+        self._canonical_only("hard_x_rays")
+        return str(self._filedb.omas_product("hard_x_rays", shot=shot))
+
+    def hard_x_rays_manifest(self, shot) -> str:
+        self._canonical_only("hard_x_rays")
+        return str(self._filedb.omas_manifest("hard_x_rays", shot=shot))
 
     def core_profiles_ods(self, shot) -> str:
         self._canonical_only("core_profiles")

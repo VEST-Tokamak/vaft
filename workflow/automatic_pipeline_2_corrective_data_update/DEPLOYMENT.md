@@ -1,6 +1,6 @@
 # Deploying pipeline 2 and its worker
 
-Pipeline 2 builds the Thomson lineage for shots that were processed earlier. This
+Pipeline 2 ingests diagnostic uploads and builds the Thomson lineage for shots that were processed earlier. This
 document is about running it unattended: what must be in place, how the worker
 decides what to run, and how to operate it. The pipeline itself is described in
 [`README.md`](README.md) and `docs/_guide/Pipelines.md`; the routine pipeline's
@@ -19,6 +19,11 @@ replication is enabled for all).
 - **The uploads** in `external.data_root`: `Shot{n}_v{v}.mat` and the other Thomson
   names (`vaft.machine_mapping.thomson_scattering.thomson_file_shot` is the
   authority), and `CES_{n}.mat` or `IDS_{n}.mat` for the ions.
+- **Interferometer LID** uploads use `{shot}_056789_LID.mat` (94 GHz) or
+  `{shot}_ALL_LID.mat` (282 GHz). The worker watches `external.data_root` and its
+  `legacy` and `interferometry` subdirectories. A run can also use the shot's
+  archived inputs in FileDB. Each validated upload is archived by SHA-256 and
+  a shot's product retains the native time axis of each available system.
 - **EFIT** for the kinetic lineages: `$EFIT` or `$EFITHOME`, or `kinetic.executable`.
 - **OPEN-ADAS ADF11 files** for the charge states of carbon and oxygen. They are
   fetched on first use, so a server without network access needs the cache warmed
@@ -74,7 +79,8 @@ vaft corrective-worker run --config /srv/vaft/corrective.yaml           # the se
 3. *Run* the pending shots whose newest file is at least `quiet_seconds` old, up to
    `max_shots_per_run`, in one Snakemake call.
 4. *Harvest*: read each stage's manifest, and with `hsds.replicate` its replication
-   record, for the stages in scope. The exit code is never consulted.
+   record, for the stages in scope. A nonzero Snakemake exit or timeout can
+   trigger retries for the whole batch because manifests may be stale.
 
 **A shot's state.**
 
@@ -85,19 +91,18 @@ vaft corrective-worker run --config /srv/vaft/corrective.yaml           # the se
 | `completed` | at least one stage produced a product |
 | `unavailable` | every stage said so (`unavailable`/`no_output`); nothing to retry |
 | `failed` → `pending` | a stage `failed`, or a manifest or replication record is missing or unreadable; retried, forced |
-| `gave_up` | `max_attempts` runs still failed; waits for `retry` |
-| `excluded` | an operator said never; survives a changed upload |
+| `gave_up` | `max_attempts` runs still failed; a changed upload signature makes it pending again (fresh budget, forced), otherwise it waits for `retry` |
+| `excluded` | an operator said never; survives a changed upload, and only an explicit `retry` of that shot clears it |
 
-**Why a finished shot is forced.** The two root rules have no input files, so
-Snakemake treats an existing output as up to date even after the upload it was
-built from was replaced, and a stage that failed leaves its manifest behind. A
-changed or failed shot is therefore run with `--forcerun generate_thomson_ods
-generate_ces_ods`, which reruns everything downstream. A busy workflow lock or a
-requested stop releases the shots without counting an attempt.
+**Why a finished shot is forced.** A changed upload or a failed stage forces
+the diagnostic generation rules and reruns their downstream dependencies.
+A busy workflow lock or a requested stop releases the shots without counting an attempt.
 
 **What it does not notice.** A change in *pipeline 1's* products. If the magnetic
 EFIT of a shot is regenerated, its pipeline 2 products still describe the old one;
-run `vaft corrective-worker retry --shot N` to force it.
+run `vaft corrective-worker retry --config corrective.yaml --shot N` only for each
+affected, eligible shot to force it. Check `status` first: `retry` clears an
+exclusion, so do not retry an `excluded` shot unless the operator intends to lift it.
 
 ## 5. One writer per shot
 
@@ -118,10 +123,32 @@ worker owns at all.
 
 ```bash
 vaft corrective-worker status --config corrective.yaml                 # counts, and what needs attention
-vaft corrective-worker status --config corrective.yaml --shot 48226    # stages, events
+vaft corrective-worker status --config corrective.yaml --shot 48226 --json   # state, stages, events
 vaft corrective-worker retry   --config corrective.yaml --shot 48226   # fresh budget, forced
 vaft corrective-worker exclude --config corrective.yaml --shot 48226 --reason "wrong file"
 ```
+
+`--config` may be replaced by `$VAFT_CORRECTIVE_WORKER_CONFIG`. Without `--json`,
+`status --shot` prints the state and stages only, not the events. `retry` acts on a
+known, non-running shot: it resets attempts, clears an exclusion and forces the next
+run; it refuses unknown or running shots. Retry shots one at a time for a stated
+reason, never as a blanket sweep. A retried shot still waits while `hold_file`
+exists; do not retry a shot another writer owns (section 5).
+
+**Interrupted LID/HXR updates.** When publishing a new successful result, the
+generator replaces the ODS product first and the stage manifest (metadata) second.
+Each replacement is atomic on its own. An interruption can leave the pair
+mismatched. LID may first archive new uploads by SHA-256. Reusing a verified LID
+product skips both replacements. Trust a product
+only when its stage manifest says success and its `output` name and SHA-256 and its
+provenance match the file on disk. A `failed` or `unavailable` stage may leave older
+files in place; never judge them by modification time. Rerun LID only after verifying
+which inputs are missing or supplying explicit replacement MAT files; if coverage
+cannot be established and no manifest binds a success, provide both the 94 and 282 GHz
+files. The corrective HXR product stays in FileDB; its June 2020 histogram is
+uncalibrated counts, not physical radiance. A recorded `retained_input` describes a
+retained product, not a new success. `retry` reruns from current inputs; it does not
+restore uploads.
 
 `status` reads the state file read-only, so it is safe while the service runs. Each
 run keeps its exact Snakemake configuration and log under `log_dir/runs/<run_id>/`.
@@ -134,9 +161,10 @@ and a second one refuses to start.
 - **No disk guard.** Unlike the routine worker it does not pause on low free space.
   Its products are small (JSON ODS), but the kinetic lineages leave EFIT work
   directories while they run.
-- **Figures are not judged.** `plots.enabled` schedules one optional figure set per
-  stage; a missing figure never changes a shot's state. A figure whose data is
-  present but which fails to render fails its rule, and only that.
+- **Optional figures.** With `plots.enabled`, the corrective interferometer plot
+  manifest records a skipped overview if a valid channel 0 trace has only one
+  sample or materially nonuniform spacing. Its spectrogram needs uniform sampling.
+  Native times are preserved. Rendering errors still fail the Snakemake rule.
 - **A shot with no composition gets no inferred `T_i`.** The ion density is half of
   the formula, so it is not guessed with `n_i = n_e`. That includes shots whose
   transient composition could not be timed (no diagnostics product).
