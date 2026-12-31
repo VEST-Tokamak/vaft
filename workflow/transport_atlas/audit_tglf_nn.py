@@ -23,7 +23,8 @@ routine T_i. So every state is audited under several T_i *scenarios*:
   product's, as in every other scenario, so the scenarios differ in T_i alone;
 * ``ratio_<r>`` for each ``--ratios`` value, e.g. 1.0 (the pipeline's T_i = T_e
   assumption) and 0.17 (the superseded pressure-matching value that the single-slice
-  audit's sample reflects).
+  audit's sample reflects). Labels name the ratio exactly (``ratio_1.000001``, not
+  ``ratio_1``); see :func:`scenarios` for stage compatibility with older outputs.
 
 A measured T_i, when a slice has one, is used under every scenario; the row's
 ``ti_lineage`` says which T_i was used.
@@ -49,6 +50,7 @@ import argparse
 import datetime as _dt
 import importlib.util
 import json
+import math
 import sys
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Optional
@@ -109,8 +111,30 @@ def population(table: Any, lineages: Iterable[str] = ("magnetics",)) -> list[dic
     return rows
 
 
+def _ratio_label(ratio: float) -> str:
+    """``ratio_<r>`` naming exactly one finite positive T_i/T_e.
+
+    The legacy ``ratio_{ratio:g}`` is kept when it parses back to ``ratio`` (1.0 ->
+    ``ratio_1``, 0.17 -> ``ratio_0.17``); otherwise ``repr`` (shortest exact round
+    trip) is used, so 1.000001 is ``ratio_1.000001`` rather than ``ratio_1``.
+    """
+    legacy = f"{ratio:g}"
+    return f"ratio_{legacy if float(legacy) == ratio else repr(ratio)}"
+
+
 def scenarios(profile_ti_dir: Optional[Path], ratios: Iterable[float]) -> list[dict[str, Any]]:
-    """The T_i scenarios to audit, the reference first when its products are given."""
+    """The T_i scenarios to audit, the reference first when its products are given.
+
+    Ratio labels are injective (see :func:`_ratio_label`): distinct ratios get distinct
+    names and only equal ratios collide (rejected as duplicates); ratios that ``{ratio:g}``
+    represents exactly keep their historical labels unchanged. The native and NN
+    comparison stages run independently and pair rows by a key of which the scenario
+    label is one component, alongside the state, the EFIT time, the radius and the
+    optional projection. Outputs written before this change used ``{ratio:g}``, which
+    named ratios differing beyond six significant digits identically; such files are
+    not relabelled and no column is added. Where historical labels could have rounded
+    distinct ratios together, regenerate BOTH stages before comparing them.
+    """
     out = []
     if profile_ti_dir is not None:
         # "policy" only fills points where the stored profile is not positive (an edge
@@ -122,7 +146,7 @@ def scenarios(profile_ti_dir: Optional[Path], ratios: Iterable[float]) -> list[d
         ratio = float(ratio)
         if not np.isfinite(ratio) or ratio <= 0.0:
             raise ValueError(f"a T_i/T_e scenario must be positive; got {ratio!r}")
-        out.append({"name": f"ratio_{ratio:g}", "profile_ti_dir": None, "ti_te_ratio": ratio})
+        out.append({"name": _ratio_label(ratio), "profile_ti_dir": None, "ti_te_ratio": ratio})
     names = [s["name"] for s in out]
     if len(set(names)) != len(names):
         raise ValueError(f"duplicate T_i scenarios: {names}")
@@ -447,8 +471,17 @@ def _write_csv(path: Path, rows: list[dict[str, Any]]) -> None:
         writer = csv.DictWriter(handle, fieldnames=columns)
         writer.writeheader()
         for row in rows:
-            writer.writerow({k: (f"{v:.6g}" if isinstance(v, float) else v) for k, v in row.items()
-                             if not k.startswith("_")})
+            writer.writerow({k: _csv_cell(k, v) for k, v in row.items() if not k.startswith("_")})
+
+
+def _csv_cell(key: str, value: Any) -> Any:
+    if not isinstance(value, float):
+        return value
+    text = f"{value:.6g}"
+    # The T_i/T_e ratio labels distinct states: keep the .6g spelling only when it round-trips.
+    if key == "ti_te_ratio" and math.isfinite(value) and float(text) != float(value):
+        return repr(float(value))
+    return text
 
 
 # --------------------------------------------------------------------------- driver

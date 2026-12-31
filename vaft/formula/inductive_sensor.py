@@ -17,6 +17,10 @@ frequency, and only its phase needs one.  Machine-specific inversions
 (VEST's leaky Rogowski integrator) belong to the processing layer, not
 here.
 
+Only the Laplace variable ``s`` accepts complex values.  All other inputs
+must be real.  Complex scalars and array elements raise ``TypeError``
+even when their imaginary part is zero.
+
 Notation
 --------
 s        : Laplace variable, $e^{st}$ time dependence            [1/s]
@@ -51,6 +55,25 @@ __all__ = [
 ]
 
 
+def _require_real(value):
+    """Check before casting, since NumPy can discard the imaginary part."""
+    array = np.asarray(value)
+    if np.iscomplexobj(array) or (
+        array.dtype.kind == "O" and any(np.iscomplexobj(item) for item in array.flat)
+    ):
+        raise TypeError("Expected real input. Only the Laplace variable s may be complex.")
+
+
+def _real_array(value):
+    _require_real(value)
+    return np.asarray(value, dtype=float)
+
+
+def _real_scalar(value):
+    _require_real(value)
+    return float(value)
+
+
 def coil_flux_linkage(b_normal, area, turns=1.0):
     r"""Flux linked by a pick-up coil in a uniform normal field.
 
@@ -82,7 +105,7 @@ def coil_flux_linkage(b_normal, area, turns=1.0):
     .. [1] I. H. Hutchinson, *Principles of Plasma Diagnostics*, 2nd ed.,
        Cambridge University Press (2002), ch. 2.
     """
-    return np.asarray(turns, dtype=float) * np.asarray(area, dtype=float) * np.asarray(b_normal, dtype=float)
+    return _real_array(turns) * _real_array(area) * _real_array(b_normal)
 
 
 def faraday_emf(flux_rate, turns=1.0):
@@ -114,7 +137,7 @@ def faraday_emf(flux_rate, turns=1.0):
     .. [1] I. H. Hutchinson, *Principles of Plasma Diagnostics*, 2nd ed.,
        Cambridge University Press (2002), ch. 2.
     """
-    return -np.asarray(turns, dtype=float) * np.asarray(flux_rate, dtype=float)
+    return -_real_array(turns) * _real_array(flux_rate)
 
 
 def coil_rlc_transfer(s, resistance, inductance, capacitance, load_resistance=np.inf):
@@ -172,8 +195,8 @@ def coil_rlc_transfer(s, resistance, inductance, capacitance, load_resistance=np
        tokamak", Rev. Sci. Instrum. 77, 023502 (2006).
     """
     s = np.asarray(s, dtype=complex)
-    r, ell, c = float(resistance), float(inductance), float(capacitance)
-    r_load = float(load_resistance)
+    r, ell, c = _real_scalar(resistance), _real_scalar(inductance), _real_scalar(capacitance)
+    r_load = _real_scalar(load_resistance)
     if np.isinf(r_load):
         return 1.0 / (1.0 + s * r * c + s * s * ell * c)
     return r_load / ((r + s * ell) * (1.0 + s * r_load * c) + r_load)
@@ -221,8 +244,8 @@ def coil_rlc_resonance(resistance, inductance, capacitance, load_resistance=np.i
     .. [1] I. H. Hutchinson, *Principles of Plasma Diagnostics*, 2nd ed.,
        Cambridge University Press (2002), ch. 2.
     """
-    r, ell, c = float(resistance), float(inductance), float(capacitance)
-    r_load = float(load_resistance)
+    r, ell, c = _real_scalar(resistance), _real_scalar(inductance), _real_scalar(capacitance)
+    r_load = _real_scalar(load_resistance)
     if not (ell > 0 and c > 0 and r >= 0 and r_load > 0):
         raise ValueError("need L > 0, C > 0, R >= 0 and R_L > 0")
     if np.isinf(r_load):
@@ -325,7 +348,7 @@ def coil_rlc_step_response(time, resistance, inductance, capacitance, load_resis
     """
     f0, zeta, gain = coil_rlc_resonance(resistance, inductance, capacitance, load_resistance)
     w0 = 2.0 * np.pi * f0
-    t = np.asarray(time, dtype=float)
+    t = _real_array(time)
     tp = np.maximum(t, 0.0)
     if np.isclose(zeta, 1.0, rtol=0.0, atol=1e-12):
         y = 1.0 - (1.0 + w0 * tp) * np.exp(-w0 * tp)
@@ -334,7 +357,9 @@ def coil_rlc_step_response(time, resistance, inductance, capacitance, load_resis
         y = 1.0 - np.exp(-zeta * w0 * tp) * (np.cos(wd * tp) + zeta * w0 / wd * np.sin(wd * tp))
     else:
         root = np.sqrt(zeta**2 - 1.0)
-        p1, p2 = -w0 * (zeta - root), -w0 * (zeta + root)
+        # zeta - root cancels catastrophically for zeta >> 1; since
+        # (zeta - root)(zeta + root) = 1, take the slow pole as -w0/(zeta + root).
+        p1, p2 = -w0 / (zeta + root), -w0 * (zeta + root)
         y = 1.0 - (p2 * np.exp(p1 * tp) - p1 * np.exp(p2 * tp)) / (p2 - p1)
     return np.where(t < 0.0, 0.0, gain * y)
 
@@ -382,8 +407,9 @@ def integrator_transfer(s, tau_int, tau_leak=np.inf):
        Cambridge University Press (2002), ch. 2.
     """
     s = np.asarray(s, dtype=complex)
-    leak = 0.0 if np.isinf(float(tau_leak)) else 1.0 / float(tau_leak)
-    denominator = float(tau_int) * (s + leak)
+    tau_leak = _real_scalar(tau_leak)
+    leak = 0.0 if np.isinf(tau_leak) else 1.0 / tau_leak
+    denominator = _real_scalar(tau_int) * (s + leak)
     with np.errstate(divide="ignore", invalid="ignore"):
         out = np.where(denominator == 0, complex(np.inf, 0.0), 1.0 / np.where(denominator == 0, 1.0, denominator))
     return out if out.ndim else complex(out)
@@ -428,11 +454,11 @@ def integrator_offset_drift(time, offset_voltage, tau_int, tau_leak=np.inf):
     .. [2] E. J. Strait, "Magnetic diagnostic system of the DIII-D
        tokamak", Rev. Sci. Instrum. 77, 023502 (2006).
     """
-    t = np.clip(np.asarray(time, dtype=float), 0.0, None)
-    v, tau = float(offset_voltage), float(tau_int)
-    if np.isinf(float(tau_leak)):
+    t = np.clip(_real_array(time), 0.0, None)
+    v, tau = _real_scalar(offset_voltage), _real_scalar(tau_int)
+    leak = _real_scalar(tau_leak)
+    if np.isinf(leak):
         return v * t / tau
-    leak = float(tau_leak)
     return v * (leak / tau) * -np.expm1(-t / leak)
 
 
@@ -468,7 +494,7 @@ def trapezoid_integrator_gain_ratio(frequency, sample_rate):
     .. [1] A. V. Oppenheim and R. W. Schafer, *Discrete-Time Signal
        Processing*, 3rd ed., Pearson (2010), bilinear transformation.
     """
-    x = np.pi * np.asarray(frequency, dtype=float) / float(sample_rate)
+    x = np.pi * _real_array(frequency) / _real_scalar(sample_rate)
     if np.any(np.abs(x) >= np.pi / 2):
         raise ValueError("frequency must lie below the Nyquist frequency sample_rate / 2")
     with np.errstate(invalid="ignore", divide="ignore"):
@@ -513,7 +539,7 @@ def helmholtz_axial_field(current, turns, radius, z=0.0):
     .. [1] J. D. Jackson, *Classical Electrodynamics*, 3rd ed., Wiley
        (1999), sec. 5.5 (field on the axis of a circular loop).
     """
-    a = float(radius)
-    zz = np.asarray(z, dtype=float)
-    pref = 0.5 * MU0 * float(turns) * np.asarray(current, dtype=float) * a * a
+    a = _real_scalar(radius)
+    zz = _real_array(z)
+    pref = 0.5 * MU0 * _real_scalar(turns) * _real_array(current) * a * a
     return pref * ((a * a + (zz - 0.5 * a) ** 2) ** -1.5 + (a * a + (zz + 0.5 * a) ** 2) ** -1.5)

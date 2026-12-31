@@ -247,9 +247,54 @@ def test_overrides_are_applied_last_and_recorded(vest_48224, tmp_path):
     assert inputs.provenance["namelist_overrides"] == {"numercl": {"prmt6": 5.0e-4}}
 
 
+@pytest.mark.parametrize(
+    "group, name",
+    [("tokamak", "ionetwo"), ("tokamak", "IONETWO"), ("TOKAMAK", "ionetwo"), (" ToKaMaK ", " IoNeTwO ")],
+)
+def test_ray_only_rejects_conflicting_ionetwo(group, name):
+    with pytest.raises(ValueError, match=r"ray_only requires tokamak\.ionetwo = 0"):
+        _config(ray_only=True, namelist_overrides={group: {name: 1}})
+
+
+def test_ray_only_rechecks_mutated_overrides(vest_48224, tmp_path):
+    entries = {"ionetwo": 0}
+    config = _config(ray_only=True, namelist_overrides={"TOKAMAK": entries})
+    entries[" IONETWO "] = 1
+    with pytest.raises(ValueError, match=r"ray_only requires tokamak\.ionetwo = 0"):
+        prepare_genray_inputs(_with_launcher(vest_48224), config, tmp_path)
+    assert not (tmp_path / "genray.dat").exists()
+
+
+def test_ray_only_merges_zero_aliases_and_keeps_other_overrides(vest_48224, tmp_path):
+    overrides = {
+        "tokamak": {"ionetwo": 0, "nloop": 12},
+        " TOKAMAK ": {" IONETWO ": 0, "ieffic": 2},
+        "numercl": {"maxsteps_rk": 200},
+    }
+    config = _config(ray_only=True, namelist_overrides=overrides)
+    inputs = prepare_genray_inputs(_with_launcher(vest_48224), config, tmp_path)
+    text = inputs.genray_in.read_text()
+    assert text.lower().count("tokamak") == text.lower().count("ionetwo") == 1
+    assert _namelist_value(text, "tokamak", "ionetwo") == "0"
+    assert _namelist_value(text, "tokamak", "nloop") == "12"
+    assert _namelist_value(text, "tokamak", "ieffic") == "2"
+    assert _namelist_value(text, "numercl", "maxsteps_rk") == "200"
+    assert inputs.provenance["namelist_overrides"] == overrides
+
+
+def test_full_mode_preserves_ionetwo_overrides(vest_48224, tmp_path):
+    config = _config(ray_only=False, namelist_overrides={"tokamak": {"ionetwo": 0}})
+    inputs = prepare_genray_inputs(_with_launcher(vest_48224), config, tmp_path)
+    assert _namelist_value(inputs.genray_in.read_text(), "tokamak", "ionetwo") == "0"
+
+
 # --------------------------------------------------------------------------- #
 # outputs
 # --------------------------------------------------------------------------- #
+
+
+_RAY_FIELDS = ("wr", "wz", "wphi", "delpwr", "wn_r", "wn_z", "wn_phi", "wnpar", "wnper")
+_FILL = netCDF4.default_fillvals["f8"]
 
 
 def _write_genray_nc(path: Path, *, frequency=2.45e9, rays=None, status=None, totals=True, refl_loss=None):
@@ -272,7 +317,7 @@ def _write_genray_nc(path: Path, *, frequency=2.45e9, rays=None, status=None, to
         data.createVariable("freqcy", "f8")[...] = frequency
         data.createVariable("ioxm", "i4")[...] = -1
         data.createVariable("nrayelt", "i4", ("nrays",))[:] = [len(r["wr"]) for r in rays]
-        for name in ("wr", "wz", "wphi", "delpwr", "wn_r", "wn_z", "wn_phi", "wnpar", "wnper"):
+        for name in _RAY_FIELDS:
             values = np.zeros((len(rays), neltmax))
             for i, ray in enumerate(rays):
                 values[i, : len(ray[name])] = ray[name]
@@ -299,6 +344,168 @@ def test_netcdf_is_read_in_si(tmp_path):
     np.testing.assert_allclose(ray["length"], [0.0, 0.1, 0.2])  # arc length, m
     assert parsed["power_absorbed_w"] == pytest.approx(1500.0)
     assert parsed["version"] == "genray_test"
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize("count", [pytest.param(_FILL, id="masked"), np.nan, np.inf, 2.5, -1, 4])
+def test_invalid_ray_count_is_rejected(tmp_path, ray_only, count):
+    path = _write_genray_nc(tmp_path / "genray.nc")
+    with netCDF4.Dataset(path, "a") as data:
+        data.renameVariable("nrayelt", "original_counts")
+        data.createVariable("nrayelt", "f8", ("nrays",))[:] = [count]
+
+    with pytest.raises(ValueError, match="nrayelt"):
+        read_genray_netcdf(path, ray_only=ray_only)
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize("dims", [
+    ("neltmax",), ("nrays", "neltmax", "nfreq"), ("neltmax", "nrays"),
+    ("nfreq", "neltmax"), ("nrays", "short"),
+])
+def test_invalid_ray_array_axes_or_capacity_are_rejected(tmp_path, ray_only, dims):
+    path = _write_genray_nc(tmp_path / "genray.nc")
+    with netCDF4.Dataset(path, "a") as data:
+        data.createDimension("short", 2)
+        data.renameVariable("wnper", "original_wnper")
+        data.createVariable("wnper", "f8", dims)[:] = 1.0
+
+    with pytest.raises(ValueError, match="wnper"):
+        read_genray_netcdf(path, ray_only=ray_only)
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize("name, value", [
+    ("wr", _FILL), ("wz", np.nan), ("wphi", np.inf), ("delpwr", np.nan),
+    ("wn_r", -np.inf), ("wn_z", _FILL), ("wn_phi", np.nan), ("wnpar", _FILL), ("wnper", np.inf),
+])
+def test_invalid_active_ray_samples_are_rejected(tmp_path, ray_only, name, value):
+    path = _write_genray_nc(tmp_path / "genray.nc")
+    with netCDF4.Dataset(path, "a") as data:
+        data[name][0, 2] = value
+
+    with pytest.raises(ValueError, match=name):
+        read_genray_netcdf(path, ray_only=ray_only)
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+def test_ray_padding_and_untraced_rows_can_be_unwritten(tmp_path, ray_only):
+    ray = {name: [1.0, 2.0, 3.0] for name in _RAY_FIELDS}
+    path = _write_genray_nc(tmp_path / "genray.nc", rays=[ray] * 4, status=[3, 3, -1, 3])
+    with netCDF4.Dataset(path, "a") as data:
+        data["nrayelt"][:] = [2, 3, 3, 0]
+        for name in _RAY_FIELDS:
+            data[name][0, 2] = _FILL
+            data[name][2:, :] = _FILL
+        data["delpwr"][0, 2] = np.nan
+        assert np.ma.is_masked(data["wr"][0, 2])
+
+    parsed = read_genray_netcdf(path, ray_only=ray_only)
+    assert parsed["complete"]
+    assert parsed["traced"] == [True, True, False, False]
+    np.testing.assert_allclose(parsed["rays"][0]["r"], [0.01, 0.02])
+    np.testing.assert_allclose(parsed["rays"][0]["power"], [1e-7, 2e-7])
+    np.testing.assert_array_equal(parsed["rays"][1]["n_perpendicular"], [1, 2, 3])
+    assert parsed["rays"][3]["r"].size == 0
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize("name", ["freqcy", "power_inj_total", "power_total", "powtot_e", "w_tot_pow_absorb_at_refl_nc"])
+@pytest.mark.parametrize("value", [pytest.param(_FILL, id="masked"), np.nan, np.inf])
+def test_invalid_frequency_or_present_power_is_rejected(tmp_path, ray_only, name, value):
+    path = _write_genray_nc(tmp_path / "genray.nc")
+    with netCDF4.Dataset(path, "a") as data:
+        if name not in data.variables:
+            data.createVariable(name, "f8")
+        data[name][...] = value
+
+    with pytest.raises(ValueError, match=name):
+        read_genray_netcdf(path, ray_only=ray_only)
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+def test_zero_power_totals_are_present(tmp_path, ray_only):
+    path = _write_genray_nc(tmp_path / "genray.nc")
+    with netCDF4.Dataset(path, "a") as data:
+        data.createVariable("w_tot_pow_absorb_at_refl_nc", "f8")[...] = 0.0
+        for name in ("power_inj_total", "power_total", "powtot_e"):
+            data[name][...] = 0.0
+
+    parsed = read_genray_netcdf(path, ray_only=ray_only)
+    assert parsed["complete"] and not parsed["missing_totals"]
+    for key in ("power_injected_w", "power_absorbed_w", "power_absorbed_electrons_w", "power_absorbed_at_reflections_w"):
+        assert parsed[key] == 0.0
+
+
+def _replace_scalar(path, name, dtype, values, dims=()):
+    with netCDF4.Dataset(path, "a") as data:
+        if name in data.variables:
+            data.renameVariable(name, f"original_{name}")
+        if "two" not in data.dimensions:
+            data.createDimension("one", 1)
+            data.createDimension("two", 2)
+        data.createVariable(name, dtype, dims)[...] = values
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize("name, dtype, values, dims", [
+    ("ioxm", "i4", netCDF4.default_fillvals["i4"], ()),
+    ("ioxm", "f8", _FILL, ()),
+    ("ioxm", "f8", np.nan, ()),
+    ("ioxm", "f8", np.inf, ()),
+    ("ioxm", "f8", 1.9, ()),
+    ("ioxm", "f8", -0.5, ()),
+    ("ioxm", "i4", [1, -1], ("two",)),
+    ("ioxm", "S1", b"O", ()),
+    ("refl_loss", "f8", _FILL, ()),
+    ("refl_loss", "f8", np.nan, ()),
+    ("refl_loss", "f8", np.inf, ()),
+    ("refl_loss", "f8", -0.1, ()),
+    ("refl_loss", "f8", 1.5, ()),
+    ("refl_loss", "f8", [0.0, 0.0], ("two",)),
+    ("refl_loss", "S1", b"0", ()),
+])
+def test_malformed_ioxm_or_refl_loss_is_rejected(tmp_path, ray_only, name, dtype, values, dims):
+    path = _write_genray_nc(tmp_path / "genray.nc", refl_loss=0.0)
+    _replace_scalar(path, name, dtype, values, dims)
+
+    with pytest.raises(ValueError, match=name):
+        read_genray_netcdf(path, ray_only=ray_only)
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize("dtype, values, dims, expected", [
+    ("i4", -1, (), -1),
+    ("i4", 7, (), 7),  # unfamiliar codes are kept as written
+    ("i8", 2**53 + 1, (), 2**53 + 1),
+    ("i8", -(2**62) - 1, ("one",), -(2**62) - 1),
+    ("f8", 1.0, ("one",), 1),
+])
+def test_valid_ioxm_is_read_exactly(tmp_path, ray_only, dtype, values, dims, expected):
+    path = _write_genray_nc(tmp_path / "genray.nc")
+    _replace_scalar(path, "ioxm", dtype, values, dims)
+
+    ioxm = read_genray_netcdf(path, ray_only=ray_only)["ioxm"]
+    assert type(ioxm) is int and ioxm == expected
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize("values, dims", [(0.0, ()), (1.0, ()), (0.25, ("one",))])
+def test_valid_refl_loss_is_read(tmp_path, ray_only, values, dims):
+    path = _write_genray_nc(tmp_path / "genray.nc")
+    _replace_scalar(path, "refl_loss", "f8", values, dims)
+
+    assert read_genray_netcdf(path, ray_only=ray_only)["refl_loss"] == values
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+def test_absent_ioxm_and_refl_loss_are_none(tmp_path, ray_only):
+    path = _write_genray_nc(tmp_path / "genray.nc")
+    with netCDF4.Dataset(path, "a") as data:
+        data.renameVariable("ioxm", "original_ioxm")
+
+    parsed = read_genray_netcdf(path, ray_only=ray_only)
+    assert parsed["ioxm"] is None and parsed["refl_loss"] is None
 
 
 def test_rays_map_into_waves_without_invented_quantities(tmp_path):
@@ -532,6 +739,65 @@ def test_explicit_ray_only_output_preserves_absent_totals(tmp_path):
 def test_ray_only_output_still_requires_ray_stop_status(tmp_path):
     path = _write_genray_nc(tmp_path / "genray.nc", totals=False)
     assert not read_genray_netcdf(path, ray_only=True)["complete"]
+
+
+@pytest.fixture
+def two_rays_without_status(tmp_path):
+    fields = ("wr", "wz", "wphi", "delpwr", "wn_r", "wn_z", "wn_phi", "wnpar", "wnper")
+    ray = {name: [1.0, 2.0] for name in fields}
+    path = _write_genray_nc(tmp_path / "genray.nc", rays=[ray, ray])
+    with netCDF4.Dataset(path, "a") as data:
+        data.renameVariable("iray_status_nc", "unused_status")
+    return path
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+def test_missing_ray_stop_status_is_incomplete(two_rays_without_status, ray_only):
+    parsed = read_genray_netcdf(two_rays_without_status, ray_only=ray_only)
+    assert not parsed["complete"]
+    assert parsed["stop_status"] is None
+    assert parsed["missing_totals"] == ["iray_status_nc"]
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize(
+    "codes",
+    [
+        pytest.param(np.array([]), id="empty"),
+        pytest.param(np.array([3]), id="short"),
+        pytest.param(np.array([3, 4, 5]), id="extra"),
+        pytest.param(np.ma.array([3, 4], dtype="i4", mask=[False, True]), id="fill"),
+        pytest.param(np.array([3, 3.5]), id="fractional"),
+        pytest.param(np.array([3, np.nan]), id="nan"),
+        pytest.param(np.array([3, np.inf]), id="infinite"),
+        pytest.param(np.array([b"3", b"4"]), id="text"),
+    ],
+)
+def test_invalid_ray_stop_status_is_rejected(two_rays_without_status, ray_only, codes):
+    path = two_rays_without_status
+    with netCDF4.Dataset(path, "a") as data:
+        data.createDimension("nstatus", codes.size)
+        status = data.createVariable("iray_status_nc", codes.dtype, ("nstatus",))
+        if codes.size:
+            status[:] = codes
+
+    with pytest.raises(ValueError, match="iray_status_nc"):
+        read_genray_netcdf(path, ray_only=ray_only)
+
+
+@pytest.mark.parametrize("ray_only", [False, True])
+@pytest.mark.parametrize("dims", [("nrays",), ("nfreq", "nrays"), ("nrays", "nfreq")])
+def test_ray_stop_status_preserves_unknown_codes_and_entry(two_rays_without_status, ray_only, dims):
+    path = two_rays_without_status
+    with netCDF4.Dataset(path, "a") as data:
+        status = data.createVariable("iray_status_nc", "f8", dims)
+        status[:] = np.array([-1.0, 99.0]).reshape(status.shape)
+
+    parsed = read_genray_netcdf(path, ray_only=ray_only)
+    assert parsed["complete"]
+    assert parsed["traced"] == [False, True]
+    assert parsed["stop_status"] == [-1, 99]
+    assert parsed["stop_reasons"][1] == "code 99"
 
 
 def test_standard_waves_plots_use_mapped_ods(tmp_path):

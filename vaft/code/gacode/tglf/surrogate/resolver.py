@@ -203,6 +203,47 @@ def _digest(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+#: macOS writes an AppleDouble sidecar ``._<name>`` beside every file it copies to a
+#: volume without extended attributes (exFAT, FAT, SMB). Its header is the magic
+#: number 0x00051607 followed by version 0x00020000, both big-endian.
+_APPLEDOUBLE_PREFIX = "._"
+_APPLEDOUBLE_HEADER = bytes((0x00, 0x05, 0x16, 0x07, 0x00, 0x02, 0x00, 0x00))
+
+
+def _is_appledouble_sidecar(path: Path) -> bool:
+    """Whether *path* is a macOS AppleDouble sidecar rather than a file of its own.
+
+    The name is checked first so nothing else is ever opened, and only the eight
+    header bytes are read. A ``._`` file whose header cannot be read is not assumed
+    to be metadata: the error is raised, so it is never silently dropped.
+    """
+    if not path.name.startswith(_APPLEDOUBLE_PREFIX):
+        return False
+    try:
+        with path.open("rb") as handle:
+            header = handle.read(len(_APPLEDOUBLE_HEADER))
+    except OSError as exc:
+        raise ModelResolutionError(
+            f"{path} could not be read to tell whether it is a macOS AppleDouble "
+            f"sidecar or an ensemble member ({exc}); refusing to guess."
+        ) from exc
+    return header == _APPLEDOUBLE_HEADER
+
+
+def _onnx_members(directory: Path) -> list[Path]:
+    """The ``*.onnx`` ensemble members of *directory*, sorted.
+
+    A copy through exFAT leaves a ``._<member>.onnx`` AppleDouble sidecar beside each
+    graph; it is not a graph, and hashing or loading it would misdescribe the model.
+    Only files with the AppleDouble header are skipped -- any other file, hidden or
+    corrupt, stays a member so that it fails loudly where it is used.
+    """
+    return [
+        path for path in sorted(directory.glob("*.onnx"))
+        if not _is_appledouble_sidecar(path)
+    ]
+
+
 def _artifact_digests(directory: Path) -> dict[str, str]:
     """SHA-256 of everything that defines the model's behaviour.
 
@@ -212,7 +253,7 @@ def _artifact_digests(directory: Path) -> dict[str, str]:
     ``models/SEMVER`` calls a patch bump "training data / space ... updated", which is
     exactly a change to these files and to nothing else.
     """
-    members = {path.name: _digest(path) for path in sorted(directory.glob("*.onnx"))}
+    members = {path.name: _digest(path) for path in _onnx_members(directory)}
     members.update(
         {name: _digest(directory / name) for name in METADATA_FILES}
     )
@@ -334,7 +375,7 @@ def _disambiguate(
 
 
 def _identify(directory: Path, resolved_by: str, *, env: Optional[Mapping[str, str]]) -> ModelIdentity:
-    members = sorted(path for path in directory.glob("*.onnx"))
+    members = _onnx_members(directory)
     if not members:
         raise ModelResolutionError(
             f"{directory} carries the normalisation files but no *.onnx ensemble "

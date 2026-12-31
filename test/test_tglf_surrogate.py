@@ -269,6 +269,85 @@ def test_available_models_answers_what_a_name_would_resolve_to(tmp_path):
     assert found["only-in-b"] == tmp_path / "b" / "models" / "only-in-b"
 
 
+#: The header macOS writes at the start of every AppleDouble ``._`` sidecar.
+APPLEDOUBLE = bytes((0x00, 0x05, 0x16, 0x07, 0x00, 0x02, 0x00, 0x00))
+
+
+def add_appledouble_sidecars(directory: Path) -> None:
+    """What a macOS copy to exFAT leaves beside every file it writes."""
+    for path in sorted(directory.iterdir()):
+        (directory / f"._{path.name}").write_bytes(APPLEDOUBLE + b"\x00" * 74 + b"Mac OS X")
+
+
+def test_appledouble_sidecars_are_neither_members_nor_digested(tmp_path):
+    clean = resolve_model(write_model(tmp_path / "clean" / "family", members=("m1.onnx", "m2.onnx")))
+    copied = write_model(tmp_path / "exfat" / "family", members=("m1.onnx", "m2.onnx"))
+    add_appledouble_sidecars(copied)
+    identity = resolve_model(copied)
+    assert identity.members == ("m1.onnx", "m2.onnx")
+    assert identity.sha256 == clean.sha256
+
+
+def test_a_family_holding_only_appledouble_sidecars_has_no_member(tmp_path):
+    directory = write_model(tmp_path / "family", members=())
+    (directory / "._m1.onnx").write_bytes(APPLEDOUBLE)
+    with pytest.raises(ModelResolutionError, match="bson"):
+        resolve_model(directory)
+
+
+@pytest.mark.parametrize(
+    "name, payload",
+    [
+        ("._m.onnx", b"not a real graph"),             # genuine ._ name, no header
+        ("._m.onnx", APPLEDOUBLE[:4] + b"\x00\x01\x00\x00"),  # wrong version
+        ("._m.onnx", APPLEDOUBLE[:7]),                 # truncated header
+        ("._m.onnx", b""),
+        (".m.onnx", APPLEDOUBLE),                      # hidden, but not a ._ sidecar
+        ("m._onnx.onnx", APPLEDOUBLE),                 # header without the prefix
+    ],
+)
+def test_only_a_confirmed_appledouble_header_is_skipped(tmp_path, name, payload):
+    directory = write_model(tmp_path / "family", members=("a.onnx",))
+    (directory / name).write_bytes(payload)
+    identity = resolve_model(directory)
+    assert identity.members == tuple(sorted(("a.onnx", name)))
+    assert name in identity.sha256
+
+
+def test_an_unreadable_dot_underscore_member_fails_closed(tmp_path):
+    directory = write_model(tmp_path / "family", members=("a.onnx",))
+    (directory / "._a.onnx").mkdir()  # opening it for reading raises OSError
+    with pytest.raises(ModelResolutionError, match="AppleDouble"):
+        resolve_model(directory)
+
+
+def test_a_copy_with_appledouble_sidecars_is_the_same_model_in_another_root(tmp_path):
+    for root in ("a", "b"):
+        write_model(tmp_path / root / "models" / "family", payload=b"same bytes")
+    add_appledouble_sidecars(tmp_path / "b" / "models" / "family")
+    for model_root, home in (("a", "b"), ("b", "a")):
+        identity = resolve_model(
+            "family",
+            model_dir=tmp_path / model_root / "models",
+            env=isolated(tmp_path, TURBULENTTRANSPORTHOME=str(tmp_path / home)),
+        )
+        assert identity.members == ("a.onnx", "b.onnx")
+        assert identity.directory == str(tmp_path / model_root / "models" / "family")
+        assert identity.alternatives == (str(tmp_path / home / "models" / "family"),)
+
+
+def test_a_differing_copy_is_still_refused_beside_appledouble_sidecars(tmp_path):
+    write_model(tmp_path / "a" / "models" / "family", payload=b"version one")
+    write_model(tmp_path / "b" / "models" / "family", payload=b"version two")
+    add_appledouble_sidecars(tmp_path / "b" / "models" / "family")
+    with pytest.raises(ModelResolutionError, match="not the same bytes"):
+        resolve_model(
+            "family",
+            model_dir=tmp_path / "a" / "models",
+            env=isolated(tmp_path, TURBULENTTRANSPORTHOME=str(tmp_path / "b")),
+        )
+
+
 @pytest.mark.parametrize("environment", [{}, {"TURBULENTTRANSPORTHOME": "/nonexistent"}])
 def test_a_passed_environment_isolates_the_julia_depot_too(environment):
     """``env=`` that the depot search reached past would be a half-truth.

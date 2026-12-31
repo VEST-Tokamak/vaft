@@ -285,6 +285,12 @@ def _contour_quadrature(r: Any, z: Any, psi: Any, dpsi_dn: Any, psi_per_radian: 
     if not isinstance(psi_per_radian, bool):
         raise TypeError("psi_per_radian must be True (Wb/rad) or False (Wb)")
     scale = 1.0 if psi_per_radian else 1.0/(2.0*np.pi)
+    # Fixed gauge: oint (dn f)/R dl vanishes in the continuum for homogeneous weights f, but
+    # discrete quadrature can leak a psi offset through nonconstant weights (a constant weight,
+    # i.e. total current, is unaffected). Mean centring keeps superposition and picks no special
+    # node; subtracting p[0] first gives fresh storage and centres constant psi exactly.
+    p = p - p[0]
+    p -= np.mean(p)
     n_r, n_z = _outward_normals(rr, zz)
     seg = np.hypot(np.roll(rr, -1) - rr, np.roll(zz, -1) - zz)
     dl = 0.5*(seg + np.roll(seg, 1))                  # periodic trapezoid weights

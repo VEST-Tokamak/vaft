@@ -14,6 +14,7 @@ setting; the launched power and Zeff are taken from the ODS or must be passed.
 from __future__ import annotations
 
 import math
+import numbers
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Any, Mapping, Optional
@@ -30,6 +31,68 @@ GENRAY_HOME_EXECUTABLE = Path("bin/xgenray")
 
 #: ``ioxm`` for each accepted mode: GENRAY's +1 is O, -1 is X.
 _IOXM = {"O": 1, "X": -1}
+
+#: ``case_provenance`` key of a fixed VEST EC scenario, whose launch it owns.
+_SCENARIO_KEY = "vest_ec_scenario"
+#: Namelist groups a scenario sets from its evidence and selected mode.
+_SCENARIO_GROUPS = frozenset({"eccone", "wave"})
+
+
+def _reject_scenario_overrides(overrides: Mapping[Any, Any]) -> None:
+    """Refuse ``eccone``/``wave`` overrides, ignoring case and padding."""
+    if any(str(group).strip().lower() in _SCENARIO_GROUPS for group in overrides):
+        raise ValueError("VEST EC scenarios set eccone and wave from the evidence and selected mode")
+
+
+_PREPARE_AGAIN = "prepare the VEST EC scenario again with prepare_vest_ec_scenario"
+
+
+def _positive_power(value: Any) -> float | None:
+    """``value`` as a finite positive float [W], or ``None``; bools are refused."""
+    if isinstance(value, bool) or not isinstance(value, numbers.Real):
+        return None
+    try:
+        value = float(value)
+    except OverflowError:  # e.g. an int beyond the float range
+        return None
+    return value if math.isfinite(value) and value > 0.0 else None
+
+
+def _record_fields(record: Any) -> Mapping[Any, Any] | None:
+    """The scenario record's ``fields`` mapping, or ``None`` when malformed."""
+    fields = record.get("fields") if isinstance(record, Mapping) else None
+    return fields if isinstance(fields, Mapping) else None
+
+
+def _check_scenario_launch(record: Any, mode: Any, power_w: Any) -> None:
+    """Require the recorded scenario mode and power to match the configuration.
+
+    The evidence is read only; it is never rewritten or inferred.
+    """
+    fields = _record_fields(record)
+    if fields is None:
+        raise ValueError(f"VEST EC scenario record has no fields for mode and power_w; {_PREPARE_AGAIN}")
+
+    entry = fields.get("mode")
+    selected = entry.get("selected") if isinstance(entry, Mapping) else None
+    if not isinstance(selected, str) or selected not in _IOXM:
+        raise ValueError(f"VEST EC scenario record has no valid selected mode; {_PREPARE_AGAIN}")
+    if selected != mode:
+        raise ValueError(
+            f"mode {mode!r} contradicts the VEST EC scenario selected mode {selected!r}; {_PREPARE_AGAIN}"
+        )
+
+    entry = fields.get("power_w")
+    recorded = _positive_power(entry.get("value")) if isinstance(entry, Mapping) else None
+    if recorded is None:
+        raise ValueError(f"VEST EC scenario record has no finite positive power_w value [W]; {_PREPARE_AGAIN}")
+    configured = _positive_power(power_w)
+    if configured is None:
+        raise ValueError(f"VEST EC scenarios require an explicit finite positive power_w [W]; {_PREPARE_AGAIN}")
+    if configured != recorded:
+        raise ValueError(
+            f"power_w {configured!r} W contradicts the VEST EC scenario power_w {recorded!r} W; {_PREPARE_AGAIN}"
+        )
 
 
 @dataclass(frozen=True)
@@ -104,8 +167,7 @@ class GENRAYConfig:
     ray_only: bool = False
 
     def __post_init__(self) -> None:
-        if self.ray_only and self.namelist_overrides.get("tokamak", {}).get("ionetwo", 0) != 0:
-            raise ValueError("ray_only requires tokamak.ionetwo = 0")
+        self._checked_namelist_overrides()
         if self.mode not in _IOXM:
             raise ValueError(f"mode must be 'O' or 'X', got {self.mode!r}")
         for name in ("time", "time_tolerance"):
@@ -130,6 +192,35 @@ class GENRAYConfig:
             and float(self.minimum_temperature_ev) > 0.0
         ):
             raise ValueError("minimum_temperature_ev must be a finite positive number")
+
+    def _checked_namelist_overrides(self) -> Mapping[str, Mapping[str, Any]]:
+        """Merge ray-only tokamak aliases, leaving the built-in ionetwo=0 intact.
+
+        A scenario case (``case_provenance["vest_ec_scenario"]``) refuses
+        ``eccone``/``wave`` overrides and a ``mode`` or ``power_w`` that
+        contradicts its recorded fields on every call, so later mutations of
+        the override mapping or the record are caught too.
+        """
+        if _SCENARIO_KEY in self.case_provenance:
+            _reject_scenario_overrides(self.namelist_overrides)
+            _check_scenario_launch(self.case_provenance[_SCENARIO_KEY], self.mode, self.power_w)
+        if not self.ray_only:
+            return self.namelist_overrides
+
+        overrides: dict[str, Mapping[str, Any]] = {}
+        tokamak: dict[str, Any] = {}
+        for group, entries in self.namelist_overrides.items():
+            if str(group).strip().lower() != "tokamak":
+                overrides[group] = entries
+                continue
+            for name, value in entries.items():
+                if str(name).strip().lower() == "ionetwo":
+                    if value != 0:
+                        raise ValueError("ray_only requires tokamak.ionetwo = 0")
+                else:
+                    tokamak[name] = value
+        overrides["tokamak"] = tokamak
+        return overrides
 
     @property
     def ioxm(self) -> int:

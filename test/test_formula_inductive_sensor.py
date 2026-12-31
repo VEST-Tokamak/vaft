@@ -22,6 +22,51 @@ from vaft.process.coils_non_axisymmetric import biot_savart_filaments
 R, L, C = 2.0, 50e-6, 2e-9
 
 
+@pytest.mark.filterwarnings("error")
+@pytest.mark.parametrize("kernel, real_args", [
+    (coil_flux_linkage, (1.0, 0.5, 3)),
+    (faraday_emf, (1.0, 3)),
+    (coil_rlc_transfer, (R, L, C, 50.0)),
+    (coil_rlc_resonance, (R, L, C, 50.0)),
+    (coil_rlc_peak, (R, L, C, 50.0)),
+    (coil_rlc_step_response, (0.01, R, L, C, 50.0)),
+    (integrator_transfer, (1e-3, 0.1)),
+    (integrator_offset_drift, (0.01, 1e-3, 1e-3, 0.1)),
+    (trapezoid_integrator_gain_ratio, (1.0, 100.0)),
+    (helmholtz_axial_field, (2.0, 20, 0.1, 0.0)),
+])
+@pytest.mark.parametrize("value", [
+    1 + 2j,
+    np.complex64(1 + 2j),
+    np.complex128(1 + 0j),
+    np.array(1 + 2j),
+    np.array([1.0, 1 + 2j]),
+    np.array(np.complex64(1 + 2j), dtype=object),
+    np.array([1.0, np.complex128(1 + 2j)], dtype=object),
+])
+def test_real_arguments_reject_complex_before_casting(kernel, real_args, value):
+    prefix = (1j,) if kernel in (coil_rlc_transfer, integrator_transfer) else ()
+    for index in range(len(real_args)):
+        args = list(real_args)
+        args[index] = value
+        with pytest.raises(TypeError, match="real"):
+            kernel(*prefix, *args)
+
+
+def test_real_object_arrays_broadcast_with_real_scalars_and_vectors():
+    field = np.array([[1], [np.float32(-2)]], dtype=object)
+    flux = coil_flux_linkage(field, [0.5, 1.0], np.int64(4))
+    np.testing.assert_array_equal(flux, [[2.0, 4.0], [-4.0, -8.0]])
+    np.testing.assert_array_equal(faraday_emf(field, [2, 3]), [[-2.0, -3.0], [4.0, 6.0]])
+
+
+def test_transfer_phase_for_positive_i_omega_t():
+    s = np.complex128(2j)
+    # At omega = 2 the open coil denominator is 1 - 1/2 + i/2.
+    assert coil_rlc_transfer(s, np.float64(1), 0.5, 0.25) == pytest.approx(1 - 1j)
+    assert integrator_transfer(s, np.array(0.5, dtype=object)) == pytest.approx(-1j)
+
+
 def test_faraday_of_a_sinusoidal_field_is_minus_n_a_omega_cos():
     t = np.linspace(0.0, 1e-3, 20001)
     omega, b0, area, turns = 2 * np.pi * 10e3, 1e-3, 1e-4, 30
@@ -176,3 +221,12 @@ def test_coil_rlc_step_response_solves_the_circuit_ode(r, ell, c, r_load):
     slowest = w0 * (zeta - np.sqrt(zeta**2 - 1)) if zeta > 1 else zeta * w0   # the slowest decay rate
     assert coil_rlc_step_response(50.0 / slowest, r, ell, c, r_load) == pytest.approx(dc, rel=1e-12, abs=1e-12)
     assert coil_rlc_step_response(-1.0, r, ell, c, r_load) == 0.0
+
+
+def test_heavily_overdamped_step_response_keeps_its_slow_pole():
+    # R = 2e8, L = C = 1, open load: zeta = 1e8, and the response is the RC
+    # charge 1 - exp(-t/(RC)) up to O(1/R^2) corrections.
+    r = 2e8
+    t = r * np.array([0.0, 0.01, 1.0, 5.0, 40.0])
+    y = coil_rlc_step_response(t, r, 1.0, 1.0)
+    assert np.allclose(y, -np.expm1(-t / r), rtol=0.0, atol=1e-12)

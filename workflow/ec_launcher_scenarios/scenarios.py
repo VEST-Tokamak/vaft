@@ -23,6 +23,7 @@ from typing import Any
 import numpy as np
 
 from vaft.code.genray import GENRAYConfig
+from vaft.code.genray.config import _reject_scenario_overrides
 from vaft.machine_mapping.ec_launchers import ec_launchers_geometry, steering_angles_from_direction
 from vaft.machine_mapping.registry import port_phi
 from vaft.machine_mapping.utils import load_yaml
@@ -151,8 +152,7 @@ def prepare_vest_ec_scenario(
     """
     if config.beam_index != 0 or config.power_w is None or not math.isfinite(config.time):
         raise ValueError("VEST EC scenarios require beam_index=0, explicit power_w and a finite time")
-    if any(group.lower() in {"eccone", "wave"} for group in config.namelist_overrides):
-        raise ValueError("VEST EC scenarios set eccone and wave from the evidence and selected mode")
+    _reject_scenario_overrides(config.namelist_overrides)
 
     record = resolve_ec_scenario(scenario, shot, config.mode, port=port)
     pulse = path_value(ods, "dataset_description.data_entry.pulse")

@@ -62,39 +62,114 @@ def _text(variable: Any) -> str:
     return str(raw)
 
 
+def _read_stop_status(variable: Any, n_rays: int) -> list[int]:
+    """Keep the NetCDF mask until every ray's stop code has been checked."""
+    raw = np.ma.asarray(variable[:])
+    if not raw.size or raw.size != n_rays or raw.squeeze().ndim > 1:
+        raise ValueError(f"iray_status_nc requires one code per ray ({n_rays} rays), got shape {variable.shape}")
+    if np.ma.is_masked(raw):
+        raise ValueError("iray_status_nc contains a masked or missing code")
+    codes = raw.data.reshape(-1)
+    if codes.dtype.kind not in "iuf" or not np.isfinite(codes).all():
+        raise ValueError("iray_status_nc requires finite real codes")
+    if codes.dtype.kind == "f" and not np.equal(codes, np.trunc(codes)).all():
+        raise ValueError("iray_status_nc requires integral codes")
+    return [int(code) for code in codes]
+
+
+def _read_ray_counts(variable: Any) -> list[int]:
+    raw = np.ma.asarray(variable[:])
+    if not raw.size or raw.squeeze().ndim > 1:
+        raise ValueError(f"nrayelt requires one count per ray, got shape {raw.shape}")
+    if np.ma.is_masked(raw):
+        raise ValueError("nrayelt contains a masked or missing count")
+    counts = raw.data.reshape(-1)
+    if counts.dtype.kind not in "iuf" or not np.isfinite(counts).all() or (counts < 0).any():
+        raise ValueError("nrayelt requires finite non-negative counts")
+    if counts.dtype.kind == "f" and not np.equal(counts, np.trunc(counts)).all():
+        raise ValueError("nrayelt requires integral counts")
+    return [int(count) for count in counts]
+
+
+def _read_scalar(variable: Any, *, integral: bool = False) -> Any:
+    raw = np.ma.asarray(variable[:])
+    if raw.size != 1 or raw.dtype.kind not in "iuf" or np.ma.is_masked(raw) or not np.isfinite(raw.item()):
+        raise ValueError(f"{variable.name} requires one finite, unmasked numeric value")
+    value = raw.item()  # Python int for integer dtypes, so i8 codes stay exact
+    if not integral:
+        return float(value)
+    if raw.dtype.kind == "f" and not float(value).is_integer():
+        raise ValueError(f"{variable.name} requires an integral value, got {value}")
+    return int(value)
+
+
+def _read_refl_loss(variable: Any) -> float:
+    """Fractional power lost per reflection (netcdfr3d.f, prep3d.f), so in [0, 1]."""
+    value = _read_scalar(variable)
+    if not 0.0 <= value <= 1.0:
+        raise ValueError(f"refl_loss must be a fraction in [0, 1], got {value}")
+    return value
+
+
 def read_genray_netcdf(path: str | Path, *, ray_only: bool = False) -> dict[str, Any]:
     """Read SI ray arrays and available totals, trimming each ray to its length."""
     import netCDF4
 
     with netCDF4.Dataset(str(path)) as data:
         var = data.variables
-        counts = np.asarray(var["nrayelt"][:], dtype=int).reshape(-1)
-        frequency = float(var["freqcy"][:])
+        count_var = var["nrayelt"]
+        counts = _read_ray_counts(count_var)
+        n_rays = len(counts)
+        max_count = max(counts)
+        status = _read_stop_status(var["iray_status_nc"], n_rays) if "iray_status_nc" in var else None
+        frequency = _read_scalar(var["freqcy"])
         omega_over_c = 2.0 * np.pi * frequency / _SPEED_OF_LIGHT
 
+        def power_total(name: str) -> float | None:
+            return _read_scalar(var[name]) * _ERG_PER_S if name in var else None
+
         def rays(name: str, scale: float = 1.0) -> list[np.ndarray]:
-            values = np.asarray(var[name][:], dtype=float)
-            return [values[i, : counts[i]] * scale for i in range(counts.size)]
+            field = var[name]
+            dims = field.dimensions
+            if (
+                field.ndim != 2 or field.shape[0] != n_rays
+                or dims[0] not in count_var.dimensions or dims[0] == dims[1]
+            ):
+                raise ValueError(
+                    f"{name} requires (ray, sample) axes matching nrayelt ({n_rays} rays), got {dims} {field.shape}"
+                )
+            if max_count > field.shape[1]:
+                raise ValueError(f"nrayelt count {max_count} exceeds {name} capacity of {field.shape[1]} samples")
+            values = np.ma.asarray(field[:])
+            if values.dtype.kind not in "iuf":
+                raise ValueError(f"{name} requires real numeric samples")
+            rows = []
+            for i, count in enumerate(counts):
+                samples = values[i, :count]
+                # Padding and rays that never entered the plasma can be unwritten.
+                if status is not None and status[i] == -1:
+                    samples = np.ma.masked_invalid(samples)
+                elif np.ma.is_masked(samples) or not np.isfinite(samples.data).all():
+                    raise ValueError(f"{name} contains masked or nonfinite samples in ray {i}")
+                rows.append(samples.astype(float, copy=False).filled(np.nan) * scale)
+            return rows
 
         r, z, phi = rays("wr", _CM), rays("wz", _CM), rays("wphi")
         power = rays("delpwr", _ERG_PER_S)
         n_r, n_z, n_phi = rays("wn_r"), rays("wn_z"), rays("wn_phi")
+        n_parallel, n_perpendicular = rays("wnpar"), rays("wnper")
         parsed = {
             "version": _text(var["version"]) if "version" in var else "",
             "frequency_hz": frequency,
-            "ioxm": int(var["ioxm"][:]) if "ioxm" in var else None,
-            "n_rays": int(counts.size),
+            "ioxm": _read_scalar(var["ioxm"], integral=True) if "ioxm" in var else None,
+            "n_rays": n_rays,
             "rays": [],
-            "power_injected_w": float(var["power_inj_total"][:]) * _ERG_PER_S if "power_inj_total" in var else None,
-            "power_absorbed_w": float(var["power_total"][:]) * _ERG_PER_S if "power_total" in var else None,
-            "power_absorbed_electrons_w": float(var["powtot_e"][:]) * _ERG_PER_S if "powtot_e" in var else None,
-            "power_absorbed_at_reflections_w": (
-                float(var["w_tot_pow_absorb_at_refl_nc"][:]) * _ERG_PER_S if "w_tot_pow_absorb_at_refl_nc" in var else None
-            ),
-            "refl_loss": float(var["refl_loss"][:]) if "refl_loss" in var else None,
-            "stop_status": (
-                np.asarray(var["iray_status_nc"][:], dtype=int).reshape(-1).tolist() if "iray_status_nc" in var else None
-            ),
+            "power_injected_w": power_total("power_inj_total"),
+            "power_absorbed_w": power_total("power_total"),
+            "power_absorbed_electrons_w": power_total("powtot_e"),
+            "power_absorbed_at_reflections_w": power_total("w_tot_pow_absorb_at_refl_nc"),
+            "refl_loss": _read_refl_loss(var["refl_loss"]) if "refl_loss" in var else None,
+            "stop_status": status,
             # GENRAY carries the ray through vacuum to the plasma boundary and
             # integrates from there: the first traced point is here, not at
             # the launcher.
@@ -103,8 +178,7 @@ def read_genray_netcdf(path: str | Path, *, ray_only: bool = False) -> dict[str,
         }
         if parsed["stop_status"] is not None:
             parsed["stop_reasons"] = [RAY_STOP_REASONS.get(code, f"code {code}") for code in parsed["stop_status"]]
-        status = parsed["stop_status"] or [None] * counts.size
-        traced = [bool(counts[i] > 1 and (status[i] if i < len(status) else None) != -1) for i in range(counts.size)]
+        traced = [count > 1 and (status is None or status[i] != -1) for i, count in enumerate(counts)]
         parsed["traced"] = traced
         missing = [
             name for name, value in (
@@ -118,7 +192,7 @@ def read_genray_netcdf(path: str | Path, *, ray_only: bool = False) -> dict[str,
         parsed["complete"] = bool(
             any(traced) and parsed["stop_status"] is not None and (ray_only or not missing)
         )
-        for i in range(counts.size):
+        for i in range(n_rays):
             x = r[i] * np.cos(phi[i])
             y = r[i] * np.sin(phi[i])
             step = np.sqrt(np.diff(x) ** 2 + np.diff(y) ** 2 + np.diff(z[i]) ** 2)
@@ -128,7 +202,7 @@ def read_genray_netcdf(path: str | Path, *, ray_only: bool = False) -> dict[str,
                 "r": r[i], "z": z[i], "phi": phi[i],
                 "power": power[i],
                 "n_r": n_r[i], "n_z": n_z[i], "n_phi": n_phi[i],
-                "n_parallel": rays("wnpar")[i], "n_perpendicular": rays("wnper")[i],
+                "n_parallel": n_parallel[i], "n_perpendicular": n_perpendicular[i],
                 "k_scale": omega_over_c,
             })
     return parsed

@@ -2052,6 +2052,27 @@ def test_the_nn_audit_refuses_a_non_positive_ratio_scenario(nn_audit):
     assert [s["name"] for s in nn_audit.scenarios(Path("x"), [1.0])] == ["pressure_partition_profile", "ratio_1"]
 
 
+def test_the_nn_audit_keeps_legacy_ratio_labels_and_separates_adjacent_ratios(nn_audit):
+    def names(ratios):
+        return [s["name"] for s in nn_audit.scenarios(None, ratios)]
+
+    assert names(nn_audit.DEFAULT_RATIOS) == ["ratio_1", "ratio_0.17"]
+    assert names([2, 0.5, 1e-7]) == ["ratio_2", "ratio_0.5", "ratio_1e-07"]
+    adjacent = [1.0, 1.000001, 1.000002, float(np.nextafter(1.0, 2.0))]
+    plan = nn_audit.scenarios(Path("x"), adjacent)
+    assert [s["name"] for s in plan] == ["pressure_partition_profile", "ratio_1", "ratio_1.000001",
+                                         "ratio_1.000002", "ratio_1.0000000000000002"]
+    for scenario, ratio in zip(plan[1:], adjacent):
+        assert scenario["ti_te_ratio"] == ratio
+        assert float(scenario["name"].removeprefix("ratio_")) == ratio
+
+
+@pytest.mark.parametrize("ratios", [[1.0, 1], [0.17, "0.17"], [1.000001, 1.0000010], [1.0, 0.5, np.float64(1.0)]])
+def test_the_nn_audit_still_rejects_equal_ratio_aliases(nn_audit, ratios):
+    with pytest.raises(ValueError, match="duplicate T_i scenarios"):
+        nn_audit.scenarios(None, ratios)
+
+
 def test_the_nn_audit_reports_containment_when_a_model_carries_its_training_range(nn_audit):
     """With exported bounds the rows carry containment and the coverage table fills."""
     from types import SimpleNamespace
@@ -2092,6 +2113,341 @@ def nn_compare():
     yield module
     for name in (spec.name, "transport_atlas_audit_tglf_nn", "transport_atlas_run_tglf"):
         sys.modules.pop(name, None)
+
+
+def _comparison_rows(module, time=0.3, radius=0.5, flux=2.0):
+    key = _key(time)
+    surface = dict(scenario="ratio_1", state_slug=key.slug(), shot=key.shot,
+                   time_efit_s=time, r_over_a=radius, subsets="primary")
+    channels = dict.fromkeys(module.CHANNELS, flux)
+    native = dict(surface, **channels, status="solved", config="nnpreset-sat2-es-azf-1",
+                  sat_rule=2, field_model="nn-preset")
+    nn = dict(surface, **channels, model="sat2_es_nstx_azf-1", preset=native["config"],
+              nn_tags="azf-1", domain_class="applicable", max_abs_z=0.5)
+    nn.update({f"{channel}_spread": 0.1 for channel in module.CHANNELS})
+    return native, nn
+
+
+@pytest.fixture()
+def comparison_csv(nn_compare, tmp_path):
+    def round_trip(name, rows):
+        path = tmp_path / name
+        nn_compare._write_csv(path, rows)
+        return nn_compare._read_csv(path)
+
+    return round_trip
+
+
+@pytest.mark.parametrize("writer", ["audit", "compare"])
+def test_states_csv_ti_te_ratio_cell_round_trips(nn_compare, tmp_path, writer):
+    import csv
+
+    write = nn_compare._audit()._write_csv if writer == "audit" else nn_compare._write_csv
+    near = float(np.nextafter(0.17, 1.0))
+    cases = [(1.0, "1"), (0.17, "0.17"), (0.123456789123, "0.123456789123"),
+             (near, repr(near)), ("", ""), (None, ""), (float("nan"), "nan"),
+             (float("inf"), "inf"), (float("-inf"), "-inf"), ("policy", "policy")]
+    rows = [{"ti_te_ratio": value, "control": 0.123456789123, "scenario": "ratio_x"}
+            for value, _ in cases]
+    path = tmp_path / "states.csv"
+    write(path, rows)
+
+    lines = path.read_text(encoding="utf-8").splitlines()
+    assert lines[0] == "ti_te_ratio,control,scenario"
+    assert lines[1:] == [f"{text},0.123457,ratio_x" for _, text in cases]
+    with open(path, newline="", encoding="utf-8") as handle:
+        read = list(csv.DictReader(handle))
+    for (value, _), row in zip(cases, read):
+        if isinstance(value, float) and np.isfinite(value):
+            assert float(row["ti_te_ratio"]) == value
+        assert row["control"] == "0.123457"
+    assert float(read[3]["ti_te_ratio"]) != 0.17
+
+
+def test_comparison_csv_preserves_rank_ratios_and_coverage(nn_compare, comparison_csv):
+    native, predictions = [], []
+    for i in range(8):
+        preset, nn = _comparison_rows(nn_compare, radius=0.1 * (i + 1))
+        preset["OUT_Q_elec"] = 1.0 + i * 1e-7
+        nn["OUT_Q_elec"] = preset["OUT_Q_elec"] + 3e-7
+        nn["OUT_Q_elec_spread"] = 1e-7
+        preset["OUT_Q_ions"] = 1.00000499
+        nn["OUT_Q_ions"] = 1.00000501
+        nn["OUT_Q_ions_spread"] = 2e-8
+        native.append(preset)
+        predictions.append(nn)
+
+    direct = nn_compare.compare(native, predictions, "primary")
+    replay = nn_compare.compare(comparison_csv("native.csv", native),
+                                comparison_csv("nn.csv", predictions), "primary")
+    assert replay == direct
+    paired, summary, _, _ = replay
+    assert len(paired) == 8
+    assert len(summary) == 2
+    for row in summary:
+        assert row["OUT_Q_elec_spearman"] == pytest.approx(1.0)
+        assert row["OUT_Q_elec_within_2spread"] == 0.0
+        assert row["OUT_Q_ions_within_2spread"] == 1.0
+    for row, saved in zip(paired, comparison_csv("compare.csv", paired)):
+        for channel in nn_compare.LOG_CHANNELS:
+            metric = f"{channel}_log10_ratio"
+            assert saved[metric] == row[metric] > 0
+    for row, saved in zip(summary, comparison_csv("compare_summary.csv", summary)):
+        assert saved["OUT_Q_elec_median_log10_ratio"] == row["OUT_Q_elec_median_log10_ratio"]
+
+
+def test_comparison_csv_preserves_adjacent_values_and_missing_data(nn_compare, comparison_csv):
+    values = [0.1, np.nextafter(0.1, 1.0)]
+    columns = [key for channel in nn_compare.CHANNELS for key in (channel, f"{channel}_spread")]
+    rows = [dict.fromkeys(columns, value) for value in (*values, None, np.nan, np.inf, -np.inf)]
+    saved = comparison_csv("nn.csv", rows)
+    for key in columns:
+        assert [row[key] for row in saved[:2]] == values
+        assert np.isnan(saved[2][key]) and np.isnan(saved[3][key])
+        assert saved[4][key] == np.inf and saved[5][key] == -np.inf
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_comparison_keeps_same_slug_times_and_close_surfaces_separate(nn_compare, comparison_csv, reverse):
+    assert _key(0.3).slug() == _key(0.3001).slug()
+    expected = {(0.3, 0.5): 2.0, (0.3001, 0.5): 3.0, (0.3, 0.5001): 4.0,
+                (0.3, np.nextafter(0.5, 1.0)): 5.0, (123.4567, 0.5): 6.0}
+    native, predictions = [], []
+    for (time, radius), flux in expected.items():
+        preset, nn = _comparison_rows(nn_compare, time, radius, flux)
+        default = dict(preset, config="tglf-sat2-es", field_model="es",
+                       **dict.fromkeys(nn_compare.CHANNELS, 1.0))
+        native.extend([preset, default, dict(preset, config="tglf-sat3-es", sat_rule=3, field_model="es")])
+        predictions.append(nn)
+    if reverse:
+        native.reverse()
+
+    paired, summary, form, gap = nn_compare.compare(
+        comparison_csv("native.csv", native), comparison_csv("nn.csv", predictions), "primary")
+    assert {row["surfaces"] for row in summary} == {len(expected)}
+    for name, rows, metric in (("compare.csv", paired, "OUT_Q_elec_native"),
+                               ("model_form.csv", form, "OUT_Q_elec_log10_max_over_min"),
+                               ("preset_vs_default.csv", gap, "OUT_Q_elec_log10_preset_over_default")):
+        assert len(rows) == len(expected)
+        actual = {(r["time_efit_s"], r["r_over_a"]): r[metric] for r in comparison_csv(name, rows)}
+        assert actual.keys() == expected.keys()
+        for surface, flux in expected.items():
+            assert actual[surface] == pytest.approx(flux if rows is paired else np.log10(flux), rel=1e-5)
+
+
+def test_comparison_rejects_duplicates_by_config_or_model(nn_compare):
+    native, nn = _comparison_rows(nn_compare)
+    with pytest.raises(ValueError, match="duplicate native.*config"):
+        nn_compare.compare([native, dict(native, time_efit_s=0.30000004)], [nn], "primary")
+    with pytest.raises(ValueError, match="duplicate NN.*model"):
+        nn_compare.compare([native], [nn, dict(nn, preset="another")], "primary")
+    for radius in (np.nan, np.inf, -np.inf):
+        with pytest.raises(ValueError, match="r_over_a"):
+            nn_compare.compare([native], [dict(nn, r_over_a=radius)], "primary")
+
+
+def test_separate_native_and_nn_stages_pair_only_the_same_ratio(nn_compare, nn_audit, comparison_csv):
+    """Each stage labels rows via scenarios(); distinct ratios never pair, equal ones do."""
+    def stage(ratio):
+        (label,) = (s["name"] for s in nn_audit.scenarios(None, [ratio]))
+        native, nn = _comparison_rows(nn_compare)
+        return dict(native, scenario=label), dict(nn, scenario=label)
+
+    for native_ratio, nn_ratio in ((1.0, 1.000001), (1.000001, 1.000002), (1.000002, 1.0)):
+        native, _ = stage(native_ratio)
+        _, nn = stage(nn_ratio)
+        assert native["scenario"] != nn["scenario"]
+        paired, summary, _, _ = nn_compare.compare(comparison_csv("native.csv", [native]),
+                                                    comparison_csv("nn.csv", [nn]), "primary")
+        assert paired == [] and summary == []
+    for ratio in (1.0, 1.000001, 1.000002):
+        native, _ = stage(ratio)
+        _, nn = stage(ratio)
+        paired, _, _, _ = nn_compare.compare(comparison_csv("native.csv", [native]),
+                                             comparison_csv("nn.csv", [nn]), "primary")
+        assert [row["scenario"] for row in paired] == [native["scenario"]]
+
+
+def test_comparison_accepts_rows_carrying_the_subset_among_other_labels(nn_compare, comparison_csv):
+    native, nn = _comparison_rows(nn_compare)
+    rows = ([dict(native, subsets="tier_a primary"), dict(native, subsets="tier_a primary thomson_consistent",
+                                                          r_over_a=0.6, status="failed")],
+            [dict(nn, subsets="tier_a primary thomson_consistent"),
+             dict(nn, subsets="tier_a primary", model="refused", domain_class="refused")])
+    paired, summary, _, _ = nn_compare.compare(*rows, "primary")
+    assert [(r["model"], r["subsets"]) for r in paired] == [(nn["model"], "tier_a primary thomson_consistent")]
+    assert {r["subset"] for r in summary} == {"primary"}
+    replay = nn_compare.compare(comparison_csv("native.csv", rows[0]), comparison_csv("nn.csv", rows[1]),
+                                "primary")
+    assert replay[:2] == (paired, summary)
+    paired, _, _, _ = nn_compare.compare([dict(native, subsets="tier_a primary thomson_consistent")],
+                                         [dict(nn, subsets="primary thomson_consistent tier_a")],
+                                         "thomson_consistent")
+    assert len(paired) == 1
+
+
+@pytest.mark.parametrize("side", ["native", "NN"])
+@pytest.mark.parametrize("labels", ["tier_a", "not_primary", "tier_a not_primary", "primaryx", "",
+                                    "   ", None, np.nan, 1.0, ("tier_a", "primary"), "missing"])
+def test_comparison_rejects_rows_outside_the_requested_subset(nn_compare, side, labels):
+    native, nn = _comparison_rows(nn_compare)
+    # a mismatch is caught even on rows compare would otherwise skip (failed or refused)
+    extra_native = dict(native, r_over_a=0.6, status="failed")
+    extra_nn = dict(nn, model="refused", domain_class="refused")
+    bad = extra_native if side == "native" else extra_nn
+    if labels == "missing":
+        del bad["subsets"]
+    else:
+        bad["subsets"] = labels
+    with pytest.raises(ValueError) as error:
+        nn_compare.compare([native, extra_native], [nn, extra_nn], "primary")
+    message = str(error.value)
+    assert message.startswith(f"{side} row 1 ")
+    assert ("'nnpreset-sat2-es-azf-1'" if side == "native" else "'refused'") in message
+    assert "'primary'" in message and "--subset primary" in message
+
+
+def test_comparison_subset_check_precedes_any_result(nn_compare, tmp_path, monkeypatch):
+    native, nn = _comparison_rows(nn_compare)
+    out = tmp_path / "out"
+    out.mkdir()
+    nn_compare._write_csv(out / "native.csv", [dict(native, subsets="tier_a")])
+    nn_compare._write_csv(out / "nn.csv", [nn])
+    monkeypatch.setattr(nn_compare, "_driver", lambda: pytest.fail("compare stage reached the manifest"))
+    with pytest.raises(ValueError, match="native row 0 .*subsets='tier_a'.*--subset primary"):
+        nn_compare.main(["--filedb", str(tmp_path), "--stage", "compare", "--out", str(out)])
+    assert sorted(p.name for p in out.iterdir()) == ["native.csv", "nn.csv"]
+
+
+def test_comparison_allows_shared_presets_and_skips_unpaired_predictions(nn_compare):
+    native, nn = _comparison_rows(nn_compare)
+    other, prediction = _comparison_rows(nn_compare, flux=7.0)
+    other["projection_id"] = prediction["projection_id"] = "reduced"
+    paired, summary, _, _ = nn_compare.compare(
+        [native, other, dict(native, r_over_a=0.6, status="failed")],
+        [nn, dict(nn, model="sat2_es_d3d_azf-1"), prediction,
+         dict(nn, model="refused", domain_class="refused"), dict(nn, r_over_a=0.6),
+         dict(nn, time_efit_s=0.3001), dict(nn, r_over_a=0.5001), dict(nn, model="missing", preset=None)],
+        "primary")
+    assert [(r["model"], r.get("projection_id"), r["OUT_Q_elec_native"]) for r in paired] == [
+        (nn["model"], None, 2.0), ("sat2_es_d3d_azf-1", None, 2.0), (nn["model"], "reduced", 7.0)]
+    assert {r["surfaces"] for r in summary} == {1}
+
+
+def test_native_destinations_are_disjoint_and_checked_before_submission(nn_compare, tmp_path, monkeypatch):
+    from types import SimpleNamespace
+
+    args = SimpleNamespace(out=tmp_path, sat_rules=[2], field_models=["es"], presets=False,
+                           backend="local", partition=None, account=None, max_wait=60, timeout=60,
+                           mem_mb=2048, workers=1, surfaces=[0.5, 0.501, 0.5001, np.nextafter(0.5, 1.0)])
+    resolved = [({"scenario": "ratio_1", "time_efit_s": t},
+                 SimpleNamespace(key=_key(t), identity=str(t), profile=None)) for t in (0.3, 0.3001)]
+    calls = []
+
+    def fake_run(job, config):
+        calls.append(Path(job["workdir"]))
+        return {"status": "failed"}
+
+    driver = nn_compare._driver()
+    monkeypatch.setattr(driver, "gacode_revision", lambda config: "test")
+    monkeypatch.setattr(driver, "_local_summary", lambda local: {})
+    monkeypatch.setattr(driver, "run_surface", fake_run)
+    monkeypatch.setattr(nn_compare, "ready_surfaces", lambda state, radii, config: [
+        SimpleNamespace(r_over_a=r, local_input=None) for r in radii])
+    nn_compare.native_stage(args, resolved)
+    assert len(set(calls)) == len(calls) == 8
+    assert tmp_path / "native/tglf-sat2-es/ratio_1/48224/magnetics/00300/r0.50" in calls
+
+    calls.clear()
+    args.surfaces.append(0.5)
+    with pytest.raises(ValueError, match="duplicate native destination"):
+        nn_compare.native_stage(args, resolved)
+    assert not calls
+
+
+def _native_vector_stage(nn_compare, tmp_path, monkeypatch, n_species, payload, status="solved"):
+    """Run native_stage on one mocked surface whose cached run left ``payload``."""
+    from types import SimpleNamespace
+
+    from vaft.code.gacode.tglf.outputs import TglfOutputs
+
+    args = SimpleNamespace(out=tmp_path, sat_rules=[2], field_models=["es"], presets=False,
+                           backend="local", partition=None, account=None, max_wait=60, timeout=60,
+                           mem_mb=2048, workers=1, surfaces=[0.5])
+    resolved = [({"scenario": "ratio_1", "time_efit_s": 0.3},
+                 SimpleNamespace(key=_key(0.3), identity="0.3", profile=None))]
+    written = []
+
+    def fake_run(job, config):
+        path = Path(job["workdir"]) / "outputs.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(payload, str):
+            path.write_text(payload, encoding="utf-8")
+        elif payload is not None:
+            TglfOutputs(directory=job["workdir"], **payload).write_json(path)
+        written.append((path, path.read_bytes() if path.is_file() else None))
+        return {"status": status, "cached": True}
+
+    driver = nn_compare._driver()
+    monkeypatch.setattr(driver, "gacode_revision", lambda config: "test")
+    monkeypatch.setattr(driver, "_local_summary", lambda local: {})
+    monkeypatch.setattr(driver, "run_surface", fake_run)
+    monkeypatch.setattr(nn_compare, "ready_surfaces", lambda state, radii, config: [
+        SimpleNamespace(r_over_a=r, local_input=SimpleNamespace(n_species=n_species)) for r in radii])
+    return lambda: nn_compare.native_stage(args, resolved), written
+
+
+def _fluxes(particle=(-0.1, 0.0, 0.05), energy=(12.0, 3.0, 5.0), momentum=(0.0, -0.2, 0.1)):
+    return {"particle": np.array(particle, dtype=float), "energy": np.array(energy, dtype=float),
+            "momentum": np.array(momentum, dtype=float), "exchange": np.zeros(len(particle))}
+
+
+@pytest.mark.parametrize("grid", [{"n_species": 3, "n_xgrid": 4}, None])
+def test_native_vectors_accept_signed_zero_and_legacy_payloads(nn_compare, tmp_path, monkeypatch, grid):
+    """#2279: valid NS=3 payloads (with or without grid) keep their normal sums."""
+    run, _ = _native_vector_stage(nn_compare, tmp_path, monkeypatch, 3,
+                                  {"gbflux": _fluxes(), "grid": grid})
+    [row] = run()
+    assert row["status"] == "solved" and row["cached"] is True
+    assert row["OUT_Q_elec"] == 12.0 and row["OUT_Q_ions"] == 8.0
+    assert row["OUT_G_elec"] == -0.1 and row["OUT_P_ions"] == pytest.approx(-0.1)
+
+
+def test_native_vectors_keep_failed_records_without_reading_outputs(nn_compare, tmp_path, monkeypatch):
+    run, _ = _native_vector_stage(nn_compare, tmp_path, monkeypatch, 3, "{truncated", status="failed")
+    [row] = run()
+    assert row["status"] == "failed" and not set(nn_compare.CHANNELS) & set(row)
+
+
+@pytest.mark.parametrize("n_species, payload, reason", [
+    (3, {"gbflux": _fluxes(energy=(12.0, 3.0)), "grid": {"n_species": 3, "n_xgrid": 4}},
+     r"energy flux has shape \(2,\), expected \(3,\)"),
+    (3, {"gbflux": _fluxes(energy=(12.0, 3.0))}, r"energy flux has shape \(2,\)"),
+    (3, {"gbflux": _fluxes(particle=(0.1, 0.2), energy=(1.0, 2.0), momentum=(0.0, 0.0))},
+     r"particle flux has shape \(2,\)"),
+    (3, {"gbflux": _fluxes(energy=(12.0, 3.0, 5.0, 1.0))}, r"energy flux has shape \(4,\)"),
+    (3, {"gbflux": _fluxes(), "grid": {"n_species": 2, "n_xgrid": 4}}, "grid n_species=2 .*NS=3"),
+    (3, {"gbflux": {k: v for k, v in _fluxes().items() if k != "momentum"}}, "lacks the momentum"),
+    (3, {"gbflux": dict(_fluxes(), energy=np.array([[12.0, 3.0, 5.0]]))}, r"shape \(1, 3\)"),
+    (3, {"gbflux": _fluxes(), "errors": ("ERROR: no convergence",)}, "not a successfully solved"),
+    (3, {"gbflux": _fluxes(momentum=(0.0, np.nan, 0.1))}, "not a successfully solved"),
+    (3, {"gbflux": None}, "no gyro-Bohm flux"),
+    (3, None, "outputs.json is absent"),
+    (3, "{not json", "unreadable or malformed"),
+    (3, '{"schema_version": 999}', "unreadable or malformed"),
+    (1, {"gbflux": _fluxes(particle=(0.1,), energy=(1.0,), momentum=(0.0,))}, r"NS\) is 1"),
+    (None, {"gbflux": _fluxes()}, "must be an integer"),
+])
+def test_native_vectors_reject_inconsistent_outputs_before_any_row(nn_compare, tmp_path, monkeypatch,
+                                                                    n_species, payload, reason):
+    """#2279: NS=3 energy [12, 3] used to report Q_ions=3; now the cached record is refused."""
+    run, written = _native_vector_stage(nn_compare, tmp_path, monkeypatch, n_species, payload)
+    with pytest.raises(ValueError, match=reason) as error:
+        run()
+    [(path, before)] = written
+    assert str(path) in str(error.value) and "outputs.json" in str(error.value)
+    assert (path.read_bytes() if path.is_file() else None) == before, "the cache is not mutated"
+    assert not (tmp_path / "native.csv").exists()
 
 
 def test_native_and_nn_see_one_input_and_pair_by_trained_configuration(nn_compare, sample, tmp_path, monkeypatch):

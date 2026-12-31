@@ -244,6 +244,71 @@ def test_contour_gives_the_geometric_vertical_centroid_not_the_magnetic_height()
                                                          absolute_current=1e12)
 
 
+def _nonuniform_ellipse(n=600):
+    s = np.linspace(0, 2*np.pi, n, endpoint=False)
+    t = s + 0.4*np.sin(s + 0.79)                            # uneven, up-down asymmetric node sampling
+    return 0.42 + 0.32*np.cos(t), 0.38*np.sin(t)
+
+
+def test_constant_flux_with_zero_normal_derivative_gives_zero_contour_moments():
+    rc, zc = _nonuniform_ellipse()
+    psi, dpsi = np.full(rc.size, 0.73), np.zeros(rc.size)
+    psi_before = psi.copy()
+    for per_radian in (False, True):
+        q = toroidal_current_moments_from_contour(rc, zc, psi, dpsi, reference=(R0, Z0), max_order=4,
+                                                  psi_per_radian=per_radian)
+        np.testing.assert_allclose(q, 0.0, rtol=0, atol=1e-12)
+    np.testing.assert_array_equal(psi, psi_before)          # the gauge does not touch the caller's array
+
+
+def test_a_constant_flux_offset_leaves_contour_moments_and_vertical_centroid_invariant():
+    rc, zc = _nonuniform_ellipse()
+    psi = np.zeros_like(rc); br = np.zeros_like(rc); bz = np.zeros_like(rc)
+    for r, z, i in zip(_RF, _ZF, _IF):
+        psi += i*green_psi_exact(rc, zc, r, z)
+        b_r, b_z = green_br_bz_exact(rc, zc, r, z)
+        br += i*b_r; bz += i*b_z
+    n_r, n_z = closed_contour_outward_normals(rc, zc)
+    dpsi = 2*np.pi*rc*(n_r*bz - n_z*br)                     # full-weber flux, held fixed
+    shifted = psi + 5.0                                     # an offset far above the flux variation
+    shifted_before = shifted.copy()
+    q = toroidal_current_moments_from_contour(rc, zc, psi, dpsi, reference=(R0, Z0), max_order=4,
+                                              psi_per_radian=False)
+    q_shift = toroidal_current_moments_from_contour(rc, zc, shifted, dpsi, reference=(R0, Z0), max_order=4,
+                                                    psi_per_radian=False)
+    np.testing.assert_allclose(q_shift, q, rtol=0, atol=1e-11*np.abs(q).max())
+    total, z_geo = geometric_vertical_current_centroid_from_contour(rc, zc, psi, dpsi, psi_per_radian=False,
+                                                                   z_reference=0.3)
+    total_s, z_geo_s = geometric_vertical_current_centroid_from_contour(rc, zc, shifted, dpsi,
+                                                                       psi_per_radian=False, z_reference=0.3)
+    assert total_s == pytest.approx(total, rel=1e-14)
+    assert z_geo_s == pytest.approx(z_geo, abs=1e-12)
+    np.testing.assert_array_equal(shifted, shifted_before)
+
+
+def test_raw_contour_moments_are_linear_in_independent_sources_on_a_coarse_asymmetric_grid():
+    # A gauge taken from nonlinear statistics of psi (e.g. its midrange) breaks superposition by
+    # ~0.65 A m in the first moments here; a mean-centred gauge keeps it to rounding.
+    u = 2*np.pi*np.arange(40)/40
+    t = u + 0.44*np.sin(u + 0.79)
+    rc, zc = 0.45 + 0.22*np.cos(t), 0.055 + 0.34*np.sin(t)
+    n_r, n_z = closed_contour_outward_normals(rc, zc)
+
+    def fields(r, z, i):
+        b_r, b_z = green_br_bz_exact(rc, zc, r, z)
+        return i*green_psi_exact(rc, zc, r, z), 2*np.pi*rc*i*(n_r*b_z - n_z*b_r)   # full-weber flux
+
+    psi_a, dpsi_a = fields(0.35, -0.04, 24000.0)
+    psi_b, dpsi_b = fields(0.53, 0.21, -18000.0)
+
+    def q(psi, dpsi):
+        return toroidal_current_moments_from_contour(rc, zc, psi, dpsi, reference=(0.44, -0.03), max_order=2,
+                                                     psi_per_radian=False)
+
+    residual = q(psi_a + psi_b, dpsi_a + dpsi_b) - q(psi_a, dpsi_a) - q(psi_b, dpsi_b)
+    np.testing.assert_allclose(residual, 0.0, rtol=0, atol=1e-9)
+
+
 def test_outward_normals_point_away_from_the_area_either_way():
     t = np.linspace(0, 2*np.pi, 64, endpoint=False)
     r, z = 0.5 + 0.2*np.cos(t), 0.2*np.sin(t)
