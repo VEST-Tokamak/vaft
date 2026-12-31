@@ -535,13 +535,24 @@ def _check_macho(install, section, relative, directory, binary, report, link, wh
 # ---------------------------------------------------------------------------
 
 
+#: Legacy manylinux names (PEP 513/571/599) for the glibc minor they alias.
+_MANYLINUX_LEGACY_ALIASES = {17: "manylinux2014", 12: "manylinux2010", 5: "manylinux1"}
+
+
 def platform_tags(platform: str, arch: str, policy: dict) -> list[str]:
     from packaging import tags
 
     if platform == "linux":
+        # Same order as packaging.tags: newest glibc first, each legacy alias
+        # right after its PEP 600 equivalent, and nothing below the arch floor.
         section = policy["linux"]
-        names = [f"manylinux_2_{minor}_{arch}" for minor in range(section["glibc_max_minor"], section["glibc_min_minor"] - 1, -1)]
-        return names + [f"manylinux2014_{arch}", f"manylinux2010_{arch}", f"manylinux1_{arch}"]
+        floor = max(section["glibc_min_minor"], 5 if arch in ("x86_64", "i686") else 17)
+        names = []
+        for minor in range(section["glibc_max_minor"], floor - 1, -1):
+            names.append(f"manylinux_2_{minor}_{arch}")
+            if minor in _MANYLINUX_LEGACY_ALIASES:
+                names.append(f"{_MANYLINUX_LEGACY_ALIASES[minor]}_{arch}")
+        return names
     if platform == "windows":
         return ["win_amd64"]
     major, minor = (int(part) for part in policy["macos"]["deployment_target"].split("."))
@@ -604,35 +615,79 @@ def _fetch(url: str, timeout: int) -> bytes:
     raise AssertionError("unreachable")
 
 
-def select_wheel(name: str, version: str, supported: list) -> tuple[dict | None, bool, dict | None]:
+def python_eligible(entry: dict, python: str | None) -> bool:
+    """Whether an upload's ``requires_python`` admits the cell's target Python.
+
+    Like pip's link evaluation: missing, None or blank metadata admits every
+    Python, and a malformed specifier is ignored (admits) rather than fatal.
+    Always evaluated against the explicit cell target, never the host Python.
+    """
+    if python is None:
+        return True
+    requires = entry.get("requires_python")
+    if not isinstance(requires, str) or not requires.strip():
+        return True
+    from packaging.specifiers import InvalidSpecifier, SpecifierSet
+    from packaging.version import Version
+
+    try:
+        specifier = SpecifierSet(requires)
+    except InvalidSpecifier:
+        return True
+    return specifier.contains(Version(python), prereleases=True)
+
+
+def select_wheel(
+    name: str, version: str, supported: list, *, python: str | None = None
+) -> tuple[dict | None, bool, dict | None]:
     """The file an installer would pick for this cell, from PyPI's JSON API.
 
     Returns ``(wheel, compiled_elsewhere, sdist)``: the best wheel for the cell
     (or None), whether the release ships compiled (non-``any``) wheels for
-    *some* platform -- if it does and none fits, the install compiles the sdist
-    -- and the sdist entry itself.
+    *some* platform, and the sdist entry (or None). With ``python`` given,
+    files whose ``requires_python`` excludes that target are never picked
+    (pip skips them too); ``compiled_elsewhere`` still covers the whole release.
+
+    For the exact ``==`` pin the audit resolves, the order is (like pip's
+    candidate sort, yanked last): ordinary compatible wheel > eligible
+    non-yanked sdist > yanked compatible wheel > eligible yanked sdist.
+    A yanked wheel is returned only when nothing non-yanked is eligible; the
+    caller recognises it by its ``yanked`` flag.
     """
     from packaging.utils import parse_wheel_filename
 
     files = json.loads(_fetch(f"https://pypi.org/pypi/{name}/{version}/json", timeout=60))["urls"]
-    sdists = [e for e in files if e["packagetype"] == "sdist"]
-    # An exact == pin still installs a yanked file, so fall back to one.
-    sdist = next((e for e in sdists if not e.get("yanked")), sdists[0] if sdists else None)
-    rank = {tag: index for index, tag in enumerate(supported)}
-    best, best_rank = None, None
     compiled = any(
         entry["packagetype"] == "bdist_wheel" and not entry["filename"].endswith("-any.whl") for entry in files
     )
-    for entry in files:
-        if entry["packagetype"] != "bdist_wheel" or entry.get("yanked"):
-            continue
-        try:
-            _name, _version, _build, wheel_tags = parse_wheel_filename(entry["filename"])
-        except Exception:  # noqa: BLE001 - a malformed upload is not ours to fix
-            continue
-        score = min((rank[tag] for tag in wheel_tags if tag in rank), default=None)
-        if score is not None and (best_rank is None or score < best_rank):
-            best, best_rank = entry, score
+    eligible = [e for e in files if python_eligible(e, python)]
+    sdists = [e for e in eligible if e["packagetype"] == "sdist"]
+    # An exact == pin still installs a yanked file, so fall back to one.
+    sdist = next((e for e in sdists if not e.get("yanked")), sdists[0] if sdists else None)
+    rank = {tag: index for index, tag in enumerate(supported)}
+
+    def best_wheel(candidates: list[dict]) -> dict | None:
+        best, best_rank, best_build = None, None, None
+        for entry in candidates:
+            try:
+                _name, _version, build, wheel_tags = parse_wheel_filename(entry["filename"])
+            except Exception:  # noqa: BLE001 - a malformed upload is not ours to fix
+                continue
+            score = min((rank[tag] for tag in wheel_tags if tag in rank), default=None)
+            if score is None:
+                continue
+            # Compatibility first; on a tie pip takes the highest build tag
+            # ((number, suffix); no build tag is the empty tuple, so lowest).
+            if best_rank is None or score < best_rank or (score == best_rank and build > best_build):
+                best, best_rank, best_build = entry, score, build
+        return best
+
+    wheels = [e for e in eligible if e["packagetype"] == "bdist_wheel"]
+    best = best_wheel([e for e in wheels if not e.get("yanked")])
+    if best is None and (sdist is None or sdist.get("yanked")):
+        # Exact-pin fallback only: no ordinary wheel and no non-yanked sdist,
+        # so pip installs a yanked compatible wheel before a yanked sdist.
+        best = best_wheel([e for e in wheels if e.get("yanked")])
     return best, compiled, sdist
 
 
@@ -691,19 +746,30 @@ def audit_cell(python, platform, arch, policy, project, cache) -> tuple[list[Fin
     supported = supported_tags(python, platform_tags(platform, arch, policy))
     compiled, findings = [], []
     for name, version in pins:
-        entry, has_compiled_wheels, sdist = select_wheel(name, version, supported)
-        if entry is None and has_compiled_wheels:
+        entry, has_compiled_wheels, sdist = select_wheel(name, version, supported, python=python)
+        if entry is not None and entry.get("yanked"):
+            # Exact-pin fallback: only a yanked wheel (and at most a yanked sdist)
+            # fits this cell. Never a source build and never excepted; it stays
+            # blocking, and a compiled one is still analysed below.
+            findings.append(Finding(
+                ERROR, "yanked-wheel", entry["filename"], "-", f"{name}=={version}",
+                "the resolved exact == pin selects a yanked wheel. "
+                "An original requirement with a version range may exclude it.",
+            ))
+            if not entry["filename"].endswith("-any.whl"):
+                compiled.append(entry)
+        elif entry is None and sdist is None:
+            findings.append(Finding(ERROR, "no-installable-file", "-", "-", f"{name}=={version}",
+                                    "no eligible wheel or source distribution for this target"))
+        elif entry is None and has_compiled_wheels:
             findings.append(Finding(
                 ERROR, "source-build", "-", "-", f"{name}=={version}",
-                "compiled wheels exist for other platforms but none fits this cell, so the install "
+                "no eligible compiled wheel for this target, falling back to source: the install "
                 "compiles the sdist (needs a toolchain and the C libraries; usually fails for users)",
             ))
         elif entry is None:
-            sources = sdist_compiled_sources(download(sdist, cache)) if sdist else []
-            if sdist is None:
-                findings.append(Finding(ERROR, "no-installable-file", "-", "-", f"{name}=={version}",
-                                        "PyPI lists neither a wheel for this cell nor an sdist"))
-            elif sources:
+            sources = sdist_compiled_sources(download(sdist, cache))
+            if sources:
                 findings.append(Finding(
                     ERROR, "source-build", "-", "-", f"{name}=={version}",
                     f"no wheel at all, and the sdist has compiled sources ({', '.join(sources)}): "
@@ -715,7 +781,7 @@ def audit_cell(python, platform, arch, policy, project, cache) -> tuple[list[Fin
         elif not entry["filename"].endswith("-any.whl"):
             compiled.append(entry)
     for finding in findings:
-        if finding.severity == ERROR:
+        if finding.rule == "source-build":
             excepted = _matches_exception(policy, finding.dependency, "-", "-")
             if excepted:
                 finding.severity, finding.message = EXCEPTED, f"{finding.message} -- excepted: {excepted}"
