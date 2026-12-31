@@ -246,9 +246,160 @@ def test_wheel_selection_prefers_the_most_specific_tag_and_never_another_platfor
     assert audit.select_wheel("p", "1", aarch64)[0] is None  # the cp313 aarch64 wheel is not for 3.12
 
 
+@pytest.mark.parametrize(("low", "high"), [
+    ("p-1-cp312-cp312-manylinux_2_28_x86_64.whl", "p-1-1-cp312-cp312-manylinux_2_28_x86_64.whl"),
+    ("p-1-2-cp312-cp312-manylinux_2_28_x86_64.whl", "p-1-10-cp312-cp312-manylinux_2_28_x86_64.whl"),
+    ("p-1-2a-cp312-cp312-manylinux_2_28_x86_64.whl", "p-1-2b-cp312-cp312-manylinux_2_28_x86_64.whl"),
+])
+@pytest.mark.parametrize("reverse", [False, True])
+def test_equal_rank_wheels_pick_the_highest_build_tag_like_pip(monkeypatch, low, high, reverse):
+    files = [{"packagetype": "bdist_wheel", "filename": name} for name in (low, high)]
+    _pypi(monkeypatch, files[::-1] if reverse else files)
+    linux = audit.supported_tags("3.12", audit.platform_tags("linux", "x86_64", POLICY))
+    assert audit.select_wheel("p", "1", linux)[0]["filename"] == high
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_a_high_build_tag_does_not_trump_better_compatibility(monkeypatch, reverse):
+    better = "p-1-cp312-cp312-manylinux_2_28_x86_64.whl"
+    files = [{"packagetype": "bdist_wheel", "filename": name}
+             for name in (better, "p-1-99-cp312-cp312-manylinux_2_17_x86_64.whl")]
+    _pypi(monkeypatch, files[::-1] if reverse else files)
+    linux = audit.supported_tags("3.12", audit.platform_tags("linux", "x86_64", POLICY))
+    assert audit.select_wheel("p", "1", linux)[0]["filename"] == better
+
+
+def _linux(python):
+    return audit.supported_tags(python, audit.platform_tags("linux", "x86_64", POLICY))
+
+
+ABI3_NEW = "p-1-cp39-abi3-manylinux_2_28_x86_64.whl"
+ABI3_OLD = "p-1-cp39-abi3-manylinux_2_17_x86_64.whl"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_requires_python_excludes_a_better_ranked_wheel_for_the_explicit_target(monkeypatch, reverse):
+    """pip --python-version 3.11 skips the higher abi3 wheel restricted to >=3.12, whatever the host runs."""
+    files = [
+        {"packagetype": "bdist_wheel", "filename": ABI3_NEW, "requires_python": ">=3.12"},
+        {"packagetype": "bdist_wheel", "filename": ABI3_OLD, "requires_python": ">=3.9"},
+        {"packagetype": "bdist_wheel", "filename": "p-1-7-cp39-abi3-manylinux_2_5_x86_64.whl"},
+    ]
+    _pypi(monkeypatch, files[::-1] if reverse else files)
+    assert audit.select_wheel("p", "1", _linux("3.11"), python="3.11")[0]["filename"] == ABI3_OLD
+    assert audit.select_wheel("p", "1", _linux("3.13"), python="3.13")[0]["filename"] == ABI3_NEW
+    assert audit.select_wheel("p", "1", _linux("3.11"))[0]["filename"] == ABI3_NEW  # 3-arg call: unfiltered
+
+
+def test_requires_python_filters_the_sdist_and_keeps_compiled_elsewhere(monkeypatch):
+    _pypi(monkeypatch, [
+        {"packagetype": "sdist", "filename": "p-1.tar.gz", "requires_python": ">=3.12"},
+        {"packagetype": "sdist", "filename": "p-1.zip", "requires_python": ">=3.8", "yanked": True},
+        {"packagetype": "bdist_wheel", "filename": ABI3_NEW, "requires_python": ">=3.12"},
+    ])
+    best, compiled, sdist = audit.select_wheel("p", "1", _linux("3.11"), python="3.11")
+    assert best is None and compiled and sdist["filename"] == "p-1.zip"  # eligible, even yanked
+    assert audit.select_wheel("p", "1", _linux("3.12"), python="3.12")[2]["filename"] == "p-1.tar.gz"
+
+
+@pytest.mark.parametrize("requires", ["<missing>", None, "", "  ", ">=3.12,<", "not a specifier", 312])
+def test_missing_blank_or_malformed_requires_python_is_eligible(monkeypatch, requires):
+    entry = {"packagetype": "bdist_wheel", "filename": ABI3_OLD}
+    if requires != "<missing>":
+        entry["requires_python"] = requires
+    _pypi(monkeypatch, [entry, {"packagetype": "bdist_wheel", "filename": ABI3_NEW, "requires_python": ">=3.12"}])
+    assert audit.select_wheel("p", "1", _linux("3.11"), python="3.11")[0]["filename"] == ABI3_OLD
+    assert audit.python_eligible(entry, "3.11")
+
+
+@pytest.mark.parametrize(("sdist_requires", "rule", "wording"), [
+    (">=3.12", "no-installable-file", "no eligible wheel or source distribution for this target"),
+    (">=3.9", "source-build", "no eligible compiled wheel for this target, falling back to source"),
+])
+def test_audit_cell_passes_its_python_and_skips_ineligible_files(tmp_path, monkeypatch, sdist_requires, rule, wording):
+    _pypi(monkeypatch, [
+        {"packagetype": "bdist_wheel", "filename": "trie-1-cp39-abi3-manylinux_2_28_x86_64.whl",
+         "requires_python": ">=3.12"},
+        {"packagetype": "sdist", "filename": "trie-1.tar.gz", "requires_python": sdist_requires},
+    ])
+    monkeypatch.setattr(audit, "resolve", lambda *a: [("trie", "1")])
+    (finding,), summary = audit.audit_cell("3.11", "linux", "x86_64", POLICY, ROOT, tmp_path)
+    assert (finding.dependency, finding.severity, finding.rule) == ("trie==1", audit.ERROR, rule)
+    assert wording in finding.message
+    assert "PyPI" not in finding.message and "other platforms" not in finding.message
+    assert summary["compiled_wheels"] == []  # the >=3.12 wheel is never downloaded or analysed
+
+
 def test_oldest_manylinux_tags_are_installable():
     linux = audit.platform_tags("linux", "x86_64", POLICY)
     assert "manylinux_2_5_x86_64" in linux and "manylinux1_x86_64" in linux
+
+
+def _manylinux_policy(low, high):
+    policy = copy.deepcopy(POLICY)
+    policy["linux"]["glibc_min_minor"], policy["linux"]["glibc_max_minor"] = low, high
+    return policy
+
+
+@pytest.mark.parametrize("arch", ["x86_64", "i686"])
+def test_manylinux_aliases_follow_their_glibc_minor_on_x86(arch):
+    expected = []
+    for minor in range(POLICY["linux"]["glibc_max_minor"], 4, -1):
+        expected.append(f"manylinux_2_{minor}_{arch}")
+        expected += {17: [f"manylinux2014_{arch}"], 12: [f"manylinux2010_{arch}"], 5: [f"manylinux1_{arch}"]}.get(minor, [])
+    assert audit.platform_tags("linux", arch, POLICY) == expected
+    assert expected[-1] == f"manylinux1_{arch}" and expected[-2] == f"manylinux_2_5_{arch}"
+
+
+def test_manylinux_floor_is_2_17_on_aarch64():
+    tags = audit.platform_tags("linux", "aarch64", POLICY)
+    assert tags[0] == f"manylinux_2_{POLICY['linux']['glibc_max_minor']}_aarch64"
+    assert tags[-2:] == ["manylinux_2_17_aarch64", "manylinux2014_aarch64"]
+    assert not any(t.startswith(("manylinux2010", "manylinux1_", "manylinux_2_16_", "manylinux_2_5_")) for t in tags)
+    assert len(tags) == len(set(tags))
+
+
+@pytest.mark.parametrize(("arch", "low", "high", "expected"), [
+    ("x86_64", 13, 18, ["manylinux_2_18_x86_64", "manylinux_2_17_x86_64", "manylinux2014_x86_64",
+                        "manylinux_2_16_x86_64", "manylinux_2_15_x86_64", "manylinux_2_14_x86_64",
+                        "manylinux_2_13_x86_64"]),
+    ("x86_64", 12, 16, ["manylinux_2_16_x86_64", "manylinux_2_15_x86_64", "manylinux_2_14_x86_64",
+                        "manylinux_2_13_x86_64", "manylinux_2_12_x86_64", "manylinux2010_x86_64"]),
+    ("x86_64", 6, 11, [f"manylinux_2_{m}_x86_64" for m in range(11, 5, -1)]),
+    ("x86_64", 1, 5, ["manylinux_2_5_x86_64", "manylinux1_x86_64"]),
+    ("x86_64", 1, 4, []),
+    ("aarch64", 5, 17, ["manylinux_2_17_aarch64", "manylinux2014_aarch64"]),
+    ("aarch64", 5, 16, []),
+    ("aarch64", 18, 20, ["manylinux_2_20_aarch64", "manylinux_2_19_aarch64", "manylinux_2_18_aarch64"]),
+])
+def test_manylinux_tags_respect_policy_boundaries(arch, low, high, expected):
+    assert audit.platform_tags("linux", arch, _manylinux_policy(low, high)) == expected
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_manylinux_legacy_alias_ranks_with_its_glibc_minor_in_selection(monkeypatch, reverse):
+    legacy, newer, older = ("p-1-cp312-cp312-manylinux2014_x86_64.whl", "p-1-cp312-cp312-manylinux_2_18_x86_64.whl",
+                            "p-1-cp312-cp312-manylinux_2_16_x86_64.whl")
+    linux = audit.supported_tags("3.12", audit.platform_tags("linux", "x86_64", POLICY))
+    for files, winner in (([legacy, older], legacy), ([legacy, newer], newer)):
+        entries = [{"packagetype": "bdist_wheel", "filename": name} for name in files]
+        _pypi(monkeypatch, entries[::-1] if reverse else entries)
+        assert audit.select_wheel("p", "1", linux)[0]["filename"] == winner
+
+
+def test_manylinux_selection_skips_aarch64_wheels_below_the_floor(monkeypatch):
+    _pypi(monkeypatch, [
+        {"packagetype": "bdist_wheel", "filename": "p-1-cp312-cp312-manylinux_2_16_aarch64.whl"},
+        {"packagetype": "bdist_wheel", "filename": "p-1-cp312-cp312-manylinux2010_aarch64.whl"},
+    ])
+    aarch64 = audit.supported_tags("3.12", audit.platform_tags("linux", "aarch64", POLICY))
+    best, compiled, _ = audit.select_wheel("p", "1", aarch64)
+    assert best is None and compiled
+    _pypi(monkeypatch, [
+        {"packagetype": "bdist_wheel", "filename": "p-1-cp312-cp312-manylinux_2_16_aarch64.whl"},
+        {"packagetype": "bdist_wheel", "filename": "p-1-cp312-cp312-manylinux2014_aarch64.whl"},
+    ])
+    assert audit.select_wheel("p", "1", aarch64)[0]["filename"] == "p-1-cp312-cp312-manylinux2014_aarch64.whl"
 
 
 def _sdist(path, members):
@@ -274,7 +425,7 @@ def test_sdist_only_compiled_package_fails_the_cell_and_pure_one_warns(tmp_path,
         "pool": _sdist(tmp_path / "pool-1.tar.gz", ["setup.py", "pool/__init__.py"]),
     }
     monkeypatch.setattr(audit, "resolve", lambda *a: [("trie", "1"), ("pool", "1")])
-    monkeypatch.setattr(audit, "select_wheel", lambda name, version, supported: (None, False, {"name": name}))
+    monkeypatch.setattr(audit, "select_wheel", lambda name, version, supported, *, python=None: (None, False, {"name": name}))
     monkeypatch.setattr(audit, "download", lambda entry, cache: archives[entry["name"]])
     findings, _ = audit.audit_cell("3.10", "linux", "x86_64", POLICY, ROOT, tmp_path)
     found = by_dependency(findings)
@@ -282,14 +433,27 @@ def test_sdist_only_compiled_package_fails_the_cell_and_pure_one_warns(tmp_path,
     assert found["pool==1"].severity == audit.WARNING
 
 
-def test_a_source_build_exception_matches_name_and_version(tmp_path, monkeypatch):
+@pytest.mark.parametrize(("other_wheel", "sdist", "exception", "severity", "rule"), [
+    (False, False, True, audit.ERROR, "no-installable-file"),
+    (True, False, False, audit.ERROR, "no-installable-file"),
+    (True, False, True, audit.ERROR, "no-installable-file"),
+    (True, True, False, audit.ERROR, "source-build"),
+    (True, True, True, audit.EXCEPTED, "source-build"),
+])
+def test_source_build_exception_requires_an_sdist(tmp_path, monkeypatch, other_wheel, sdist, exception, severity, rule):
     policy = copy.deepcopy(POLICY)
-    policy["exceptions"]["test"] = {"wheel": "trie==1", "binary": "-", "dependency": "-",
-                                    "issue": "#1", "mitigation": "test"}
+    if exception:
+        policy["exceptions"]["test"] = {"wheel": "trie==1", "binary": "-", "dependency": "-",
+                                        "issue": "#1", "mitigation": "test"}
+    files = []
+    if other_wheel:
+        files.append({"packagetype": "bdist_wheel", "filename": "trie-1-cp314-cp314-win_amd64.whl"})
+    if sdist:
+        files.append({"packagetype": "sdist", "filename": "trie-1.tar.gz"})
+    _pypi(monkeypatch, files)
     monkeypatch.setattr(audit, "resolve", lambda *a: [("trie", "1")])
-    monkeypatch.setattr(audit, "select_wheel", lambda *a: (None, True, None))
     (finding,), _ = audit.audit_cell("3.14", "linux", "x86_64", policy, ROOT, tmp_path)
-    assert finding.severity == audit.EXCEPTED
+    assert (finding.dependency, finding.severity, finding.rule) == ("trie==1", severity, rule)
 
 
 def test_fetch_retries_a_dropped_connection(monkeypatch):
@@ -345,6 +509,102 @@ def test_a_yanked_sdist_is_still_inspected(monkeypatch):
     assert audit.select_wheel("p", "1", linux)[2]["filename"] == "p-1.tar.gz"
 
 
+WHEEL_28 = "p-1-cp312-cp312-manylinux_2_28_x86_64.whl"
+WHEEL_17 = "p-1-cp312-cp312-manylinux_2_17_x86_64.whl"
+
+
+def _yanked_files(monkeypatch, files, reverse):
+    _pypi(monkeypatch, files[::-1] if reverse else files)
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_yanked_wheel_is_the_exact_pin_fallback_whatever_the_order(monkeypatch, reverse):
+    files = [
+        {"packagetype": "sdist", "filename": "p-1.tar.gz", "yanked": True},
+        {"packagetype": "bdist_wheel", "filename": WHEEL_28, "yanked": True},
+    ]
+    _yanked_files(monkeypatch, files, reverse)
+    best, compiled, sdist = audit.select_wheel("p", "1", _linux("3.12"), python="3.12")
+    assert best["filename"] == WHEEL_28 and best["yanked"] and compiled
+    assert sdist["filename"] == "p-1.tar.gz"  # the tuple still carries the (yanked) sdist
+    # An ordinary compatible wheel beats a better-ranked yanked one.
+    _yanked_files(monkeypatch, [*files, {"packagetype": "bdist_wheel", "filename": WHEEL_17}], reverse)
+    assert audit.select_wheel("p", "1", _linux("3.12"), python="3.12")[0]["filename"] == WHEEL_17
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_yanked_wheel_ranks_below_an_eligible_non_yanked_sdist(monkeypatch, reverse):
+    wheel_entry = {"packagetype": "bdist_wheel", "filename": WHEEL_28, "yanked": True}
+    good_sdist = {"packagetype": "sdist", "filename": "p-1.tar.gz", "requires_python": ">=3.9"}
+    yanked_sdist = {"packagetype": "sdist", "filename": "p-1.zip", "yanked": True}
+    _yanked_files(monkeypatch, [wheel_entry, good_sdist, yanked_sdist], reverse)
+    best, compiled, sdist = audit.select_wheel("p", "1", _linux("3.12"), python="3.12")
+    assert best is None and compiled and sdist["filename"] == "p-1.tar.gz"
+    # The non-yanked sdist excluded by Requires-Python: the yanked wheel comes back.
+    good_sdist["requires_python"] = ">=3.13"
+    _yanked_files(monkeypatch, [wheel_entry, good_sdist, yanked_sdist], reverse)
+    best, _, sdist = audit.select_wheel("p", "1", _linux("3.12"), python="3.12")
+    assert best["filename"] == WHEEL_28 and sdist["filename"] == "p-1.zip"
+    # The yanked wheel itself excluded by Requires-Python: only the yanked sdist is left.
+    wheel_entry["requires_python"] = ">=3.13"
+    _yanked_files(monkeypatch, [wheel_entry, good_sdist, yanked_sdist], reverse)
+    best, compiled, sdist = audit.select_wheel("p", "1", _linux("3.12"), python="3.12")
+    assert best is None and compiled and sdist["filename"] == "p-1.zip"
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+def test_yanked_wheels_keep_compatibility_before_build_number(monkeypatch, reverse):
+    high_build = "p-1-99-cp312-cp312-manylinux_2_17_x86_64.whl"
+    files = [{"packagetype": "bdist_wheel", "filename": n, "yanked": True} for n in (WHEEL_28, high_build)]
+    _yanked_files(monkeypatch, files, reverse)
+    assert audit.select_wheel("p", "1", _linux("3.12"))[0]["filename"] == WHEEL_28
+    files = [{"packagetype": "bdist_wheel", "filename": n, "yanked": True} for n in (WHEEL_17, high_build)]
+    _yanked_files(monkeypatch, files, reverse)
+    assert audit.select_wheel("p", "1", _linux("3.12"))[0]["filename"] == high_build
+    # A non-yanked pure wheel still beats any yanked compiled wheel.
+    _yanked_files(monkeypatch, [*files, {"packagetype": "bdist_wheel", "filename": "p-1-py3-none-any.whl"}], reverse)
+    assert audit.select_wheel("p", "1", _linux("3.12"))[0]["filename"] == "p-1-py3-none-any.whl"
+
+
+def _yanked_policy():
+    policy = copy.deepcopy(POLICY)
+    policy["exceptions"]["yanked-source"] = {"wheel": "yankedpkg==1", "binary": "-", "dependency": "-",
+                                             "issue": "#2536", "mitigation": "test"}
+    return policy
+
+
+def test_audit_inspects_a_yanked_compiled_wheel_without_a_source_exception(tmp_path, monkeypatch):
+    filename = "yankedpkg-1-cp312-cp312-manylinux_2_28_x86_64.whl"
+    archive = wheel(tmp_path / filename, {
+        EXT: elf(needed=("libtirpc-x.so.1", "libc.so.6"), runpath="$ORIGIN/../pkg.libs"),
+        "pkg.libs/libtirpc-x.so.1": elf(soname="libtirpc-x.so.1", needed=("libnsl.so.1",)),
+    })
+    _pypi(monkeypatch, [
+        {"packagetype": "bdist_wheel", "filename": filename, "yanked": True},
+        {"packagetype": "sdist", "filename": "yankedpkg-1.tar.gz", "yanked": True},
+    ])
+    monkeypatch.setattr(audit, "resolve", lambda *a: [("yankedpkg", "1")])
+    monkeypatch.setattr(audit, "download", lambda entry, cache: archive)
+    findings, summary = audit.audit_cell("3.12", "linux", "x86_64", _yanked_policy(), ROOT, tmp_path / "cache")
+    assert summary["compiled_wheels"] == [filename]
+    rules = {f.rule: f for f in findings}
+    assert "source-build" not in rules and all(f.severity != audit.EXCEPTED for f in findings)
+    yanked = rules["yanked-wheel"]
+    assert (yanked.severity, yanked.wheel, yanked.dependency) == (audit.ERROR, filename, "yankedpkg==1")
+    assert "exact == pin" in yanked.message and "original" in yanked.message
+    dropped = by_dependency(findings)["libnsl.so.1"]
+    assert (dropped.severity, dropped.rule) == (audit.ERROR, "dropped-system-library")
+
+
+def test_audit_blocks_a_yanked_pure_wheel_without_downloading_it(tmp_path, monkeypatch):
+    _pypi(monkeypatch, [{"packagetype": "bdist_wheel", "filename": "yankedpkg-1-py3-none-any.whl", "yanked": True}])
+    monkeypatch.setattr(audit, "resolve", lambda *a: [("yankedpkg", "1")])
+    monkeypatch.setattr(audit, "download", lambda entry, cache: pytest.fail("pure wheel downloaded"))
+    (finding,), summary = audit.audit_cell("3.12", "linux", "x86_64", _yanked_policy(), ROOT, tmp_path)
+    assert (finding.severity, finding.rule, finding.dependency) == (audit.ERROR, "yanked-wheel", "yankedpkg==1")
+    assert summary["compiled_wheels"] == []
+
+
 def test_weak_macos_dependency_is_a_warning(tmp_path):
     install = audit.Install(tmp_path, "macos")
     path = "m/_x.cpython-314-darwin.so"
@@ -379,3 +639,25 @@ def test_workflow_runs_on_main_weekly_and_always_reports():
     assert 'github.base_ref' not in WORKFLOW.split("  audit:", 1)[1].split("  smoke:", 1)[0]  # decided once, upstream
     assert "needs.applicability.result" in result  # a failed decision is not "not applicable"
     assert "labeled" not in WORKFLOW.split("pull_request:", 1)[1].split("push:", 1)[0]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="The summary runs on Ubuntu and requires Bash")
+@pytest.mark.parametrize(("decided", "run", "audit_result", "smoke", "expected"), [
+    ("success", "false", "skipped", "skipped", 0),
+    ("success", "true", "success", "success", 0),
+    ("success", "true", "failure", "success", 1),
+    ("success", "true", "success", "skipped", 1),
+    ("success", "", "success", "success", 1),
+    ("success", "invalid", "success", "success", 1),
+    ("failure", "false", "skipped", "skipped", 1),
+    ("cancelled", "true", "success", "success", 1),
+])
+def test_workflow_result_decision(decided, run, audit_result, smoke, expected):
+    result = WORKFLOW.split("  result:", 1)[1].split("\n  notify:", 1)[0]
+    script = result.split("run: |\n", 1)[1]
+    process = subprocess.run(
+        ["bash", "-e", "-c", script],
+        env={"DECIDED": decided, "RUN": run, "AUDIT": audit_result, "SMOKE": smoke},
+        check=False,
+    )
+    assert process.returncode == expected

@@ -161,10 +161,11 @@ jobs:
         run: |
           # A failed or cancelled decision must not read as "not applicable".
           test "$DECIDED" = "success" || { echo "applicability job: $DECIDED"; exit 1; }
-          if [ "$RUN" != "true" ]; then
+          if [ "$RUN" = "false" ]; then
             echo "not applicable: a pull request into develop without the wheel-portability label"
             exit 0
           fi
+          test "$RUN" = "true" || { echo "invalid applicability output: '$RUN'"; exit 1; }
           echo "audit=$AUDIT smoke=$SMOKE"
           test "$AUDIT" = "success" && test "$SMOKE" = "success"
 
