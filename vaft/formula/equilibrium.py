@@ -7265,6 +7265,255 @@ def separatrix_rational_spacing(n, A):
     return np.exp(-1.0 / (np.abs(n) * _log_slope(A)))
 
 
+# ---------------------------------------------------------------------------
+# Toroidal magnetic current moments: Delta*-homogeneous polynomial weights (#943 Part B)
+# ---------------------------------------------------------------------------
+
+def _even_homogeneous_polynomial(k: int) -> dict:
+    r"""The log-free even solution $P_{2k}(X, Y)$ of $\Delta^* P = 0$ with leading term $X^{2k}$.
+
+    Coefficients of $X^{2k-2j}Y^{2j}$ follow
+    $a_j = -\frac{(2k-2j+2)(2k-2j)}{2j(2j-1)}\,a_{j-1}$, $a_0 = 1$, so that
+    $P_0 = 1$, $P_2 = X^2$, $P_4 = X^4 - 4X^2Y^2$.
+    """
+    from fractions import Fraction
+    terms = {(2 * k, 0): Fraction(1)}
+    a = Fraction(1)
+    for j in range(1, k + 1):
+        a *= Fraction(-((2 * k - 2 * j + 2) * (2 * k - 2 * j)), 2 * j * (2 * j - 1))
+        if a == 0:
+            break
+        terms[(2 * k - 2 * j, 2 * j)] = a
+    return terms
+
+
+def _symmetric_moment_polynomial(m: int) -> dict:
+    r"""$f^s_m / R_0^m$ as a polynomial in $X = R/R_0$, $Y = (Z - Z_0)/R_0$."""
+    from fractions import Fraction
+    from math import comb
+    out: dict = {}
+    for k in range(m + 1):
+        c = Fraction(comb(m, k) * (-1) ** (m - k), 2 ** m)
+        for key, a in _even_homogeneous_polynomial(k).items():
+            out[key] = out.get(key, 0) + c * a
+    return {key: v for key, v in out.items() if v != 0}
+
+
+def _derivative_y(poly: dict) -> dict:
+    return {(i, j - 1): j * c for (i, j), c in poly.items() if j > 0}
+
+
+def _derivative_x(poly: dict) -> dict:
+    return {(i - 1, j): i * c for (i, j), c in poly.items() if i > 0}
+
+
+def _toroidal_moment_polynomials(max_order: int) -> list:
+    r"""The basis as polynomials in $(X, Y)$ with exact rational coefficients, each times $R_0^m$."""
+    if isinstance(max_order, bool):
+        raise ValueError("max_order must be a non-negative integer")
+    m_max = int(max_order)
+    if m_max != max_order or m_max < 0:
+        raise ValueError("max_order must be a non-negative integer")
+    polys = [(0, _symmetric_moment_polynomial(0))]
+    for m in range(1, m_max + 1):
+        polys.append((m, _symmetric_moment_polynomial(m)))
+        # f^a_m = -(1/(m+1)) d/dZ f^s_{m+1}: R_0^{m+1} * (1/R_0) d/dY
+        antisym = {key: -c / (m + 1) for key, c in _derivative_y(_symmetric_moment_polynomial(m + 1)).items()}
+        polys.append((m, antisym))
+    return polys
+
+
+def _evaluate_polynomial(poly: dict, x: np.ndarray, y: np.ndarray) -> np.ndarray:
+    out = np.zeros(np.broadcast(x, y).shape, dtype=float)
+    for (i, j), c in poly.items():
+        out = out + float(c) * x ** i * y ** j
+    return out
+
+
+def _moment_basis_inputs(R, Z, R_0, Z_0):
+    r = np.asarray(R, dtype=float)
+    z = np.asarray(Z, dtype=float)
+    r0, z0 = float(R_0), float(Z_0)
+    if not np.isfinite(r0) or r0 <= 0.0:
+        raise ValueError("R_0 must be a positive finite reference radius")
+    if not np.isfinite(z0):
+        raise ValueError("Z_0 must be finite")
+    if not (np.all(np.isfinite(r)) and np.all(np.isfinite(z))):
+        raise ValueError("R and Z must be finite")
+    return r / r0, (z - z0) / r0, r0
+
+
+def toroidal_current_moment_basis(R: Union[float, np.ndarray],
+                                  Z: Union[float, np.ndarray],
+                                  max_order: int,
+                                  R_0: float,
+                                  Z_0: float = 0.0) -> np.ndarray:
+    r"""Weights $f_\alpha(R, Z)$ of the toroidal magnetic current moments $Q_\alpha = \int f_\alpha J_\phi\,dA$.
+
+    Every weight solves the homogeneous Grad-Shafranov equation
+    $\Delta^* f = R\,\partial_R(R^{-1}\partial_R f) + \partial_Z^2 f = 0$, so its
+    moment can also be evaluated from flux on a closed contour (Green
+    identity). With $X = R/R_0$, $Y = (Z - Z_0)/R_0$ and the log-free even
+    solutions $P_{2k}(X, Y)$ (leading term $X^{2k}$),
+
+    $$f^s_m = \frac{R_0^m}{2^m}\sum_{k=0}^{m}\binom{m}{k}(-1)^{m-k}P_{2k},
+    \qquad f^a_m = -\frac{1}{m+1}\,\partial_Z f^s_{m+1},$$
+
+    so $f^s_0 = 1$, $f^s_1 = (R^2 - R_0^2)/(2R_0)$ and
+    $f^a_1 = (Z - Z_0)R^2/R_0^2$. Each $f_m$ has dimension length$^m$ and
+    reduces to $\mathrm{Re}$ / $\mathrm{Im}\,(x + iz)^m$ at large aspect
+    ratio, with $x = R - R_0$, $z = Z - Z_0$.
+
+    Parameters
+    ----------
+    R : float or np.ndarray
+        Major radius [m].
+    Z : float or np.ndarray
+        Height [m].
+    max_order : int
+        Highest order $M$, a non-negative integer [-].
+    R_0 : float
+        Fixed reference radius of the expansion, positive [m].
+    Z_0 : float, optional
+        Fixed reference height of the expansion [m].
+
+    Returns
+    -------
+    np.ndarray
+        Shape ``(2 M + 1,) + broadcast(R, Z).shape``, ordered
+        $f^s_0, f^s_1, f^a_1, f^s_2, f^a_2, \ldots$; entry $m$ in m**m [m].
+
+    Convention
+    ----------
+    A fixed, explicit reference origin $(R_0, Z_0)$ (owner decision on #943,
+    2026-12-04): the moments are linear in $J_\phi$, additive over sources,
+    and stay defined for mixed-sign current or $I_p \to 0$. Moments about a
+    different origin, the magnetic current centre included, follow from these
+    by a finite linear map, because the span of the basis up to order $M$
+    does not depend on the origin. Parity is even ($s$) or odd ($a$) in
+    $Z - Z_0$; $f^a_0 \equiv 0$ is omitted. The antisymmetric first order is
+    $(Z - Z_0)R^2/R_0^2$, not $Z - Z_0$; the latter is the separate
+    ``geometric_vertical_centroid_weight``.
+
+    Validity
+    --------
+    Exact toroidal solutions at any aspect ratio, not an expansion. The
+    weights grow as $R^{2m}$, so high orders are dominated by the outboard
+    edge of the current.
+
+    References
+    ----------
+    .. [1] L. E. Zakharov and V. D. Shafranov, Sov. Phys. Tech. Phys. 18
+           (1973) 151, the moment method this basis follows; its functions
+           for $m \le 2$ are as tabulated in A. J. Wootton, *Magnetic Fields
+           and Magnetic Diagnostics for Tokamak Plasmas*, lecture notes, UT
+           Austin, Secs. 9-10 (a secondary source; the 1973 paper was not
+           read directly).
+    .. [2] The recurrence for $P_{2k}$ and the $m \ge 3$ functions are an
+           extension proposed in VEST-Tokamak/vaft issue #943, constructed to
+           reproduce the $m \le 2$ table term by term. They are not verified
+           against a primary source and are not the historical Shafranov basis.
+    .. [3] M. Brusati et al., Comput. Phys. Rep. 1 (1984) 345, Eqs. 14-18,
+           which write the $m \le 1$ weights about a fixed machine reference
+           $R_0$ (with $f^z_1 = Z$ in place of $f^a_1$ above).
+    """
+    x, y, r0 = _moment_basis_inputs(R, Z, R_0, Z_0)
+    return np.stack([r0 ** m * _evaluate_polynomial(poly, x, y)
+                     for m, poly in _toroidal_moment_polynomials(max_order)])
+
+
+def toroidal_current_moment_basis_gradient(R: Union[float, np.ndarray],
+                                           Z: Union[float, np.ndarray],
+                                           max_order: int,
+                                           R_0: float,
+                                           Z_0: float = 0.0) -> Tuple[np.ndarray, np.ndarray]:
+    r"""Gradient $(\partial_R f_\alpha, \partial_Z f_\alpha)$ of ``toroidal_current_moment_basis``.
+
+    The normal derivative $\partial_n f_\alpha = \nabla f_\alpha\cdot\hat n$
+    on a closed contour is what the Green-identity evaluation of
+    $Q_\alpha$ needs. With $X = R/R_0$, $Y = (Z - Z_0)/R_0$,
+    $\partial_R = R_0^{-1}\partial_X$ and $\partial_Z = R_0^{-1}\partial_Y$
+    applied to each polynomial term.
+
+    Parameters
+    ----------
+    R : float or np.ndarray
+        Major radius [m].
+    Z : float or np.ndarray
+        Height [m].
+    max_order : int
+        Highest order $M$, a non-negative integer [-].
+    R_0 : float
+        Fixed reference radius of the expansion, positive [m].
+    Z_0 : float, optional
+        Fixed reference height of the expansion [m].
+
+    Returns
+    -------
+    tuple of np.ndarray
+        ``(d/dR, d/dZ)``, each shaped as the basis; entry $m$ in m**(m-1) [m].
+
+    Convention
+    ----------
+    Same ordering, fixed origin and parity as
+    ``toroidal_current_moment_basis``.
+
+    References
+    ----------
+    .. [1] L. E. Zakharov and V. D. Shafranov, Sov. Phys. Tech. Phys. 18
+           (1973) 151, via A. J. Wootton's lecture notes, Secs. 9-10
+           (secondary source), for $m \le 2$; $m \ge 3$ is the extension of
+           VEST-Tokamak/vaft issue #943.
+    """
+    x, y, r0 = _moment_basis_inputs(R, Z, R_0, Z_0)
+    polys = _toroidal_moment_polynomials(max_order)
+    d_r = np.stack([r0 ** (m - 1) * _evaluate_polynomial(_derivative_x(p), x, y) for m, p in polys])
+    d_z = np.stack([r0 ** (m - 1) * _evaluate_polynomial(_derivative_y(p), x, y) for m, p in polys])
+    return d_r, d_z
+
+
+def geometric_vertical_centroid_weight(Z: Union[float, np.ndarray],
+                                       Z_0: float = 0.0) -> Union[float, np.ndarray]:
+    r"""Weight $f = Z - Z_0$ whose current moment gives the geometric vertical current centroid.
+
+    $$\langle Z\rangle_J = Z_0 + \frac{1}{I_p}\int (Z - Z_0)\,J_\phi\,dA.$$
+
+    $Z - Z_0$ solves $\Delta^* f = 0$, so this moment, unlike
+    $\langle R\rangle_J$, can be evaluated from flux on a closed contour. It
+    is a separate weight, kept apart from the polynomial hierarchy of
+    ``toroidal_current_moment_basis``, whose antisymmetric first order is
+    $(Z - Z_0)R^2/R_0^2$ and gives the magnetic current centre instead.
+
+    Parameters
+    ----------
+    Z : float or np.ndarray
+        Height [m].
+    Z_0 : float, optional
+        Reference height [m].
+
+    Returns
+    -------
+    float or np.ndarray
+        $Z - Z_0$ [m].
+
+    Convention
+    ----------
+    Geometric, not magnetic: $\langle Z\rangle_J$ weights every element of
+    current equally, whereas the magnetic current centre weights it by
+    $R^2$. The two differ whenever the current is up-down asymmetric across
+    $R$, most at low aspect ratio.
+
+    References
+    ----------
+    .. [1] M. Brusati et al., Comput. Phys. Rep. 1 (1984) 345, Eq. 17
+           ($f^z_1 = Z$) and Eq. 24 (the contour form of $Z_c$).
+    """
+    z = _finite_array("Z", Z)
+    if not np.isfinite(float(Z_0)):
+        raise ValueError("Z_0 must be finite")
+    return _scalar_or_array(z - float(Z_0))
+
+
 #: Derived rather than listed, so a function added here cannot silently
 #: leave the package surface the way seven once did.  The virial names
 #: re-bound above belong to `.virial` and are excluded by construction.

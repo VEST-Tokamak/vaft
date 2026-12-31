@@ -42,12 +42,14 @@ def _grid(j_tor: Any, r: Any, z: Any, weights: Any) -> tuple[np.ndarray, np.ndar
 
 
 def current_centroid(j_tor: Any, r: Any, z: Any, *, weights: Any = None) -> tuple[float, float, float]:
-    """Total toroidal current and its centroid, from a gridded current density.
+    """Total toroidal current and its geometric current centroid, from a gridded current density.
 
     The zeroth and first current moments: ``I_p = integral J_phi dA`` and
     ``(R_c, Z_c) = (1/I_p) integral (R, Z) J_phi dA``.  A single filament at
     the centroid carrying ``I_p`` is the lowest-order representation of the
-    distribution.
+    distribution.  This is the *geometric* current centroid; the toroidal
+    *magnetic current centre*, which weights the current by ``R**2``, is
+    :func:`magnetic_current_centre`.
 
     Parameters
     ----------
@@ -324,8 +326,9 @@ def derive_current_moments(equilibrium: Any, *, max_order: int = 4, j_tor: Any =
     disagreement beyond five percent -- typically a factor 2*pi or -1 from a
     wrongly declared convention -- is warned about, not corrected.  Current
     outside the LCFS, such as a halo or a vessel current, is excluded
-    by the weighting.  The Shafranov (magnetic) moments are a separate
-    representation and are not computed here.
+    by the weighting.  The toroidal magnetic moments are a separate
+    representation, :func:`derive_toroidal_current_moments`; the centroid
+    here is the geometric current centroid, not the magnetic current centre.
 
     Provenance
     ----------

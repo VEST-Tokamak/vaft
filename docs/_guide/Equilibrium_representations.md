@@ -106,6 +106,35 @@ representation fitted to the state describes it only within its fit validity.
   the inverse fit `vaft.process.fit_solovev`. All of them return or consume `EquilibriumData`, so
   an analytic state follows the same downstream paths as a reconstruction.
 * A prescribed island: `vaft.process.MagneticIslandSpec` and `magnetic_island_topology`.
+* Current moments (#943). They come in two families, kept apart by name.
+  * **Spatial moments** of $J_\phi$: `derive_current_moments` returns a `CurrentMomentRepresentation`
+    with $I_p$, the **geometric current centroid** $(\langle R\rangle_J, \langle Z\rangle_J)$ and the
+    central moments $\mu_{pq}$.
+  * **Toroidal magnetic moments**
+    $Q_\alpha=\int f_\alpha J_\phi\,dA$: `derive_toroidal_current_moments` returns a
+    `ToroidalCurrentMomentRepresentation`. The weights $f_\alpha$
+    (`vaft.formula.toroidal_current_moment_basis`) solve $\Delta^*f=0$, so the same moments follow
+    from flux on any closed contour (`toroidal_current_moments_from_contour`). Every source that
+    contour encloses counts, vessel currents included.
+  * The magnetic moments are raw and unnormalized, about an explicit fixed origin $(R_0, Z_0)$, so
+    they are linear in $J_\phi$. They also stay defined for mixed-sign current and zero net current.
+    `translate_toroidal_current_moments` moves them to another origin exactly.
+  * Their first order defines the **magnetic current centre**: $R_m^2=\langle R^2\rangle_J$ and
+    $Z_m=\langle ZR^2\rangle_J/\langle R^2\rangle_J$ (`magnetic_current_centre`). Brusati's
+    $f=Z-Z_0$ is a separate weight. It gives the geometric $\langle Z\rangle_J$ from a contour
+    (`geometric_vertical_current_centroid_from_contour`); there is no contour weight for
+    $\langle R\rangle_J$.
+  * Attribution is kept separate. The $m\le2$ weights are the Zakharov–Shafranov functions as
+    Wootton tabulates them, a secondary source. Brusati et al. (1984) write $m\le1$ about a fixed
+    machine reference, with $Z$ as the vertical weight. The $m\ge3$ weights are the extension
+    proposed in #943; they are not a verified historical Shafranov basis.
+
+  **Worked example: two filaments.** Equal currents sit at $(0.2, +0.1)$ m and $(0.6, -0.1)$ m.
+  The geometric centroid is $(0.400, 0)$ m. The magnetic current centre is
+  $(\sqrt{0.2}, -0.08) = (0.447, -0.080)$ m, because the $R^2$ weight favours the outboard
+  filament. Move the same pair to $R = 4$ m and the gap between the centres shrinks about eightfold (93 mm to 11 mm),
+  so the distinction matters most at low aspect ratio such as VEST's
+  (`test/test_toroidal_current_moments.py`).
 
 **Is not:** a Miller shape is not an arbitrary LCFS. A fit that works on the nearly up-down
 symmetric VEST limited boundary says nothing about beans, racetracks or diverted shapes

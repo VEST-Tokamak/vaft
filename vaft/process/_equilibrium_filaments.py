@@ -197,7 +197,10 @@ def discrete_current_moments(
     weight), central about the current centroid and normalized by ``I_p``, in
     m**(p+q) -- the convention of :class:`CurrentMomentRepresentation`.  A
     gridded density becomes filaments with ``I_k = J_phi dR dZ`` per cell,
-    and then both routes give the same numbers.
+    and then both routes give the same numbers.  ``(R_c, Z_c)`` is the
+    geometric current centroid, not the toroidal magnetic current centre; for
+    that, use :func:`filament_toroidal_current_moments` with
+    :func:`magnetic_current_centre`.
 
     Applicability
     -------------

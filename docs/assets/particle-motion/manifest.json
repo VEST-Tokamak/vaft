@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "generator": "workflow/particle_motion/run.py",
-  "generated_commit": "5c576f0126cfed74d7fdfc28d7888fad2e969ba3",
+  "generated_commit": "ed782474c8fe3c8c986c1a7f3c0a03ab9ded5b0b",
   "sources": [
     {
       "path": "vaft/data/particle.py",
@@ -25,7 +25,7 @@
     },
     {
       "path": "vaft/formula/equilibrium.py",
-      "sha256": "7741d5baec74f1f05660c756201f6a6ca637704da33c7df6bf857d6ab5b433f9"
+      "sha256": "421e6f919205540ebf5115f419b04fe507d1a06a0bd0b3f2f932881cd5d1bd8d"
     },
     {
       "path": "vaft/formula/particle.py",

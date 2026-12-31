@@ -36,6 +36,8 @@ PENDING: frozenset[str] = frozenset()
 
 #: Pure numerics and bookkeeping: no source adds anything.
 DEFINITIONAL = frozenset({
+    # outward normals of a polygon: geometry only (#943 Part B)
+    "closed_contour_outward_normals",
     "line_average_density",
     "linear_baseline",
     "quadratic_baseline",
@@ -376,6 +378,15 @@ STATEFUL = frozenset({
 
 #: Sign, phase, coordinate or normalisation choices change the number.
 CONVENTION_SENSITIVE = frozenset({
+    # #943 Part B: raw magnetic moments about an explicit fixed origin, the psi sign/2 pi of the
+    # contour form, and the geometric-centroid versus magnetic-current-centre naming
+    "toroidal_current_moments",
+    "filament_toroidal_current_moments",
+    "toroidal_current_moments_from_contour",
+    "geometric_vertical_current_centroid_from_contour",
+    "magnetic_current_centre",
+    "translate_toroidal_current_moments",
+    "derive_toroidal_current_moments",
     # Hamada harmonics are not a fixed-phi section until zeta is shifted by q(theta_H - theta_PEST)
     "spectral_field_on_mesh",
     # profile: rho_tor_norm is never sqrt(psi_N); psi_N normalised by the
