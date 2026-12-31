@@ -7,6 +7,9 @@ element of its own.  :mod:`vaft.data.atomic` (species) and
 defined, so this is where they are pinned.
 """
 
+import decimal
+from copy import deepcopy
+
 import pytest
 
 from vaft.data.atomic import AtomicSpecies as Species
@@ -113,7 +116,7 @@ def test_archived_ids_uses_verified_file_identity(tmp_path, shot, fixture, expec
     from scipy.io import loadmat, savemat
 
     from vaft.data import data_path
-    from vaft.machine_mapping.charge_exchange import charge_exchange
+    from vaft.machine_mapping.charge_exchange import charge_exchange, read_doppler_ids_mat
     from vaft.ods_access import get_path
 
     source = data_path(fixture)
@@ -121,14 +124,22 @@ def test_archived_ids_uses_verified_file_identity(tmp_path, shot, fixture, expec
         pytest.skip(f"IDS fixture unavailable: {fixture}")
     relocated = tmp_path / "relocated.mat"
     relocated.write_bytes(source.read_bytes())
+    direct = {}
+    read_doppler_ids_mat(direct, mat_file=relocated)
+    assert "dataset_description" not in direct
+    phi = get_path(direct, "charge_exchange.channel.0.position.phi.data")
+    np.testing.assert_allclose(np.rad2deg(phi), expected_deg)
+
     same_shot_other_export = tmp_path / f"IDS_{shot}.mat"
     mat = {key: value for key, value in loadmat(source).items() if not key.startswith("__")}
     mat["temperature"][0, 0] += 1
     savemat(same_shot_other_export, mat)
 
     for path, angle in [(relocated, expected_deg), (same_shot_other_export, 60)]:
-        ods = {}
+        ods = {"dataset_description": {"data_entry": {"pulse": shot}}}
         charge_exchange(ods, shot, options="ids", mat_file=path)
+        assert get_path(ods, "dataset_description.data_entry.pulse") == shot
+        assert get_path(ods, "charge_exchange.ids_properties.homogeneous_time") == 1
         channels = get_path(ods, "charge_exchange.channel")
         assert len(channels) == 40
         for channel in channels:
@@ -137,6 +148,57 @@ def test_archived_ids_uses_verified_file_identity(tmp_path, shot, fixture, expec
     conflicting_system = "IDS 4" if expected_deg == 60 else "IDS 10"
     with pytest.raises(ValueError, match="vs archived"):
         charge_exchange({}, shot, options="ids", mat_file=relocated, source_system=conflicting_system)
+
+
+@pytest.mark.parametrize(
+    "fixture,recorded,requested",
+    [("legacy/IDS_47518.mat", 47518, 48224), ("kineticEfit/IDS_48224.mat", 48224, 47518)],
+)
+@pytest.mark.parametrize("wrapped", [False, True], ids=["direct", "charge_exchange"])
+def test_archived_ids_rejects_wrong_shot_before_writing(fixture, recorded, requested, wrapped):
+    from vaft.data import data_path
+    from vaft.machine_mapping.charge_exchange import charge_exchange, read_doppler_ids_mat
+
+    source = data_path(fixture)
+    if not source.is_file():
+        pytest.skip(f"IDS fixture unavailable: {fixture}")
+    # A conflicting destination must not mask the requested-shot error.
+    ods = {
+        "dataset_description": {"data_entry": {"pulse": requested}},
+        "charge_exchange": {"ids_properties": {"homogeneous_time": 0}},
+    }
+    before = deepcopy(ods)
+    with pytest.raises(ValueError, match=f"shot {recorded} does not match requested shot {requested}"):
+        if wrapped:
+            charge_exchange(ods, requested, options="ids", mat_file=source)
+        else:
+            read_doppler_ids_mat(ods, requested, mat_file=source)
+    assert ods == before
+
+
+@pytest.mark.parametrize(
+    "fixture,recorded,pulse",
+    [("legacy/IDS_47518.mat", 47518, 48224), ("kineticEfit/IDS_48224.mat", 48224, 47518)],
+)
+@pytest.mark.parametrize("wrapped", [False, True], ids=["no_shot", "matching_request"])
+def test_archived_ids_rejects_wrong_destination_pulse_before_writing(fixture, recorded, pulse, wrapped):
+    from vaft.data import data_path
+    from vaft.machine_mapping.charge_exchange import charge_exchange, read_doppler_ids_mat
+
+    source = data_path(fixture)
+    if not source.is_file():
+        pytest.skip(f"IDS fixture unavailable: {fixture}")
+    ods = {
+        "dataset_description": {"data_entry": {"pulse": pulse}},
+        "charge_exchange": {"ids_properties": {"homogeneous_time": 0}, "time": [0.1]},
+    }
+    before = deepcopy(ods)
+    with pytest.raises(ValueError, match=f"archived shot {recorded} does not match destination pulse {pulse}"):
+        if wrapped:
+            charge_exchange(ods, recorded, options="ids", mat_file=source)
+        else:
+            read_doppler_ids_mat(ods, mat_file=source)
+    assert ods == before
 
 
 @pytest.mark.parametrize(
@@ -169,6 +231,353 @@ def test_ces_mat_only_uses_port_4_for_confirmed_source(tmp_path, case, expected_
     for channel in range(manifest["channels"]):
         phi = ods[f"charge_exchange.channel.{channel}.position.phi.data"]
         np.testing.assert_allclose(np.rad2deg(phi), [expected_deg])
+
+
+@pytest.mark.parametrize("index,endpoints", [(0, ("0.2757125", "0.2757135")), (2, ("0.3469555", "0.3469565"))])
+@pytest.mark.parametrize("side", [0, 1], ids=["lower", "upper"])
+@pytest.mark.parametrize("outside,expected_deg", [(False, 240), (True, 270)], ids=["endpoint", "next_float"])
+def test_ces_mat_calibration_half_step_endpoints_are_inclusive(
+    tmp_path, index, endpoints, side, outside, expected_deg,
+):
+    import numpy as np
+    from scipy.io import savemat
+
+    from vaft.machine_mapping.charge_exchange import read_charge_exchange_ces_mat
+    from vaft.ods_access import get_path
+
+    los = [0.275713, 0.309628, 0.346956, 0.388332, 0.435596, 0.492559, 0.546067, 0.604578, 0.678535, 0.748943]
+    value = float(endpoints[side])
+    if outside:
+        value = np.nextafter(value, -np.inf if side == 0 else np.inf)
+    los[index] = value
+    los = los[::-1]  # Unsorted input; outputs must keep this channel order.
+    source = tmp_path / "CES_99999.mat"
+    savemat(source, {
+        "LOS": np.array(los),
+        **{
+            field: np.ones(10)
+            for field in ("LOS_err", "velocity", "velocity_err", "temperature", "temperature_err")
+        },
+    })
+    ods = {}
+    # Bounds must not depend on the caller's decimal context.
+    with decimal.localcontext() as context:
+        context.prec = 5
+        context.traps[decimal.Inexact] = True
+        read_charge_exchange_ces_mat(ods, mat_file=source)
+
+    for channel in range(10):
+        r = get_path(ods, f"charge_exchange.channel.{channel}.position.r.data")[0]
+        assert getattr(r, "nominal_value", r) == los[channel]
+        phi = get_path(ods, f"charge_exchange.channel.{channel}.position.phi.data")
+        np.testing.assert_allclose(np.rad2deg(phi), [expected_deg])
+
+
+def _prepopulated_charge_exchange():
+    return {
+        "dataset_description": {"data_entry": {"pulse": 99999}},
+        "charge_exchange": {
+            "ids_properties": {"homogeneous_time": 0},
+            "time": [0.1, 0.2],
+            "channel": [{"name": "previous", "position": {"r": {"time": [0.15], "data": [0.7]}}}],
+        },
+    }
+
+
+@pytest.mark.parametrize("wrapped", [False, True], ids=["direct", "charge_exchange"])
+def test_ids_mat_malformed_final_array_leaves_destination_unchanged(tmp_path, wrapped):
+    import numpy as np
+    from scipy.io import savemat
+
+    from vaft.machine_mapping.charge_exchange import (
+        charge_exchange,
+        read_doppler_ids_mat,
+    )
+
+    source = tmp_path / "IDS_99999.mat"
+    mat = {
+        "Rposition": [0.4, 0.5],
+        "time_IDS": [300, 301, 302],
+        **{
+            field: np.ones((2, 3))
+            for field in ("temperature", "temperature_err", "velocity", "emissivity", "emissivity_err")
+        },
+        "velocity_err": np.ones((2, 2)),  # Last array validated.
+    }
+    savemat(source, mat)
+    ods = _prepopulated_charge_exchange()
+    before = deepcopy(ods)
+    with pytest.raises(ValueError, match="Unexpected shape for velocity_err"):
+        if wrapped:
+            charge_exchange(ods, 99999, options="ids", mat_file=source)
+        else:
+            read_doppler_ids_mat(ods, mat_file=source)
+    assert ods == before
+
+
+@pytest.mark.parametrize("wrapped", [False, True], ids=["direct", "charge_exchange"])
+def test_ces_mat_conflicting_source_label_leaves_destination_unchanged(tmp_path, wrapped):
+    import numpy as np
+    from scipy.io import savemat
+
+    from vaft.machine_mapping.charge_exchange import (
+        charge_exchange,
+        read_charge_exchange_ces_mat,
+    )
+
+    source = tmp_path / "CES_99999.mat"
+    savemat(source, {
+        "LOS": np.linspace(0.3, 0.7, 10),
+        **{
+            field: np.ones(10)
+            for field in ("LOS_err", "velocity", "velocity_err", "temperature", "temperature_err")
+        },
+        "source_system": "IDS 4",
+    })
+    ods = _prepopulated_charge_exchange()
+    before = deepcopy(ods)
+    with pytest.raises(ValueError, match="Conflicting source_system labels"):
+        if wrapped:
+            charge_exchange(ods, 99999, options="ces", mat_file=source, source_system="CES 4")
+        else:
+            read_charge_exchange_ces_mat(ods, mat_file=source, source_system="CES 4")
+    assert ods == before
+
+
+@pytest.mark.parametrize("wrapped", [False, True], ids=["direct", "charge_exchange"])
+def test_ids_mat_late_uncertainty_error_leaves_destination_unchanged(tmp_path, monkeypatch, wrapped):
+    from importlib import import_module
+
+    import numpy as np
+    from scipy.io import savemat
+
+    mapping = import_module("vaft.machine_mapping.charge_exchange")
+    source = tmp_path / "IDS_99999.mat"
+    mat = {
+        "Rposition": [0.4, 0.5],
+        "time_IDS": [300, 301, 302],
+        **{
+            field: np.ones((2, 3))
+            for field in ("temperature", "temperature_err", "velocity", "velocity_err",
+                          "emissivity", "emissivity_err")
+        },
+    }
+    mat["temperature_err"][-1, -1] = -1.0
+    savemat(source, mat)
+    last_errors = []
+
+    def convert(values, errors):
+        last_errors.append(errors[-1])
+        if errors[-1] == -1.0:
+            raise ValueError("invalid temperature uncertainty")
+        return values
+
+    monkeypatch.setattr(mapping, "_uarray_or_values", convert)
+    ods = _prepopulated_charge_exchange()
+    before = deepcopy(ods)
+    with pytest.raises(ValueError, match="invalid temperature uncertainty"):
+        if wrapped:
+            mapping.charge_exchange(ods, 99999, options="ids", mat_file=source)
+        else:
+            mapping.read_doppler_ids_mat(ods, mat_file=source)
+    assert last_errors == [1000.0, 1.0, 1000.0, -1.0]
+    assert ods == before
+
+
+_LEGACY_ROW = [0.4, 1, 0.1, 2, 0.1, 100, 5]
+
+
+def _write_legacy_profile(root, shot, slices):
+    from scipy.io import savemat
+
+    shot_dir = root / "ion_doppler_spectroscophy" / str(shot)
+    shot_dir.mkdir(parents=True)
+    for time_ms, result in slices.items():
+        savemat(shot_dir / f"{shot}_{time_ms}.mat", {"result": result})
+
+
+@pytest.mark.parametrize(
+    "second,shapes",
+    [
+        ([_LEGACY_ROW, _LEGACY_ROW], ("(1, 7)", "(2, 7)")),  # channel count changes
+        ([_LEGACY_ROW[:-1]], ("(1, 7)", "(1, 6)")),  # column width changes
+    ],
+    ids=["channels", "widths"],
+)
+@pytest.mark.parametrize("wrapped", [False, True], ids=["direct", "charge_exchange"])
+def test_legacy_profile_unstackable_slices_fail_before_writing(tmp_path, wrapped, second, shapes):
+    import re
+
+    from vaft.machine_mapping.charge_exchange import (
+        charge_exchange,
+        read_doppler_profile,
+    )
+
+    _write_legacy_profile(tmp_path, 99999, {300: [_LEGACY_ROW], 310: second})
+    ods = _prepopulated_charge_exchange()
+    before = deepcopy(ods)
+    with pytest.raises(ValueError, match="shot 99999") as info:
+        if wrapped:
+            charge_exchange(ods, 99999, options="ces", data_root=tmp_path)
+        else:
+            read_doppler_profile(ods, 99999, data_root=tmp_path)
+    message = str(info.value)
+    for name, shape in zip(("99999_300.mat", "99999_310.mat"), shapes):
+        assert re.search(re.escape(f"{name}: {shape}"), message)
+    assert ods == before
+
+
+@pytest.mark.parametrize("wrapped", [False, True], ids=["direct", "charge_exchange"])
+def test_legacy_profile_short_slices_fail_before_writing(tmp_path, wrapped):
+    from vaft.machine_mapping.charge_exchange import (
+        charge_exchange,
+        read_doppler_profile,
+    )
+
+    short = [_LEGACY_ROW[:-1]]  # 6 columns in every slice: stackable but too narrow
+    _write_legacy_profile(tmp_path, 99999, {300: short, 310: short})
+    ods = _prepopulated_charge_exchange()
+    before = deepcopy(ods)
+    with pytest.raises(IndexError):
+        if wrapped:
+            charge_exchange(ods, 99999, options="ces", data_root=tmp_path)
+        else:
+            read_doppler_profile(ods, 99999, data_root=tmp_path)
+    assert ods == before
+
+
+@pytest.mark.parametrize("wrapped", [False, True], ids=["direct", "charge_exchange"])
+def test_legacy_profile_late_uncertainty_error_leaves_destination_unchanged(
+    tmp_path, monkeypatch, wrapped
+):
+    from importlib import import_module
+
+    mapping = import_module("vaft.machine_mapping.charge_exchange")
+    bad = _LEGACY_ROW[:-1] + [-1.0]  # final channel temperature uncertainty
+    _write_legacy_profile(
+        tmp_path, 99999, {300: [_LEGACY_ROW, _LEGACY_ROW], 310: [_LEGACY_ROW, bad]}
+    )
+    last_errors = []
+
+    def convert(values, errors):
+        last_errors.append(float(errors[-1]))
+        if errors[-1] == -1.0:
+            raise ValueError("invalid temperature uncertainty")
+        return values
+
+    monkeypatch.setattr(mapping, "_uarray_or_values", convert)
+    ods = _prepopulated_charge_exchange()
+    before = deepcopy(ods)
+    with pytest.raises(ValueError, match="invalid temperature uncertainty"):
+        if wrapped:
+            mapping.charge_exchange(ods, 99999, options="ces", data_root=tmp_path)
+        else:
+            mapping.read_doppler_profile(ods, 99999, data_root=tmp_path)
+    assert last_errors == pytest.approx([0.1, 100.0, 5.0, 0.1, 100.0, -1.0])
+    assert ods == before
+
+
+def test_legacy_profile_unstackable_slices_are_not_reported_unavailable(tmp_path):
+    from vaft.omas.vest_upstream import build_ces_ods
+
+    _write_legacy_profile(tmp_path, 47514, {300: [_LEGACY_ROW], 310: [_LEGACY_ROW, _LEGACY_ROW]})
+    with pytest.raises(ValueError, match=r"shot 47514.*\(2, 7\)"):
+        build_ces_ods(shot=47514, data_root=tmp_path)
+
+
+@pytest.mark.parametrize("wrapped", [False, True], ids=["direct", "charge_exchange"])
+def test_legacy_profile_absence_keeps_empty_time(tmp_path, wrapped, capsys):
+    from vaft.machine_mapping.charge_exchange import (
+        charge_exchange,
+        read_doppler_profile,
+    )
+    from vaft.ods_access import get_path
+
+    (tmp_path / "ion_doppler_spectroscophy" / "99999").mkdir(parents=True)
+    ods = {}
+    if wrapped:
+        charge_exchange(ods, 99999, options="ces", data_root=tmp_path)
+        assert get_path(ods, "charge_exchange.ids_properties.homogeneous_time") == 1
+    else:
+        read_doppler_profile(ods, 99999, data_root=tmp_path)
+    assert len(get_path(ods, "charge_exchange.time")) == 0
+    assert "channel" not in ods["charge_exchange"]
+    assert "99999 has no data" in capsys.readouterr().out
+
+
+def test_legacy_profile_absence_stays_unavailable_in_pipeline(tmp_path):
+    from vaft.omas.vest_upstream import build_ces_ods
+
+    ods, manifest = build_ces_ods(shot=47514, data_root=tmp_path)
+    assert manifest["status"] == "unavailable"
+    assert "charge_exchange.channel" not in ods
+
+
+def test_legacy_profile_valid_slices_map_after_stacking(tmp_path):
+    import numpy as np
+
+    from vaft.machine_mapping.charge_exchange import charge_exchange
+    from vaft.ods_access import get_path
+
+    second = [0.5, 3, 0.3, 4, 0.2, 200, 6]
+    _write_legacy_profile(tmp_path, 99999, {310: [second], 300: [_LEGACY_ROW]})
+    ods = {}
+    charge_exchange(ods, 99999, options="ces", data_root=tmp_path)
+
+    def nominal(values):
+        return np.array([getattr(value, "nominal_value", value) for value in values], dtype=float)
+
+    assert get_path(ods, "charge_exchange.ids_properties.homogeneous_time") == 1
+    np.testing.assert_allclose(get_path(ods, "charge_exchange.time"), [0.3, 0.31])
+    prefix = "charge_exchange.channel.0"
+    np.testing.assert_allclose(get_path(ods, f"{prefix}.position.r.data"), [0.4, 0.5])
+    np.testing.assert_allclose(np.rad2deg(get_path(ods, f"{prefix}.position.phi.data")), [60, 60])
+    np.testing.assert_allclose(nominal(get_path(ods, f"{prefix}.ion.0.intensity.data")), [1, 3])
+    np.testing.assert_allclose(nominal(get_path(ods, f"{prefix}.ion.0.velocity_tor.data")), [2000, 4000])
+    np.testing.assert_allclose(nominal(get_path(ods, f"{prefix}.ion.0.t_i.data")), [100, 200])
+
+
+def test_legacy_profile_valid_slices_in_pipeline_ods(tmp_path):
+    import numpy as np
+
+    from vaft.omas.vest_upstream import build_ces_ods
+
+    _write_legacy_profile(tmp_path, 47514, {300: [_LEGACY_ROW, _LEGACY_ROW], 310: [_LEGACY_ROW, _LEGACY_ROW]})
+    ods, manifest = build_ces_ods(shot=47514, data_root=tmp_path)
+    assert manifest["status"] == "success"
+    assert manifest["channels"] == 2
+    np.testing.assert_allclose(ods["charge_exchange.time"], [0.3, 0.31])
+    assert ods["charge_exchange.ids_properties.homogeneous_time"] == 1
+
+
+@pytest.mark.parametrize(
+    "carbon_header, oxygen_header, expected",
+    [
+        ("C III Intensity [a.u.]", "O II Intensity [a.u.]", ("C2+", 2, "O+", 1)),
+        ("Carbon intensity", "Oxygen intensity", ("C3+", 3, "O2+", 2)),
+    ],
+)
+def test_doppler_workbook_uses_spectroscopic_charge_state(
+    monkeypatch, tmp_path, carbon_header, oxygen_header, expected,
+):
+    import pandas as pd
+
+    from vaft.machine_mapping.charge_exchange import read_doppler_single
+    from vaft.ods_access import get_path
+
+    columns = ["Frame Index", "Time [ms]", carbon_header, *range(3, 8), oxygen_header, *range(9, 14)]
+    workbook = pd.DataFrame([[1, 290.1, *([1.0] * 12)]], columns=columns)
+    monkeypatch.setattr(pd, "read_excel", lambda *args, **kwargs: workbook)
+    ods = {}
+    read_doppler_single(ods, 31653, data_root=tmp_path)
+
+    actual = tuple(
+        get_path(ods, f"charge_exchange.channel.0.ion.{ion}.{field}")
+        for ion in range(2)
+        for field in ("label", "z_ion")
+    )
+    assert actual == expected
+    assert get_path(ods, "charge_exchange.time")[0] == pytest.approx(0.2901)
 
 
 def test_charge_may_be_written_on_either_side_of_the_sign():
