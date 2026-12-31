@@ -2,6 +2,7 @@
 
 import json
 import shutil
+from pathlib import Path
 
 import pytest
 
@@ -56,12 +57,76 @@ def test_garbage_gfile_is_best_effort(tmp_path):
     assert result.scalars["converged"] is True   # sidecar still parsed
 
 
-def test_corrupt_sidecar_is_best_effort(tmp_path):
-    (tmp_path / "tokamaker_result.json").write_text("{not json", encoding="utf-8")
+@pytest.mark.parametrize("payload", [
+    {"stats": True, "converged": False},
+    {"stats": 17, "error": "diverged"},
+    {"stats": ["Ip"], "gfile": None},
+    {"stats": "Ip", "gfile": "g039915.00319", "eqdsk_validate_lcfs": True},
+    {"stats": True, "gfile": "g039915.00319", "gfile_sha256": "a" * 64},
+])
+def test_bad_stats_do_not_bypass_gfile_rejection(tmp_path, payload):
+    shutil.copy(data_path("efit/g039915.00319"), tmp_path / "g039915.00319")
+    path = tmp_path / "tokamaker_result.json"
+    path.write_text(json.dumps(payload), encoding="utf-8")
+
+    with pytest.raises(TypeError) as error:
+        parse_stats_sidecar(path)
+
+    result = collect_tokamaker_outputs(tmp_path)
+
+    assert result.scalars["_parse_error"] == f"{path.name}: {error.value}"
+    assert result.gfile is None
+    assert result.geqdsk == ()
+    assert result.ods is None
+
+
+def test_bad_stats_keep_named_gfile_from_single_read(tmp_path, monkeypatch):
+    selected = tmp_path / "g039915.00319"
+    shutil.copy(data_path("efit/g039915.00319"), selected)
+    (tmp_path / "g999999.00999").write_text("decoy", encoding="utf-8")
+    path = tmp_path / "tokamaker_result.json"
+    path.write_text(json.dumps({"stats": ["Ip"], "gfile": selected.name}), encoding="utf-8")
+    read_text = Path.read_text
+    reads = []
+
+    def track_reads(self, *args, **kwargs):
+        if self == path:
+            reads.append(self)
+        return read_text(self, *args, **kwargs)
+
+    monkeypatch.setattr(Path, "read_text", track_reads)
+    result = collect_tokamaker_outputs(tmp_path)
+
+    assert reads == [path]
+    assert "_parse_error" in result.scalars
+    assert result.gfile == selected
+    assert result.ods is not None
+
+
+@pytest.mark.parametrize("contents", ["{not json", "[]", '{"stats": "Ip"}'])
+def test_corrupt_sidecar_is_best_effort(tmp_path, contents):
+    gfile = tmp_path / "g039915.00319"
+    shutil.copy(data_path("efit/g039915.00319"), gfile)
+    (tmp_path / "tokamaker_result.json").write_text(contents, encoding="utf-8")
 
     result = collect_tokamaker_outputs(tmp_path)
 
     assert "_parse_error" in result.scalars
+    assert result.gfile == gfile
+    assert result.ods is not None
+
+
+def test_duplicate_sidecar_key_blocks_discovery(tmp_path):
+    shutil.copy(data_path("efit/g039915.00319"), tmp_path / "g039915.00319")
+    (tmp_path / "tokamaker_result.json").write_text(
+        '{"converged": false, "converged": true, "stats": 17}', encoding="utf-8"
+    )
+
+    result = collect_tokamaker_outputs(tmp_path)
+
+    assert "duplicate JSON key" in result.scalars["_parse_error"]
+    assert result.gfile is None
+    assert result.ods is None
 
 
 def test_empty_workdir_yields_inert_result(tmp_path):

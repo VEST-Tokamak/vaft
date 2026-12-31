@@ -730,6 +730,88 @@ def test_resume_retries_automatic_contact_after_unknown(tmp_path, monkeypatch, l
     assert not any(call[0] == "solve" for call in calls)
 
 
+@pytest.mark.parametrize("malformed", [True, False])
+@pytest.mark.parametrize("field, contact", [
+    ("requested_contact_tolerance", 0),
+    ("active_tolerance", 0),
+    ("near_null_band", 0),
+    ("contact_tolerance", 0),
+    ("contact_tolerance", None),   # automatic: effective tolerance is 1
+])
+def test_resume_reclassifies_bool_tolerance_aliases(tmp_path, monkeypatch, field, contact, malformed):
+    calls, _ = make_fake_oft(monkeypatch)
+    classifier = Mock(side_effect=lambda path, **k: fb.TopologyReport(
+        fb.ScanTopology.LIMITED, active_tolerance=k["active_tolerance"],
+        near_null_band=k["near_null_band"],
+        contact_tolerance=1 if k["contact_tolerance"] is None else k["contact_tolerance"],
+    ))
+    monkeypatch.setattr(fb, "classify_boundary", classifier)
+    scan = _scan(tmp_path, controls={"PF2": {"offset_A": [0.0]}},
+                 active_tolerance=1, near_null_band=0, contact_tolerance=contact)
+    first = scan.run().cases[0]
+    original = json.loads(first.manifest.read_text())
+    payload = json.loads(first.manifest.read_text())
+    target = payload if field == "requested_contact_tolerance" else payload["topology"]
+    target[field] = (bool if malformed else float)(target[field])
+    first.manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    scan.run(resume=True)
+    scan.run(resume=True)
+    assert classifier.call_count == 1 + malformed
+    assert not any(call[0] == "solve" for call in calls)
+    saved = json.loads(first.manifest.read_text())
+    saved_target = saved if field == "requested_contact_tolerance" else saved["topology"]
+    assert type(saved_target[field]) is not bool
+    if malformed:
+        assert saved == original
+    else:
+        assert saved == payload
+
+
+@pytest.mark.parametrize("field, alias, refresh", [
+    ("flagged", int, True),             # JSON 0/1 is not a boolean flag
+    ("d_r_sep_jump_m", bool, True),     # JSON false is not a zero jump
+    ("d_r_sep_jump_m", int, False),     # compatible numeric 0 is kept
+])
+def test_resume_refreshes_bool_discontinuity_aliases(tmp_path, monkeypatch, field, alias, refresh):
+    calls, _ = make_fake_oft(monkeypatch)
+    classifier = Mock(side_effect=lambda path, **k: fb.TopologyReport(
+        fb.ScanTopology.LIMITED, d_r_sep=0.03, active_tolerance=k["active_tolerance"],
+        near_null_band=k["near_null_band"],
+        contact_tolerance=1 if k["contact_tolerance"] is None else k["contact_tolerance"],
+    ))
+    monkeypatch.setattr(fb, "classify_boundary", classifier)
+    scan = _scan(tmp_path, controls={"PF2": {"offset_A": [0.0, 100.0]}})
+    case = scan.run().cases[1]
+    original = json.loads(case.manifest.read_text())
+    assert original["discontinuity"]["d_r_sep_jump_m"] == 0.0
+    payload = json.loads(case.manifest.read_text())
+    payload["discontinuity"][field] = alias(payload["discontinuity"][field])
+    case.manifest.write_text(json.dumps(payload))   # deliberately unformatted
+    altered_bytes = case.manifest.read_bytes()
+
+    calls.clear()
+    resumed = scan.run(resume=True).cases[1]
+    assert not any(call[0] == "solve" for call in calls)
+    assert classifier.call_count == 2   # stable classification is not repeated
+    saved = json.loads(case.manifest.read_text())
+    assert saved == (original if refresh else payload)
+    for info in (resumed.discontinuity, saved["discontinuity"]):
+        assert type(info["flagged"]) is bool
+        assert type(info["d_r_sep_jump_m"]) is not bool
+        assert info["d_r_sep_jump_m"] == 0
+    if refresh:
+        expected_type = type(original["discontinuity"][field])
+        assert type(resumed.discontinuity[field]) is expected_type
+        assert type(saved["discontinuity"][field]) is expected_type
+    else:
+        # the compatible control is not rewritten at all (not even reformatted)
+        assert case.manifest.read_bytes() == altered_bytes
+        assert type(resumed.discontinuity["d_r_sep_jump_m"]) is int
+        assert type(saved["discontinuity"]["d_r_sep_jump_m"]) is int
+
+
 def test_resume_reclassification_failure_keeps_the_stored_topology(tmp_path, monkeypatch):
     from vaft.code.tokamaker.topology import ScanTopology, TopologyReport
 
@@ -867,6 +949,8 @@ def test_distinct_materialized_currents_round_trip(tmp_path, monkeypatch):
     ("materialized_currents_A", None),
     *[("materialized_currents_A", currents) for currents in _INVALID_MATERIALIZED],
     ("achieved", None),
+    *[("achieved_ip", value)
+      for value in (True, False, "51000", [51000.0], {"Ip": 51000.0}, 10**400)],
     ("solver_x_points", None),
     ("solver_x_points", [None]),
     ("solver_x_points", [[0.45]]),
@@ -875,8 +959,26 @@ def test_distinct_materialized_currents_round_trip(tmp_path, monkeypatch):
     ("discontinuity", None),
     ("topology", 2),
     ("d_r_sep", "bad"),
+    *[("solver_diverted", value) for value in (0, 1, 1.0, "true", [], {})],
+    *[("topology_tag", value)
+      for value in ("Limited", "bogus", "", 1, True, ["limited"], {"limited": 1})],
     ("refinement_history", None),
     ("refinement_history", [None]),
+    *[("refinement_history", [{"step": value}]) for value in (True, 0, -1, 1.0, "1", None)],
+    *[("refinement_history", [{flag: value}])
+      for flag in ("converged", "target_retry") for value in (1, 0, "false", None)],
+    *[("refinement_history", [{"commanded": currents}]) for currents in (
+        None, {"PF2": 270}, {"PF1": -640, "PF2": 270, "extra": 0},
+        *[{"PF1": -640, "PF2": value} for value in (True, "270", np.nan, np.inf, 10**400)],
+    )],
+    ("refinement_history", [{"target_retry": True, "commanded": {"PF1": -640, "PF2": 321}}]),
+    ("refinement_history", [{"target_retry": True, "converged": False}]),
+    ("refinement_history", [{"target_retry": True, "converged": True}, {"step": 2}]),
+    ("refinement_history", [{"converged": True, "error": "Exceeded maxits"}]),
+    # A succeeded record cannot carry an explicit top-level error of any kind.
+    *[("error", value) for value in (
+        "Exceeded maxits", "post-solve bookkeeping failed: validation failed",
+        " ", False, True, 0, 1, 0.0, [], ["Exceeded maxits"], {}, {"message": "x"})],
     ("missing_gfile", None),
     ("empty_gfile", None),
 ])
@@ -895,11 +997,93 @@ def test_malformed_case_reruns_only_once(tmp_path, monkeypatch, field, value):
             payload = value
         elif field == "d_r_sep":
             payload["topology"][field] = value
+        elif field == "topology_tag":
+            payload["topology"]["topology"] = value
+        elif field == "achieved_ip":
+            payload["achieved"]["Ip"] = value
         else:
             payload[field] = value
         middle.manifest.write_text(json.dumps(payload))
 
     _assert_middle_reruns_once(scan, first, calls)
+
+
+@pytest.mark.parametrize("field, value", [
+    *[("topology_tag", tag.value) for tag in fb.ScanTopology],
+    ("topology_tag", None),
+    ("topology_tag", "absent"),
+    ("topology", None),
+    ("topology", "absent"),
+    *[("solver_diverted", value) for value in (True, False, None, "absent")],
+    # Missing, null and the empty string written on success are not errors.
+    *[("error", value) for value in ("", None, "absent")],
+    # Legacy missing/null and non-finite float Ip are unavailable diagnostics written by
+    # the runner; zero, signed, and off-target values are valid.
+    *[("achieved_ip", value) for value in (
+        0, 0.0, -51000.0, 51000, 99999.5, None, "absent", np.nan, np.inf, -np.inf)],
+])
+def test_wellformed_tags_are_not_malformed_cases(tmp_path, monkeypatch, field, value):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    middle = scan.run().cases[1]
+    payload = json.loads(middle.manifest.read_text())
+    target, key = {
+        "topology_tag": (payload["topology"], "topology"),
+        "achieved_ip": (payload["achieved"], "Ip"),
+    }.get(field, (payload, field))
+    if value == "absent":
+        target.pop(key, None)
+    else:
+        target[key] = value
+    middle.manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    result = scan.run(resume=True)
+    assert len(result.succeeded) == 3
+    assert [call[0] for call in calls].count("solve") == 0
+
+
+@pytest.mark.parametrize("duplicate", [
+    '"status": "failed"',
+    '"status": "succeeded"',
+    '"gs_converged": false',
+    '"gs_converged": true',
+    "nested_current",
+])
+def test_duplicate_manifest_keys_rerun_only_once(tmp_path, monkeypatch, duplicate):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    first = scan.run()
+    middle = first.cases[1]
+    payload = json.loads(middle.manifest.read_text())
+    assert payload["status"] == "succeeded" and payload["gs_converged"] is True
+    if duplicate == "nested_current":
+        assert payload["commanded_currents_A"] == {"PF1": -640, "PF2": 320}
+        payload["commanded_currents_A"] = "__DUPLICATE__"
+        text = json.dumps(payload).replace(
+            '"__DUPLICATE__"', '{"PF1": -640, "PF2": 320, "PF1": -640}'
+        )
+    else:
+        # The later original key wins under plain json.loads, hiding the conflict.
+        text = "{" + duplicate + ", " + json.dumps(payload)[1:]
+    middle.manifest.write_text(text)
+    with pytest.raises(ValueError, match="duplicate"):
+        fb._load_case_manifest(middle.manifest)
+
+    _assert_middle_reruns_once(scan, first, calls)
+
+
+def test_same_key_in_distinct_objects_is_not_duplicate(tmp_path):
+    manifest = tmp_path / "case.json"
+    manifest.write_text(
+        '{"requested": {"PF2": {"offset_A": 0.0}}, '
+        '"commanded_currents_A": {"PF1": -640, "PF2": 320}, '
+        '"refinement_history": [{"step": 1}, {"step": 2}], "x": NaN}'
+    )
+    record = fb._load_case_manifest(manifest)
+    assert record["commanded_currents_A"] == {"PF1": -640, "PF2": 320}
+    assert [entry["step"] for entry in record["refinement_history"]] == [1, 2]
+    assert np.isnan(record["x"])
 
 
 def _assert_middle_reruns_once(scan, first, calls):
@@ -977,6 +1161,229 @@ def test_invalid_continuation_reruns_only_affected_case(tmp_path, monkeypatch, c
     assert repaired["continuation"] is continuation
     assert repaired["continuation_from"] is None
     assert repaired["continuation_break"] is continuation
+
+
+_MIDPOINT = {"step": 1, "commanded": {"PF1": -640, "PF2": 270}, "converged": True}
+_RETRY = {
+    "step": 1, "commanded": {"PF1": -640, "PF2": 320}, "converged": True, "target_retry": True,
+}
+
+
+@pytest.mark.parametrize("history", [
+    [_RETRY],
+    [_MIDPOINT],
+    [_MIDPOINT, {**_RETRY, "commanded": {"PF1": -640, "PF2": 320.00000000000006}}],
+    [_MIDPOINT, {**_RETRY, "converged": False}],
+    [_MIDPOINT, {**_RETRY, "step": 2}],
+    [_MIDPOINT, {**_RETRY, "target_retry": False}],
+    [{**_MIDPOINT, "step": 2}, {**_RETRY, "step": 2}],
+    [{**_MIDPOINT, "converged": False}, _RETRY],
+    [{**_MIDPOINT, "converged": False}, _MIDPOINT, _RETRY],
+    [{**_MIDPOINT, "converged": False}, {**_MIDPOINT, "step": 3}, {**_RETRY, "step": 3}],
+    [_MIDPOINT, {**_RETRY, "converged": False}, _MIDPOINT, _RETRY],
+    [_MIDPOINT, _RETRY, {**_MIDPOINT, "step": 2}, {**_RETRY, "step": 2}],
+])
+def test_contradictory_refinement_reruns_only_once(tmp_path, monkeypatch, history):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path, refine_on_failure=3)
+    first = scan.run()
+    manifest = first.cases[1].manifest
+    payload = json.loads(manifest.read_text())
+    payload["refinement_history"] = history
+    manifest.write_text(json.dumps(payload))
+    _assert_middle_reruns_once(scan, first, calls)
+
+
+def test_resume_generated_refinements_with_smaller_budget(tmp_path, monkeypatch):
+    calls, _ = make_fake_oft(monkeypatch)
+    failure = ValueError("maxits")
+    # Fail the initial target, the first midpoint and the second step's retry.
+    solve = Mock(side_effect=[None, failure, failure, None, failure, None, None, None])
+    with monkeypatch.context() as patch:
+        patch.setattr(fb.import_oft().TokaMaker, "solve", solve)
+        first = _scan(tmp_path, refine_on_failure=3).run()
+    history = first.cases[1].refinement_history
+    assert [attempt["step"] for attempt in history] == [1, 2, 2, 3, 3]
+    assert [attempt["converged"] for attempt in history] == [False, True, False, True, True]
+
+    scan = _scan(tmp_path, refine_on_failure=0)
+    calls.clear()
+    assert len(_preview_preserving_artifacts(scan, first).succeeded) == 3
+    assert scan.run(resume=True).cases[1].refinement_history == history
+    assert not any(call[0] == "solve" for call in calls)
+
+
+def _generated_refinement_scan(tmp_path, monkeypatch):
+    """Run the 5-attempt log: failed, converged midpoint, failed retry, midpoint, retry."""
+    calls, _ = make_fake_oft(monkeypatch)
+    failure = ValueError("maxits")
+    solve = Mock(side_effect=[None, failure, failure, None, failure, None, None, None])
+    with monkeypatch.context() as patch:
+        patch.setattr(fb.import_oft().TokaMaker, "solve", solve)
+        first = _scan(tmp_path, refine_on_failure=3).run()
+    history = [dict(attempt) for attempt in first.cases[1].refinement_history]
+    assert [attempt["converged"] for attempt in history] == [False, True, False, True, True]
+    assert history[4]["target_retry"] is True and "error" not in history[1]
+    return calls, first, history
+
+
+@pytest.mark.parametrize("index", [1, 4])  # converged midpoint, successful final retry
+@pytest.mark.parametrize("error", [
+    "Exceeded maxits", " ", False, True, 0, 0.0, [], ["Exceeded maxits"], {}, {"message": "x"},
+])
+def test_converged_refinement_with_error_reruns_once(tmp_path, monkeypatch, index, error):
+    calls, first, history = _generated_refinement_scan(tmp_path, monkeypatch)
+    history[index]["error"] = error
+    manifest = first.cases[1].manifest
+    payload = json.loads(manifest.read_text())
+    payload["refinement_history"] = history
+    manifest.write_text(json.dumps(payload))
+    _assert_middle_reruns_once(_scan(tmp_path, refine_on_failure=3), first, calls)
+
+
+@pytest.mark.parametrize("edits", [
+    {1: None, 4: None},
+    {1: "", 4: ""},
+    {0: False, 2: {"message": "x"}},  # failed attempts keep any recorded error
+    {0: [], 2: " "},
+])
+def test_resume_preserves_compatible_refinement_errors(tmp_path, monkeypatch, edits):
+    calls, first, history = _generated_refinement_scan(tmp_path, monkeypatch)
+    for index, error in edits.items():
+        history[index]["error"] = error
+    manifest = first.cases[1].manifest
+    payload = json.loads(manifest.read_text())
+    payload["refinement_history"] = history
+    manifest.write_text(json.dumps(payload))
+
+    scan = _scan(tmp_path, refine_on_failure=3)
+    calls.clear()
+    assert len(_preview_preserving_artifacts(scan, first).succeeded) == 3
+    assert scan.run(resume=True).cases[1].refinement_history == tuple(history)
+    assert not any(call[0] == "solve" for call in calls)
+
+
+@pytest.mark.parametrize("history", [
+    [],
+    [{"legacy": {"note": "old probe"}}],
+    [{"step": 7, "converged": False}, {"target_retry": True, "converged": True}],
+    # Sparse entries without convergence or with a failure keep any error.
+    [{"step": 7, "error": "Exceeded maxits"}, {"converged": False, "error": False},
+     {"target_retry": True, "converged": True, "error": None}],
+    [{**_MIDPOINT, "commanded": {"PF1": -600, "PF2": 300}, "extra": 42}, _RETRY],
+])
+def test_resume_preserves_legacy_refinements(tmp_path, monkeypatch, history):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    first = scan.run()
+    manifest = first.cases[1].manifest
+    payload = json.loads(manifest.read_text())
+    del payload["continuation_from"]
+    payload["refinement_history"] = history
+    manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    assert len(_preview_preserving_artifacts(scan, first).succeeded) == 3
+    assert scan.run(resume=True).cases[1].refinement_history == tuple(history)
+    assert not any(call[0] == "solve" for call in calls)
+
+
+@pytest.mark.parametrize("index, continuation, history", [
+    (0, True, {"refinement_history": [{"step": 1}]}),
+    (1, False, {"refinement_history": [_MIDPOINT, _RETRY]}),
+    (0, True, {"continuation_from": "legacy"}),
+    (0, True, {"continuation_break": True}),
+    (1, False, {"continuation_from": "case_000"}),
+    (1, False, {"continuation_break": True}),
+    (1, True, {"continuation_break": True}),  # already has a parent
+    *[(1, True, {"continuation_break": value}) for value in (None, 0, 1, "false")],
+    *[(1, True, {"continuation_from": value}) for value in (
+        False, 0, [], "", " \t", "case_001", "case_001_old", "case_002",
+        "case_1000_old", "case_" + "9" * 5000,
+    )],
+])
+def test_checked_scan_retries_only_contradictory_history(
+    tmp_path, monkeypatch, index, continuation, history
+):
+    from test_tokamaker_lcfs_validation import _fake_exports, _valid_exports
+
+    fake = _fake_exports(monkeypatch)
+    _valid_exports(fake, 10000, 20000, 30000, 40000)
+    config = _config(tmp_path, eqdsk_validate_lcfs=True, eqdsk_nr=4, eqdsk_nz=3)
+    scan = _scan(tmp_path, config=config, continuation=continuation)
+    first = scan.run()
+    assert len(first.succeeded) == 3
+    manifest = first.cases[index].manifest
+    payload = json.loads(manifest.read_text())
+    payload.update(history)
+    manifest.write_text(json.dumps(payload))
+    original = [case.gfile.read_bytes() for case in first.cases]
+
+    fake.calls.clear()
+    dry = _preview_preserving_artifacts(scan, first)
+    expected = ["succeeded"] * 3
+    expected[index] = "pending"
+    assert [case.status.value for case in dry.cases] == expected
+    assert dry.cases[index].manifest is None
+    assert [c["status"] for c in json.loads(dry.manifest.read_text())["cases"]] == expected
+    assert not fake.calls
+
+    for solves in (1, 0):
+        fake.calls.clear()
+        result = scan.run(resume=True)
+        assert len(result.succeeded) == 3
+        assert [call[0] for call in fake.calls].count("solve") == solves
+        assert [c.index for c in result.cases if c.gfile.read_bytes() != original[c.index]] == [index]
+        repaired = json.loads(manifest.read_text())
+        assert repaired["continuation_from"] is None
+        assert repaired["continuation_break"] is (continuation and index > 0)
+
+
+@pytest.mark.parametrize("history", [
+    {}, {"continuation_from": None}, {"continuation_break": True},
+    {"continuation_from": "opaque legacy id"}, {"continuation_from": "case_999legacy"},
+    {"continuation_from": "case_000_old"}, {"continuation_from": "case_001"},
+])
+def test_resume_preserves_valid_start_history(tmp_path, monkeypatch, history):
+    calls, _ = make_fake_oft(monkeypatch)
+    scan = _scan(tmp_path)
+    first = scan.run()
+    manifest = first.cases[2].manifest
+    payload = json.loads(manifest.read_text())
+    del payload["continuation_from"], payload["continuation_break"]
+    payload.update(history)
+    payload["discontinuity"] = {}  # force refresh to write the manifest
+    manifest.write_text(json.dumps(payload))
+
+    calls.clear()
+    assert len(_preview_preserving_artifacts(scan, first).succeeded) == 3
+    for _ in range(2):
+        last = scan.run(resume=True).cases[2]
+        assert last.ok and last.continuation_from == history.get("continuation_from")
+        assert last.continuation_break is history.get("continuation_break", False)
+        saved = json.loads(manifest.read_text())
+        assert saved["discontinuity"]["reference"] == first.cases[1].case_id
+        assert {k: saved[k] for k in ("continuation_from", "continuation_break") if k in saved} == history
+    assert not any(call[0] == "solve" for call in calls)
+
+
+def test_resume_keeps_old_parent_after_command_change_and_failed_case_recovery(tmp_path, monkeypatch):
+    make_fake_oft(monkeypatch, solve_error="Exceeded maxits", solve_error_at=2)
+    first, failed, last = _scan(tmp_path).run().cases
+    assert first.ok and not failed.ok and last.continuation_from == first.case_id
+
+    calls, _ = make_fake_oft(monkeypatch)
+    changed = _scan(tmp_path, controls={"PF2": {"offset_A": [-50., 0., 100.]}})
+    assert changed.cases[0].case_id != first.case_id
+    assert changed.dry_run().cases[2].ok
+    for solves in (2, 0):
+        calls.clear()
+        result = changed.run(resume=True)
+        assert len(result.succeeded) == 3
+        assert [call[0] for call in calls].count("solve") == solves
+        saved = json.loads(last.manifest.read_text())
+        assert saved["continuation_from"] == first.case_id
+        assert saved["discontinuity"]["reference"] == failed.case_id
 
 
 def test_resume_defaults_for_absent_legacy_case_fields(tmp_path, monkeypatch):

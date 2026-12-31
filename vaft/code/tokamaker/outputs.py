@@ -114,6 +114,20 @@ def _consistent_lcfs_validation(validation: Any) -> bool:
     return all(comparisons["SIMAG"][key] != comparisons["SIBRY"][key] for key in ("expected", "observed"))
 
 
+class _DuplicateJSONKeyError(ValueError):
+    """A JSON object repeated a key, so no single reading of it is trustworthy."""
+
+
+def _reject_duplicate_keys(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    """Build one JSON object, refusing any key repeated within that object."""
+    record: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in record:
+            raise _DuplicateJSONKeyError(f"duplicate JSON key {key!r}")
+        record[key] = value
+    return record
+
+
 def _usable_gfile(gfile: Path | None, require_validation: bool, run: dict[str, Any]) -> bool:
     """Check the run, current verdict and file contents before parsing or reuse."""
     if gfile is None or not gfile.is_file():
@@ -125,7 +139,8 @@ def _usable_gfile(gfile: Path | None, require_validation: bool, run: dict[str, A
     if not record.exists():
         return not bound
     try:
-        verdict = json.loads(record.read_text(encoding="utf-8"))
+        # A later duplicate must not hide an earlier rejection or comparison.
+        verdict = json.loads(record.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys)
         if not isinstance(verdict, dict) or verdict.get("accepted") is not True:
             return False
         digest = verdict.get("sha256")
@@ -180,7 +195,15 @@ def parse_stats_sidecar(path: Path) -> dict[str, Any]:
     ``stats`` entries listed in ``_STATS_KEYS`` are promoted to top-level keys;
     coil currents, targets, target diagnostics and run metadata keep their own keys.
     """
-    payload = json.loads(path.read_text(encoding="utf-8"))
+    return _flatten_stats(_read_stats_sidecar(path))
+
+
+def _read_stats_sidecar(path: Path) -> Any:
+    # A later duplicate must not hide an earlier failure, digest or gfile name.
+    return json.loads(path.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys)
+
+
+def _flatten_stats(payload: dict[str, Any]) -> dict[str, Any]:
     scalars: dict[str, Any] = {}
     stats = payload.get("stats") or {}
     for key in _STATS_KEYS:
@@ -210,9 +233,19 @@ def collect_tokamaker_outputs(
     ``vaft.data.eqdsk.read_geqdsk(...).to_omas()``; the JSON sidecar is
     flattened into ``TokaMakerResult.scalars``.
 
-    Parsing is best-effort: a malformed g-file or sidecar leaves the other
-    outputs intact and records the failure under the ``_geqdsk_error`` /
-    ``_parse_error`` keys of ``TokaMakerResult.scalars`` instead of raising.
+    Parsing is best-effort. Failures are recorded under the ``_geqdsk_error``
+    and ``_parse_error`` keys of ``TokaMakerResult.scalars`` instead of
+    raising.
+
+    Direct collection sets ``returncode=None``, so ``ok=False`` is not a
+    solve verdict. An ODS can coexist with ``scalars["_parse_error"]``, and
+    convergence and target diagnostics may then be missing. A parsed
+    equilibrium alone establishes neither convergence nor target acceptance.
+
+    A decoded sidecar object still governs g-file selection when stats
+    flattening fails. Duplicate JSON keys block g-file discovery. Unreadable
+    or non-object records may allow legacy discovery, subject to validation
+    safeguards.
     """
     base = Path(workdir).expanduser()
 
@@ -221,14 +254,22 @@ def collect_tokamaker_outputs(
     logs = tuple(sorted(p for p in base.glob("*.log") if p.is_file()))
 
     scalars: dict[str, Any] = {}
+    run: dict[str, Any] = {}
+    ambiguous = False
     if stats_file is not None:
         try:
-            scalars = parse_stats_sidecar(stats_file)
+            payload = _read_stats_sidecar(stats_file)
+            # Keep run metadata even when malformed stats prevent flattening.
+            if isinstance(payload, dict):
+                run = payload
+            scalars = _flatten_stats(payload)
         except Exception as exc:
             scalars = {"_parse_error": f"{stats_file.name}: {exc}"}
+            ambiguous = isinstance(exc, _DuplicateJSONKeyError)
             _log.warning("Could not parse TokaMaker sidecar %s: %s", stats_file, exc)
 
-    gfile = _collect_gfile(base, scalars, config)
+    # An ambiguous run record must not fall back to legacy g-file discovery.
+    gfile = None if ambiguous else _collect_gfile(base, run, config)
     geqdsk: tuple[Any, ...] = ()
     ods = None
     if gfile is not None:
@@ -289,7 +330,7 @@ def collect_tokamaker_evolution_outputs(
     vacuum = False
     if sidecar_file is not None:
         try:
-            payload = json.loads(sidecar_file.read_text(encoding="utf-8"))
+            payload = json.loads(sidecar_file.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys)
             times = tuple(float(t) for t in payload.get("times", ()))
             vacuum = bool(payload.get("vacuum", False))
             required = bool(payload.get("eqdsk_validate_lcfs") or (config and config.eqdsk_validate_lcfs))
@@ -308,6 +349,9 @@ def collect_tokamaker_evolution_outputs(
                     probe_fields=entry.get("probe_fields", {}),
                 ))
         except Exception as exc:
+            if isinstance(exc, _DuplicateJSONKeyError):
+                # Nothing from an ambiguous record may reach the merge.
+                records, times, vacuum = [], (), False
             scalars["_parse_error"] = f"{sidecar_file.name}: {exc}"
             _log.warning("Could not parse evolution sidecar %s: %s", sidecar_file, exc)
 
@@ -346,9 +390,10 @@ def collect_tokamaker_stability_outputs(
     tau_wall: tuple[float, ...] = ()
     gamma = None
     scalars: dict[str, Any] = {}
+    ambiguous = False
     if stats_file is not None:
         try:
-            payload = json.loads(stats_file.read_text(encoding="utf-8"))
+            payload = json.loads(stats_file.read_text(encoding="utf-8"), object_pairs_hook=_reject_duplicate_keys)
             wall = payload.get("wall", {})
             if isinstance(payload.get("vertical"), dict):
                 vertical = payload["vertical"]
@@ -366,9 +411,13 @@ def collect_tokamaker_stability_outputs(
                 if section.get("error"):
                     scalars.setdefault("_errors", []).append(section["error"])
         except Exception as exc:
+            if isinstance(exc, _DuplicateJSONKeyError):
+                ambiguous, vertical, tau_wall, gamma, scalars = True, {}, (), None, {}
             scalars["_parse_error"] = f"{stats_file.name}: {exc}"
             _log.warning("Could not parse stability sidecar %s: %s", stats_file, exc)
 
+    # An ambiguous run record must not fall back to legacy g-file discovery.
+    gfile = None if ambiguous else _collect_gfile(base, vertical, config, stability=True)
     return TokaMakerStabilityResult(
         returncode=None,
         workdir=base,
@@ -376,7 +425,7 @@ def collect_tokamaker_stability_outputs(
         gamma_s=gamma,
         eig_file=eig_file,
         stats_file=stats_file,
-        gfile=_collect_gfile(base, vertical, config, stability=True),
+        gfile=gfile,
         scalars=scalars,
     )
 
