@@ -11,12 +11,13 @@ import gzip
 import hashlib
 import json
 import math
+import os
 
 import numpy as np
 import pytest
 from omas import ODS
 
-from vaft.machine_mapping.nbi import nbi, nbi_run_conditions
+from vaft.machine_mapping.nbi import load_nbi_daq, nbi, nbi_run_conditions
 
 GROUP = "nbi.unit.0.beamlets_group.0"
 
@@ -297,8 +298,6 @@ def test_scope_checks_original_hash_before_writing_to_ods(scope_archive):
 
 
 def test_legacy_daq_requires_audited_shot_and_timebase(tmp_path):
-    from vaft.machine_mapping.nbi import load_nbi_daq
-
     shot = 24560
     archive = tmp_path / "raw" / str(shot) / f"vest_{shot}_daq_raw.json.gz"
     archive.parent.mkdir(parents=True)
@@ -329,3 +328,86 @@ def test_legacy_daq_requires_audited_shot_and_timebase(tmp_path):
     with pytest.raises(ValueError, match="no audited legacy"):
         load_nbi_daq(24563, filedb_root=tmp_path)
     assert "legacy_daq" not in nbi(ODS(), 24563, {"filedb_root": tmp_path})
+
+
+@pytest.fixture
+def daq_archive(tmp_path):
+    path = tmp_path / "raw" / "24444" / "vest_24444_daq_raw.json.gz"
+    path.parent.mkdir(parents=True)
+    return path
+
+
+def _write_daq(path, fields, shot=24444):
+    payload = json.dumps({"shot": shot, "fields": fields}).encode()
+    path.write_bytes(gzip.compress(payload, compresslevel=0))
+
+
+def test_legacy_daq_refreshes_same_size_and_mtime(tmp_path, daq_archive):
+    def write(shot, value):
+        _write_daq(daq_archive, {"138": {"type": "slow", "data": [0, value]}}, shot)
+
+    write(24444, 1)
+    original = daq_archive.stat()
+    first = load_nbi_daq(24444, filedb_root=tmp_path)
+    np.testing.assert_array_equal(first["channels"][138]["raw_data"], [0, 1])
+
+    for shot, value in [(24444, 2), (24560, 3), (24444, 4)]:
+        write(shot, value)
+        os.utime(daq_archive, ns=(original.st_atime_ns, original.st_mtime_ns))
+        current = daq_archive.stat()
+        assert (current.st_size, current.st_mtime_ns) == (original.st_size, original.st_mtime_ns)
+        report = load_nbi_daq(24444, filedb_root=tmp_path)
+        if shot == 24560:
+            assert not report["channels"]
+            assert 138 in report["unavailable"]
+        else:
+            np.testing.assert_array_equal(report["channels"][138]["raw_data"], [0, value])
+
+
+def test_legacy_daq_one_snapshot_across_independent_fields(tmp_path, daq_archive, monkeypatch):
+    _write_daq(daq_archive, {
+        "138": {"type": "slow", "data": [1, 2]},
+        "139": {"type": "slow", "data": ["bad", 3]},
+        "140": {"t0": 0, "dt": 4e-6, "data": [4, 5]},
+        "141": {"t0": 0, "dt": 40e-6, "data": [6, 7, 8]},
+    })
+    real_load = json.load
+    parses = []
+
+    def replace_after_parse(handle, *args, **kwargs):
+        payload = real_load(handle, *args, **kwargs)
+        if handle.name == str(daq_archive):
+            parses.append(handle.name)
+            # Close the exhausted stream before replacing the file so the
+            # replace succeeds on Windows; the gzip context can close again.
+            handle.close()
+            replacement = daq_archive.with_suffix(".new")
+            _write_daq(replacement, {"141": {"type": "slow", "data": [9, 0]}})
+            replacement.replace(daq_archive)
+        return payload
+
+    monkeypatch.setattr(json, "load", replace_after_parse)
+    report = load_nbi_daq(24444, filedb_root=tmp_path)
+    assert len(parses) == 1
+    assert set(report["channels"]) == {138, 141}
+    np.testing.assert_array_equal(report["channels"][138]["raw_data"], [1, 2])
+    np.testing.assert_array_equal(report["channels"][141]["raw_data"], [6, 7, 8])
+    assert 139 in report["unavailable"]
+    assert "timebase" in report["unavailable"][140]
+
+
+def test_legacy_daq_broken_json_is_read_once(tmp_path, daq_archive, monkeypatch):
+    daq_archive.write_bytes(gzip.compress(b"{"))
+    real_open = gzip.open
+    reads = []
+
+    def count_reads(path, *args, **kwargs):
+        if str(path) == str(daq_archive):
+            reads.append(path)
+        return real_open(path, *args, **kwargs)
+
+    monkeypatch.setattr(gzip, "open", count_reads)
+    report = load_nbi_daq(24444, filedb_root=tmp_path)
+    assert len(reads) == 1
+    assert not report["channels"]
+    assert set(report["unavailable"]) == {138, 139, 140, 141, 144}

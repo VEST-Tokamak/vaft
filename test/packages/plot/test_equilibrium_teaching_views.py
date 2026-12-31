@@ -194,6 +194,49 @@ def test_constraint_weights_put_the_fitted_sigma_beside_the_stored_one(sample):
     np.testing.assert_allclose(z.series[0].y, normalized_residuals(table, k))
     # the synthetic weight is 1/sigma, so the fitted and stored sigmas agree
     assert "median σ_eff/σ = 1" in sigma.title
+    assert "(5/5 valid)" in sigma.title
+
+
+def _pressure_sigma_title(ods):
+    # Scoped to this build: the σ_eff/σ ratio must not divide by a zero or
+    # non-finite stored sigma (which numpy reports as a RuntimeWarning).
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        model = build_model("equilibrium_overview_constraint_weights", normalize_entries(ods))
+    ratio_warnings = [
+        w for w in caught
+        if issubclass(w.category, RuntimeWarning) and w.filename.endswith("recipes.py")
+        and "divide" in str(w.message)
+    ]
+    assert not ratio_warnings, [str(w.message) for w in ratio_warnings]
+    rows = [model.models[i:i + 3] for i in range(0, len(model.models), 3)]
+    return next(row for row in rows if row[0].title.startswith("Kinetic pressure"))[0]
+
+
+def test_the_sigma_ratio_title_counts_only_channels_with_both_sigmas_valid(sample):
+    # #2270: enabled channels with a zero stored sigma used to divide to inf and
+    # inflate the median; they must be left out and counted as invalid.
+    ods = _with_pressure_constraint(sample)
+    root = "equilibrium.time_slice.0.constraints.pressure"
+    ods[f"{root}.0.measured_error_upper"] = 0.0
+    ods[f"{root}.1.measured_error_upper"] = np.nan
+    ods[f"{root}.2.measured_error_upper"] = 40.0  # σ_eff/σ = 2 on this channel
+    sigma = _pressure_sigma_title(ods)
+    # valid ratios are 2, 1, 1 -> median 1, over 3 of the 5 enabled channels
+    assert "median σ_eff/σ = 1 (3/5 valid)" in sigma.title
+    # the plotted arrays are unchanged by the title fix
+    stored = next(series for series in sigma.series if series.label.startswith("stored"))
+    assert stored.y[0] == 0.0 and np.isnan(stored.y[1]) and stored.y[2] == 40.0
+
+
+def test_the_sigma_ratio_title_is_unavailable_when_no_channel_is_valid(sample):
+    ods = _with_pressure_constraint(sample)
+    root = "equilibrium.time_slice.0.constraints.pressure"
+    for j in range(5):
+        ods[f"{root}.{j}.measured_error_upper"] = 0.0
+    sigma = _pressure_sigma_title(ods)
+    assert "median σ_eff/σ unavailable (0/5 valid)" in sigma.title
+    assert "inf" not in sigma.title and "nan" not in sigma.title
 
 
 def test_a_pressure_weight_scan_is_labelled_and_ordered_by_its_factors(sample):

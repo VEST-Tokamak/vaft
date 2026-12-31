@@ -1304,21 +1304,32 @@ def _build_nbi_daq(entries: Sequence[tuple[str, Any]], **options: Any) -> LineSe
     traces = []
     code_and_name = None
     unit = None
+    # One archive read per pulse within this call, so a pulse listed twice
+    # (even as distinct ODS objects) overlays one snapshot even if the archive
+    # is replaced mid-call.  Only the selected channel is kept, and only for
+    # this call; the next call reads afresh.
+    loaded: dict[int, tuple[Any, Any]] = {}
     for index, (entry_label, ods) in enumerate(entries):
         shot = _nbi_daq_shot(ods)
         if shot is None:
             raise ValueError("NBI DAQ needs a mapped VEST NBI ODS or its data-entry pulse number")
-        channels = load_nbi_daq(shot, filedb_root=options.get("filedb_root"))["channels"]
-        if selection is None:
-            preferred = 138 if 138 in channels else next(iter(channels), None)
-            selection = str(preferred) if preferred is not None else None
-        matched = next((
-            (code, item) for code, item in channels.items()
-            if selection in (str(code), item["name"])
-        ), None)
+        matched = loaded.get(shot)
         if matched is None:
-            choices = ", ".join(f"{code} ({item['name']})" for code, item in channels.items())
-            raise ValueError(f"NBI DAQ channel {selection!r} is unavailable for #{shot}; available: {choices or 'none'}")
+            channels = load_nbi_daq(shot, filedb_root=options.get("filedb_root"))["channels"]
+            if selection is None:
+                preferred = 138 if 138 in channels else next(iter(channels), None)
+                selection = str(preferred) if preferred is not None else None
+            matched = next((
+                (code, item) for code, item in channels.items()
+                if selection in (str(code), item["name"])
+            ), None)
+            if matched is None:
+                choices = ", ".join(f"{code} ({item['name']})" for code, item in channels.items())
+                raise ValueError(
+                    f"NBI DAQ channel {selection!r} is unavailable for #{shot}; available: {choices or 'none'}"
+                )
+            del channels
+            loaded[shot] = matched
         code, item = matched
         code_and_name = (code, item["name"])
         calibrated = item.get("calibrated")
@@ -14320,8 +14331,20 @@ def _build_equilibrium_constraint_weights(ods: Any, **options: Any) -> Panels:
                        "color": "role:reconstructed"},
             ))
         positive = np.concatenate([series.y[np.isfinite(series.y) & (series.y > 0)] for series in sigma_series])
-        ratio = np.nanmedian(sigma_eff[enabled] / table.uncertainty[enabled]) if np.isfinite(sigma_eff[enabled]).any() else np.nan
-        ratio_text = f": median σ_eff/σ = {ratio:.2g}" if np.isfinite(ratio) else ": k not recoverable"
+        # The ratio is only meaningful where both sigmas are finite and positive:
+        # a zero or missing stored sigma would otherwise divide to inf/nan and
+        # skew (or poison) the median.  Count what entered it.
+        stored_enabled = np.asarray(table.uncertainty[enabled], dtype=float)
+        fitted_enabled = np.asarray(sigma_eff[enabled], dtype=float)
+        valid = (np.isfinite(stored_enabled) & (stored_enabled > 0)
+                 & np.isfinite(fitted_enabled) & (fitted_enabled > 0))
+        n_valid, n_enabled = int(valid.sum()), int(enabled.sum())
+        if n_valid:
+            ratio = float(np.median(fitted_enabled[valid] / stored_enabled[valid]))
+            ratio_text = f": median σ_eff/σ = {ratio:.2g} ({n_valid}/{n_enabled} valid)"
+        else:
+            reason = "; k not recoverable" if not np.isfinite(fitted_enabled).any() else ""
+            ratio_text = f": median σ_eff/σ unavailable (0/{n_enabled} valid{reason})"
         top = LineSeries(
             series=tuple(sigma_series), x_label="Constraint index", y_label="σ", y_unit=unit,
             log_y=bool(positive.size and positive.max() / max(positive.min(), 1e-300) > 30),

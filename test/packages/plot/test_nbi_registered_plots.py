@@ -273,3 +273,38 @@ def test_nbi_daq_plot_uses_shot_calibration_and_standard_plot_adapters(tmp_path)
     np.testing.assert_allclose(pressure.data[0].y, 10.0 ** (1.667 * np.array([1.0, 1.2]) - 11.46))
     with pytest.raises(ValueError, match="raw and calibrated"):
         vomas.plot_nbi_time_daq([raw, calibrated], channel=138, **options)
+
+
+def test_nbi_daq_reads_each_pulse_once_per_call_and_afresh_on_the_next(monkeypatch, tmp_path):
+    import vaft.machine_mapping.nbi as mapping
+
+    loads: list[int] = []
+
+    def load_daq(shot, *, filedb_root=None, **_):
+        # Each read returns a new archive "version", as if it were replaced between reads.
+        assert filedb_root == tmp_path
+        loads.append(shot)
+        version = float(len(loads))
+        return {"channels": {138: {
+            "name": "plasma_electrode_voltage", "time_s": np.array([0.0, 40e-6]),
+            "raw_data": np.array([1.0, 6.0]) * version, "calibrated": None,
+        }}}
+
+    monkeypatch.setattr(mapping, "load_nbi_daq", load_daq)
+
+    def pulse(shot):
+        ods = ODS()
+        ods["dataset_description.data_entry.pulse"] = shot
+        return ods
+
+    first = pulse(24444)
+    entries = [first, pulse(24560), pulse(24444), first]
+    model = vomas.extract_nbi_time_daq(entries, channel=138, filedb_root=tmp_path)
+    assert loads == [24444, 24560]
+    assert [trace.label for trace in model.series] == ["24444", "24560", "24444", "24444"]
+    for trace, version in zip(model.series, (1.0, 2.0, 1.0, 1.0)):
+        np.testing.assert_allclose(trace.y, [1.0 * version, 6.0 * version])
+
+    again = vomas.extract_nbi_time_daq([pulse(24444)], channel=138, filedb_root=tmp_path)
+    assert loads == [24444, 24560, 24444]
+    np.testing.assert_allclose(again.series[0].y, [3.0, 18.0])

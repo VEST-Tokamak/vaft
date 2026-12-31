@@ -44,7 +44,7 @@ import numpy as np
 from omas import ODS
 
 from vaft.database.filedb import FileDB
-from vaft.database.raw import load_raw
+from vaft.database.raw import _decode_sample_fields, _read_sample_fields
 from vaft.ods_access import path_count
 
 from .nbi_shotlog import parse_nbi_shotlog
@@ -191,10 +191,13 @@ def _read_legacy_daq(shot: int, config: dict, session: dict, filedb_root) -> dic
     if not path.is_file():
         raise FileNotFoundError(f"NBI DAQ archive for shot {shot} is unavailable: {path}")
 
+    # A replacement can preserve size and mtime. Read once per call, then
+    # decode channels separately so each retains its own cadence and length.
+    fields = _read_sample_fields(shot, str(path), cached=False)
     channels = {}
     unavailable = {}
     for code in session["codes"]:
-        loaded = load_raw(shot, code, sample_opt=str(path))
+        loaded = _decode_sample_fields(shot, [code], fields)
         if loaded is None or len(loaded[0]) < 2:
             unavailable[code] = "missing or empty archive channel"
             continue
