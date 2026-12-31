@@ -108,6 +108,7 @@ def test_no_literal_colour_is_left_in_a_recipe_outside_the_allowed_blocks():
 #: Each must name its colours by intent, so a theme reaches them too.
 TOKENISED_OUTSIDE_RECIPES = (
     "plot/nubeam.py",
+    "plot/scan.py",
     "omas/update.py",
     "code/chease.py",
     "code/efit/iteration_history.py",

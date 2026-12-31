@@ -25,6 +25,7 @@ from matplotlib.figure import Figure
 
 __all__ = [
     "apply_legend",
+    "draw_reference_lines",
     "draw_series",
     "trace_labels",
     "UNCERTAINTY_MODES",
@@ -640,6 +641,32 @@ def draw_series(
             if span is not None:
                 axes.axvspan(*span, color=INVALID_COLOR, alpha=0.25, linewidth=0)
     return labelled
+
+
+def draw_reference_lines(axes: Any, lines: Sequence[Any]) -> None:
+    """Draw :class:`~vaft.plot.models.ReferenceLine` markers into ``axes``.
+
+    A marker with ``x_end`` is a shaded interval beneath the data it
+    qualifies; otherwise a dotted grey line.  ``axis="x"`` draws it vertical,
+    ``axis="y"`` horizontal.  A marker's own ``style`` overrides the defaults.
+    """
+    for line in lines:
+        horizontal = getattr(line, "axis", "x") == "y"
+        if line.x_end is not None:
+            span = axes.axhspan if horizontal else axes.axvspan
+            span(
+                line.x, line.x_end,
+                **resolve_style({"color": "emphasis:faint", "alpha": 0.25, "linewidth": 0, "zorder": 0,
+                                 **line.style}),
+                label=line.label or None,
+            )
+            continue
+        rule = axes.axhline if horizontal else axes.axvline
+        rule(
+            line.x,
+            **resolve_style({"color": "emphasis:medium", "linestyle": ":", "linewidth": 1.0, **line.style}),
+            label=line.label or None,
+        )
 
 
 def _invalid_runs(mask: Any):

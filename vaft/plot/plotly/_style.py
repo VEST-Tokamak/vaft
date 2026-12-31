@@ -147,3 +147,38 @@ def plain_axis_label(label: str, unit: str = "") -> str:
     if not label:
         return f"[{unit}]"
     return f"{label} [{unit}]"
+
+
+def add_reference_lines(figure: Any, lines: Any, cell: dict) -> None:
+    """Draw :class:`~vaft.plot.models.ReferenceLine` markers into a Plotly cell.
+
+    The Plotly counterpart of :func:`vaft.plot.style.draw_reference_lines`:
+    ``axis="x"`` markers are vertical, ``axis="y"`` horizontal, and a marker
+    with ``x_end`` is a shaded interval beneath the traces.
+    """
+    for line in lines:
+        horizontal = getattr(line, "axis", "x") == "y"
+        if line.x_end is not None:
+            add_rect = figure.add_hrect if horizontal else figure.add_vrect
+            bounds = {"y0": line.x, "y1": line.x_end} if horizontal else {"x0": line.x, "x1": line.x_end}
+            add_rect(
+                **bounds,
+                fillcolor=color(line.style.get("color", "emphasis:faint")),
+                opacity=float(line.style.get("alpha", 0.25)), line_width=0, layer="below",
+                annotation_text=plain_text(line.label) if line.label else None,
+                annotation_position="top left",
+                **cell,
+            )
+            continue
+        add_rule = figure.add_hline if horizontal else figure.add_vline
+        add_rule(
+            **({"y": line.x} if horizontal else {"x": line.x}),
+            line={
+                "dash": "dash" if line.style.get("linestyle") == "--" else "dot",
+                "color": color(line.style.get("color", "#666666")),
+                "width": line.style.get("linewidth", 1.0),
+            },
+            annotation_text=plain_text(line.label) if line.label else None,
+            annotation_position="top right" if horizontal else "top",
+            **cell,
+        )

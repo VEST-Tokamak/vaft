@@ -17,9 +17,10 @@ from matplotlib.figure import Figure
 
 from ..models import Profile1D
 from ..registry import renderer
-from ..presentation import presented, resolve_style
+from ..presentation import presented
 from ..style import (
-    apply_legend, axis_label, draw_series, finalize, resolve_axes, resolve_legend_placement, trace_labels,
+    apply_legend, axis_label, draw_reference_lines, draw_series, finalize, resolve_axes,
+    resolve_legend_placement, trace_labels,
 )
 
 __all__ = [
@@ -92,21 +93,7 @@ def render_profile_1d(
             options.setdefault("label", label)
         draw_series(axes, series, uncertainty=uncertainty, validity=validity, **options)
 
-    for line in model.reference_lines:
-        if line.x_end is not None:
-            # A shaded interval sits beneath the data it qualifies.
-            axes.axvspan(
-                line.x, line.x_end,
-                **resolve_style({"color": "emphasis:faint", "alpha": 0.25, "linewidth": 0, "zorder": 0,
-                                 **line.style}),
-                label=line.label or None,
-            )
-            continue
-        axes.axvline(
-            line.x,
-            **resolve_style({"color": "emphasis:medium", "linestyle": ":", "linewidth": 1.0, **line.style}),
-            label=line.label or None,
-        )
+    draw_reference_lines(axes, model.reference_lines)
     axes.set_xlabel(model.coordinate_label)
     axes.set_ylabel(axis_label(model.y_label, model.y_unit))
     if model.title:

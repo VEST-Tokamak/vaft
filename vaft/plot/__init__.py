@@ -478,6 +478,7 @@ from .renderers.tables import (
     magnetics_table_vacuum_benchmark_aggregate,
 )
 from .parameter_history import plot_parameter_history
+from .scan import plot_scan_overview, scan_overview_model
 from .analytic import (
     miller_surfaces_model,
     plasma_state_projection_model,
@@ -562,6 +563,8 @@ _SUPPORT_EXPORTS = (
     "save_figure",
     "save_rendered",
     "plot_parameter_history",
+    "plot_scan_overview",
+    "scan_overview_model",
     "miller_surfaces_model",
     "plasma_state_projection_model",
     "plot_miller_surfaces",

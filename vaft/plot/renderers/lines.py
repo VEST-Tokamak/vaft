@@ -22,7 +22,8 @@ from ..models import LineSeries
 from ..registry import renderer
 from ..presentation import presented
 from ..style import (
-    apply_legend, axis_label, draw_series, finalize, resolve_axes, resolve_legend_placement, trace_labels,
+    apply_legend, axis_label, draw_reference_lines, draw_series, finalize, resolve_axes,
+    resolve_legend_placement, trace_labels,
 )
 
 _DEFAULT_FIGSIZE = (6.0, 2.5)
@@ -89,6 +90,7 @@ def render_line_series(
                 marker=drawn.get_marker(), alpha=None if alpha is None else max(alpha, 0.6),
             ))
 
+    draw_reference_lines(axes, model.reference_lines)
     axes.set_xlabel(axis_label(model.x_label, model.x_unit))
     axes.set_ylabel(axis_label(model.y_label, model.y_unit))
     if secondary_axes is not None:
