@@ -34,6 +34,40 @@ def _domain(uri, mode):
         handle.close(flush=False)
 
 
+def _acquisition_shot(value, *, name='shot'):
+    import numpy as np
+
+    from vaft.machine_mapping.utils import _shot_number
+
+    # NumPy booleans and some non-scalar arrays also support int().
+    if not np.isscalar(value) or (isinstance(value, np.generic) and value.dtype.kind not in 'iufSU'):
+        raise ValueError(f'{name} must be a non-negative integral scalar')
+    number = _shot_number(value, name=name, context='acquisition metadata patch')
+    # The shared validator compares via float, which can round higher-precision fractions.
+    if not isinstance(value, (str, bytes)) and value != number:
+        raise ValueError(f'{name} must be a non-negative integral scalar')
+    return number
+
+
+def _checked_description(handle, shot):
+    """Check every explicit pulse on this open domain, allowing absent identities."""
+    root = handle['dataset_description']
+    names = set(root.keys())
+
+    def check(node):
+        if _acquisition_shot(node[()], name='stored pulse identity') != shot:
+            raise ValueError('stored pulse identity differs from requested shot')
+
+    # AL5 flattens paths with '&'. Both representations can coexist.
+    if 'data_entry&pulse' in names:
+        check(root['data_entry&pulse'])
+    if 'data_entry' in names:
+        entry = root['data_entry']
+        if 'pulse' in entry:
+            check(entry['pulse'])
+    return root, names
+
+
 def patch_acquisition_time(shot, value, *, source='main', source_timezone=None,
                            evidence, journal=None, dry_run=True, defer_revision_check=False,
                            settle_timeout=90.0, defer_flush=False):
@@ -56,14 +90,13 @@ def patch_acquisition_time(shot, value, *, source='main', source_timezone=None,
     from ._master_lock import shot_master_lock
     from vaft.machine_mapping.dataset_description import pulse_time_begin_utc
     from vaft.machine_mapping.machine_history import pulse_datetime_timezone
-    from vaft.machine_mapping.utils import _shot_number
 
     if settle_timeout <= 0:
         raise ValueError('settle_timeout must be positive')
     if defer_flush and not defer_revision_check:
         raise ValueError('deferred flush requires deferred revision verification')
     source = resolve(source, writable=True)
-    shot = _shot_number(shot, name="shot", context="acquisition metadata patch")
+    shot = _acquisition_shot(shot)
     if not evidence or not isinstance(evidence, (str, dict, list)):
         raise ValueError('explicit acquisition evidence is required')
     if not dry_run and journal is None:
@@ -79,13 +112,7 @@ def patch_acquisition_time(shot, value, *, source='main', source_timezone=None,
                   recorded_utc=datetime.now(timezone.utc).isoformat())
     with shot_master_lock(source, shot):
         with _domain(uri, 'r' if dry_run else 'r+') as handle:
-            root = handle['dataset_description']
-            names = list(root.keys())
-            # AL5 flattens nested DD paths with '&'; some images use groups.
-            pulse = (root['data_entry&pulse'][()] if 'data_entry&pulse' in names else
-                     root['data_entry']['pulse'][()] if 'data_entry' in names and 'pulse' in root['data_entry'] else None)
-            if pulse is not None and int(pulse) != shot:
-                raise ValueError('stored pulse identity differs from requested shot')
+            root, names = _checked_description(handle, shot)
             exists = 'pulse_time_begin' in names
             before = root['pulse_time_begin'][()] if exists else None
             before = before.decode('utf-8') if isinstance(before, bytes) else before
@@ -141,7 +168,7 @@ def verify_acquisition_time_patch(record, *, journal, settle_timeout=90.0,
         raise ValueError('settle_timeout must be positive')
     record = dict(record)
     source = resolve(record['source'])
-    shot = int(record['shot'])
+    shot = _acquisition_shot(record['shot'])
     uri = f'hdf5://{source}/{shot}/dataset_description.h5'
     deadline = time.monotonic() + settle_timeout
     tries = 0
@@ -149,12 +176,14 @@ def verify_acquisition_time_patch(record, *, journal, settle_timeout=90.0,
         with shot_master_lock(source, shot):
             if flush:
                 with _domain(uri, 'r+') as domain:
+                    _checked_description(domain, shot)
                     domain.flush()
                 record['flush_confirmed'] = True
             while True:
                 tries += 1
                 with h5pyd.File(uri, 'r') as check:
-                    actual = check['dataset_description']['pulse_time_begin'][()]
+                    root, _ = _checked_description(check, shot)
+                    actual = root['pulse_time_begin'][()]
                     actual = actual.decode('utf-8') if isinstance(actual, bytes) else actual
                     if actual != record['proposed']:
                         raise RuntimeError('acquisition metadata readback differs from proposed UTC value')

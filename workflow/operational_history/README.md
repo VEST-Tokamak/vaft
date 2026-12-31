@@ -102,6 +102,14 @@ expose the new scalar before its revision statistics settle. Pending flush or
 revision checks are never counted as verified. No waveform or physics IDS is
 republished. Run this on the HSDS host and keep the journal outside Git.
 
+Use a separate, dedicated main acquisition journal for each batch. `--limit`
+only limits candidate selection. Both `--apply` and `--verify-only` replay
+every distinct prepared operation in the whole journal, including interrupted
+writes outside the selected rows, so pending flushes are completed. Replay
+uses the evidence stored in the journal without reopening the original files.
+The tool validates all prepared records before applying or verifying and
+checks the journal again after appending. Conflicting operation IDs stop replay.
+
 ### Raw dump acquisition-time remediation (separate task)
 
 The 2026-11-26 streaming audit of the remaining 3,684 undated main entries
